@@ -1,0 +1,2002 @@
+// =====================================================================================
+//  ENVIRONMENT DESIGNER — location spec -> scene.  Every scene is 1920x1080 (road/street 3840 wide).
+//  spec = { id, type, time: 'morning'|'day'|'golden'|'dusk'|'night', weather: 'clear'|'rain'|'fog',
+//           extras: ['cow','goat','hens','duck','dog','cat','crow','tube_well','clothesline','haystack','bicycle','rickshaw','boat','tree','banana'],
+//           sign: 'text on a sign board', board: 'blackboard text', wall: '#hex', variant: 'poor'|'rich' }
+//  kit(spec) -> { draw(ctx) -> svg, post(ctx) -> svg overlay (inside camera), floor, sc, slots:[x...], bw }
+//  floor = y of the actors' feet, sc = actor scale, slots = good x positions for up to 4 actors.
+// =====================================================================================
+const L = require('./lib');
+const S = require('./scenes');
+const { animal, SPECIES: ALL_SPECIES } = require('./animals');
+const { C, g, rect, text, line, path, ell, circ, shade, uid } = L;
+const W = 1920, H = 1080;
+let _drawCtx = null;
+const ctxNow = (c) => c ?? _drawCtx ?? { T: 0 };
+const rng = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const lg = (id, a, b) => `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`;
+const shadowEll = (x, y, rx = 80, ry = 14, op = 0.16) => ell(x, y, rx, ry, C.ink, { stroke: 'none', op });
+const SKY = { morning: ['#b9cbd2', '#efe3c4'], day: ['#aebbbd', '#d8d9cc'], golden: ['#e9b76f', '#f6dca5'], dusk: ['#6f7090', '#c99a7a'], night: ['#141a30', '#2a3150'] };
+const cloud = (x, y, s, col, op = 0.65) => g(ell(0, 0, 56, 22, col, { stroke: 'none', op }) + ell(-36, 6, 38, 16, col, { stroke: 'none', op }) + ell(38, 6, 42, 16, col, { stroke: 'none', op }) + ell(6, -12, 34, 18, col, { stroke: 'none', op }), `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s})`);
+const sky = (time, w = W, h = 700, c = null) => {
+  const ctx = ctxNow(c), T = ctx.T ?? 0, tm = time ?? 'day';
+  const [a, b] = SKY[tm] ?? SKY.day;
+  const id = uid('sk'), hz = uid('hz'), sg = uid('sg');
+  const px = (w > W && ctx.cx != null) ? Math.max(-220, Math.min(220, (ctx.cx - w / 2) * 0.22)) : 0;
+  let out = `<defs>
+    <linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>
+    <linearGradient id="${hz}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b}" stop-opacity="0"/><stop offset="1" stop-color="${tm === 'night' ? '#3a4670' : '#fff5df'}" stop-opacity="${tm === 'night' ? '.22' : '.36'}"/></linearGradient>
+    <radialGradient id="${sg}"><stop offset="0" stop-color="${tm === 'night' ? '#fffbe6' : tm === 'dusk' ? '#ffae6e' : '#fff3c4'}" stop-opacity="${tm === 'night' ? '.55' : '.68'}"/><stop offset=".45" stop-color="${tm === 'golden' ? '#ffbc5e' : '#ffe8a8'}" stop-opacity=".22"/><stop offset="1" stop-color="#fff1c2" stop-opacity="0"/></radialGradient>
+  </defs>`;
+  out += `<rect x="-300" y="-20" width="${w + 600}" height="${h + 40}" fill="url(#${id})"/>`;
+  out += `<rect x="-300" y="${Math.max(0, h - 180)}" width="${w + 600}" height="185" fill="url(#${hz})"/>`;
+  let far = '';
+  if (tm === 'night') {
+    far += `<circle cx="${(w * 0.8).toFixed(0)}" cy="120" r="135" fill="url(#${sg})"/>` + circ(w * 0.8, 120, 34, '#f3efd8', { stroke: 'none' });
+    for (let i = 0; i < 36; i++) {
+      const sx = ((i * 197 + 43) % (w + 300)) - 150, sy = 28 + (i * 83) % Math.max(120, h - 220);
+      const op = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(T * 1.9 + i * 1.7));
+      far += circ(sx, sy, i % 5 === 0 ? 2.2 : 1.5, '#fff', { stroke: 'none', op: +op.toFixed(2) });
+    }
+  } else {
+    const sx = w * (tm === 'golden' ? 0.28 : tm === 'dusk' ? 0.72 : 0.76);
+    const sy = h * (tm === 'golden' ? 0.56 : tm === 'morning' ? 0.42 : tm === 'dusk' ? 0.68 : 0.26);
+    far += `<circle cx="${sx.toFixed(0)}" cy="${sy.toFixed(0)}" r="${tm === 'golden' ? 280 : 210}" fill="url(#${sg})"/>`;
+    if (tm === 'morning' || tm === 'golden' || tm === 'dusk') far += circ(sx, sy, tm === 'golden' ? 46 : 36, tm === 'dusk' ? '#ff9f68' : '#fff5cf', { stroke: 'none', op: 0.78 });
+    const cc = tm === 'golden' ? '#ffe2b0' : tm === 'dusk' ? '#d4b2c4' : '#ffffff';
+    const cn = w > W ? 9 : 5;
+    for (let i = 0; i < cn; i++) {
+      const sp = 9 + (i % 3) * 4;
+      const cx = (((i * 470 + T * sp) % (w + 560)) - 280);
+      const cy = 65 + (i % 4) * 52;
+      far += cloud(cx, cy, 0.9 + (i % 3) * 0.32, cc, tm === 'dusk' ? 0.48 : 0.68);
+    }
+    if (tm === 'morning' || tm === 'golden') {
+      for (let i = 0; i < 4; i++) {
+        const bx = ((i * 390 + 180 + T * 24) % (w + 200)) - 100, by = 90 + (i % 3) * 34 + Math.sin(T * 3 + i) * 4;
+        const fl = 4 * Math.sin(T * 6 + i * 1.4);
+        far += `<path d="M ${(bx - 10).toFixed(1)} ${(by + fl).toFixed(1)} Q ${bx.toFixed(1)} ${(by - 5).toFixed(1)} ${(bx + 10).toFixed(1)} ${(by + fl).toFixed(1)}" fill="none" stroke="${tm === 'golden' ? '#7a523c' : '#5e6a78'}" stroke-width="2" opacity="0.55"/>`;
+      }
+    }
+  }
+  // hazy distant ridge / treeline along horizon for depth
+  if (h >= 420) {
+    const rc = tm === 'night' ? '#1e2744' : tm === 'golden' ? '#b88f64' : tm === 'dusk' ? '#585878' : '#8aa296';
+    let rp = `M -300 ${h}`;
+    for (let x = -300; x <= w + 420; x += 240) {
+      const y = h - 28 - ((Math.abs(x * 13) % 5) * 9);
+      rp += ` Q ${x + 120} ${y - 26} ${x + 240} ${y}`;
+    }
+    far += `<path d="${rp} L ${w + 420} ${h + 10} L -300 ${h + 10} Z" fill="${rc}" opacity="${tm === 'night' ? '.42' : '.24'}"/>`;
+  }
+  return out + (px ? g(far, `translate(${px.toFixed(1)} 0)`) : far);
+};
+const ground = (y, c1 = '#cdb07a', c2 = '#dcc394', w = W) => {
+  const id = uid('gr');
+  let s = lg(id, c1, c2) + `<rect x="-300" y="${y}" width="${w + 600}" height="${H - y + 40}" fill="url(#${id})"/>` + line(-300, y, w + 300, y, { sw: 3 });
+  const r = rng(Math.round(y * 7 + w));
+  const dark = shade(c2, -0.18), light = shade(c2, 0.14);
+  for (let i = 0; i < Math.round(w / 75); i++) {
+    const gx = r() * w, gy = y + 26 + r() * Math.max(80, H - y - 50);
+    s += ell(gx, gy, 14 + r() * 20, 3.2, i % 3 ? dark : light, { stroke: 'none', op: 0.32 });
+  }
+  return s;
+};
+
+// ---------------------------------------------------------------- props
+const P = {
+  tube_well: (x, y, s = 1) => g(shadowEll(0, 10, 56, 11) + rect(-10, -150, 20, 150, '#4a6b4a', { sw: 2.6 }) + path('M 6 -130 L 70 -150 L 74 -140 L 10 -118 Z', '#4a6b4a', { sw: 2.4 }) + path('M -10 -110 L -40 -100 L -40 -88 L -10 -96 Z', '#4a6b4a', { sw: 2.2 }) + rect(-40, 0, 80, 14, '#9a9a90', { sw: 2.4 }), `translate(${x} ${y}) scale(${s})`),
+  clothesline: (x, y, s = 1) => g(shadowEll(0, 2, 190, 10, 0.12) + line(-200, -170, -200, 0, { stroke: '#7a5a3a', sw: 5 }) + line(200, -170, 200, 0, { stroke: '#7a5a3a', sw: 5 }) + path('M -200 -160 Q 0 -130 200 -160', 'none', { sw: 2 }) + path('M -120 -148 L -60 -143 L -64 -70 L -116 -74 Z', '#c9352b', { sw: 2 }) + path('M -30 -140 L 40 -140 L 38 -60 L -28 -60 Z', '#3f6a9e', { sw: 2 }) + path('M 70 -144 L 130 -150 L 132 -96 L 72 -92 Z', '#e9c24c', { sw: 2 }), `translate(${x} ${y}) scale(${s})`),
+  haystack: (x, y, s = 1) => g(shadowEll(0, 6, 120, 16) + L.haystack(0, 0, 220, 250), `translate(${x} ${y}) scale(${s})`),
+  tree: (x, y, s = 1, c = '#5f8a3e') => {
+    const sw = Math.sin((ctxNow().T ?? 0) * 1.6 + x * 0.01) * 1.4;
+    return g(shadowEll(0, 6, 118, 16, 0.18) + rect(-14, -220, 28, 220, '#7b5a3a', { sw: 2.6 }) + g(circ(0, -260, 110, c, { sw: 3 }) + circ(-80, -210, 70, c, { sw: 3 }) + circ(80, -210, 74, c, { sw: 3 }) + ell(6, -182, 92, 34, shade(c, -0.15), { stroke: 'none', op: 0.38 }) + circ(-30, -300, 60, shade(c, 0.14), { stroke: 'none', op: 0.65 }), `rotate(${sw.toFixed(2)} 0 -160)`), `translate(${x} ${y}) scale(${s})`);
+  },
+  banana: (x, y, s = 1) => L.banana(x, y, 300 * s, s, 1),
+  coconut: (x, y, s = 1) => L.coconut(x, y, 340 * s, s, 10),
+  bicycle: (x, y, s = 1) => g(shadowEll(0, 4, 78, 10) + circ(-46, -30, 30, 'none', { sw: 4 }) + circ(46, -30, 30, 'none', { sw: 4 }) + path('M -46 -30 L -10 -30 L 20 -70 L -24 -70 Z M -10 -30 L 46 -30 M 20 -70 L 46 -30 M 20 -70 L 16 -84 L 30 -86', 'none', { stroke: '#c0392b', sw: 4 }) + rect(-34, -78, 24, 7, '#222', { rx: 3, sw: 1.6 }), `translate(${x} ${y}) scale(${s})`),
+  rickshaw: (x, y, s = 1) => g(shadowEll(-45, 4, 150, 14) + circ(-80, -36, 34, 'none', { sw: 4 }) + circ(60, -36, 34, 'none', { sw: 4 }) + circ(-160, -24, 24, 'none', { sw: 4 }) + path('M 0 -150 Q 30 -170 90 -150 L 100 -60 L -10 -60 Z', '#2f6b8a', { sw: 3 }) + rect(-10, -80, 110, 26, '#c0392b', { sw: 2.6 }) + path('M -10 -66 L -160 -40 M -120 -40 L -120 -90 L -100 -92', 'none', { sw: 4 }) + path('M 5 -146 L 85 -146 L 92 -110 L 0 -110 Z', '#e9c24c', { sw: 2, op: 0.9 }), `translate(${x} ${y}) scale(${s})`),
+  boat: (x, y, s = 1) => g(ell(0, 6, 195, 16, '#1a3848', { stroke: 'none', op: 0.22 }) + path('M -200 -20 Q 0 40 200 -20 L 170 -50 L -170 -50 Z', '#7b4d2f', { sw: 3 }) + path('M -100 -50 Q 0 -120 100 -50 Z', '#a8875a', { sw: 3 }) + line(-60, -95, 60, -95, { sw: 1.6, op: 0.5 }), `translate(${x} ${y}) scale(${s})`),
+  bench: (x, y, s = 1) => g(shadowEll(0, 4, 146, 12) + rect(-140, -60, 280, 16, '#8a5a3a', { sw: 2.6 }) + rect(-120, -44, 14, 44, '#6a4428', { sw: 2 }) + rect(106, -44, 14, 44, '#6a4428', { sw: 2 }), `translate(${x} ${y}) scale(${s})`),
+  lamp_post: (x, y, s = 1) => g(shadowEll(0, 4, 34, 8) + rect(-6, -420, 12, 420, '#3b4052', { sw: 2 }) + rect(-40, -432, 80, 18, '#3b4052', { sw: 2, rx: 4 }), `translate(${x} ${y}) scale(${s})`),
+};
+const SCALE_MAP = {
+  cow: 1.2, buffalo: 1.2, ox: 1.2, elephant: 1.3, giraffe: 1.25, whale: 1.25, rhino: 1.2, hippo: 1.15, horse: 1.1, camel: 1.15, ostrich: 1.15,
+  bee: 0.85, butterfly: 0.9, dragonfly: 0.9, hummingbird: 0.85, mouse: 0.85, sparrow: 0.9, chick: 0.85, frog: 0.9,
+  mosquito: 0.9, fly: 0.9, cockroach: 0.9, ant: 0.9, spider: 0.95,
+};
+const ANIMALS = Object.fromEntries(ALL_SPECIES.map(sp => [sp, [sp, SCALE_MAP[sp] ?? 1.05]]));
+ANIMALS.hens = ['hen', 1.1];
+ANIMALS.ducks = ['duck', 1.1];
+const PECK_BIRDS = new Set(['hen', 'rooster', 'sparrow', 'pigeon', 'dove', 'myna', 'woodpecker', 'chick', 'turkey']);
+function extras(list, c, zone) { // zone = {y, xs:[...]} background band behind the actors
+  let s = ''; (list || []).forEach((e, i) => {
+    const x = zone.xs[i % zone.xs.length], y = zone.y;
+    if (ANIMALS[e]) { const [sp, sc] = ANIMALS[e]; const n = e === 'hens' || e === 'ducks' ? 2 : 1;
+      for (let k = 0; k < n; k++) s += g(animal({ species: sp, t: c.T, seed: i * 3 + k, flip: (i + k) % 2 ? -1 : 1, peck: PECK_BIRDS.has(sp) }), `translate(${x + k * 70} ${y + k * 8}) scale(${sc * zone.s})`); }
+    else if (P[e]) s += P[e](x, y, zone.s);
+  });
+  return s;
+}
+
+const FIREFLY_TYPES = new Set(['village_home', 'tin_house', 'courtyard', 'river', 'pond', 'field', 'bamboo_grove', 'rooftop_terrace', 'village_yard', 'garden_villa', 'tea_garden', 'village_paddy_path', 'kashful_riverbank', 'deep_forest', 'city_park', 'lakeside_walkway', 'pond_ghat', 'waterfall', 'camping_site', 'flower_nursery', 'bamboo_bridge', 'banyan_square', 'veranda_90s', 'ferry_ghat', 'cattle_shed', 'rail_crossing_village', 'mango_orchard', 'khejur_ras_dawn', 'potter_yard', 'palm_tree_path', 'tulsi_courtyard', 'rainy_pond_lotus', 'paddy_harvest_field', 'village_graveyard_edge', 'jute_drying_yard', 'mustard_field', 'metho_path', 'fish_farming_ghat', 'gher_embankment', 'kids_play_afternoon']);
+
+// ---------------------------------------------------------------- weather / time overlays (inside camera)
+function overlay(spec, c, w = W) {
+  const ctx = ctxNow(c), T = ctx.T ?? 0;
+  let s = '';
+  const t = spec.time ?? 'day';
+  if (t === 'dusk') s += `<rect width="${w}" height="${H}" fill="#3a3560" opacity=".25" style="mix-blend-mode:multiply"/>`;
+  if (t === 'night' && !spec.indoor) s += `<rect width="${w}" height="${H}" fill="#1b2140" opacity=".52" style="mix-blend-mode:multiply"/>`;
+  if (t === 'golden') s += `<rect width="${w}" height="${H}" fill="#f0b060" opacity=".18" style="mix-blend-mode:multiply"/>`;
+  if (t === 'night' && !spec.indoor && FIREFLY_TYPES.has(spec.type)) {
+    for (let i = 0; i < (w > W ? 18 : 11); i++) {
+      const fx = ((i * 217 + 90) % (w - 160)) + 80 + Math.sin(T * 1.4 + i * 2.1) * 28;
+      const fy = 520 + (i * 47) % 340 + Math.cos(T * 1.8 + i * 1.3) * 18;
+      const glow = 0.35 + 0.65 * Math.max(0, Math.sin(T * 2.6 + i * 1.9));
+      s += `<circle cx="${fx.toFixed(1)}" cy="${fy.toFixed(1)}" r="12" fill="#ffe985" opacity="${(0.28 * glow).toFixed(2)}" style="mix-blend-mode:screen"/>` +
+           `<circle cx="${fx.toFixed(1)}" cy="${fy.toFixed(1)}" r="3.2" fill="#fff8c8" opacity="${(0.85 * glow).toFixed(2)}"/>`;
+    }
+  }
+  if (spec.weather === 'rain') {
+    s += `<rect width="${w}" height="${H}" fill="#3b4a5a" opacity=".28" style="mix-blend-mode:multiply"/>`;
+    const r = rng(5); let d = '';
+    for (let i = 0; i < 160; i++) { const x = (r() * (w + 200) + T * 900 * (0.8 + r() * 0.4)) % (w + 200) - 100, y = (r() * H + T * 1400) % H; d += `M ${x.toFixed(0)} ${y.toFixed(0)} l -10 34 `; }
+    s += `<path d="${d}" stroke="#dfe8f0" stroke-width="2" opacity=".55" fill="none"/>`;
+    if (!spec.indoor) {
+      for (let i = 0; i < 16; i++) {
+        const ph = (T * 2.8 + i * 0.37) % 1, rx = (i * 239 + 110) % (w - 140) + 70, ry = 830 + (i * 53) % 210;
+        s += ell(rx, ry, 6 + ph * 22, 2 + ph * 5, 'none', { stroke: '#e8f4fa', sw: 1.8, op: +(0.5 * (1 - ph)).toFixed(2) });
+      }
+    }
+  }
+  if (spec.weather === 'fog') {
+    for (let i = 0; i < 4; i++) {
+      const fx = (((i * 420 + T * (14 + i * 5)) % (w + 900)) - 450);
+      const fy = 460 + i * 135;
+      s += ell(fx + 380, fy, 520, 95, '#eef3f6', { stroke: 'none', op: 0.22 });
+    }
+    s += `<rect width="${w}" height="${H}" fill="#e8ecef" opacity=".24"/>`;
+  }
+  // gentle edge framing vignette
+  const vg = uid('vg');
+  const vOp = t === 'night' || t === 'dusk' ? 0.34 : 0.16;
+  s += `<defs><radialGradient id="${vg}" cx=".5" cy=".48" r=".72"><stop offset=".58" stop-color="#1d140e" stop-opacity="0"/><stop offset="1" stop-color="#1d140e" stop-opacity="${vOp}"/></radialGradient></defs>`;
+  s += `<rect width="${w}" height="${H}" fill="url(#${vg})"/>`;
+  return s;
+}
+
+// ---------------------------------------------------------------- location builders
+const B = {};
+B.village_home = (sp) => ({ draw: (c) => L.sceneVillage({ sky: { sky1: SKY[sp.time === 'night' ? 'night' : sp.time ?? 'day'][0], sky2: SKY[sp.time === 'night' ? 'night' : sp.time ?? 'day'][1] } }) + extras(sp.extras, c, { y: 760, xs: [1300, 260, 1600, 480], s: 0.9 }), floor: 965, sc: 1.5, slots: [820, 1080, 600, 1300] });
+B.tin_house = (sp) => ({ draw: (c) => L.sceneMember().replace('মেম্বার কামাল', sp.sign ?? '') + extras(sp.extras, c, { y: 760, xs: [1500, 300, 1700, 520], s: 0.9 }), floor: 965, sc: 1.5, slots: [820, 1080, 600, 1300] });
+B.courtyard = (sp) => ({ draw: (c) => { let s = sky(sp.time) + rect(-5, 160, W + 10, 480, sp.wall ?? '#c98a52', { sw: 3 }); const r = rng(3); for (let i = 0; i < 22; i++) s += ell(r() * W, 200 + r() * 400, 30, 8, '#b37143', { stroke: 'none', op: 0.5 });
+  s += door(860, 260, 200, 380, '#3f8ea2') + rect(-5, 130, W + 10, 40, '#d9b35c', { sw: 3 }) + ground(640) + P.tube_well(1500, 860, 1) + P.clothesline(420, 720, 1) + extras(sp.extras, c, { y: 790, xs: [1250, 300, 1650, 650], s: 0.9 }); return s; }, floor: 970, sc: 1.55, slots: [800, 1100, 560, 1340] });
+B.room = (sp) => ({ draw: (c) => S.room({ night: sp.time === 'night', clock: sp.clock ?? (sp.time === 'night' ? [23, 0] : [9, 15]), doorOpen: sp.doorOpen ?? 1, lantern: sp.lantern ?? true }) + extras(sp.extras, c, { y: 860, xs: [1000, 1400], s: 0.9 }), post: () => sp.time === 'night' ? (sp.lantern === false ? `<rect width="1920" height="1080" fill="#070a14" opacity="0.72" style="mix-blend-mode:multiply"/>` : S.nightTint(sp.darkness ?? 1, sp.lx ?? 1250, sp.ly ?? 640)) : '', floor: 1000, sc: 1.6, slots: [700, 1050, 1350, 420], indoor: true });
+B.north_room = (sp) => ({
+  draw: (c) => {
+    const lit = sp.lantern !== false;
+    const flick = lit ? (0.85 + 0.15 * Math.sin(c.T * 11)) : 0;
+    let s = `<defs><linearGradient id="nrWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4e463e"/><stop offset="1" stop-color="#332c26"/></linearGradient>
+    <linearGradient id="nrFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c322b"/><stop offset="1" stop-color="#241e1a"/></linearGradient></defs>`;
+    s += `<rect width="1920" height="1080" fill="url(#nrWall)"/>`;
+    // damp wall patches & cracks
+    s += `<ellipse cx="420" cy="240" rx="90" ry="45" fill="#2a241f" opacity="0.5"/>
+    <ellipse cx="1360" cy="520" rx="110" ry="50" fill="#2a241f" opacity="0.45"/>
+    <path d="M 880 120 l 16 45 l -12 35 l 20 55 M 1480 180 l -14 40 l 10 30" fill="none" stroke="#1e1915" stroke-width="2.2" opacity="0.6"/>`;
+    // barred night window with eerie moonlight
+    s += `<rect x="800" y="150" width="250" height="220" fill="#13192e" stroke="#2a1d15" stroke-width="3.2"/>
+    <circle cx="980" cy="215" r="24" fill="#d8e2ff" opacity="0.75"/>
+    <path d="M 800 150 L 1050 150 L 1300 1080 L 720 1080 Z" fill="#8ea8e6" opacity="0.09"/>`;
+    for (let i = 1; i < 4; i++) s += `<rect x="${800 + i * 62 - 4}" y="150" width="8" height="220" fill="#3a281c" stroke="#1b1410" stroke-width="1.6"/>`;
+    // wall clock (11:30 or 12:00)
+    const clk = sp.clock ?? [12, 0];
+    s += S.wallClock(1250, 220, 58, clk[0], clk[1]);
+    // floor
+    s += `<rect x="-5" y="800" width="1930" height="290" fill="url(#nrFloor)" stroke="#1b1410" stroke-width="3"/>`;
+    // old wooden almirah on the left (for Khoka to hide behind)
+    s += `<g>
+      <rect x="240" y="340" width="270" height="490" rx="6" fill="#4f3320" stroke="#1b1410" stroke-width="3.2"/>
+      <rect x="260" y="365" width="110" height="415" fill="#5e3e27" stroke="#1b1410" stroke-width="2"/>
+      <rect x="380" y="365" width="110" height="415" fill="#5e3e27" stroke="#1b1410" stroke-width="2"/>
+      <circle cx="360" cy="570" r="6" fill="#9c7128" stroke="#1b1410" stroke-width="1.6"/>
+      <circle cx="390" cy="570" r="6" fill="#9c7128" stroke="#1b1410" stroke-width="1.6"/>
+    </g>`;
+    // door on the right
+    s += S.door(1560, 330, 240, 470, { open: sp.doorOpen ?? 0.15, inside: '#0b0908' });
+    // wooden table in center-right + brass plate & lantern
+    s += `<rect x="1080" y="690" width="280" height="20" fill="#593a24" stroke="#1b1410" stroke-width="2.8"/>
+    <rect x="1100" y="710" width="18" height="105" fill="#422a19" stroke="#1b1410" stroke-width="2.2"/>
+    <rect x="1320" y="710" width="18" height="105" fill="#422a19" stroke="#1b1410" stroke-width="2.2"/>`;
+    if (lit) s += S.lantern(1290, 690, 1.15, true, flick);
+    if (sp.plate !== false) {
+      s += `<ellipse cx="1165" cy="688" rx="46" ry="12" fill="#d9ab50" stroke="#1b1410" stroke-width="2.4"/>`;
+      if (sp.roti !== false) s += `<ellipse cx="1165" cy="684" rx="24" ry="7" fill="#e8c688" stroke="#1b1410" stroke-width="1.8"/>`;
+      if (sp.scratch) s += `<path d="M 1142 683 L 1185 693 M 1150 680 L 1192 690 M 1138 687 L 1178 695" stroke="#2a0f0f" stroke-width="2.4"/>`;
+    }
+    return s;
+  },
+  post: () => sp.time === 'morning' ? '' : (sp.lantern === false ? `<rect width="1920" height="1080" fill="#090d1c" opacity="0.65" style="mix-blend-mode:multiply"/>` : S.nightTint(1.15, 1290, 650)),
+  floor: 1000, sc: 1.6, slots: [680, 1020, 1380, 420], indoor: true
+});
+B.kitchen = (sp) => ({ draw: (c) => { let s = rect(-5, -5, W + 10, 820, sp.wall ?? '#a8784e', { sw: 0, stroke: 'none' }); const r = rng(8); for (let i = 0; i < 30; i++) s += ell(r() * W, r() * 760, 26, 7, '#7a5236', { stroke: 'none', op: 0.45 });
+  s += rect(120, 140, 220, 180, '#2a1c14', { sw: 3 }) + [1, 2, 3].map(i => rect(120 + i * 55 - 4, 140, 8, 180, '#7b4d2f', { sw: 1.4 })).join('');
+  s += rect(1200, 220, 520, 14, '#6a4428', { sw: 2.4 }) + rect(1200, 380, 520, 14, '#6a4428', { sw: 2.4 }) + [[1240, 220], [1330, 220], [1440, 220], [1560, 220], [1260, 380], [1400, 380], [1540, 380], [1640, 380]].map(([x, y], i) => i % 2 ? path(`M ${x - 30} ${y} Q ${x - 34} ${y - 60} ${x} ${y - 64} Q ${x + 34} ${y - 60} ${x + 30} ${y} Z`, '#b0683c', { sw: 2.4 }) : rect(x - 26, y - 44, 52, 44, '#9aa3a8', { sw: 2.4, rx: 6 })).join('');
+  s += rect(-5, 800, W + 10, 290, '#8a6444', { sw: 3 });
+  // mud stove (chula) with fire + pot
+  const fl = 0.8 + 0.2 * Math.sin(c.T * 17) * Math.sin(c.T * 5);
+  s += `<circle cx="760" cy="820" r="${220 * fl}" fill="url(#glow)" opacity=".9"/>` + path('M 640 860 L 650 760 Q 760 720 870 760 L 880 860 Z', '#b07a4e', { sw: 3 }) + path('M 720 860 Q 760 800 800 860 Z', '#2a1408', { sw: 2.4 }) + path(`M 735 856 Q ${745 + 6 * fl} ${815 - 10 * fl} 760 830 Q ${770 - 4 * fl} ${805 - 14 * fl} 785 856 Z`, '#f0902a', { sw: 1.6 });
+  s += path('M 690 760 Q 690 680 760 676 Q 830 680 830 760 Z', '#3a3a3a', { sw: 3 }) + ell(760, 680, 70, 12, '#4a4a4a', { sw: 2.4 }) + [0, 1, 2].map(k => path(`M ${740 + k * 20} 660 q 10 -20 0 -40`, 'none', { stroke: '#e8e8e8', sw: 3, op: 0.5 + 0.3 * Math.sin(c.T * 3 + k) })).join('');
+  s += [0, 1, 2, 3, 4].map(k => rect(980 + k * 10, 830 - k * 14, 160, 14, '#8a5a32', { sw: 2, rx: 6 })).join('') + extras(sp.extras, c, { y: 900, xs: [1500, 300], s: 0.9 });
+  return s; }, floor: 1010, sc: 1.6, slots: [480, 1300, 1600, 250], indoor: true });
+B.classroom = (sp) => ({ draw: (c) => { let s = S.examHall(c.T).replace('নিয়োগ পরীক্ষা', sp.board ?? 'বাংলা').replace('সময়: ২ ঘণ্টা  ·  পূর্ণমান: ১০০', sp.board2 ?? 'আজকের পড়া'); return s; }, floor: 1060, sc: 1.3, slots: [960, 1300, 620, 1560], indoor: true, classroom: true });
+B.exam_hall = (sp) => ({ draw: (c) => S.examHall(c.T), floor: 1060, sc: 1.12, slots: [960, 560, 1360], indoor: true, classroom: true });
+B.office = (sp) => ({ draw: () => S.office(), floor: 1000, sc: 1.6, slots: [700, 1150, 1450], indoor: true, desk: true });
+B.corridor = (sp) => ({ draw: () => S.corridor({ clock: [11, 0] }).replace('ইন্টারভিউ কক্ষ', sp.sign ?? 'অফিস'), floor: 960, sc: 1.4, slots: [700, 1050, 400, 1300], indoor: true });
+B.hospital = (sp) => ({ draw: () => L.sceneHospital().replace('প্রসূতি বিভাগ', sp.sign ?? 'হাসপাতাল'), floor: 960, sc: 1.4, slots: [820, 1100, 560, 1350], indoor: true });
+B.field = (sp) => ({ draw: (c) => L.sceneField() + extras(sp.extras, c, { y: 820, xs: [1400, 300, 1650], s: 0.9 }), floor: 960, sc: 1.4, slots: [820, 1100, 560, 1350] });
+B.desert = (sp) => ({ draw: () => L.sceneDesert(), floor: 960, sc: 1.4, slots: [800, 1120, 560, 1380] });
+B.alley = (sp) => ({ draw: (c) => S.alley(c.T), floor: 1000, sc: 1.5, slots: [1180, 900, 700] });
+B.road = (sp) => ({ draw: (c) => S.road({ dusk: ['dusk', 'night'].includes(sp.time) }) + extras(sp.extras, c, { y: 820, xs: [2600, 1300, 3200], s: 0.9 }), floor: 1010, sc: 1.3, slots: [1900, 2150, 1650, 2400], bw: 3840, walk: true });
+B.market = (sp) => ({ draw: (c) => { let s = sky(sp.time) + ground(700, '#b59a74', '#c9b08a'); const cols = [['#c0392b', '#f4efe3'], ['#2f6b8a', '#f4efe3'], ['#3b7a5a', '#e9c24c'], ['#e0703a', '#f4efe3']];
+  for (let i = 0; i < 4; i++) { const x = 40 + i * 470; s += rect(x, 380, 420, 320, '#8a6a4a', { sw: 3 }) + rect(x + 20, 520, 380, 180, '#6a4a30', { sw: 2.6 });
+    for (let k = 0; k < 7; k++) s += path(`M ${x - 20 + k * 66} 380 L ${x + 46 + k * 66} 380 L ${x + 40 + k * 66} 330 L ${x - 14 + k * 66} 330 Z`, cols[i][k % 2], { sw: 2.2 });
+    const vc = [['#d0342c', '#e0703a', '#3b7a5a'], ['#e9c24c', '#7a4c8a', '#3b7a5a'], ['#e0703a', '#c0392b', '#f4efe3'], ['#3b7a5a', '#e9c24c', '#d0342c']][i];
+    for (let k = 0; k < 14; k++) s += circ(x + 50 + (k % 7) * 52, 500 - Math.floor(k / 7) * 26, 16, vc[k % 3], { sw: 2 });
+    s += rect(x + 140, 400, 140, 40, '#fbf8f0', { sw: 2, rx: 4 }) + text(x + 210, 430, ['সবজি', 'মুদি', 'ফল', 'মাছ'][i], { size: 26 }); }
+  return s + extras(sp.extras, c, { y: 800, xs: [300, 1650], s: 0.9 }); }, floor: 990, sc: 1.45, slots: [820, 1100, 560, 1360] });
+B.tea_stall = (sp) => ({ draw: (c) => { let s = sky(sp.time) + ground(680) + P.tree(200, 690, 1.1) + P.tree(1780, 690, 1.0);
+  s += rect(560, 300, 800, 380, '#8a6a4a', { sw: 3 }) + path('M 520 300 L 1400 300 L 1360 240 L 560 240 Z', '#7e8fa8', { sw: 3 }) + rect(600, 420, 720, 160, '#4a3424', { sw: 2.6 }) + rect(560, 580, 800, 100, '#a07850', { sw: 3 });
+  s += rect(800, 254, 320, 44, '#f4efe3', { sw: 2.4, rx: 4 }) + text(960, 288, sp.sign ?? 'চায়ের দোকান', { size: 30 });
+  for (let k = 0; k < 6; k++) s += rect(640 + k * 46, 470, 36, 52, '#f4e2b0', { sw: 2, rx: 6, op: 0.95 }) + circ(658 + k * 46, 500, 10, ['#d0342c', '#e9c24c', '#3b7a5a'][k % 3], { stroke: 'none' });
+  s += path('M 1110 560 L 1120 500 Q 1160 480 1200 500 L 1210 560 Z', '#9aa3a8', { sw: 2.6 }) + path('M 1200 510 L 1240 490', 'none', { sw: 4 }) + [0, 1].map(k => path(`M ${1150 + k * 20} 470 q 10 -20 0 -40`, 'none', { stroke: '#f4f4f4', sw: 3, op: 0.6 })).join('');
+  s += P.bench(960, 860, 1.4) + extras(sp.extras, c, { y: 780, xs: [1600, 300], s: 0.9 }); return s; }, floor: 990, sc: 1.45, slots: [700, 1220, 960, 450] });
+B.river = (sp) => ({ draw: (c) => { let s = sky(sp.time, W, 560); s += path('M 0 520 Q 300 480 600 510 Q 1000 470 1400 505 Q 1700 480 1920 500 L 1920 560 L 0 560 Z', '#5f8a3e', { sw: 2.6 });
+  for (let i = 0; i < 7; i++) s += L.coconut(150 + i * 280, 520, 160, 0.55, i % 2 ? 8 : -8);
+  s += rect(-5, 556, W + 10, 230, sp.time === 'night' ? '#1e2c44' : '#6f9fb8', { sw: 2.6 });
+  for (let i = 0; i < 26; i++) { const x = (i * 157 + c.T * 30) % (W + 100) - 50, y = 590 + (i * 37) % 180; s += path(`M ${x} ${y} q 20 -6 40 0`, 'none', { stroke: '#d9eef6', sw: 2.4, op: 0.7 }); }
+  s += g(P.boat(0, 0, 1), `translate(${1300 + Math.sin(c.T * 0.5) * 20} ${700 + Math.sin(c.T * 1.6) * 4})`);
+  s += path('M -5 780 L 1925 760 L 1925 1085 L -5 1085 Z', '#c9b08a', { sw: 3 }) + [0, 1, 2].map(k => rect(300 + k * 30, 760 + k * 22, 360 - k * 60, 22, '#a8a090', { sw: 2 })).join('');
+  return s + extras(sp.extras, c, { y: 860, xs: [1650, 150], s: 0.85 }); }, floor: 1000, sc: 1.45, slots: [820, 1100, 560, 1360] });
+B.pond = (sp) => ({ draw: (c) => { let s = sky(sp.time) + ground(600, '#6f9a4d', '#7faa5a'); for (let i = 0; i < 6; i++) s += L.coconut(120 + i * 340, 610, 230, 0.7, i % 2 ? 10 : -10);
+  s += ell(960, 760, 700, 140, sp.time === 'night' ? '#1e2c44' : '#5f93ad', { sw: 3 }); for (let i = 0; i < 14; i++) s += path(`M ${500 + (i * 71) % 900} ${700 + (i * 23) % 110} q 18 -5 36 0`, 'none', { stroke: '#d9eef6', sw: 2.2, op: 0.7 });
+  s += [0, 1, 2].map(k => rect(860 + k * 10, 880 - k * 20, 200 - k * 20, 22, '#a8a090', { sw: 2 })).join('') + rect(-5, 900, W + 10, 190, '#6f9a4d', { sw: 3 });
+  return s + extras(sp.extras, c, { y: 760, xs: [700, 1200], s: 0.8 }); }, floor: 1010, sc: 1.45, slots: [560, 1360, 820, 1100] });
+B.city_street = (sp) => ({ draw: (c) => { const w = 3840; let s = sky(sp.time, w) + ground(760, '#8a8a86', '#9a9a94', w);
+  const r = rng(12); for (let i = 0; i < 14; i++) { const x = i * 280, h = 360 + r() * 260, col = ['#c9b79c', '#b8a48a', '#a7b4bf', '#cfa98a', '#9aa98a'][i % 5]; s += rect(x, 760 - h, 260, h, col, { sw: 3 }); for (let yy = 760 - h + 30; yy < 700; yy += 70) for (let xx = x + 24; xx < x + 230; xx += 60) s += rect(xx, yy, 34, 40, sp.time === 'night' ? (r() > 0.5 ? '#f3d27a' : '#2a3040') : '#5f7f99', { sw: 2 }); s += rect(x + 30, 700, 200, 40, ['#c0392b', '#2f6b8a', '#3b7a5a', '#e0703a'][i % 4], { sw: 2 }); }
+  s += rect(-5, 820, w + 10, 140, '#5a5a5a', { sw: 2.6 }); for (let x = 0; x < w; x += 220) s += rect(x + 40, 884, 120, 8, '#f4efe3', { sw: 0, stroke: 'none' });
+  s += P.rickshaw(900 + (c.T * 40) % 800, 900, 1) + P.lamp_post(1500, 820) + P.lamp_post(2700, 820);
+  return s; }, floor: 1040, sc: 1.4, slots: [1900, 2150, 1650, 2400], bw: 3840, walk: true });
+B.mosque = (sp) => ({ draw: (c) => { let s = sky(sp.time) + ground(680) + rect(-5, 560, W + 10, 120, '#6f9a4d', { sw: 3 });
+  s += rect(560, 330, 800, 350, '#f1f0ea', { sw: 3 }) + path('M 760 330 Q 760 160 960 140 Q 1160 160 1160 330 Z', '#f6f6f2', { sw: 3 }) + circ(960, 130, 10, '#e3b23c', { sw: 2 }) + path('M 600 330 Q 600 250 680 240 Q 760 250 760 330 Z M 1160 330 Q 1160 250 1240 240 Q 1320 250 1320 330 Z', '#f6f6f2', { sw: 3 });
+  for (let i = 0; i < 5; i++) s += path(`M ${620 + i * 150} 680 L ${620 + i * 150} 520 Q ${670 + i * 150} 440 ${720 + i * 150} 520 L ${720 + i * 150} 680 Z`, '#3b7a5a', { sw: 2.6 });
+  s += rect(1440, 180, 50, 500, '#f1f0ea', { sw: 3 }) + path('M 1430 180 Q 1465 100 1500 180 Z', '#3b7a5a', { sw: 2.6 });
+  return s + extras(sp.extras, c, { y: 780, xs: [300, 1700], s: 0.9 }); }, floor: 980, sc: 1.45, slots: [820, 1100, 560, 1360] });
+B.school = (sp) => ({ draw: (c) => { let s = sky(sp.time) + ground(700, '#7faa5a', '#8cb866'); s += rect(360, 280, 1200, 420, '#b5543c', { sw: 3 }) + rect(340, 250, 1240, 40, '#8a3a2a', { sw: 3 });
+  for (let i = 0; i < 6; i++) s += rect(420 + i * 190, 360, 110, 130, '#3a4a5a', { sw: 2.6 }) + rect(420 + i * 190, 540, 110, 160, i === 3 ? '#3f8ea2' : '#3a4a5a', { sw: 2.6 });
+  s += rect(760, 290, 400, 54, '#f4efe3', { sw: 2.4, rx: 4 }) + text(960, 328, sp.sign ?? 'সরকারি প্রাথমিক বিদ্যালয়', { size: 28 });
+  s += line(1720, 700, 1720, 300, { sw: 5 }) + rect(1722, 300, 120, 76, '#006a4e', { sw: 2 }) + circ(1774, 338, 22, '#f42a41', { stroke: 'none' });
+  return s + extras(sp.extras, c, { y: 800, xs: [200, 1800], s: 0.9 }); }, floor: 990, sc: 1.45, slots: [820, 1100, 560, 1360] });
+B.bamboo_grove = (sp) => ({ draw: (c) => { let s = sky(sp.time) + ground(720, '#7a8a4a', '#8a9a55'); const r = rng(4);
+  for (let i = 0; i < 26; i++) { const x = r() * W, sw = 14 + r() * 8, cl = ['#7a9a45', '#6a8a3a', '#8aaa55'][i % 3]; s += rect(x, -10, sw, 740, cl, { sw: 2 }); for (let y = 60; y < 720; y += 90) s += line(x, y, x + sw, y, { sw: 2 }); }
+  for (let i = 0; i < 40; i++) s += ell((i * 137) % W, 40 + (i * 53) % 220, 90, 34, ['#6f9a45', '#5f8a3a', '#82aa55'][i % 3], { sw: 2, tf: `rotate(${(i * 29) % 40 - 20} ${(i * 137) % W} ${40 + (i * 53) % 220})` });
+  return s + extras(sp.extras, c, { y: 820, xs: [300, 1650], s: 0.9 }); }, floor: 990, sc: 1.45, slots: [820, 1100, 560, 1360] });
+B.blank = (sp) => ({ draw: () => `<rect width="${W}" height="${H}" fill="${sp.wall ?? '#5c4434'}"/><circle cx="960" cy="560" r="760" fill="#8a6a4e" opacity=".55"/>`, floor: 1260, sc: 2.3, slots: [960, 700, 1220], indoor: true });
+function door(x, y, w, h, c) { return rect(x - 12, y - 12, w + 24, h + 12, '#7b4d2f', { sw: 3 }) + rect(x, y, w, h, c, { sw: 2.6 }) + line(x + w / 2, y, x + w / 2, y + h, { sw: 2.4 }); }
+// ---------------------------------------------------------------- custom environments (100 scenes)
+const isNight = (sp) => sp.time === 'night';
+const isWarmDay = (sp) => ['morning', 'golden'].includes(sp.time);
+
+// ---------------------------------------------------------------------------
+//  Shared visual primitives
+// ---------------------------------------------------------------------------
+function roomShell(w, wallTop, wallBot, floorTop, floorBot, floorY = 780) {
+  const idW = uid('rw'), idF = uid('rf'), idS = uid('rs');
+  let s = `<defs>
+    <linearGradient id="${idW}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${wallTop}"/><stop offset="1" stop-color="${wallBot}"/></linearGradient>
+    <linearGradient id="${idF}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${floorTop}"/><stop offset="1" stop-color="${floorBot}"/></linearGradient>
+    <linearGradient id="${idS}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2b211b" stop-opacity=".14"/><stop offset=".1" stop-color="#2b211b" stop-opacity="0"/><stop offset=".9" stop-color="#2b211b" stop-opacity="0"/><stop offset="1" stop-color="#2b211b" stop-opacity=".14"/></linearGradient>
+  </defs>
+  <rect x="-200" y="-20" width="${w + 400}" height="${floorY + 20}" fill="url(#${idW})"/>
+  <rect x="0" y="0" width="${w}" height="${floorY}" fill="url(#${idS})"/>
+  <rect x="-200" y="${floorY - 22}" width="${w + 400}" height="22" fill="${shade(wallBot, -0.2)}" stroke="${C.ink}" stroke-width="2"/>
+  <rect x="-200" y="${floorY}" width="${w + 400}" height="${H - floorY + 20}" fill="url(#${idF})" stroke="${C.ink}" stroke-width="3"/>`;
+  const fc = shade(floorBot, -0.2);
+  for (let x = 220; x < w; x += 320) s += line(x, floorY, x + (x - w / 2) * 0.25, H, { stroke: fc, sw: 1.5, op: 0.18 });
+  s += line(-200, floorY + 8, w + 200, floorY + 8, { stroke: C.ink, sw: 6, op: 0.08 });
+  return s + line(-200, floorY, w + 200, floorY, { sw: 3 });
+}
+
+function indoorNight(w, lamps = [], opts = {}) {
+  let s = `<rect width="${w}" height="${H}" fill="${opts.tint ?? '#141a34'}" opacity="${opts.op ?? 0.56}" style="mix-blend-mode:multiply"/>`;
+  for (const [x, y, r = 380, col = '#ffcf7a', op = 0.65] of lamps) {
+    const gid = uid('lg');
+    s += `<defs><radialGradient id="${gid}"><stop offset="0" stop-color="${col}" stop-opacity="${op}"/><stop offset=".55" stop-color="${col}" stop-opacity="${(op * 0.3).toFixed(2)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient></defs>`;
+    s += `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#${gid})" style="mix-blend-mode:screen"/>`;
+  }
+  return s;
+}
+
+function winBox(x, y, w, h, sp, opts = {}) {
+  const nt = isNight(sp), T = ctxNow().T ?? 0;
+  const skyCol = nt ? '#182242' : sp.time === 'golden' ? '#f5cf8f' : sp.time === 'dusk' ? '#9088a8' : '#bfe2f2';
+  let s = rect(x - 10, y - 10, w + 20, h + 20, opts.frame ?? '#6a462c', { sw: 3, rx: 4 });
+  s += rect(x, y, w, h, skyCol, { sw: 2.6 });
+  if (nt) {
+    s += circ(x + w * 0.72, y + h * 0.28, 38, '#fff7cf', { stroke: 'none', op: 0.16 });
+    s += circ(x + w * 0.72, y + h * 0.28, 22, '#f6efd2', { stroke: 'none', op: 0.85 });
+    if (opts.city) for (let i = 0; i < 6; i++) s += rect(x + i * (w / 6), y + h * 0.55 + (i % 2) * 18, w / 6 - 4, h * 0.45 - (i % 2) * 18, '#26304a', { sw: 1.5 });
+  } else {
+    s += ell(x + w * 0.35 + Math.sin(T * 0.2) * 8, y + h * 0.3, 44, 16, '#ffffff', { stroke: 'none', op: 0.7 });
+    if (opts.trees) s += path(`M ${x} ${y + h} Q ${x + w * 0.3} ${y + h * 0.65} ${x + w * 0.55} ${y + h * 0.82} Q ${x + w * 0.8} ${y + h * 0.6} ${x + w} ${y + h * 0.85} L ${x + w} ${y + h} Z`, '#5f8a48', { sw: 1.6 });
+  }
+  const cols = opts.panes ?? 2;
+  for (let i = 1; i < cols; i++) s += line(x + (w / cols) * i, y, x + (w / cols) * i, y + h, { stroke: opts.frame ?? '#6a462c', sw: 3 });
+  if (opts.grill) for (let i = 1; i < 5; i++) s += line(x + (w / 5) * i, y, x + (w / 5) * i, y + h, { stroke: '#3a322e', sw: 2.4 });
+  if (opts.curtain) {
+    const cc = opts.curtain === true ? '#d9c6a4' : opts.curtain, sw = Math.sin(T * 1.9 + x * 0.01) * 4.5;
+    s += path(`M ${x - 8} ${y - 6} L ${x + 48} ${y - 6} Q ${x + 34 + sw} ${y + h * 0.5} ${x + 56 + sw * 1.2} ${y + h + 40} L ${x - 8} ${y + h + 40} Z`, cc, { sw: 2.4 });
+    s += path(`M ${x + w + 8} ${y - 6} L ${x + w - 48} ${y - 6} Q ${x + w - 34 + sw} ${y + h * 0.5} ${x + w - 56 + sw * 1.2} ${y + h + 40} L ${x + w + 8} ${y + h + 40} Z`, cc, { sw: 2.4 });
+  }
+  if (!nt && opts.sunbeam !== false) {
+    const sb = uid('sb'), sop = isWarmDay(sp) ? 0.3 : 0.17;
+    s += `<defs><linearGradient id="${sb}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6d8" stop-opacity="${sop}"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0.02"/></linearGradient></defs>`;
+    s += `<path d="M ${x + 10} ${y + 10} L ${x + w - 10} ${y + 10} L ${x + w + 260} ${H} L ${x - 80} ${H} Z" fill="url(#${sb})"/>`;
+    if (isWarmDay(sp)) {
+      for (let i = 0; i < 7; i++) {
+        const mx = x + 40 + ((i * 67 + T * 8) % Math.max(80, w + 120));
+        const my = y + 60 + ((i * 89 + T * 5) % 380);
+        s += circ(mx, my, 2.5 + (i % 2), '#fff8de', { stroke: 'none', op: 0.42 });
+      }
+    }
+  }
+  return s;
+}
+
+function curtainDoor(x, y, w, h, col = '#5a3a26') {
+  return rect(x - 10, y - 10, w + 20, h + 10, '#6a4428', { sw: 3 }) + rect(x, y, w, h, col, { sw: 2.6 }) + circ(x + w - 28, y + h * 0.52, 6, '#e3b23c', { sw: 1.8 });
+}
+
+function sofa(x, y, w = 420, col = '#4f7a8a') {
+  return g(
+    shadowEll(w / 2, 10, w * 0.52, 14) +
+    rect(0, -140, w, 90, col, { sw: 2.8, rx: 14 }) +
+    rect(-22, -90, 38, 90, shade(col, -0.15), { sw: 2.6, rx: 10 }) +
+    rect(w - 16, -90, 38, 90, shade(col, -0.15), { sw: 2.6, rx: 10 }) +
+    rect(14, -68, w - 28, 52, shade(col, 0.12), { sw: 2.4, rx: 8 }) +
+    rect(22, -16, 18, 22, '#4a3220', { sw: 2 }) + rect(w - 40, -16, 18, 22, '#4a3220', { sw: 2 }),
+    `translate(${x} ${y})`
+  );
+}
+
+function bed(x, y, w = 480, col = '#6a82a6') {
+  return g(
+    shadowEll(w / 2, 8, w * 0.52, 15) +
+    rect(0, -160, 26, 160, '#6a4428', { sw: 2.8, rx: 4 }) +
+    rect(w - 22, -90, 22, 90, '#6a4428', { sw: 2.6, rx: 4 }) +
+    rect(22, -74, w - 40, 48, '#f4efe3', { sw: 2.4, rx: 6 }) +
+    rect(160, -78, w - 178, 54, col, { sw: 2.4, rx: 8 }) +
+    ell(85, -82, 52, 16, '#ffffff', { sw: 2.2 }),
+    `translate(${x} ${y})`
+  );
+}
+
+function table(x, y, w = 220, h = 110, col = '#8a5a3a') {
+  return shadowEll(x + w / 2, y + 6, w * 0.52, 12) +
+    rect(x, y - h, w, 18, col, { sw: 2.6, rx: 3 }) +
+    rect(x + 16, y - h + 18, 16, h - 18, shade(col, -0.2), { sw: 2.2 }) +
+    rect(x + w - 32, y - h + 18, 16, h - 18, shade(col, -0.2), { sw: 2.2 });
+}
+
+function chair(x, y, col = '#6a4428', flip = 1) {
+  return g(
+    shadowEll(2, 6, 44, 10) +
+    rect(-24, -120, 14, 120, col, { sw: 2.4 }) +
+    rect(22, -62, 12, 62, col, { sw: 2.4 }) +
+    rect(-26, -66, 62, 14, shade(col, 0.15), { sw: 2.4, rx: 3 }),
+    `translate(${x} ${y}) scale(${flip} 1)`
+  );
+}
+
+function plantPot(x, y, sc = 1) {
+  return g(
+    shadowEll(0, 6, 38, 10) +
+    path('M -28 -56 L 28 -56 L 20 0 L -20 0 Z', '#c86a3a', { sw: 2.6 }) +
+    rect(-32, -66, 64, 12, '#d47a4a', { sw: 2.2, rx: 3 }) +
+    path('M 0 -66 Q -40 -120 -26 -150 Q 0 -120 0 -66 Z', '#4c8c42', { sw: 2.4 }) +
+    path('M 0 -66 Q 40 -120 26 -150 Q 0 -120 0 -66 Z', '#5fa452', { sw: 2.4 }) +
+    path('M 0 -66 Q -8 -145 0 -170 Q 10 -145 0 -66 Z', '#6cb85e', { sw: 2.4 }),
+    `translate(${x} ${y}) scale(${sc})`
+  );
+}
+
+function shelf(x, y, w = 260, h = 380, rows = 4, col = '#7b4d2f') {
+  let s = shadowEll(x + w / 2, y + 6, w * 0.52, 12) + rect(x, y - h, w, h, shade(col, -0.15), { sw: 2.8, rx: 4 });
+  const cols = ['#c9352b', '#2f6b8a', '#e9c24c', '#3b7a5a', '#e0703a'];
+  for (let r = 0; r < rows; r++) {
+    const sy = y - h + (r + 1) * (h / rows);
+    s += rect(x + 8, sy - 10, w - 16, 10, col, { sw: 2 });
+    for (let bx = x + 18; bx < x + w - 34; bx += 22) {
+      const bh = 36 + ((bx + r * 13) % 24);
+      s += rect(bx, sy - 10 - bh, 18, bh, cols[(bx + r) % cols.length], { sw: 1.6 });
+    }
+  }
+  return s;
+}
+
+function pendantLamp(x, y = 0, len = 180, lit = true, col = '#d9a448') {
+  return line(x, y, x, y + len, { stroke: '#2c2420', sw: 3 }) +
+    path(`M ${x - 44} ${y + len + 34} Q ${x} ${y + len - 6} ${x + 44} ${y + len + 34} Z`, col, { sw: 2.6 }) +
+    (lit ? circ(x, y + len + 36, 12, '#fff4b0', { sw: 1.6 }) + path(`M ${x - 24} ${y + len + 36} L ${x + 24} ${y + len + 36} L ${x + 180} ${H} L ${x - 180} ${H} Z`, '#ffe494', { stroke: 'none', op: 0.16 }) : '');
+}
+
+function floorLamp(x, y, lit = true) {
+  return shadowEll(x, y + 4, 34, 8) +
+    rect(x - 26, y - 12, 52, 12, '#4a3525', { sw: 2.4, rx: 4 }) +
+    line(x, y - 12, x, y - 280, { stroke: '#4a3525', sw: 6 }) +
+    path(`M ${x - 36} ${y - 250} L ${x + 36} ${y - 250} L ${x + 24} ${y - 310} L ${x - 24} ${y - 310} Z`, lit ? '#ffe6a8' : '#e4d8be', { sw: 2.6 });
+}
+
+function fairyLights(x1, x2, y, dip = 36, lit = true, step = 46) {
+  let s = path(`M ${x1} ${y} Q ${(x1 + x2) / 2} ${y + dip} ${x2} ${y}`, 'none', { stroke: '#3a2e28', sw: 2 });
+  const n = Math.max(2, Math.floor((x2 - x1) / step));
+  for (let i = 1; i < n; i++) {
+    const t = i / n, x = x1 + (x2 - x1) * t, yy = y + Math.sin(t * Math.PI) * dip * 0.55;
+    if (lit) s += circ(x, yy + 6, 14, '#ffd97a', { stroke: 'none', op: 0.35 });
+    s += circ(x, yy + 6, 5.5, lit ? '#fff2a0' : '#d8d4c8', { sw: 1.4 });
+  }
+  return s;
+}
+
+function skyline(w, yBase, nt, seed = 7) {
+  let s = '';
+  for (let x = 0; x < w; x += 150) {
+    const h = 180 + ((x * seed + 97) % 240);
+    const col = nt ? '#1e2640' : ['#9aa8b8', '#b0b8c2', '#8e9eb0'][((x / 150) | 0) % 3];
+    s += rect(x, yBase - h, 142, h, col, { sw: 2.4 });
+    for (let yy = yBase - h + 24; yy < yBase - 24; yy += 44) {
+      for (let xx = x + 18; xx < x + 120; xx += 34) {
+        const lit = nt && ((xx + yy) % 3 !== 0);
+        s += rect(xx, yy, 20, 26, lit ? '#ffd97a' : nt ? '#2b3450' : '#bfd4e4', { sw: 1.4 });
+      }
+    }
+  }
+  return s;
+}
+
+function neonSign(x, y, label, col = '#ff4d88', nt = false) {
+  return rect(x - 120, y - 28, 240, 56, '#1a1e2c', { rx: 10, sw: 2.8 }) +
+    rect(x - 114, y - 22, 228, 44, 'none', { stroke: col, sw: nt ? 3.5 : 2.2, rx: 8 }) +
+    text(x, y + 9, label, { size: 24, fill: nt ? '#ffffff' : col });
+}
+
+const outScene = (w, floorY, sc, slots, drawFn, opts = {}) => (sp) => ({
+  draw: (c) => drawFn(sp, c, w),
+  floor: floorY, sc, slots, bw: w, walk: w > W || !!opts.walk,
+});
+
+const inScene = (w, floorY, sc, slots, drawFn, nightSpotsFn, opts = {}) => (sp) => ({
+  draw: (c) => drawFn(sp, c, w),
+  post: () => isNight(sp) ? indoorNight(w, nightSpotsFn ? nightSpotsFn(sp, w) : [[w * 0.5, 360, 520]], opts.night) : '',
+  floor: floorY, sc, slots, bw: w, indoor: true, walk: w > W,
+});
+
+
+// ===========================================================================
+// 1. ঘরবাড়ি ও আবাসিক এলাকা (Home & Residential) — 1 to 15
+// ===========================================================================
+B.modern_living_room = inScene(W, 990, 1.55, [760, 1120, 480, 1440], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(W, '#e8dcc8', '#d6c4a8', '#b58d64', '#9a724a', 790);
+  s += winBox(160, 140, 420, 320, sp, { curtain: '#c9b496', trees: true });
+  s += rect(1260, 260, 440, 240, '#222834', { sw: 3, rx: 8 }) + rect(1278, 278, 404, 204, nt ? '#3a6a9a' : '#4a5260', { sw: 1.8 });
+  s += rect(1220, 620, 520, 170, '#7b4d2f', { sw: 2.8, rx: 6 }) + plantPot(1800, 800, 1.1);
+  s += ell(920, 930, 340, 66, '#b8946e', { sw: 2.4 });
+  s += sofa(560, 810, 520, '#4f7a8a') + table(680, 870, 260, 68, '#6a4428') + floorLamp(1140, 800, nt);
+  return s;
+}, () => [[1140, 510, 460, '#ffd478', 0.72], [1480, 380, 340, '#7ab8ff', 0.42]]);
+
+B.minimal_bedroom = inScene(W, 995, 1.55, [740, 1140, 460, 1450], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(W, '#e6dcd0', '#d4c6b6', '#b08a64', '#946e4c', 795);
+  s += winBox(160, 150, 300, 270, sp, { curtain: '#f4efe3' });
+  s += rect(1380, 240, 360, 555, '#7b5234', { sw: 3, rx: 6 }) + line(1560, 240, 1560, 795, { sw: 2.6 });
+  s += bed(260, 825, 520, '#6a82a6') + table(800, 820, 110, 110, '#7b4d2f');
+  s += rect(835, 670, 40, 40, nt ? '#ffe294' : '#e6d8be', { sw: 2.2, rx: 4 });
+  s += table(1020, 810, 280, 140, '#8a5a3a') + chair(1160, 820, '#6a4428');
+  return s;
+}, () => [[855, 675, 420, '#ffcb6b', 0.75]]);
+
+B.modern_kitchen = inScene(W, 1000, 1.55, [700, 1120, 420, 1460], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(W, '#ece8e0', '#d8d2c6', '#c6c0b6', '#afa89c', 795);
+  s += winBox(780, 150, 340, 220, sp, { curtain: '#9ab6c8', trees: true });
+  s += rect(120, 140, 560, 150, '#d8ccb8', { sw: 2.6, rx: 4 }) + rect(1220, 140, 520, 150, '#d8ccb8', { sw: 2.6, rx: 4 });
+  if (nt) s += rect(130, 292, 540, 8, '#fff2b0', { stroke: 'none' }) + rect(1230, 292, 500, 8, '#fff2b0', { stroke: 'none' });
+  s += rect(120, 550, 1340, 245, '#8a6242', { sw: 2.8 }) + rect(110, 535, 1360, 24, '#e8e2d8', { sw: 2.4 });
+  s += rect(300, 515, 220, 20, '#3a3e46', { sw: 2.2 }) + rect(840, 515, 200, 20, '#b8c4cc', { sw: 2.2 }) + path('M 940 515 L 940 460 Q 940 440 960 448', 'none', { stroke: '#7a8490', sw: 5 });
+  s += rect(1500, 240, 240, 555, '#e2e8ec', { sw: 3, rx: 8 }) + line(1500, 440, 1740, 440, { sw: 2.6 });
+  return s;
+}, () => [[400, 340, 420, '#fff2b0', 0.65], [1480, 340, 420, '#fff2b0', 0.65]]);
+
+B.dining_room = inScene(W, 1000, 1.55, [620, 1300, 960, 360], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(W, '#e4d4be', '#d0bca0', '#a67c52', '#8c643c', 795);
+  s += curtainDoor(160, 260, 220, 535, '#4f7f8a') + winBox(1420, 160, 320, 260, sp, { curtain: '#d9c6a4' });
+  s += shelf(1100, 795, 260, 420, 4, '#6a4428');
+  s += pendantLamp(860, 0, 210, nt, '#e8c47a');
+  for (const cx of [640, 780, 940, 1080]) s += chair(cx, 830, '#5e3820');
+  s += table(580, 845, 560, 130, '#7b4d2f') + rect(842, 650, 36, 65, '#4f7fb5', { sw: 2.2, rx: 6 }) + circ(860, 640, 16, '#e9708f', { sw: 2 });
+  return s;
+}, () => [[860, 280, 560, '#ffd478', 0.78]]);
+
+B.balcony = outScene(W, 980, 1.55, [760, 1140, 520, 1400], (sp) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, W, 740) + skyline(W, 740, nt, 5);
+  s += rect(-5, 680, W + 10, 405, '#c9b498', { sw: 3 }) + rect(-5, 500, W + 10, 22, '#4a3c34', { sw: 2.6 });
+  for (let x = 60; x < W; x += 90) s += rect(x, 522, 10, 160, '#4a3c34', { sw: 2 });
+  s += fairyLights(40, W - 40, 515, 20, nt, 55);
+  s += plantPot(200, 710, 1.1) + plantPot(1720, 710, 1.1) + chair(640, 740, '#a87842', -1) + chair(1140, 740, '#a87842', 1) + table(810, 750, 160, 88, '#8a5a3a');
+  s += path('M 1460 0 L 1460 440 M 1620 0 L 1620 440', 'none', { stroke: '#5a3a20', sw: 3 }) + rect(1420, 440, 240, 36, '#b8844c', { sw: 2.6, rx: 8 });
+  return s;
+});
+
+B.rooftop_terrace = outScene(3840, 990, 1.48, [1900, 2220, 1580, 2540], (sp) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, 3840, 680) + skyline(3840, 680, nt, 9);
+  s += rect(-5, 660, 3850, 430, '#b8b2a6', { sw: 3 }) + rect(-5, 550, 3850, 110, '#d2cbbd', { sw: 3 });
+  s += rect(320, 320, 260, 230, '#2a3444', { sw: 3, rx: 14 }) + rect(310, 300, 280, 24, '#3a4658', { sw: 2.4 });
+  for (let x = 900; x < 3400; x += 480) s += plantPot(x, 680, 0.9) + P.bench(x + 240, 690, 1.1);
+  s += fairyLights(700, 3400, 240, 50, nt, 90);
+  return s;
+});
+
+B.study_room = inScene(W, 995, 1.55, [760, 1140, 480, 1460], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(W, '#dfd3be', '#cbbba2', '#9e744e', '#825c3a', 795);
+  s += winBox(220, 160, 340, 260, sp, { curtain: '#98a8b8' });
+  s += shelf(1360, 795, 360, 480, 5, '#6a4428') + S.wallClock(1060, 220, 58, nt ? 23 : 10, 20);
+  s += table(720, 815, 420, 140, '#7b4d2f') + chair(930, 830, '#4a3220');
+  s += rect(860, 610, 130, 66, '#3a4250', { sw: 2.4, rx: 4 }) + rect(870, 618, 110, 50, nt ? '#bfe0ee' : '#8fb8d0', { sw: 1.4 });
+  s += rect(1040, 625, 22, 50, '#3b7a5a', { sw: 2 }) + line(770, 675, 760, 595, { stroke: '#c9883c', sw: 5 }) + path('M 744 590 L 796 590 L 806 614 L 734 614 Z', '#3b7a5a', { sw: 2.4 });
+  return s;
+}, () => [[770, 620, 440, '#ffe494', 0.78]]);
+
+B.bathroom = inScene(W, 1000, 1.55, [760, 1120, 480, 1440], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(W, '#dfeaee', '#c6d6dc', '#9ab0b8', '#8098a0', 795);
+  s += winBox(200, 160, 240, 200, sp, { sunbeam: false });
+  s += rect(740, 180, 320, 260, '#cfe8f2', { sw: 3, rx: 12 });
+  if (nt) s += rect(730, 170, 340, 280, 'none', { stroke: '#ffffff', sw: 5, rx: 14 });
+  s += rect(720, 560, 360, 235, '#f4f6f8', { sw: 2.8 }) + path('M 820 560 Q 900 610 980 560 Z', '#e0e8ec', { sw: 2.4 });
+  s += rect(1260, 160, 420, 635, 'rgba(190,226,238,0.45)', { sw: 3, rx: 6 }) + line(1580, 180, 1580, 240, { stroke: '#8a949c', sw: 6 });
+  s += line(460, 520, 640, 520, { stroke: '#8a949c', sw: 5 }) + rect(490, 522, 110, 140, '#e0705a', { sw: 2.2, rx: 4 });
+  return s;
+}, () => [[900, 310, 460, '#e8f6ff', 0.72]]);
+
+B.home_hallway = inScene(3840, 1000, 1.55, [1900, 2220, 1580, 2540], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(3840, '#e2d2ba', '#cbb89c', '#a8825a', '#8c6640', 800);
+  for (const dx of [420, 1340, 2260, 3180]) {
+    s += curtainDoor(dx, 260, 220, 540, '#5a3a26');
+    s += rect(dx + 460, 220, 140, 180, '#fbf8f0', { sw: 2.8 }) + rect(dx + 476, 236, 108, 148, '#d4b484', { sw: 1.8 });
+    if (nt) s += circ(dx + 110, 40, 14, '#fff4b0', { sw: 2 });
+  }
+  s += table(1680, 800, 260, 130, '#7b4d2f') + rect(2600, 670, 220, 130, '#6a4428', { sw: 2.6 });
+  return s;
+}, () => [[530, 80, 420], [1450, 80, 420], [2370, 80, 420], [3290, 80, 420]]);
+
+B.guest_room = inScene(W, 995, 1.55, [760, 1140, 480, 1460], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(W, '#e6dac6', '#d4c4ac', '#a67e58', '#8a6440', 795);
+  s += winBox(800, 160, 320, 250, sp, { curtain: '#8fa89a' });
+  s += bed(180, 825, 420, '#3b7a5a') + shelf(1460, 795, 280, 380, 4, '#6a4428') + sofa(1120, 805, 280, '#8a684e');
+  s += circ(620, 320, 24, nt ? '#ffe6a0' : '#e6d8be', { sw: 2.2 });
+  return s;
+}, () => [[620, 320, 460, '#ffd478', 0.72]]);
+
+B.village_yard = outScene(3840, 975, 1.48, [1900, 2220, 1580, 2540], (sp, c) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, 3840, 660) + ground(660, '#c6a674', '#b49260', 3840);
+  s += L.mudHouse(420, 680) + L.tinHouse(2300, 680);
+  for (let x = 1100; x < 2100; x += 60) s += rect(x, 560, 14, 120, '#b8945a', { sw: 2 });
+  s += rect(1100, 585, 1000, 12, '#9a763e', { sw: 2 }) + rect(1100, 635, 1000, 12, '#9a763e', { sw: 2 });
+  s += P.haystack(1620, 700, 1) + P.banana(3200, 700, 1) + P.tree(3560, 700, 1.1);
+  if (nt) for (let i = 0; i < 16; i++) s += circ(400 + i * 210, 480 + (i % 3) * 60, 4.5, '#e8ff7a', { stroke: 'none', op: 0.85 });
+  return s + extras(sp.extras, c, { y: 780, xs: [1900, 2900, 900], s: 0.9 });
+});
+
+B.apartment_gate = outScene(3840, 995, 1.48, [1900, 2220, 1580, 2540], (sp) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, 3840, 680) + ground(680, '#8e9298', '#787c82', 3840);
+  s += rect(200, 320, 3440, 360, '#c8b69c', { sw: 3 }) + rect(1540, 240, 760, 440, '#2a303c', { sw: 3 });
+  for (let x = 1580; x < 2280; x += 48) s += rect(x, 260, 12, 420, '#4a5260', { sw: 2 });
+  s += rect(1080, 360, 340, 320, '#d8d0c0', { sw: 3 }) + rect(1140, 410, 220, 140, nt ? '#fff0a0' : '#9ac0d8', { sw: 2.4 });
+  s += rect(1740, 170, 360, 56, '#f4efe3', { sw: 2.6, rx: 6 }) + text(1920, 208, sp.sign ?? 'শান্তিনিবাস অ্যাপার্টমেন্ট', { size: 24 });
+  if (nt) s += circ(1920, 140, 28, '#fff6c0', { stroke: 'none', op: 0.9 });
+  return s;
+});
+
+B.kids_playroom = inScene(W, 995, 1.55, [760, 1140, 480, 1460], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(W, '#f4e6c8', '#e8d4ac', '#e0c08a', '#c8a66e', 795);
+  s += rect(360, 820, 1180, 140, '#58b4e0', { sw: 2.6, rx: 16 }) + rect(560, 820, 780, 140, '#f6c94c', { sw: 2.2 }) + rect(760, 820, 380, 140, '#e9708f', { sw: 2.2 });
+  s += rect(220, 200, 420, 260, '#2c5a3a', { sw: 4 }) + shelf(1380, 795, 340, 360, 3, '#d98a3c');
+  s += table(760, 800, 240, 90, '#e0703a') + chair(690, 810, '#4f86c6') + chair(1070, 810, '#e9708f');
+  if (nt) s += circ(1220, 240, 34, '#ffe88a', { stroke: 'none', op: 0.85 });
+  return s;
+}, () => [[1220, 240, 460, '#ffd97a', 0.68]]);
+
+B.staircase = inScene(W, 995, 1.55, [760, 1140, 480, 1460], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(W, '#dcd6ca', '#c8c0b2', '#9a968c', '#827e74', 795);
+  s += winBox(1280, 150, 320, 420, sp, { grill: true });
+  for (let i = 0; i < 8; i++) s += rect(160 + i * 110, 755 - i * 48, 220, 48, '#b6ae9e', { sw: 2.6 });
+  s += line(160, 620, 960, 240, { stroke: '#4a3220', sw: 8 });
+  s += rect(1060, 280, 110, 70, '#2c3e66', { sw: 2.4, rx: 6 }) + text(1115, 326, sp.sign ?? '৩য় তলা', { size: 24, fill: '#fff' });
+  if (nt) s += rect(740, 40, 260, 18, '#f4fcff', { sw: 2, rx: 4 });
+  return s;
+}, () => [[870, 60, 520, '#e8f6ff', 0.72]]);
+
+B.garden_villa = outScene(3840, 985, 1.48, [1900, 2220, 1580, 2540], (sp) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, 3840, 640) + ground(640, '#6fa04a', '#5b8a38', 3840);
+  s += rect(1200, 260, 1440, 380, '#f2e4cc', { sw: 3 }) + path('M 1140 260 L 1920 120 L 2700 260 Z', '#a84232', { sw: 3 });
+  for (const px of [1300, 1620, 2220, 2540]) s += rect(px, 260, 26, 380, '#7b4d2f', { sw: 2.6 });
+  s += curtainDoor(1820, 360, 200, 280, '#4f7f8a') + path('M 1780 640 L 1600 1080 L 2240 1080 L 2060 640 Z', '#c8bea8', { sw: 2.6 });
+  for (let x = 200; x < 3640; x += 380) s += P.tree(x, 660, 0.95) + (nt ? circ(x + 140, 740, 12, '#ffe890', { sw: 1.6 }) : circ(x + 140, 740, 10, '#e9708f', { sw: 1.6 }));
+  return s;
+});
+
+// ===========================================================================
+// 2. ক্যাফে, রেস্তোরাঁ ও খাবারের দোকান (Cafe, Restaurant & Food) — 16 to 30
+// ===========================================================================
+B.modern_cafe = inScene(3840, 995, 1.52, [1900, 2240, 1560, 2580], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(3840, '#d8c2a4', '#bfa482', '#8a5a3a', '#704428', 795);
+  s += winBox(220, 160, 560, 380, sp, { panes: 3, trees: true }) + winBox(2980, 160, 560, 380, sp, { panes: 3, trees: true });
+  s += rect(1380, 520, 960, 275, '#5a3a24', { sw: 3 }) + rect(1540, 160, 620, 210, '#2a322e', { sw: 3 }) + text(1850, 270, sp.sign ?? 'কফি ও চায়ের মেনু', { size: 32, fill: '#f6efe0' });
+  s += rect(1540, 410, 110, 110, '#4a5260', { sw: 2.6, rx: 6 });
+  for (const px of [960, 1850, 2720]) s += pendantLamp(px, 0, 170, nt);
+  for (const tx of [900, 2660]) s += chair(tx - 60, 820, '#5e3820', -1) + table(tx, 820, 180, 115, '#7b4d2f') + chair(tx + 240, 820, '#5e3820', 1);
+  return s;
+}, () => [[960, 210, 480], [1850, 210, 520], [2720, 210, 480]]);
+
+B.roadside_tea_stall = outScene(W, 990, 1.48, [720, 1220, 960, 460], (sp) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, W, 680) + ground(680, '#b89a6c', '#a28456', W) + P.tree(180, 690, 1.05);
+  s += rect(540, 290, 840, 390, '#7b5a3c', { sw: 3 }) + path('M 480 290 L 1440 290 L 1380 230 L 540 230 Z', '#4f7fb5', { sw: 3 });
+  s += rect(580, 410, 760, 160, '#3a281c', { sw: 2.6 }) + rect(540, 570, 840, 110, '#9a6e44', { sw: 3 });
+  for (let k = 0; k < 5; k++) s += rect(620 + k * 52, 460, 38, 56, '#f4e2b0', { sw: 2, rx: 6 });
+  s += path('M 1140 550 L 1154 486 Q 1190 468 1226 486 L 1240 550 Z', '#9aa3a8', { sw: 2.6 }) + P.bench(960, 860, 1.35);
+  if (nt) s += circ(960, 350, 16, '#fff4a0', { sw: 2 }) + circ(960, 350, 180, '#ffd478', { stroke: 'none', op: 0.35 });
+  return s;
+});
+
+B.fine_dining = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(3840, '#4a322e', '#34221e', '#5a3a2c', '#442a1e', 795);
+  s += winBox(320, 150, 460, 380, sp, { curtain: '#8c2e38', city: true }) + winBox(3060, 150, 460, 380, sp, { curtain: '#8c2e38', city: true });
+  for (const tx of [1020, 1820, 2620]) {
+    s += chair(tx - 60, 825, '#6a2e2e', -1) + table(tx, 825, 220, 120, '#f4efe3') + chair(tx + 280, 825, '#6a2e2e', 1);
+    s += rect(tx + 104, 665, 12, 40, '#fff4e0', { sw: 1.8 }) + (nt ? circ(tx + 110, 658, 6, '#ff9922', { stroke: 'none' }) : '');
+  }
+  return s;
+}, () => [[1130, 660, 340], [1930, 660, 360], [2730, 660, 340]]);
+
+B.fast_food = inScene(W, 995, 1.55, [760, 1140, 480, 1460], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(W, '#f6e8cc', '#e8d4ae', '#d4c6b2', '#beb09c', 795);
+  s += rect(460, 150, 980, 160, '#222834', { sw: 3, rx: 6 }) + rect(500, 180, 260, 100, '#e0423a', { sw: 2 }) + rect(800, 180, 260, 100, '#f6b828', { sw: 2 }) + rect(1100, 180, 300, 100, '#3b9a5a', { sw: 2 });
+  s += rect(460, 520, 980, 275, '#d0342c', { sw: 3 }) + rect(450, 505, 1000, 24, '#f6d24c', { sw: 2.4 });
+  s += neonSign(240, 240, sp.sign ?? 'BURGER', '#ff4d66', nt);
+  s += sofa(1520, 800, 300, '#d0342c') + table(1540, 830, 180, 90, '#f4efe3');
+  return s;
+}, () => [[950, 240, 600, '#ffd478', 0.72]]);
+
+B.bakery = inScene(W, 995, 1.55, [760, 1140, 480, 1460], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(W, '#f6dce4', '#ebd0d8', '#d8c4ae', '#c0ac96', 795);
+  s += shelf(140, 795, 380, 420, 4, '#b8844c') + rect(580, 480, 760, 315, '#f4efe3', { sw: 3 }) + rect(600, 495, 720, 150, '#d8f0f8', { sw: 2.4 });
+  for (let cx = 660; cx < 1260; cx += 160) s += rect(cx, 560, 84, 52, '#f49ab8', { sw: 2, rx: 4 });
+  s += rect(1460, 540, 320, 255, '#c89a64', { sw: 2.8 }) + rect(1540, 460, 120, 80, '#4a5260', { sw: 2.4 });
+  return s;
+}, () => [[960, 540, 520, '#ffe8b8', 0.72]]);
+
+B.ice_cream_parlor = inScene(W, 995, 1.55, [760, 1140, 480, 1460], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(W, '#dff2f8', '#c8e4ee', '#f2e8dc', '#ded2c4', 795);
+  s += neonSign(960, 210, sp.sign ?? 'ICE CREAM', '#ff5ea8', nt);
+  s += rect(520, 510, 880, 285, '#f8b4cc', { sw: 3, rx: 10 }) + rect(560, 530, 800, 110, '#e8f6fc', { sw: 2.4 });
+  for (let i = 0; i < 5; i++) s += rect(590 + i * 150, 560, 110, 60, ['#a8d878', '#f28ca8', '#fff4d8', '#f6c94c', '#8fd0ee'][i], { sw: 2, rx: 6 });
+  s += table(160, 820, 200, 110, '#f4efe3') + chair(120, 820, '#ff88b0', -1) + chair(400, 820, '#88d0e8', 1);
+  return s;
+}, () => [[960, 230, 580, '#ff98d4', 0.65]]);
+
+B.food_court = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], (sp) => {
+  let s = roomShell(3840, '#e8e4dc', '#d4d0c6', '#c6c0b4', '#afa89c', 795);
+  for (let i = 0; i < 4; i++) {
+    const x = 180 + i * 900;
+    s += rect(x, 260, 740, 460, ['#d0342c', '#3b7a5a', '#e0703a', '#2f6b8a'][i], { sw: 3 }) + rect(x + 60, 320, 620, 110, '#222834', { sw: 2.4 });
+    s += rect(x + 40, 560, 660, 160, '#f4efe3', { sw: 2.6 });
+  }
+  for (const tx of [600, 1500, 2400, 3300]) s += table(tx, 840, 220, 115, '#e0d4be') + chair(tx - 50, 845, '#e0703a', -1) + chair(tx + 270, 845, '#2f6b8a', 1);
+  return s;
+}, () => [[600, 200, 520], [1500, 200, 520], [2400, 200, 520], [3300, 200, 520]]);
+
+B.food_cart = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, 3840, 690) + ground(690, '#7e828a', '#686c74', 3840) + skyline(3840, 690, nt, 3);
+  s += rect(1440, 360, 960, 360, '#e0703a', { sw: 3, rx: 14 }) + rect(1520, 400, 540, 180, '#2c2420', { sw: 2.6 }) + rect(1440, 580, 960, 140, '#f6c94c', { sw: 3 });
+  s += circ(1620, 740, 54, '#2c323e', { sw: 3 }) + circ(2220, 740, 54, '#2c323e', { sw: 3 });
+  s += P.lamp_post(900, 690) + P.lamp_post(2900, 690);
+  return s;
+});
+
+B.rooftop_restaurant = outScene(3840, 990, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, 3840, 680) + skyline(3840, 680, nt, 11);
+  s += rect(-5, 680, 3850, 405, '#7e6652', { sw: 3 }) + rect(-5, 580, 3850, 100, '#4a3c34', { sw: 2.8 });
+  s += fairyLights(200, 3640, 220, 60, nt, 100);
+  for (const tx of [800, 1800, 2800]) s += table(tx, 810, 220, 115, '#f4efe3') + chair(tx - 50, 815, '#5a3a26', -1) + chair(tx + 270, 815, '#5a3a26', 1) + plantPot(tx + 400, 760, 0.9);
+  return s;
+});
+
+B.local_hotel = inScene(W, 995, 1.55, [760, 1140, 480, 1460], (sp) => {
+  let s = roomShell(W, '#d6e4e6', '#c0d2d4', '#a8a298', '#908a80', 795);
+  s += rect(140, 520, 520, 275, '#7b4d2f', { sw: 3 });
+  for (let x = 220; x < 600; x += 140) s += ell(x, 510, 54, 24, '#b8c4cc', { sw: 2.6 });
+  s += table(860, 820, 320, 120, '#b8c4cc') + chair(800, 825, '#4f86c6', -1) + chair(1240, 825, '#4f86c6', 1);
+  s += rect(1480, 520, 220, 275, '#f4f6f8', { sw: 2.6 }) + rect(1510, 300, 180, 140, '#e8f4fc', { sw: 2.4 });
+  return s;
+}, () => [[960, 140, 620, '#e8f6ff', 0.78]]);
+
+B.juice_bar = outScene(W, 990, 1.5, [760, 1160, 500, 1420], (sp) => {
+  let s = sky(sp.time, W, 680) + ground(680, '#c8b288', '#b09a70', W);
+  s += rect(460, 300, 1000, 380, '#d98a3c', { sw: 3 }) + path('M 420 300 L 1500 300 L 1440 230 L 480 230 Z', '#3b9a5a', { sw: 3 });
+  s += rect(480, 520, 960, 160, '#b06424', { sw: 3 });
+  for (let i = 0; i < 4; i++) s += circ(620 + i * 110, 495, 22, ['#f6b82c', '#d0342c', '#4c8c38', '#e0703a'][i], { sw: 2 });
+  s += rect(1160, 440, 54, 80, '#d8f0f8', { sw: 2.2, rx: 6 });
+  return s;
+});
+
+B.sweet_shop = inScene(W, 995, 1.55, [760, 1140, 480, 1460], (sp) => {
+  let s = roomShell(W, '#f6e4be', '#e8d09e', '#d6c2a2', '#bfa888', 795);
+  s += rect(340, 440, 1240, 355, '#c9352b', { sw: 3 }) + rect(380, 460, 1160, 190, '#e8f6fc', { sw: 2.6 });
+  for (let x = 440; x < 1460; x += 180) s += rect(x, 540, 130, 56, '#f6d24c', { sw: 2, rx: 4 });
+  s += rect(680, 150, 560, 80, '#7b4d2f', { sw: 3, rx: 6 }) + text(960, 202, sp.sign ?? 'মাতৃ ভাণ্ডার মিষ্টান্ন', { size: 32, fill: '#f6d24c' });
+  return s;
+}, () => [[960, 500, 620, '#ffd478', 0.78]]);
+
+B.vegetable_market = outScene(3840, 990, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  let s = sky(sp.time, 3840, 680) + ground(680, '#b09874', '#9a8260', 3840);
+  for (let i = 0; i < 6; i++) {
+    const x = 140 + i * 620;
+    s += rect(x, 420, 480, 260, '#8a623c', { sw: 3 }) + path(`M ${x - 30} 420 L ${x + 510} 420 L ${x + 470} 350 L ${x + 10} 350 Z`, i % 2 ? '#3b7a5a' : '#e0703a', { sw: 2.6 });
+    for (let k = 0; k < 8; k++) s += circ(x + 55 + k * 52, 520, 22, ['#d0342c', '#4c8c38', '#f6b82c'][k % 3], { sw: 2 });
+  }
+  return s;
+});
+
+B.supermarket = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], () => {
+  let s = roomShell(3840, '#eef2f6', '#dce2e8', '#cfd6dc', '#b8c0c8', 795);
+  for (let i = 0; i < 4; i++) s += shelf(260 + i * 860, 795, 580, 440, 4, '#3a5a8a');
+  s += rect(2960, 560, 640, 235, '#2f6b8a', { sw: 3 }) + rect(3160, 470, 120, 90, '#222834', { sw: 2.4 });
+  return s;
+}, () => [[600, 120, 620, '#ffffff', 0.65], [1800, 120, 620, '#ffffff', 0.65], [3000, 120, 620, '#ffffff', 0.65]]);
+
+B.sidewalk_cafe = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, 3840, 680) + ground(680, '#a69e92', '#8e867a', 3840);
+  s += rect(200, 220, 3440, 460, '#d8c2a4', { sw: 3 });
+  for (let x = 420; x < 3420; x += 680) {
+    s += winBox(x, 280, 320, 280, sp, { sunbeam: false }) + table(x + 360, 780, 180, 100, '#7b4d2f') + chair(x + 310, 785, '#4a3220', -1) + chair(x + 590, 785, '#4a3220', 1);
+    s += path(`M ${x + 340} 540 Q ${x + 450} 460 ${x + 560} 540 Z`, '#c9352b', { sw: 2.6 }) + line(x + 450, 540, x + 450, 680, { sw: 4 });
+  }
+  if (nt) s += P.lamp_post(1100, 680) + P.lamp_post(2700, 680);
+  return s;
+});
+
+// ===========================================================================
+// 3. অফিস, কর্মক্ষেত্র ও বাণিজ্যিক স্থান (Office, Workspace & Commercial) — 31 to 45
+// ===========================================================================
+B.open_office = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(3840, '#e8eef2', '#d4dce2', '#b8c0c8', '#a0a8b0', 795);
+  s += winBox(180, 120, 780, 420, sp, { panes: 4, city: true }) + winBox(2880, 120, 780, 420, sp, { panes: 4, city: true });
+  for (const dx of [1080, 1860, 2400]) {
+    s += table(dx, 800, 420, 130, '#e8e2d6') + rect(dx + 140, 560, 140, 88, '#2c323e', { sw: 2.6, rx: 4 }) + rect(dx + 148, 568, 124, 72, nt ? '#7ac8f8' : '#cfe4f2', { sw: 1.4 });
+  }
+  s += plantPot(1680, 800, 1);
+  return s;
+}, () => [[1280, 500, 480, '#bfe6ff', 0.65], [2060, 500, 480, '#bfe6ff', 0.65], [2600, 500, 480, '#bfe6ff', 0.65]]);
+
+B.conference_room = inScene(W, 1000, 1.55, [760, 1140, 480, 1460], (sp) => {
+  let s = roomShell(W, '#e4e8ec', '#cfd6dc', '#9ca4ae', '#848c96', 795);
+  s += rect(520, 160, 880, 320, '#fbf8f0', { sw: 3.5, rx: 4 }) + rect(560, 200, 260, 240, '#e8f0f6', { sw: 1.8 });
+  s += table(480, 835, 960, 130, '#6a4428');
+  for (const cx of [580, 780, 960, 1140, 1340]) s += chair(cx, 835, '#2c323e');
+  return s;
+}, () => [[960, 140, 640, '#e8f6ff', 0.72]]);
+
+B.boss_cabin = inScene(W, 1000, 1.55, [760, 1180, 500, 1440], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(W, '#dfd4c2', '#cbbca6', '#8a5a3a', '#704428', 795);
+  s += winBox(160, 120, 520, 420, sp, { city: true, panes: 3 }) + shelf(1380, 795, 380, 480, 5, '#5a3820');
+  s += rect(740, 670, 520, 140, '#5a3820', { sw: 3, rx: 6 }) + chair(1000, 740, '#2c2420');
+  s += rect(820, 575, 130, 70, '#2c323e', { sw: 2.4 }) + (nt ? circ(1180, 610, 18, '#ffe690', { sw: 2 }) : '');
+  return s;
+}, () => [[1180, 610, 460, '#ffd478', 0.75]]);
+
+B.office_lobby = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], (sp) => {
+  let s = roomShell(3840, '#dce2e8', '#c6ced6', '#b8c0c8', '#9ea6ae', 795);
+  s += rect(1440, 540, 960, 255, '#3a4a5a', { sw: 3 }) + rect(1580, 220, 680, 140, '#222834', { sw: 2.8, rx: 8 }) + text(1920, 304, sp.sign ?? 'COMPANY LOBBY', { size: 34, fill: '#f6d24c' });
+  s += sofa(420, 810, 420, '#3b7a5a') + rect(3040, 260, 320, 535, '#8a949c', { sw: 3 }) + line(3200, 260, 3200, 795, { sw: 3 });
+  return s;
+}, () => [[1920, 280, 620, '#ffe694', 0.72]]);
+
+B.coworking_space = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], (sp) => {
+  let s = roomShell(3840, '#f0e8d8', '#ded4c2', '#b89464', '#9e7a4c', 795);
+  s += winBox(220, 140, 480, 340, sp, { trees: true }) + table(1160, 815, 1120, 125, '#c89a64');
+  for (const cx of [1260, 1560, 1860, 2160]) s += chair(cx, 825, '#e0703a');
+  s += circ(620, 760, 64, '#3b7a5a', { sw: 2.6 }) + rect(2960, 480, 440, 315, '#4a5260', { sw: 2.8 });
+  return s;
+}, () => [[1400, 200, 500], [2100, 200, 500], [3100, 200, 500]]);
+
+B.bank_interior = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], (sp) => {
+  let s = roomShell(3840, '#e6ecee', '#d2dade', '#b8c4c8', '#9eaab0', 795);
+  s += rect(820, 520, 1800, 275, '#2f5a8a', { sw: 3 }) + rect(820, 280, 1800, 240, 'rgba(200,234,248,0.55)', { sw: 2.8 });
+  for (const x of [1120, 1720, 2320]) s += line(x, 280, x, 520, { sw: 4 });
+  s += rect(3040, 320, 280, 475, '#2c323e', { sw: 3 }) + rect(3080, 380, 200, 120, '#7ae0f8', { sw: 2 });
+  return s;
+}, () => [[1720, 240, 680, '#d8f0ff', 0.65]]);
+
+B.atm_booth = inScene(W, 1000, 1.58, [760, 1160, 500, 1420], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(W, '#d8e2ea', '#c2ced8', '#8a949c', '#707a82', 795);
+  s += rect(700, 220, 520, 575, '#2c3e66', { sw: 3, rx: 10 }) + rect(760, 290, 400, 220, nt ? '#70d8ff' : '#9be0f8', { sw: 2.6, rx: 6 });
+  s += rect(780, 540, 220, 80, '#cfd6dc', { sw: 2 }) + rect(1040, 560, 100, 24, '#111', { sw: 2 });
+  s += curtainDoor(160, 240, 260, 555, '#a8d0e4');
+  return s;
+}, () => [[960, 400, 520, '#88e0ff', 0.78]]);
+
+B.design_studio = inScene(W, 1000, 1.55, [760, 1140, 480, 1460], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(W, '#e4e0dc', '#d0ccc6', '#8a7a6a', '#706050', 795);
+  s += rect(160, 160, 480, 320, '#c8b08a', { sw: 3 }) + rect(200, 190, 120, 140, '#e9708f', { sw: 2 }) + rect(350, 210, 140, 100, '#4f86c6', { sw: 2 });
+  s += table(760, 815, 460, 130, '#3a4250') + rect(840, 540, 280, 160, '#222834', { sw: 2.8, rx: 6 }) + rect(856, 554, 248, 132, '#f6c94c', { sw: 1.6 });
+  if (nt) s += neonSign(1540, 240, 'STUDIO', '#58d4e8', true);
+  return s;
+}, () => [[980, 600, 440, '#58d4e8', 0.65], [1540, 240, 380, '#ff5ea8', 0.5]]);
+
+B.garment_factory = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], () => {
+  let s = roomShell(3840, '#dfe2e4', '#c8ccd0', '#969a9e', '#7e8286', 795);
+  for (let x = 280; x < 3500; x += 640) {
+    s += table(x, 800, 420, 120, '#c8b294') + rect(x + 140, 610, 120, 70, '#f4f6f8', { sw: 2.4, rx: 4 });
+    s += pendantLamp(x + 210, 0, 220, true, '#b8c4cc');
+  }
+  return s;
+}, () => [[490, 260, 440], [1130, 260, 440], [1770, 260, 440], [2410, 260, 440], [3050, 260, 440]]);
+
+B.warehouse = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], () => {
+  let s = roomShell(3840, '#cfd4d8', '#b8bec4', '#8a8e92', '#72767a', 795);
+  for (let x = 220; x < 3400; x += 920) {
+    s += rect(x, 180, 520, 615, 'none', { stroke: '#4a5260', sw: 5 });
+    for (const ry of [380, 580]) s += rect(x, ry, 520, 14, '#e0703a', { sw: 2 }) + rect(x + 40, ry - 90, 160, 90, '#c89a64', { sw: 2.4 }) + rect(x + 240, ry - 90, 180, 90, '#b8844c', { sw: 2.4 });
+  }
+  return s;
+}, () => [[900, 160, 620], [2200, 160, 620], [3200, 160, 620]]);
+
+B.server_room = inScene(W, 1000, 1.55, [760, 1140, 480, 1460], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(W, '#1e2430', '#141822', '#2c3240', '#1e2430', 795);
+  for (const rx of [260, 660, 1060, 1460]) {
+    s += rect(rx, 180, 240, 615, '#161a24', { sw: 3, rx: 4 });
+    for (let y = 220; y < 740; y += 52) {
+      s += rect(rx + 22, y, 196, 34, '#242c3c', { sw: 1.6 }) + circ(rx + 42, y + 17, 4, nt ? '#58e888' : '#3a9a5a', { stroke: 'none' }) + circ(rx + 60, y + 17, 4, '#58c8f8', { stroke: 'none' });
+    }
+  }
+  return s;
+}, () => [[780, 420, 520, '#48a8f8', 0.55], [1180, 420, 520, '#58e888', 0.45]]);
+
+B.tailor_shop = inScene(W, 995, 1.55, [760, 1140, 480, 1460], () => {
+  let s = roomShell(W, '#ebdcc2', '#d8c4a4', '#a8845a', '#8e6a42', 795);
+  s += shelf(180, 795, 360, 420, 4, '#7b4d2f') + table(680, 800, 440, 130, '#8a5a3a') + rect(820, 600, 140, 70, '#222834', { sw: 2.4 });
+  s += rect(1480, 460, 64, 150, '#d0342c', { sw: 2.6, rx: 14 }) + line(1512, 610, 1512, 795, { sw: 5 });
+  return s;
+}, () => [[900, 320, 520, '#ffd478', 0.78]]);
+
+B.salon = inScene(W, 995, 1.55, [760, 1140, 480, 1460], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(W, '#f2e4ea', '#e0ced6', '#c6bec4', '#aea6ac', 795);
+  for (const mx of [360, 960, 1460]) {
+    s += rect(mx - 120, 180, 240, 320, '#d8eef8', { sw: 3, rx: 10 });
+    if (nt) s += rect(mx - 126, 174, 252, 332, 'none', { stroke: '#fff4b0', sw: 4, rx: 12 });
+    s += rect(mx - 140, 540, 280, 255, '#5a3a2c', { sw: 2.6 }) + chair(mx, 810, '#2c323e');
+  }
+  return s;
+}, () => [[960, 320, 680, '#ffe8b0', 0.72]]);
+
+B.gadget_shop = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], () => {
+  let s = roomShell(3840, '#e6eef6', '#d0dce8', '#b8c4d0', '#9eaab6', 795);
+  for (let x = 280; x < 3300; x += 780) s += rect(x, 500, 520, 295, '#f4f8fc', { sw: 2.8 }) + rect(x + 40, 520, 440, 110, '#cfe8f8', { sw: 2.2 });
+  return s;
+}, () => [[800, 420, 520, '#7ac8ff', 0.68], [1900, 420, 520, '#7ac8ff', 0.68], [3000, 420, 520, '#7ac8ff', 0.68]]);
+
+B.clothing_boutique = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], () => {
+  let s = roomShell(3840, '#f4eae0', '#e2d4c6', '#c6a888', '#ac8e6e', 795);
+  for (let x = 320; x < 3300; x += 820) {
+    s += line(x, 380, x + 440, 380, { stroke: '#3a322e', sw: 5 });
+    for (let i = 0; i < 5; i++) s += rect(x + 40 + i * 76, 390, 54, 150, ['#c9352b', '#4f7fb5', '#3b7a5a', '#e9c24c', '#d06b8f'][i], { sw: 2.2, rx: 6 });
+  }
+  return s;
+}, () => [[700, 260, 520], [1900, 260, 520], [3100, 260, 520]]);
+
+// ===========================================================================
+// 4. স্বাস্থ্য, শিক্ষা ও পাবলিক প্রতিষ্ঠান (Health, Education & Public) — 46 to 60
+// ===========================================================================
+B.modern_pharmacy = inScene(W, 995, 1.55, [760, 1140, 480, 1460], () => {
+  let s = roomShell(W, '#eef6f4', '#d8e8e4', '#c4d2d0', '#acb8b6', 795);
+  s += shelf(160, 795, 560, 480, 5, '#e8eef0') + rect(780, 520, 720, 275, '#f8fafb', { sw: 2.8 }) + rect(1580, 280, 220, 515, '#dff0f6', { sw: 2.8 });
+  s += path('M 1140 210 L 1140 290 M 1100 250 L 1180 250', 'none', { stroke: '#3b9a5a', sw: 18 });
+  return s;
+}, () => [[960, 220, 680, '#e8fff4', 0.72]]);
+
+B.doctor_chamber = inScene(W, 995, 1.55, [760, 1140, 480, 1460], (sp) => {
+  let s = roomShell(W, '#eaf0f4', '#d6e0e6', '#b8c4cc', '#9eaab2', 795);
+  s += winBox(160, 150, 280, 240, sp) + table(680, 810, 420, 130, '#7b4d2f') + chair(890, 820, '#2c3e66') + chair(580, 820, '#4f7fb5');
+  s += rect(1320, 680, 460, 115, '#f4f8fc', { sw: 2.8, rx: 8 }) + ell(1700, 670, 54, 16, '#ffffff', { sw: 2 });
+  return s;
+}, () => [[960, 160, 680, '#f0f8ff', 0.75]]);
+
+B.hospital_corridor = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], () => {
+  let s = roomShell(3840, '#e6f0ee', '#d2e0de', '#c0ccca', '#a8b4b2', 795);
+  for (const dx of [380, 1380, 2380, 3380]) s += curtainDoor(dx, 260, 220, 535, '#82b4c8') + rect(dx + 40, 190, 140, 46, '#2f7a4a', { sw: 2, rx: 4 });
+  s += P.bench(980, 800, 1.2) + P.bench(2860, 800, 1.2);
+  return s;
+}, () => [[800, 140, 560, '#e8f6ff', 0.55], [2000, 140, 560, '#e8f6ff', 0.55], [3200, 140, 560, '#e8f6ff', 0.55]]);
+
+B.hospital_ward = inScene(W, 995, 1.55, [760, 1140, 480, 1460], (sp) => {
+  let s = roomShell(W, '#e6f2f0', '#d0e2de', '#b8c6c4', '#a0aeac', 795);
+  s += winBox(1320, 150, 340, 260, sp) + bed(300, 820, 480, '#88b4cc') + line(860, 360, 860, 795, { stroke: '#9aa3a8', sw: 5 });
+  s += rect(920, 520, 140, 90, '#2c323e', { sw: 2.4 }) + path('M 940 565 L 970 565 L 985 540 L 1000 585 L 1015 565 L 1040 565', 'none', { stroke: '#58e888', sw: 2.6 });
+  return s;
+}, () => [[540, 520, 460, '#ffe8b0', 0.65]]);
+
+B.public_library = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], (sp) => {
+  let s = roomShell(3840, '#e6d6bc', '#d0be9e', '#8e6440', '#745030', 795);
+  for (let x = 220; x < 3400; x += 860) s += shelf(x, 795, 420, 520, 5, '#6a4428') + table(x + 480, 820, 320, 120, '#7b4d2f');
+  s += winBox(1760, 120, 340, 360, sp);
+  return s;
+}, () => [[760, 620, 440], [1920, 620, 440], [3080, 620, 440]]);
+
+B.modern_classroom = inScene(W, 1000, 1.55, [760, 1140, 480, 1460], (sp) => {
+  let s = roomShell(W, '#f0eadc', '#dcd4c2', '#b8a890', '#9e8e76', 795);
+  s += winBox(120, 140, 300, 260, sp) + rect(560, 160, 820, 320, '#2c5a3a', { sw: 5 }) + text(970, 320, sp.board ?? 'আজকের পাঠ', { size: 36, fill: '#f4efe3' });
+  s += table(1480, 800, 260, 130, '#7b4d2f');
+  for (const dx of [340, 740, 1140]) s += table(dx, 860, 240, 96, '#c89a64');
+  return s;
+}, () => [[960, 160, 640, '#dceeff', 0.55]]);
+
+B.university_campus = outScene(3840, 990, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, 3840, 660) + ground(660, '#7aa050', '#64883e', 3840);
+  s += rect(1160, 220, 1520, 440, '#b5543c', { sw: 3 }) + rect(1620, 320, 600, 340, '#c8725a', { sw: 3 });
+  s += rect(0, 760, 3840, 140, '#c8b698', { sw: 2.6 });
+  for (const tx of [360, 960, 2880, 3480]) s += P.tree(tx, 680, 1.15, '#c9352b') + P.lamp_post(tx + 240, 760);
+  return s;
+});
+
+B.science_lab = inScene(W, 1000, 1.55, [760, 1140, 480, 1460], () => {
+  let s = roomShell(W, '#e8eef2', '#d2dce2', '#b8c2c8', '#9ea8ae', 795);
+  s += rect(260, 560, 1400, 235, '#3a4250', { sw: 3 }) + rect(250, 544, 1420, 22, '#222834', { sw: 2.4 });
+  s += rect(460, 450, 40, 94, '#d8f0f8', { sw: 2.2 }) + path('M 760 544 L 780 460 L 820 544 Z', '#4cc49c', { sw: 2.2 }) + rect(1260, 440, 64, 104, '#cfd6dc', { sw: 2.4 });
+  return s;
+}, () => [[960, 160, 680, '#e8f6ff', 0.72]]);
+
+B.bookstore = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], () => {
+  let s = roomShell(3840, '#ebd8bc', '#d4be9c', '#9a6e46', '#805834', 795);
+  for (let x = 220; x < 3300; x += 640) s += shelf(x, 795, 380, 460, 5, '#7b4d2f');
+  s += table(1640, 820, 420, 120, '#8a5a3a');
+  return s;
+}, () => [[800, 220, 520], [1920, 220, 520], [3040, 220, 520]]);
+
+B.post_office = inScene(W, 995, 1.55, [760, 1140, 480, 1460], () => {
+  let s = roomShell(W, '#e6dec8', '#d2c8ae', '#a89a84', '#90826c', 795);
+  s += rect(520, 520, 880, 275, '#7b4d2f', { sw: 3 }) + rect(160, 420, 160, 375, '#c9352b', { sw: 3, rx: 14 });
+  s += rect(1520, 260, 260, 200, '#c89a64', { sw: 2.4 });
+  return s;
+}, () => [[960, 160, 640, '#fff2b0', 0.72]]);
+
+B.police_station = inScene(W, 995, 1.55, [760, 1140, 480, 1460], () => {
+  let s = roomShell(W, '#dce2e8', '#c6ced6', '#9ea6ae', '#848c94', 795);
+  s += table(640, 800, 480, 130, '#5a3a24') + rect(1380, 240, 320, 555, '#4a5260', { sw: 3 });
+  s += rect(220, 200, 280, 180, '#2c3e66', { sw: 2.6 }) + text(360, 298, 'থানা / পুলিশ', { size: 28, fill: '#f6d24c' });
+  return s;
+}, () => [[960, 160, 680, '#e8f4ff', 0.75]]);
+
+B.auditorium = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(3840, '#3a2428', '#241418', '#6a242c', '#4e181e', 795);
+  s += rect(1100, 620, 1640, 175, '#7b4d2f', { sw: 3 }) + rect(1160, 140, 180, 480, '#a82834', { sw: 2.6 }) + rect(2500, 140, 180, 480, '#a82834', { sw: 2.6 });
+  s += line(1920, 620, 1920, 480, { stroke: '#2c323e', sw: 5 });
+  if (nt) s += path('M 1920 0 L 1480 620 L 2360 620 Z', '#ffe890', { stroke: 'none', op: 0.2 });
+  return s;
+}, () => [[1920, 360, 720, '#ffd478', 0.72]]);
+
+B.gym = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], (sp) => {
+  let s = roomShell(3840, '#d8e0e6', '#c2ccd4', '#3a4048', '#2a3038', 795);
+  s += rect(460, 160, 1200, 420, '#cfe8f4', { sw: 3 }) + rect(2180, 160, 1200, 420, '#cfe8f4', { sw: 3 });
+  for (const tx of [600, 1100, 2600, 3100]) s += rect(tx, 710, 260, 85, '#2c323e', { sw: 2.6 }) + line(tx + 220, 710, tx + 240, 560, { sw: 6 });
+  return s;
+}, () => [[1000, 220, 620, '#88d0ff', 0.65], [2800, 220, 620, '#88d0ff', 0.65]]);
+
+B.art_gallery = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], () => {
+  let s = roomShell(3840, '#f4f2ec', '#e4e0d8', '#c8b8a0', '#b2a28a', 795);
+  for (let i = 0; i < 4; i++) {
+    const x = 420 + i * 860;
+    s += rect(x, 220, 320, 240, '#7b4d2f', { sw: 4 }) + rect(x + 20, 240, 280, 200, ['#e0703a', '#4f86c6', '#e9c24c', '#3b7a5a'][i], { sw: 2 });
+  }
+  s += P.bench(1920, 810, 1.3);
+  return s;
+}, () => [[580, 260, 420], [1440, 260, 420], [2300, 260, 420], [3160, 260, 420]]);
+
+B.mosque_courtyard = outScene(3840, 990, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  let s = sky(sp.time, 3840, 680) + ground(680, '#e8e4da', '#d4d0c4', 3840);
+  s += rect(1020, 260, 1800, 420, '#f6f4ee', { sw: 3 }) + path('M 1620 260 Q 1920 60 2220 260 Z', '#f6f6f2', { sw: 3 });
+  for (let i = 0; i < 6; i++) s += path(`M ${1120 + i * 280} 680 L ${1120 + i * 280} 480 Q ${1210 + i * 280} 380 ${1300 + i * 280} 480 L ${1300 + i * 280} 680 Z`, '#3b7a5a', { sw: 2.6 });
+  s += rect(3020, 120, 70, 560, '#f6f4ee', { sw: 3 });
+  return s;
+});
+
+// ===========================================================================
+// 5. শহর, রাস্তাঘাট ও পরিবহন (City, Streets & Transport) — 61 to 80
+// ===========================================================================
+B.main_city_road = outScene(3840, 1020, 1.44, [1900, 2240, 1560, 2580], (sp) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, 3840, 700) + skyline(3840, 700, nt, 13) + ground(700, '#5a5e66', '#484c54', 3840);
+  for (let x = 100; x < 3840; x += 260) s += rect(x, 860, 140, 12, '#f4efe3', { stroke: 'none' });
+  s += P.lamp_post(700, 700) + P.lamp_post(1900, 700) + P.lamp_post(3100, 700);
+  return s;
+});
+
+B.train_platform = outScene(3840, 990, 1.48, [1900, 2240, 1560, 2580], () => {
+  let s = sky('day', 3840, 660) + rect(-5, 660, 3850, 420, '#b8b2a8', { sw: 3 });
+  s += rect(300, 160, 3240, 44, '#3b7a5a', { sw: 3 }) + rect(640, 220, 2400, 380, '#2f6b8a', { sw: 3, rx: 12 });
+  for (let x = 760; x < 2900; x += 260) s += rect(x, 270, 160, 110, '#bfe0ee', { sw: 2.4, rx: 8 });
+  s += P.bench(1400, 780, 1.2) + P.bench(2400, 780, 1.2);
+  return s;
+});
+
+B.bus_stop = outScene(W, 995, 1.5, [760, 1160, 500, 1420], (sp) => {
+  let s = sky(sp.time, W, 680) + ground(680, '#72767e', '#5a5e66', W);
+  s += rect(520, 340, 880, 340, 'rgba(200,230,244,0.45)', { sw: 3 }) + rect(480, 310, 960, 36, '#3a4a66', { sw: 3 }) + P.bench(960, 690, 1.3);
+  return s;
+});
+
+B.metro_station = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], () => {
+  let s = roomShell(3840, '#e8eef2', '#d2dade', '#c4ccd2', '#aeb6bc', 795);
+  s += rect(200, 380, 3440, 415, '#cfd8de', { sw: 3 });
+  for (let x = 420; x < 3420; x += 520) s += rect(x, 420, 260, 375, '#9fc8dc', { sw: 2.6 });
+  return s;
+}, () => [[900, 120, 620, '#ffffff', 0.7], [2100, 120, 620, '#ffffff', 0.7], [3200, 120, 620, '#ffffff', 0.7]]);
+
+B.train_cabin = inScene(W, 1000, 1.55, [760, 1140, 480, 1460], (sp) => {
+  let s = roomShell(W, '#dce2e6', '#c6ced4', '#7a828a', '#646c74', 795);
+  s += winBox(460, 160, 1000, 360, sp, { panes: 3, trees: true });
+  s += rect(220, 580, 360, 215, '#2f6b8a', { sw: 3, rx: 12 }) + rect(1340, 580, 360, 215, '#2f6b8a', { sw: 3, rx: 12 });
+  return s;
+}, () => [[960, 140, 640, '#e8f6ff', 0.72]]);
+
+B.bus_interior = inScene(W, 1000, 1.55, [760, 1140, 480, 1460], (sp) => {
+  let s = roomShell(W, '#d8e0e6', '#c2ccd4', '#5a6068', '#464c54', 795);
+  s += winBox(200, 140, 1520, 340, sp, { panes: 4, trees: true });
+  for (const x of [360, 760, 1160, 1560]) s += rect(x - 100, 520, 200, 275, '#3b5a8a', { sw: 2.8, rx: 14 });
+  return s;
+}, () => [[960, 140, 680, '#bfe0ff', 0.65]]);
+
+B.narrow_alley = outScene(3840, 1000, 1.5, [1900, 2240, 1560, 2580], (sp) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, 3840, 680) + ground(680, '#827c74', '#6a645c', 3840);
+  s += rect(0, 120, 3840, 560, '#9a684a', { sw: 3 });
+  for (let x = 320; x < 3500; x += 640) s += curtainDoor(x, 340, 180, 340, '#4a6a7a') + (nt ? circ(x + 320, 220, 14, '#ffe890', { sw: 1.6 }) : '');
+  return s;
+});
+
+B.foot_overbridge = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, 3840, 740) + skyline(3840, 740, nt, 7) + rect(-5, 740, 3850, 340, '#8a8e94', { sw: 3 });
+  for (let x = 0; x < 3840; x += 140) s += line(x, 540, x, 740, { stroke: '#3a4250', sw: 5 });
+  s += rect(-5, 540, 3850, 16, '#3a4250', { sw: 2.4 });
+  return s;
+});
+
+B.launch_ghat = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  let s = sky(sp.time, 3840, 620) + rect(-5, 620, 3850, 240, '#5a8ea8', { sw: 2.6 }) + rect(-5, 840, 3850, 240, '#b8a280', { sw: 3 });
+  s += rect(1200, 420, 920, 240, '#f4efe3', { sw: 3 }) + rect(1240, 480, 840, 80, '#2f6b8a', { sw: 2.4 }) + P.boat(3100, 740, 1);
+  return s;
+});
+
+B.airport_terminal = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], (sp) => {
+  let s = roomShell(3840, '#dce8f0', '#c6d6e2', '#b8c4cc', '#9eaab2', 795);
+  s += winBox(200, 100, 3440, 440, sp, { panes: 6 });
+  s += rect(1320, 580, 1200, 215, '#2f5a8a', { sw: 3 }) + rect(1520, 220, 800, 120, '#1e2430', { sw: 2.6 });
+  return s;
+}, () => [[1000, 160, 680, '#e8f4ff', 0.7], [2800, 160, 680, '#e8f4ff', 0.7]]);
+
+B.city_park = outScene(3840, 990, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  let s = sky(sp.time, 3840, 660) + ground(660, '#6a9a48', '#568436', 3840) + rect(-5, 800, 3850, 160, '#c8b694', { sw: 2.6 });
+  for (let x = 320; x < 3600; x += 680) s += P.tree(x, 680, 1.2) + P.bench(x + 320, 820, 1.2) + P.lamp_post(x + 520, 800);
+  return s;
+});
+
+B.under_flyover = outScene(3840, 1000, 1.48, [1900, 2240, 1560, 2580], () => {
+  let s = sky('day', 3840, 680) + ground(680, '#6e7278', '#565a60', 3840) + rect(-5, 0, 3850, 220, '#8a8e94', { sw: 3 });
+  for (let x = 480; x < 3400; x += 960) s += rect(x - 60, 220, 120, 480, '#787c82', { sw: 3 });
+  return s;
+});
+
+B.petrol_pump = outScene(W, 995, 1.5, [760, 1160, 500, 1420], (sp) => {
+  let s = sky(sp.time, W, 680) + ground(680, '#767a82', '#5e626a', W);
+  s += rect(280, 200, 1360, 110, '#c9352b', { sw: 3 }) + rect(440, 310, 44, 370, '#e8eef2', { sw: 2.6 }) + rect(1440, 310, 44, 370, '#e8eef2', { sw: 2.6 });
+  s += rect(880, 480, 160, 200, '#f6c94c', { sw: 2.8, rx: 6 });
+  return s;
+});
+
+B.auto_garage = inScene(W, 1000, 1.55, [760, 1140, 480, 1460], () => {
+  let s = roomShell(W, '#aeb4ba', '#949aa0', '#5a5e64', '#464a50', 795);
+  s += rect(160, 360, 220, 435, '#c9352b', { sw: 2.8 }) + circ(1580, 680, 74, '#242830', { sw: 3 }) + rect(640, 560, 640, 220, '#3a6a9a', { sw: 3, rx: 24 });
+  return s;
+}, () => [[960, 220, 640, '#ffe898', 0.75]]);
+
+B.lakeside_walkway = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, 3840, 580) + skyline(3840, 580, nt, 5) + rect(-5, 580, 3850, 200, nt ? '#1e2c44' : '#5890ac', { sw: 2.6 });
+  s += rect(-5, 780, 3850, 300, '#b8aa94', { sw: 3 }) + rect(-5, 700, 3850, 16, '#4a3c34', { sw: 2.4 });
+  return s;
+});
+
+B.old_town_street = outScene(3840, 1000, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  let s = sky(sp.time, 3840, 680) + ground(680, '#9a8e7c', '#827664', 3840);
+  for (let i = 0; i < 6; i++) s += rect(120 + i * 620, 260, 540, 420, i % 2 ? '#c88a68' : '#d4aa7e', { sw: 3 }) + winBox(240 + i * 620, 340, 120, 180, sp, { sunbeam: false });
+  return s;
+});
+
+B.mall_corridor = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], () => {
+  let s = roomShell(3840, '#eef2f6', '#d8e0e6', '#d4dce2', '#bcc4ca', 795);
+  for (let x = 260; x < 3400; x += 860) s += rect(x, 220, 640, 575, '#d8eef8', { sw: 3 }) + rect(x + 120, 240, 400, 70, '#222834', { sw: 2.4 });
+  return s;
+}, () => [[900, 140, 620, '#ffffff', 0.7], [2100, 140, 620, '#ffffff', 0.7], [3200, 140, 620, '#ffffff', 0.7]]);
+
+B.cinema_lobby = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], (sp) => {
+  const nt = isNight(sp);
+  let s = roomShell(3840, '#2c2234', '#1e1624', '#a82834', '#821c26', 795);
+  for (let x = 420; x < 3400; x += 680) s += rect(x, 220, 220, 320, '#f6d24c', { sw: 4 }) + rect(x + 18, 238, 184, 284, '#3a4a7a', { sw: 2 });
+  if (nt) s += neonSign(1920, 180, 'CINEMA', '#ff4d88', true);
+  return s;
+}, () => [[1920, 240, 680, '#ff88c0', 0.65]]);
+
+B.car_interior = inScene(W, 1000, 1.55, [760, 1140, 480, 1460], (sp) => {
+  let s = roomShell(W, '#2c323c', '#1c2028', '#3a404a', '#282e36', 795);
+  s += winBox(260, 140, 1400, 380, sp, { panes: 1, trees: true }) + rect(180, 540, 1560, 260, '#22262e', { sw: 3, rx: 14 });
+  s += circ(580, 640, 110, 'none', { stroke: '#111418', sw: 18 });
+  return s;
+}, () => [[1160, 620, 440, '#58c8ff', 0.58]]);
+
+B.night_market = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  let s = sky('night', 3840, 680) + ground(680, '#6a5e54', '#54483e', 3840);
+  for (let i = 0; i < 5; i++) s += rect(220 + i * 720, 380, 540, 300, '#7b4d2f', { sw: 3 }) + path(`M ${180 + i * 720} 380 L ${800 + i * 720} 380 L ${760 + i * 720} 320 L ${220 + i * 720} 320 Z`, ['#c9352b', '#2f6b8a', '#e0703a', '#3b7a5a', '#c0396b'][i], { sw: 2.6 });
+  s += fairyLights(120, 3720, 240, 40, true, 90);
+  return s;
+});
+
+// ===========================================================================
+// 6. প্রকৃতি, গ্রাম ও বিশেষ পরিবেশ (Nature, Village & Special) — 81 to 100
+// ===========================================================================
+B.sea_beach = outScene(3840, 990, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  let s = sky(sp.time, 3840, 560) + rect(-5, 560, 3850, 160, '#4f92b8', { sw: 2.6 }) + ground(720, '#edd49c', '#dec286', 3840);
+  for (const x of [420, 1600, 2900]) s += path(`M ${x - 80} 580 Q ${x} 490 ${x + 80} 580 Z`, '#e05a4c', { sw: 2.6 }) + line(x, 580, x, 760, { sw: 4 });
+  return s;
+});
+
+B.mountain_road = outScene(3840, 1000, 1.46, [1900, 2240, 1560, 2580], (sp) => {
+  let s = sky(sp.time, 3840, 680);
+  s += path('M 0 680 Q 640 300 1280 560 Q 1920 260 2560 540 Q 3200 280 3840 680 Z', '#527c4e', { sw: 3 });
+  s += ground(720, '#6a7078', '#565c64', 3840) + rect(-5, 700, 3850, 22, '#cfd6dc', { sw: 2 });
+  return s;
+});
+
+B.tea_garden = outScene(3840, 990, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  let s = sky(sp.time, 3840, 640) + ground(640, '#5a943c', '#4a8030', 3840);
+  for (let y = 660; y < 860; y += 70) s += path(`M 0 ${y} Q 960 ${y - 50} 1920 ${y} Q 2880 ${y - 50} 3840 ${y}`, 'none', { stroke: '#3c6a24', sw: 14 });
+  for (const tx of [600, 1920, 3200]) s += P.tree(tx, 660, 1.2);
+  return s;
+});
+
+B.village_paddy_path = outScene(3840, 990, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  let s = sky(sp.time, 3840, 640) + ground(640, '#88b448', '#74a038', 3840) + rect(-5, 800, 3850, 160, '#c8aa78', { sw: 2.6 });
+  for (const tx of [360, 1480, 2760, 3480]) s += L.coconut(tx, 660, 260, 0.9, 10);
+  return s;
+});
+
+B.kashful_riverbank = outScene(3840, 990, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  let s = sky(sp.time, 3840, 580) + rect(-5, 580, 3850, 180, '#6f9fb8', { sw: 2.6 }) + ground(760, '#d2c09a', '#bfa882', 3840);
+  for (let x = 120; x < 3700; x += 120) s += line(x, 780, x + 8, 660, { stroke: '#5f8a3e', sw: 3 }) + ell(x + 10, 650, 10, 26, '#fbf8f0', { sw: 1.6 });
+  return s;
+});
+
+B.deep_forest = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  let s = sky(sp.time, 3840, 680) + ground(680, '#3e5c2c', '#2e4620', 3840);
+  for (let x = 160; x < 3700; x += 380) s += rect(x, 40, 68, 660, '#4a3220', { sw: 3 }) + circ(x + 34, 160, 180, '#2e5828', { sw: 3 });
+  return s;
+});
+
+B.pond_ghat = outScene(W, 1000, 1.5, [760, 1160, 500, 1420], (sp) => {
+  let s = sky(sp.time, W, 620) + ground(620, '#6f9a4d', '#5f8a3d', W) + ell(960, 770, 680, 140, '#5f93ad', { sw: 3 });
+  for (let k = 0; k < 4; k++) s += rect(820 + k * 14, 880 - k * 24, 280 - k * 28, 24, '#a89a88', { sw: 2.2 });
+  return s;
+});
+
+B.waterfall = outScene(W, 995, 1.5, [760, 1160, 500, 1420], (sp) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, W, 640);
+  s += path('M 360 720 L 480 180 L 760 120 L 1160 120 L 1440 180 L 1560 720 Z', '#5a646e', { sw: 3 });
+  s += path('M 420 720 L 540 280 L 720 340 L 660 720 Z', '#485058', { sw: 2.4 }) + path('M 1260 720 L 1200 340 L 1380 280 L 1500 720 Z', '#485058', { sw: 2.4 });
+  s += rect(790, 120, 340, 620, nt ? '#5a8ca8' : '#bce8f8', { sw: 2.6 });
+  for (let x = 830; x < 1100; x += 48) s += line(x, 160, x, 700, { stroke: '#ffffff', sw: 3, op: 0.65 });
+  s += ground(700, '#4f7a34', '#3e6428', W) + ell(960, 760, 460, 88, nt ? '#3a6684' : '#6ab4d4', { sw: 2.6 });
+  for (let i = 0; i < 6; i++) s += circ(780 + i * 72, 730 + (i % 2) * 14, 24, '#e8f8ff', { sw: 1.8, op: 0.85 });
+  s += P.tree(220, 710, 1.15, '#3b6a2c') + P.tree(1700, 710, 1.15, '#3b6a2c');
+  return s;
+});
+
+B.camping_site = outScene(W, 995, 1.5, [760, 1160, 500, 1420], (sp) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, W, 680) + ground(680, '#4c6a38', '#3c562c', W);
+  s += path('M 360 720 L 580 420 L 820 720 Z', '#e0703a', { sw: 3 }) + path('M 540 720 L 580 500 L 620 720 Z', '#2c2420', { sw: 2.4 });
+  s += P.tree(1560, 690, 1.2, '#2e5828') + circ(1040, 760, 44, nt ? '#ff8811' : '#7b4d2f', { sw: 2.2 });
+  return s;
+});
+
+B.village_haat = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  let s = sky(sp.time, 3840, 680) + ground(680, '#b89a70', '#a0845c', 3840) + P.tree(1920, 690, 1.6);
+  for (let i = 0; i < 4; i++) s += rect(280 + i * 880, 480, 380, 200, '#9a7046', { sw: 2.8 });
+  return s;
+});
+
+B.rainy_city_street = outScene(3840, 1005, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  let s = sky('dusk', 3840, 700) + skyline(3840, 700, true, 15) + ground(700, '#4a525e', '#383e48', 3840);
+  for (let x = 400; x < 3400; x += 620) s += ell(x, 860, 140, 26, '#6a94b8', { sw: 1.8, op: 0.65 });
+  return s;
+});
+
+B.foggy_morning = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  let s = sky('morning', 3840, 680) + ground(680, '#a8b4a0', '#929e8a', 3840);
+  for (const tx of [480, 1420, 2460, 3380]) s += P.tree(tx, 690, 1.1, '#7a9470');
+  s += rect(-5, 0, 3850, H, '#eef2f4', { stroke: 'none', op: 0.34 });
+  return s;
+});
+
+B.desert_dunes = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  let s = sky(sp.time, 3840, 680) + path('M 0 680 Q 960 480 1920 660 Q 2880 460 3840 680 L 3840 1080 L 0 1080 Z', '#e2b878', { sw: 3 });
+  for (const cx of [700, 2900]) s += rect(cx, 540, 26, 140, '#3b7a4a', { sw: 2.6, rx: 12 });
+  return s;
+});
+
+B.snow_cabin = outScene(W, 995, 1.5, [760, 1160, 500, 1420], (sp) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, W, 680) + ground(680, '#eef4f8', '#dce6ee', W);
+  s += rect(660, 340, 600, 340, '#7b4d2f', { sw: 3 }) + path('M 600 340 L 960 160 L 1320 340 Z', '#ffffff', { sw: 3 });
+  s += rect(800, 440, 140, 120, nt ? '#ffe680' : '#9ac0d8', { sw: 2.4 });
+  return s;
+});
+
+B.flower_nursery = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  let s = sky(sp.time, 3840, 680) + ground(680, '#6a9a48', '#568436', 3840);
+  for (let x = 280; x < 3500; x += 380) s += plantPot(x, 760, 0.9) + circ(x, 610, 22, ['#e9708f', '#f6c94c', '#c0396b'][x % 3], { sw: 2 });
+  return s;
+});
+
+B.old_zamindar_ruin = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  let s = sky(sp.time, 3840, 680) + ground(680, '#8a9268', '#727a52', 3840);
+  s += rect(920, 220, 2000, 460, '#b88868', { sw: 3 });
+  for (const ax of [1220, 1820, 2420]) s += path(`M ${ax} 680 L ${ax} 400 Q ${ax + 120} 260 ${ax + 240} 400 L ${ax + 240} 680 Z`, '#3a2c24', { sw: 2.8 });
+  return s;
+});
+
+B.playground = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  let s = sky(sp.time, 3840, 680) + ground(680, '#72aa4a', '#5e9638', 3840);
+  s += path('M 900 680 L 1020 320 L 1140 680', 'none', { stroke: '#d0342c', sw: 8 }) + rect(970, 560, 100, 18, '#f6c94c', { sw: 2 });
+  s += path('M 2300 680 L 2300 380 L 2660 680', 'none', { stroke: '#4f86c6', sw: 10 });
+  return s;
+});
+
+B.stadium = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, 3840, 640);
+  s += rect(-5, 360, 3850, 280, '#545c66', { sw: 3 });
+  for (let y = 400; y < 620; y += 36) s += line(0, y, 3840, y, { stroke: '#7a828c', sw: 4 });
+  s += ground(640, '#4ca044', '#3c8c36', 3840);
+  for (let x = 200; x < 3840; x += 320) s += rect(x, 640, 160, 440, '#44943c', { sw: 0, stroke: 'none', op: 0.5 });
+  s += rect(1680, 480, 480, 180, 'none', { stroke: '#ffffff', sw: 6 }) + circ(1920, 820, 110, 'none', { stroke: '#ffffff', sw: 4 });
+  for (const fx of [720, 1920, 3120]) {
+    s += rect(fx - 12, 120, 24, 240, '#4a5260', { sw: 2.4 }) + rect(fx - 80, 80, 160, 56, '#d8e0e6', { sw: 2.6, rx: 6 });
+    if (nt) s += path(`M ${fx - 60} 136 L ${fx + 60} 136 L ${fx + 420} 1080 L ${fx - 420} 1080 Z`, '#fff8d0', { stroke: 'none', op: 0.16 });
+  }
+  return s;
+});
+
+B.scifi_city = outScene(3840, 1000, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  const nt = isNight(sp);
+  let s = sky(nt ? 'night' : sp.time, 3840, 700) + skyline(3840, 700, true, 17) + ground(700, '#222a40', '#161c2e', 3840);
+  s += line(0, 780, 3840, 780, { stroke: '#48e8ff', sw: 5 }) + line(0, 920, 3840, 920, { stroke: '#ff48b8', sw: 4 });
+  for (let x = 240; x < 3600; x += 680) {
+    s += path(`M ${x} 700 L ${x + 120} 380 L ${x + 240} 700`, 'none', { stroke: '#48e8ff', sw: 4 });
+    s += line(x - 160, 260 + (x % 3) * 40, x + 220, 260 + (x % 3) * 40, { stroke: '#ff48b8', sw: 5, op: 0.85 });
+  }
+  s += neonSign(1920, 220, 'NEO DHAKA 2099', '#48e8ff', true);
+  return s;
+});
+
+B.magic_forest = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+  const nt = isNight(sp);
+  let s = sky(nt ? 'night' : sp.time, 3840, 680) + ground(680, '#2c5848', '#1e4034', 3840);
+  for (let x = 280; x < 3500; x += 640) {
+    s += P.tree(x, 690, 1.25, nt ? '#3a6ea8' : '#4ca888');
+    s += rect(x + 170, 660, 18, 42, '#e8dcc8', { sw: 2 }) + path(`M ${x + 145} 664 Q ${x + 179} 620 ${x + 213} 664 Z`, nt ? '#68f0ff' : '#e07088', { sw: 2.2 });
+  }
+  s += path('M 1640 740 Q 1920 620 2200 740', 'none', { stroke: '#8a8278', sw: 16 });
+  for (let i = 0; i < 28; i++) s += circ(140 + i * 135, 300 + (i % 5) * 75, 12, '#9ef8ff', { stroke: 'none', op: 0.25 }) + circ(140 + i * 135, 300 + (i % 5) * 75, 4.5, '#e8ffff', { stroke: 'none', op: 0.9 });
+  return s;
+});
+
+
+
+// ===========================================================================
+// 7. ৯০ দশকের গ্রামীণ বাংলা (1990s Rural Nostalgia) — 101 to 112
+// ===========================================================================
+B.bamboo_bridge = outScene(3840, 960, 1.45, [1900, 2240, 1560, 2580], (sp, c) => {
+  const T = c?.T ?? 0, nt = isNight(sp);
+  let s = sky(sp.time, 3840, 620) + ground(620, nt ? '#1e3044' : '#588ea8', nt ? '#162436' : '#427690', 3840);
+  // far bank treeline
+  for (let x = 220; x < 3700; x += 480) s += P.tree(x, 635, 0.9, '#4c7a38') + L.coconut(x + 210, 635, 220, 0.65, 8);
+  // water hyacinth & animated ripples + water lilies
+  for (let i = 0; i < 24; i++) {
+    const wx = ((i * 187 + T * 20) % 3800), wy = 665 + (i % 5) * 44;
+    s += path(`M ${wx} ${wy} q 22 -6 44 0`, 'none', { stroke: '#d9eef6', sw: 2.2, op: 0.55 });
+  }
+  for (let x = 240; x < 3600; x += 620) s += ell(x, 780 + (x % 3) * 30, 56, 16, '#4f8c3a', { sw: 2 }) + circ(x + 12, 774 + (x % 3) * 30, 9, '#f29ab8', { sw: 1.6 });
+  // bamboo bridge walkway & cross-poles across stage
+  s += rect(-20, 915, 3880, 48, '#b8964e', { sw: 3 });
+  for (let x = 140; x < 3800; x += 220) {
+    s += line(x, 780, x - 34, 1080, { stroke: '#8a6c30', sw: 10 }) + line(x, 780, x + 34, 1080, { stroke: '#745a24', sw: 10 });
+    s += line(x - 10, 810, x + 10, 810, { stroke: '#4a321a', sw: 4 });
+  }
+  s += path('M -20 795 Q 1920 775 3860 795', 'none', { stroke: '#9c7c3a', sw: 10 }) + path('M -20 795 Q 1920 775 3860 795', 'none', { stroke: C.ink, sw: 2 });
+  return s + extras(sp.extras, c, { y: 660, xs: [900, 2900], s: 0.85 });
+});
+
+B.banyan_square = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, 3840, 680) + ground(680, '#b89d72', '#9e845c', 3840);
+  // giant ancient banyan tree at center with hanging aerial roots + brick/cement chatal platform
+  s += rect(1780, 320, 280, 390, '#6a482c', { sw: 3.2 });
+  for (const ax of [1620, 1700, 2120, 2220]) s += path(`M ${ax} 360 Q ${ax + 8} 540 ${ax - 4} 700`, 'none', { stroke: '#7a5638', sw: 10 });
+  for (const [cx, cy, cr] of [[1920, 190, 260], [1620, 260, 175], [2220, 260, 175], [1400, 320, 120], [2440, 320, 120]]) s += circ(cx, cy, cr, '#487a34', { sw: 3 });
+  // brick circular pedestal around trunk (বটতলার বেদি)
+  s += rect(1480, 650, 880, 82, '#c06a4a', { sw: 3, rx: 6 }) + rect(1465, 638, 910, 22, '#d8c8b0', { sw: 2.6, rx: 4 });
+  if (nt) s += circ(1920, 440, 140, '#ffe890', { stroke: 'none', op: 0.2 }) + rect(1908, 390, 24, 34, '#ffda6a', { sw: 2, rx: 4 });
+  s += P.bench(980, 740, 1.2) + P.bench(2860, 740, 1.2);
+  return s + extras(sp.extras, c, { y: 780, xs: [600, 3200], s: 0.9 });
+});
+
+B.veranda_90s = inScene(W, 995, 1.55, [760, 1140, 480, 1460], (sp, c) => {
+  const nt = isNight(sp), T = c?.T ?? 0;
+  let s = sky(sp.time, W, 620) + ground(620, '#8ba85c', '#6e8c42', W) + P.banana(1650, 660, 0.85);
+  // 90s mud-and-tin veranda wall, slanted corrugated tin awning, wooden posts
+  s += rect(80, 180, 1340, 620, sp.wall ?? '#c9945c', { sw: 3 }) + rect(40, 80, 1440, 115, '#7e8fa6', { sw: 3 });
+  for (let x = 100; x < 1440; x += 60) s += line(x, 82, x - 20, 194, { stroke: '#5c6b80', sw: 2 });
+  s += door(320, 260, 210, 540, '#3f8ea2') + winBox(720, 260, 240, 200, sp, { grill: true, sunbeam: false });
+  // bamboo pillar + veranda mud floor raised lip
+  s += rect(1380, 190, 28, 610, '#6a4428', { sw: 2.6 }) + rect(-5, 795, W + 10, 290, '#b58d60', { sw: 3 });
+  // 90s table with transistor radio & hurricane lantern
+  s += table(980, 805, 220, 110, '#7b4d2f') + rect(1020, 650, 84, 46, '#38363a', { sw: 2.2, rx: 4 }) + circ(1044, 673, 12, '#d8cfb8', { sw: 1.6 }) + line(1090, 650, 1126, 595, { stroke: '#aeb4b8', sw: 3 });
+  s += S.lantern(1150, 695, 0.9, nt, nt ? 0.85 + 0.15 * Math.sin(T * 11) : 0.2);
+  return s;
+}, () => [[1150, 640, 480, '#ffcb6b', 0.78]]);
+
+B.village_tv_adda = inScene(W, 1000, 1.55, [680, 1180, 420, 1480], (sp, c) => {
+  const nt = isNight(sp), T = c?.T ?? 0;
+  let s = roomShell(W, '#d6b68a', '#b89262', '#9c784c', '#826038', 795);
+  s += winBox(200, 160, 260, 220, sp, { grill: true, curtain: '#8fa888' });
+  // 90s wooden table with CRT shutter-door Black & White TV + antenna + 12V battery underneath!
+  s += table(760, 810, 380, 130, '#6a4428');
+  s += rect(840, 520, 220, 160, '#4a3020', { sw: 3, rx: 8 }) + rect(858, 538, 152, 120, nt ? '#cde6f8' : '#707c86', { sw: 2.4, rx: 10 });
+  if (nt) s += rect(872, 555, 124, 86, '#a6cbe4', { stroke: 'none', op: 0.35 + 0.15 * Math.sin(T * 9) });
+  s += circ(1034, 570, 9, '#d4c8b0', { sw: 1.6 }) + circ(1034, 606, 9, '#d4c8b0', { sw: 1.6 });
+  s += line(930, 520, 890, 430, { stroke: '#3a3a40', sw: 4 }) + line(960, 520, 1000, 430, { stroke: '#3a3a40', sw: 4 });
+  s += rect(890, 745, 110, 65, '#282c34', { sw: 2.4, rx: 4 }) + rect(904, 735, 18, 10, '#c0392b', { sw: 1.4 }) + rect(968, 735, 18, 10, '#2c3e66', { sw: 1.4 });
+  // wall calendar & patishital mat on floor
+  s += rect(1440, 200, 180, 220, '#fbf8f0', { sw: 2.6 }) + rect(1440, 200, 180, 48, '#b5323a', { sw: 2.4 }) + text(1530, 234, '১৯৯৫', { size: 28, fill: '#fff' });
+  s += ell(960, 925, 420, 58, '#d4bc84', { sw: 2.4 });
+  return s;
+}, () => [[934, 598, 540, '#9cd8ff', 0.72], [1500, 260, 380, '#ffd478', 0.5]]);
+
+B.ferry_ghat = outScene(3840, 985, 1.45, [1900, 2240, 1560, 2580], (sp, c) => {
+  const T = c?.T ?? 0, nt = isNight(sp);
+  let s = sky(sp.time, 3840, 540) + path('M 0 510 Q 960 475 1920 510 Q 2880 480 3840 510 L 3840 545 L 0 545 Z', '#4c7a38', { sw: 2.4 });
+  for (let x = 260; x < 3600; x += 480) s += L.coconut(x, 515, 175, 0.55, x % 960 ? 8 : -8);
+  s += rect(-20, 540, 3880, 260, nt ? '#1e2c44' : '#5e96b4', { sw: 2.6 });
+  for (let i = 0; i < 30; i++) { const x = ((i * 173 + T * 28) % 3800), y = 570 + (i % 5) * 42; s += path(`M ${x} ${y} q 22 -6 44 0`, 'none', { stroke: '#d9eef6', sw: 2.2, op: 0.65 }); }
+  // waiting wooden sampan / country boats moored at ghat
+  s += g(P.boat(0, 0, 1.05), `translate(1320 ${685 + Math.sin(T * 1.5) * 4})`);
+  s += g(P.boat(0, 0, 0.85), `translate(2740 ${655 + Math.cos(T * 1.3) * 4})`);
+  s += ground(790, '#c2a67a', '#a88c60', 3840);
+  // wooden pier pole + moored rope + sign
+  s += rect(1780, 680, 24, 140, '#6a4428', { sw: 2.6 }) + path('M 1792 710 Q 1600 760 1500 680', 'none', { stroke: '#8a6c44', sw: 3.5 });
+  s += rect(2160, 560, 220, 48, '#f4efe3', { sw: 2.4, rx: 4 }) + line(2270, 608, 2270, 795, { sw: 6 }) + text(2270, 594, sp.sign ?? 'খেয়াঘাট', { size: 28 });
+  return s + extras(sp.extras, c, { y: 840, xs: [880, 2960], s: 0.9 });
+});
+
+B.rice_mill_husking = outScene(W, 995, 1.5, [760, 1180, 480, 1460], (sp, c) => {
+  const T = c?.T ?? 0;
+  let s = sky(sp.time, W, 640) + ground(640, '#c6aa7e', '#b09264', W) + P.tree(200, 650, 1.15);
+  // thatched open shed
+  s += rect(340, 260, 18, 400, '#6a4428', { sw: 2.6 }) + rect(1540, 260, 18, 400, '#6a4428', { sw: 2.6 });
+  s += path('M 260 270 L 960 140 L 1660 270 Z', '#d9b35c', { sw: 3 });
+  // traditional wooden dheki (ঢেঁকি) seesaw beam animated slowly
+  const tilt = Math.sin(T * 3.4) * 5;
+  s += rect(890, 595, 22, 70, '#5a3820', { sw: 2.4 }) + g(rect(-220, -14, 440, 24, '#8a5a3a', { sw: 2.8, rx: 4 }) + rect(160, 10, 24, 48, '#6a4428', { sw: 2.4 }), `translate(900 595) rotate(${tilt.toFixed(1)})`);
+  // jute rice sacks + kula winnowing tray
+  for (const sx of [460, 530]) s += ell(sx, 640, 36, 54, '#b8945a', { sw: 2.6 }) + line(sx - 18, 602, sx + 18, 602, { sw: 2 });
+  s += ell(1320, 665, 58, 20, '#d8b86a', { sw: 2.6 });
+  return s + extras(sp.extras, c, { y: 780, xs: [1580, 320], s: 0.9 });
+});
+
+B.cattle_shed = outScene(W, 995, 1.5, [760, 1180, 480, 1460], (sp, c) => {
+  const nt = isNight(sp), T = c?.T ?? 0;
+  let s = sky(sp.time, W, 650) + ground(650, '#9e885c', '#867046', W) + P.tree(1740, 660, 1.2);
+  // thatched bamboo goyalghor
+  s += rect(280, 300, 1060, 350, '#b58a54', { sw: 3 });
+  for (let x = 320; x < 1320; x += 48) s += line(x, 300, x, 650, { stroke: '#8c6238', sw: 2.2 });
+  s += path('M 220 310 L 810 150 L 1400 310 Z', '#d9b35c', { sw: 3 });
+  // cattle feed trough + smoky mosquito smudge fire pot (ধুঁয়োনি)
+  s += rect(460, 590, 260, 60, '#7b5230', { sw: 2.8, rx: 6 }) + P.haystack(1140, 660, 0.85);
+  s += ell(1480, 670, 34, 14, '#5a3a28', { sw: 2.4 });
+  if (nt) s += circ(1480, 664, 24, '#ff9038', { stroke: 'none', op: 0.45 });
+  for (let k = 0; k < 3; k++) s += path(`M ${1468 + k * 12} 650 q 14 -24 0 -48`, 'none', { stroke: '#d8d8d4', sw: 4, op: 0.45 + 0.25 * Math.sin(T * 2.5 + k) });
+  return s + extras(sp.extras, c, { y: 760, xs: [740, 1280, 380], s: 1.0 });
+});
+
+B.rail_crossing_village = outScene(3840, 990, 1.45, [1900, 2240, 1560, 2580], (sp, c) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, 3840, 660) + ground(660, '#789e48', '#5e8436', 3840);
+  for (let x = 240; x < 3600; x += 640) s += P.tree(x, 670, 1.15);
+  // raised ballast embankment & meter-gauge steel rails + wooden sleepers
+  s += rect(-20, 740, 3880, 90, '#7a7268', { sw: 2.6 });
+  for (let x = 20; x < 3840; x += 68) s += rect(x, 748, 22, 68, '#5a3c28', { sw: 2 });
+  s += line(-20, 760, 3860, 760, { stroke: '#c8d0d8', sw: 7 }) + line(-20, 804, 3860, 804, { stroke: '#c8d0d8', sw: 7 });
+  // crossing bamboo barrier gate + gateman cabin
+  s += rect(1080, 440, 240, 220, '#f0e6d0', { sw: 2.8 }) + path('M 1050 440 L 1200 360 L 1350 440 Z', '#b5323a', { sw: 2.8 });
+  s += rect(1480, 560, 18, 180, '#4a4e58', { sw: 2.4 }) + rect(1485, 575, 420, 14, '#f4efe3', { sw: 2.2 });
+  for (let x = 1510; x < 1880; x += 65) s += rect(x, 575, 30, 14, '#1f1d22', { stroke: 'none' });
+  // tall railway semaphore signal
+  s += rect(2720, 260, 14, 480, '#e8e8e4', { sw: 2.4 }) + rect(2728, 290, 90, 18, '#d0342c', { sw: 2 }) + circ(2727, 324, 10, nt ? '#ff4444' : '#782828', { sw: 1.8 });
+  return s + extras(sp.extras, c, { y: 690, xs: [640, 2340, 3260], s: 0.9 });
+});
+
+B.mela_fair_90s = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
+  const nt = isNight(sp), T = c?.T ?? 0;
+  let s = sky(sp.time, 3840, 680) + ground(680, '#bfa274', '#a88a5c', 3840);
+  // wooden hand-cranked Nagordola (নাগরদোলা) ferris wheel rotating slowly!
+  const fx = 2860, fy = 400;
+  s += path(`M ${fx - 120} 690 L ${fx} ${fy} L ${fx + 120} 690`, 'none', { stroke: '#6a4428', sw: 10 });
+  let wheel = circ(0, 0, 195, 'none', { stroke: '#c9352b', sw: 8 }) + circ(0, 0, 130, 'none', { stroke: '#e9c24c', sw: 5 });
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4, x1 = Math.cos(a) * 195, y1 = Math.sin(a) * 195;
+    wheel += line(0, 0, x1, y1, { stroke: '#6a4428', sw: 4 }) + rect(x1 - 22, y1 - 8, 44, 28, ['#2f6b8a', '#c9352b', '#e9c24c', '#3b7a5a'][i % 4], { sw: 2.2, rx: 4 });
+  }
+  s += g(wheel, `translate(${fx} ${fy}) rotate(${((T * 18) % 360).toFixed(1)})`);
+  // colorful mela stalls with bunting flags
+  for (let i = 0; i < 4; i++) {
+    const sx = 280 + i * 620;
+    s += rect(sx, 410, 380, 270, '#9a6e44', { sw: 2.8 }) + path(`M ${sx - 20} 410 L ${sx + 190} 330 L ${sx + 400} 410 Z`, ['#c0392b', '#2f6b8a', '#e0703a', '#3b7a5a'][i], { sw: 2.8 });
+    s += rect(sx + 20, 540, 340, 140, '#704828', { sw: 2.4 });
+    if (nt) s += circ(sx + 190, 440, 18, '#ffec98', { stroke: 'none', op: 0.75 });
+  }
+  s += fairyLights(200, 3600, 260, 42, nt, 95);
+  return s + extras(sp.extras, c, { y: 780, xs: [1520, 3400], s: 0.9 });
+});
+
+B.union_office_90s = outScene(W, 995, 1.5, [760, 1140, 480, 1460], (sp, c) => {
+  let s = sky(sp.time, W, 690) + ground(690, '#8ba85c', '#749048', W) + P.tree(220, 700, 1.2);
+  // 90s single-storey brick union parishad / post office with veranda arches + red letter box
+  s += rect(380, 310, 1140, 380, '#e8dcc4', { sw: 3 }) + rect(360, 280, 1180, 38, '#a0422e', { sw: 3 });
+  for (const dx of [520, 860, 1200]) s += path(`M ${dx} 690 L ${dx} 460 Q ${dx + 90} 370 ${dx + 180} 460 L ${dx + 180} 690 Z`, '#3f6a9e', { sw: 2.8 });
+  s += rect(700, 318, 520, 52, '#fbf8f0', { sw: 2.4, rx: 4 }) + text(960, 354, sp.sign ?? 'ইউনিয়ন পরিষদ ও ডাকঘর', { size: 28 });
+  // classic red cylindrical post box (ডাকবাক্স)
+  s += rect(1610, 480, 76, 175, '#c9352b', { sw: 2.8, rx: 10 }) + rect(1598, 462, 100, 26, '#a0261e', { sw: 2.4, rx: 14 }) + rect(1624, 522, 48, 10, '#1f1d22', { sw: 1.4 });
+  s += rect(1622, 655, 52, 35, '#5a5a60', { sw: 2.2 });
+  return s + P.bicycle(1770, 710, 0.95) + extras(sp.extras, c, { y: 790, xs: [340, 1520], s: 0.9 });
+});
+
+B.mango_orchard = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
+  let s = sky(sp.time, 3840, 680) + ground(680, '#6a9644', '#568034', 3840);
+  for (let x = 260; x < 3600; x += 480) {
+    s += P.tree(x, 695, 1.28 + (x % 3) * 0.08, '#467a32');
+    for (const mx of [-48, 8, 52]) s += ell(x + mx, 430 + (Math.abs(mx) % 24), 9, 13, '#f2b830', { sw: 1.6 });
+  }
+  // bamboo resting macha (মাচা) in the shade
+  s += rect(1680, 610, 440, 18, '#9a7a42', { sw: 2.6 }) + rect(1700, 628, 16, 72, '#7a5c2a', { sw: 2.2 }) + rect(2084, 628, 16, 72, '#7a5c2a', { sw: 2.2 });
+  return s + extras(sp.extras, c, { y: 780, xs: [980, 2840], s: 0.9 });
+});
+
+B.khejur_ras_dawn = outScene(W, 995, 1.5, [760, 1140, 480, 1460], (sp, c) => {
+  let s = sky('morning', W, 670) + ground(670, '#8ba66e', '#76925a', W);
+  // date palm trees with earthen sap pots (খেজুর রসের হাঁড়ি) hanging near top + bamboo ladder
+  for (const [px, h, tlt] of [[340, 370, 6], [780, 410, -4], [1340, 390, 5], [1680, 350, -7]]) {
+    s += L.coconut(px, 680, h, 0.9, tlt);
+    s += circ(px + tlt * 2 + 22, 680 - h + 66, 17, '#c26c3c', { sw: 2.4 });
+  }
+  // bamboo ladder leaning against main date palm
+  s += line(825, 680, 785, 340, { stroke: '#9c7c3a', sw: 6 }) + line(855, 680, 815, 340, { stroke: '#9c7c3a', sw: 6 });
+  for (let y = 370; y < 660; y += 44) s += line(805 + (y - 340) * 0.12, y, 835 + (y - 340) * 0.12, y, { stroke: '#7a5c28', sw: 4 });
+  // morning winter mist bands
+  s += rect(-5, 0, W + 10, H, '#eef2f4', { stroke: 'none', op: 0.24 });
+  return s + extras(sp.extras, c, { y: 790, xs: [1100, 540], s: 0.9 });
+});
+
+// ===========================================================================
+// 8. আরও ২৪টি ৯০ দশকের গ্রামীণ ও মফস্বল দৃশ্য (Extended 90s Rural Pack) — 113 to 136
+// ===========================================================================
+B.potter_yard = outScene(W, 995, 1.5, [760, 1180, 480, 1460], (sp, c) => {
+  const T = c?.T ?? 0;
+  let s = sky(sp.time, W, 650) + ground(650, '#c9aa7e', '#b09062', W) + P.tree(220, 660, 1.15);
+  s += rect(360, 290, 640, 360, '#b58854', { sw: 3 }) + path('M 300 300 L 680 150 L 1060 300 Z', '#d9b35c', { sw: 3 });
+  // spinning potter wheel + clay pot being shaped
+  s += rect(740, 610, 120, 46, '#7a5230', { sw: 2.4 }) + ell(800, 610, 62, 14, '#5a3a24', { sw: 2.4 }) + path(`M ${782 + Math.sin(T * 10) * 1.5} 610 Q 775 566 800 562 Q 825 566 ${818 - Math.sin(T * 10) * 1.5} 610 Z`, '#c26c3c', { sw: 2.2 });
+  // drying earthen pitchers (কলস/হাঁড়ি) in rows
+  for (let i = 0; i < 6; i++) {
+    const px = 1140 + i * 96, py = 650 + (i % 2) * 18;
+    s += circ(px, py - 24, 24, '#c86e3c', { sw: 2.4 }) + rect(px - 10, py - 54, 20, 12, '#a8542a', { sw: 2 });
+  }
+  return s + extras(sp.extras, c, { y: 780, xs: [1520, 320], s: 0.9 });
+});
+
+B.blacksmith_forge = outScene(W, 995, 1.5, [760, 1180, 480, 1460], (sp, c) => {
+  const nt = isNight(sp), T = c?.T ?? 0, fl = 0.8 + 0.2 * Math.sin(T * 15);
+  let s = sky(sp.time, W, 640) + ground(640, '#8a745c', '#6e5c48', W);
+  s += rect(320, 260, 1140, 380, '#6a584a', { sw: 3 }) + path('M 250 270 L 890 130 L 1530 270 Z', '#4a403a', { sw: 3 });
+  // glowing charcoal hearth + bellows + anvil
+  s += rect(460, 500, 260, 140, '#443832', { sw: 2.8 }) + ell(590, 500, 74, 18, '#281612', { sw: 2 });
+  s += circ(590, 488, 36 * fl, '#ff6820', { stroke: 'none', op: nt ? 0.85 : 0.55 }) + circ(590, 486, 18 * fl, '#ffe468', { stroke: 'none' });
+  // anvil (নেহাই)
+  s += path('M 940 640 L 960 560 L 920 535 L 1060 535 L 1030 560 L 1045 640 Z', '#383c44', { sw: 2.8 });
+  return s + extras(sp.extras, c, { y: 780, xs: [1580, 300], s: 0.9 });
+});
+
+B.weaver_loom = inScene(W, 1000, 1.55, [760, 1160, 480, 1460], (sp, c) => {
+  const T = c?.T ?? 0;
+  let s = roomShell(W, '#d8c29e', '#c0a278', '#8a6846', '#725236', 795);
+  s += winBox(160, 150, 320, 260, sp, { grill: true, trees: true });
+  // wooden handloom frame + colorful thread warp + swinging shuttle
+  s += rect(1080, 320, 620, 475, 'none', { stroke: '#6a4428', sw: 14 });
+  s += rect(1110, 450, 560, 110, '#c9352b', { sw: 2.4 });
+  for (let x = 1130; x < 1660; x += 24) s += line(x, 330, x, 450, { stroke: '#f2c94c', sw: 2.4 });
+  const shX = 1380 + Math.sin(T * 5) * 140;
+  s += ell(shX, 468, 32, 9, '#4a2e1a', { sw: 2 });
+  // colorful yarn spools on rack
+  for (let i = 0; i < 4; i++) s += rect(620 + i * 70, 680, 36, 56, ['#c9352b', '#2f6b8a', '#e9c24c', '#3b7a5a'][i], { sw: 2, rx: 4 });
+  return s;
+}, () => [[600, 360, 560, '#ffcf7a', 0.72]]);
+
+B.brick_kiln_rural = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
+  const T = c?.T ?? 0;
+  let s = sky(sp.time, 3840, 680) + ground(680, '#b5946e', '#9c7c56', 3840);
+  // tall brick kiln chimney with rising smoke puffs
+  s += path('M 1840 680 L 1885 170 L 1955 170 L 2000 680 Z', '#9e442c', { sw: 3 });
+  for (let k = 0; k < 5; k++) s += circ(1920 + k * 42 + Math.sin(T * 1.5 + k) * 18, 130 - k * 28, 28 + k * 10, '#c8c4be', { stroke: 'none', op: 0.45 });
+  // neatly stacked red/raw brick piles
+  for (const bx of [540, 1200, 2480, 3160]) {
+    s += rect(bx, 540, 340, 140, '#b85038', { sw: 2.8 });
+    for (let y = 560; y < 680; y += 28) s += line(bx, y, bx + 340, y, { stroke: '#7a2e1e', sw: 1.8 });
+  }
+  return s + extras(sp.extras, c, { y: 780, xs: [980, 2900], s: 0.9 });
+});
+
+B.country_fair_bioscope = outScene(W, 995, 1.5, [760, 1140, 480, 1460], (sp, c) => {
+  let s = sky(sp.time, W, 670) + ground(670, '#baa074', '#a2885c', W) + P.tree(280, 680, 1.25);
+  // colorful painted 90s wooden bioscope chest on tripod stand + viewing lenses + posters
+  s += line(880, 680, 920, 540, { stroke: '#6a4428', sw: 8 }) + line(1040, 680, 1000, 540, { stroke: '#6a4428', sw: 8 });
+  s += rect(840, 360, 240, 190, '#d0342c', { sw: 3, rx: 8 }) + path('M 825 360 L 960 300 L 1095 360 Z', '#e9c24c', { sw: 2.8 });
+  for (const vx of [895, 960, 1025]) s += circ(vx, 455, 22, '#222834', { sw: 2.4 }) + circ(vx, 455, 12, '#8fb8de', { sw: 1.6 });
+  s += P.bench(1420, 740, 1.0);
+  return s + extras(sp.extras, c, { y: 780, xs: [580, 1650], s: 0.9 });
+});
+
+B.jatra_pandal = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
+  const nt = isNight(sp);
+  let s = sky(nt ? 'night' : sp.time, 3840, 660) + ground(660, '#6e5c44', '#584834', 3840);
+  // bamboo pandal stage with red/green draped curtains & bright stage bulbs
+  s += rect(1120, 200, 1600, 460, '#221c18', { sw: 3 }) + rect(1080, 150, 1680, 60, '#b5323a', { sw: 3 });
+  s += path('M 1140 210 L 1460 210 Q 1340 420 1240 660 L 1140 660 Z', '#c9352b', { sw: 2.8 });
+  s += path('M 2700 210 L 2380 210 Q 2500 420 2600 660 L 2700 660 Z', '#2f7a4a', { sw: 2.8 });
+  s += rect(1060, 640, 1720, 60, '#8a5a3a', { sw: 3 });
+  s += fairyLights(1120, 2720, 210, 20, nt || sp.time === 'dusk', 85);
+  return s + extras(sp.extras, c, { y: 800, xs: [640, 3180], s: 0.9 });
+});
+
+B.palm_tree_path = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
+  let s = sky(sp.time, 3840, 660) + ground(660, '#729c46', '#5c8634', 3840);
+  s += path('M 0 820 Q 1920 750 3840 820 L 3840 1080 L 0 1080 Z', '#c9ae7e', { sw: 3 });
+  // tall Taal (তাল) palm trees with hanging weaver bird (বাবুই) nests!
+  for (let x = 420; x < 3500; x += 640) {
+    s += L.coconut(x, 680, 420, 0.95, (x % 1280) ? 4 : -4);
+    s += path(`M ${x + 48} 340 Q ${x + 36} 375 ${x + 48} 392 Q ${x + 60} 375 ${x + 48} 340 Z`, '#c9a65a', { sw: 2 });
+  }
+  return s + extras(sp.extras, c, { y: 780, xs: [1100, 2760], s: 0.9 });
+});
+
+B.tulsi_courtyard = outScene(W, 995, 1.5, [760, 1160, 480, 1460], (sp, c) => {
+  const nt = isNight(sp), T = c?.T ?? 0;
+  let s = sky(sp.time, W, 650) + ground(650, '#c6a878', '#b09262', W);
+  s += rect(180, 280, 560, 370, '#d2a268', { sw: 3 }) + path('M 140 290 L 460 170 L 780 290 Z', '#d9b35c', { sw: 3 }) + door(360, 380, 170, 270, '#3f8ea2');
+  // traditional raised earthen Tulsi Mancha (তুলসীমঞ্চ) with evening diya lamp
+  s += rect(1180, 520, 180, 160, '#c9784c', { sw: 3, rx: 4 }) + rect(1165, 500, 210, 26, '#e09668', { sw: 2.6 });
+  s += path('M 1270 500 Q 1245 450 1255 430 M 1270 500 Q 1295 450 1285 430 M 1270 500 L 1270 420', 'none', { stroke: '#3b8238', sw: 4 });
+  if (nt || sp.time === 'dusk') {
+    const fl = 0.8 + 0.2 * Math.sin(T * 14);
+    s += ell(1270, 576, 18, 8, '#a0422e', { sw: 1.8 }) + circ(1270, 564, 9 * fl, '#ffcf58', { stroke: 'none' }) + circ(1270, 564, 34, '#ffe288', { stroke: 'none', op: 0.28 });
+  }
+  return s + P.tree(1680, 660, 1.15) + extras(sp.extras, c, { y: 780, xs: [940, 1520], s: 0.9 });
+});
+
+B.tubewell_bathing = outScene(W, 995, 1.5, [760, 1160, 480, 1460], (sp, c) => {
+  let s = sky(sp.time, W, 650) + ground(650, '#82a654', '#6c9042', W) + P.banana(260, 670, 0.95);
+  // bamboo privacy fence screen (দরমা বেড়া) + cemented tubewell floor + bucket & gamchha
+  s += rect(640, 290, 680, 360, '#b58d54', { sw: 3 });
+  for (let x = 670; x < 1300; x += 42) s += line(x, 290, x, 650, { stroke: '#846032', sw: 2.2 });
+  s += rect(580, 640, 800, 44, '#aeb4b8', { sw: 2.8, rx: 4 }) + P.tube_well(960, 640, 1.15);
+  s += path('M 1100 605 L 1110 645 L 1165 645 L 1175 605 Z', '#2f7a9e', { sw: 2.4 }); // plastic bucket
+  return s + P.clothesline(1560, 690, 0.85) + extras(sp.extras, c, { y: 780, xs: [420, 1640], s: 0.9 });
+});
+
+B.rainy_pond_lotus = outScene(3840, 985, 1.45, [1900, 2240, 1560, 2580], (sp, c) => {
+  const T = c?.T ?? 0, nt = isNight(sp);
+  let s = sky(sp.time, 3840, 580) + ground(580, nt ? '#1e3244' : '#4e8ca6', nt ? '#162434' : '#3a748e', 3840);
+  for (let x = 220; x < 3600; x += 520) s += P.banana(x, 595, 0.8);
+  // water ripples + bright pink/white shapla (শাপলা) flowers + palm dugout canoe (ডোঙ্গা)
+  for (let i = 0; i < 24; i++) s += path(`M ${((i * 190 + T * 24) % 3800)} ${620 + (i % 5) * 54} q 20 -6 40 0`, 'none', { stroke: '#d9eef6', sw: 2, op: 0.6 });
+  for (let x = 340; x < 3500; x += 340) {
+    const sy = 690 + (x % 3) * 44;
+    s += ell(x, sy, 34, 11, '#3b7a38', { sw: 2 }) + path(`M ${x - 10} ${sy - 2} L ${x} ${sy - 24} L ${x + 10} ${sy - 2} Z`, (x % 680) ? '#f06292' : '#fbf8f4', { sw: 2 });
+  }
+  s += g(path('M -140 0 Q 0 28 140 0 L 110 -20 L -110 -20 Z', '#5a3820', { sw: 2.8 }), `translate(1920 ${745 + Math.sin(T * 1.8) * 3})`);
+  return s + ground(880, '#6a9644', '#568034', 3840);
+});
+
+B.paddy_harvest_field = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
+  const T = c?.T ?? 0;
+  let s = sky(sp.time, 3840, 660) + ground(660, '#dfb84c', '#c69a32', 3840);
+  // swaying golden paddy stalks + bound harvest bundles
+  for (let x = 80; x < 3800; x += 95) {
+    const sw = Math.sin(T * 2.5 + x * 0.02) * 8;
+    s += path(`M ${x} 690 Q ${x + sw} 620 ${x + 14 + sw} 585`, 'none', { stroke: '#c69422', sw: 5 });
+  }
+  for (const bx of [860, 1920, 2980]) s += ell(bx, 740, 54, 24, '#e6bd4e', { sw: 2.6 }) + line(bx - 12, 718, bx - 12, 762, { stroke: '#6a4428', sw: 4 });
+  return s + extras(sp.extras, c, { y: 800, xs: [600, 2500], s: 0.9 });
+});
+
+B.winter_pitha_hearth = outScene(W, 995, 1.5, [760, 1140, 480, 1460], (sp, c) => {
+  const T = c?.T ?? 0;
+  let s = sky('morning', W, 660) + ground(660, '#b59a72', '#9e825a', W) + P.tree(240, 670, 1.15);
+  // clay pithe stove (মাটির চুলা) + steaming earthenware bhapa pitha pot + cane mora stools
+  const fl = 0.85 + 0.15 * Math.sin(T * 15);
+  s += path('M 760 720 L 780 610 Q 860 580 940 610 L 960 720 Z', '#b0784e', { sw: 3 });
+  s += path(`M 830 715 Q ${845 + 5 * fl} 670 860 685 Q 875 660 890 715 Z`, '#f29028', { sw: 1.6 });
+  s += circ(860, 590, 46, '#9c5634', { sw: 2.6 }) + ell(860, 550, 48, 12, '#e8dcc8', { sw: 2.2 }); // steam cloth lid
+  for (let k = 0; k < 3; k++) s += path(`M ${842 + k * 18} 532 q 10 -22 0 -44`, 'none', { stroke: '#ffffff', sw: 3.5, op: 0.65 });
+  // bamboo cane stools (বেতের মোড়া)
+  for (const mx of [620, 1120]) s += rect(mx, 670, 74, 62, '#c89b4e', { sw: 2.4, rx: 12 });
+  return s + rect(-5, 0, W + 10, H, '#eef2f4', { stroke: 'none', op: 0.2 });
+});
+
+B.cycle_repair_stall = outScene(W, 995, 1.5, [760, 1160, 480, 1460], (sp, c) => {
+  let s = sky(sp.time, W, 670) + ground(670, '#c0a278', '#a6885c', W) + P.tree(1720, 680, 1.15);
+  s += rect(380, 310, 720, 360, '#8a684a', { sw: 3 }) + path('M 340 310 L 1140 310 L 1100 250 L 380 250 Z', '#7e8fa8', { sw: 3 });
+  s += rect(560, 260, 360, 44, '#fbf8f0', { sw: 2.2, rx: 4 }) + text(740, 292, sp.sign ?? 'সাইকেল সারাই', { size: 28 });
+  // spare hanging bicycle tires + air pump
+  for (let i = 0; i < 3; i++) s += circ(460 + i * 54, 420, 38, 'none', { stroke: '#222428', sw: 8 });
+  s += rect(1220, 540, 16, 140, '#c0392b', { sw: 2 }) + line(1196, 540, 1260, 540, { stroke: '#222', sw: 6 });
+  return s + P.bicycle(1380, 700, 1.1) + extras(sp.extras, c, { y: 780, xs: [260, 1600], s: 0.9 });
+});
+
+B.primary_school_field = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
+  let s = sky(sp.time, 3840, 670) + ground(670, '#6fa048', '#5b8a36', 3840);
+  // 90s rural single-storey tin-roof brick school + flagpole + hanging iron bell
+  s += rect(1160, 330, 1520, 340, '#e8dcc4', { sw: 3 }) + path('M 1120 330 L 1920 210 L 2720 330 Z', '#9e442c', { sw: 3 });
+  for (let x = 1280; x < 2600; x += 260) s += rect(x, 420, 120, 120, '#3f6a9e', { sw: 2.6 });
+  s += rect(1700, 340, 440, 52, '#fbf8f0', { sw: 2.4, rx: 4 }) + text(1920, 376, sp.sign ?? 'সরকারি প্রাথমিক বিদ্যালয়', { size: 26 });
+  s += line(2960, 670, 2960, 290, { sw: 6 }) + rect(2963, 290, 130, 82, '#006a4e', { sw: 2 }) + circ(3020, 331, 24, '#f42a41', { stroke: 'none' });
+  // hanging school bell
+  s += line(1110, 420, 1110, 490, { stroke: '#4a3525', sw: 5 }) + circ(1110, 505, 18, '#c89b38', { sw: 2.4 });
+  return s + extras(sp.extras, c, { y: 790, xs: [740, 3260], s: 0.9 });
+});
+
+B.mahajan_gaddi = inScene(W, 1000, 1.55, [760, 1140, 480, 1460], (sp, c) => {
+  let s = roomShell(W, '#dfd0b8', '#c8b496', '#9a7852', '#82603c', 795);
+  s += winBox(160, 150, 260, 240, sp, { grill: true });
+  // 90s white gaddi mattress + red bolster cushions + iron locker safe + red accounting halkhata book
+  s += rect(520, 710, 840, 95, '#fbf8f2', { sw: 3, rx: 10 }) + rect(520, 745, 840, 60, '#e8e2d4', { stroke: 'none' });
+  for (const bx of [580, 1260]) s += ell(bx, 695, 58, 28, '#c9352b', { sw: 2.6 });
+  s += table(820, 780, 260, 64, '#6a4428') + rect(880, 692, 130, 26, '#c0392b', { sw: 2.4, rx: 3 }); // halkhata
+  s += rect(1500, 360, 240, 435, '#3a4a4e', { sw: 3, rx: 6 }) + circ(1620, 560, 22, '#d8b048', { sw: 2.4 }); // iron safe
+  return s;
+}, () => [[960, 340, 560, '#ffd478', 0.72]]);
+
+B.boat_race_river = outScene(3840, 985, 1.45, [1900, 2240, 1560, 2580], (sp, c) => {
+  const T = c?.T ?? 0;
+  let s = sky(sp.time, 3840, 540) + ground(540, '#5a94b0', '#427a96', 3840);
+  for (let x = 220; x < 3600; x += 480) s += P.tree(x, 550, 0.9);
+  // long colorful Nouka Baich racing boats gliding smoothly
+  for (const [bx, by, col, spx] of [[900, 650, '#c9352b', 45], [2200, 730, '#e9c24c', 55]]) {
+    const rx = ((bx + T * spx) % 3600);
+    s += path(`M ${rx - 280} ${by} Q ${rx} ${by + 36} ${rx + 280} ${by} L ${rx + 240} ${by - 26} L ${rx - 240} ${by - 26} Z`, col, { sw: 3 });
+    for (let k = -180; k <= 180; k += 48) s += circ(rx + k, by - 40, 12, '#f4caa0', { sw: 2 });
+  }
+  s += ground(810, '#80a650', '#6a903e', 3840);
+  // festive triangle flags on riverbank
+  for (let x = 160; x < 3680; x += 260) s += line(x, 815, x, 680, { stroke: '#6a4428', sw: 4 }) + path(`M ${x} 680 L ${x + 56} 700 L ${x} 720 Z`, ['#c0392b', '#e9c24c', '#2f6b8a'][x % 3], { sw: 2 });
+  return s;
+});
+
+B.jute_drying_yard = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
+  let s = sky(sp.time, 3840, 650) + ground(650, '#b89c72', '#9e825a', 3840);
+  for (const tx of [360, 1580, 2940]) s += P.tree(tx, 660, 1.15);
+  // bamboo drying racks draped with golden jute fibers (পাট শুকানো) + conical jute-stick stacks (পাটখড়ি)
+  for (const rx of [680, 2280]) {
+    s += line(rx, 660, rx, 440, { stroke: '#7a5c28', sw: 8 }) + line(rx + 620, 660, rx + 620, 440, { stroke: '#7a5c28', sw: 8 }) + line(rx - 20, 450, rx + 640, 450, { stroke: '#8c6e38', sw: 8 });
+    for (let k = rx + 20; k < rx + 600; k += 44) s += path(`M ${k} 454 Q ${k + 12} 540 ${k + 4} 615`, 'none', { stroke: '#e8cb68', sw: 14 });
+  }
+  s += path('M 1640 670 L 1760 440 L 1880 670 Z', '#d2b478', { sw: 2.8 });
+  return s + extras(sp.extras, c, { y: 780, xs: [1200, 3260], s: 0.9 });
+});
+
+B.village_graveyard_edge = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
+  const nt = isNight(sp);
+  let s = sky(sp.time, 3840, 670) + ground(670, nt ? '#3c4c34' : '#668848', nt ? '#2a3624' : '#527238', 3840);
+  for (let x = 220; x < 3600; x += 480) s += P.tree(x, 680, 1.25, '#3b5c2c');
+  // low bamboo fence & quiet earthen mounds
+  for (const gx of [960, 1520, 2120, 2720]) {
+    s += ell(gx, 695, 110, 34, '#7a6850', { sw: 2.4 });
+  }
+  s += rect(740, 560, 2280, 14, '#8a6c40', { sw: 2 });
+  for (let x = 760; x <= 3000; x += 140) s += rect(x, 540, 14, 140, '#72562e', { sw: 2 });
+  return s + extras(sp.extras, c, { y: 780, xs: [540, 3300], s: 0.9 });
+});
+
+B.cassette_tape_shop = inScene(W, 1000, 1.55, [760, 1140, 480, 1460], (sp, c) => {
+  const nt = isNight(sp);
+  let s = roomShell(W, '#e2d6bc', '#cbb898', '#8a6846', '#725236', 795);
+  s += shelf(180, 620, 440, 380, 4, '#5a3820') + shelf(1280, 620, 440, 380, 4, '#5a3820');
+  // 90s shop counter with dual-deck cassette tape recorder + speaker boxes + signboard
+  s += rect(560, 610, 780, 185, '#7b4d2f', { sw: 3 }) + rect(550, 595, 800, 22, '#9c6844', { sw: 2.6 });
+  s += rect(800, 495, 320, 100, '#2a2e36', { sw: 2.8, rx: 6 }) + rect(840, 520, 88, 52, '#4a5260', { sw: 2 }) + rect(990, 520, 88, 52, '#4a5260', { sw: 2 });
+  s += rect(700, 160, 520, 68, '#fbf8f0', { sw: 2.4, rx: 6 }) + text(960, 206, sp.sign ?? 'গান ও ক্যাসেট রেকর্ডিং', { size: 28 });
+  if (nt) s += circ(960, 380, 24, '#ffe694', { sw: 2 });
+  return s;
+}, () => [[960, 380, 580, '#ffd478', 0.78]]);
+
+B.open_field_football = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
+  let s = sky(sp.time, 3840, 660) + ground(660, '#5a943c', '#487e2e', 3840);
+  for (let x = 220; x < 3600; x += 680) s += P.tree(x, 670, 1.15);
+  // authentic crooked bamboo football goalposts + muddy patch & football
+  for (const gx of [780, 2860]) {
+    s += line(gx, 680, gx, 450, { stroke: '#b8944a', sw: 12 }) + line(gx + 220, 680, gx + 220, 450, { stroke: '#b8944a', sw: 12 }) + line(gx - 8, 454, gx + 228, 454, { stroke: '#b8944a', sw: 12 });
+  }
+  s += ell(1920, 830, 160, 28, '#8a6c44', { stroke: 'none', op: 0.45 }) + circ(1920, 816, 18, '#fbf8f0', { sw: 2.6 });
+  return s + extras(sp.extras, c, { y: 780, xs: [1300, 2460], s: 0.9 });
+});
+
+B.eid_gah_field = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
+  let s = sky(sp.time, 3840, 670) + ground(670, '#5ea246', '#4c8e36', 3840);
+  // white & green rural Eidgah mimbar & arched domes
+  s += rect(1380, 360, 1080, 310, '#f4f4ee', { sw: 3 }) + path('M 1740 360 Q 1740 210 1920 190 Q 2100 210 2100 360 Z', '#f8f8f4', { sw: 3 });
+  for (let i = 0; i < 5; i++) s += path(`M ${1460 + i * 200} 670 L ${1460 + i * 200} 490 Q ${1510 + i * 200} 420 ${1560 + i * 200} 490 L ${1560 + i * 200} 670 Z`, '#3b7a5a', { sw: 2.6 });
+  for (let x = 220; x < 3600; x += 680) if (x < 1200 || x > 2600) s += P.tree(x, 680, 1.1);
+  return s + extras(sp.extras, c, { y: 780, xs: [980, 2860], s: 0.9 });
+});
+
+B.mud_stove_veranda = outScene(W, 995, 1.5, [760, 1140, 480, 1460], (sp, c) => {
+  const T = c?.T ?? 0;
+  let s = sky(sp.time, W, 640) + ground(640, '#8ba85c', '#749048', W);
+  s += rect(220, 220, 1480, 460, '#c8925a', { sw: 3 }) + rect(180, 130, 1560, 105, '#d9b35c', { sw: 3 });
+  s += rect(160, 670, 1600, 110, '#b58a58', { sw: 3 }); // raised earthen dawa platform
+  const fl = 0.8 + 0.2 * Math.sin(T * 16);
+  s += path('M 620 675 L 635 585 Q 700 560 765 585 L 780 675 Z', '#a86e42', { sw: 2.8 }) + path(`M 680 670 Q 700 620 720 670`, '#f29028', { sw: 1.6 });
+  s += ell(700, 575, 42, 20, '#3a3a3a', { sw: 2.4 });
+  for (let k = 0; k < 2; k++) s += path(`M ${688 + k * 24} 550 q 10 -20 0 -40`, 'none', { stroke: '#fff', sw: 3, op: 0.55 * fl });
+  return s + extras(sp.extras, c, { y: 790, xs: [1300, 360], s: 0.9 });
+});
+
+B.mustard_field = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
+  const T = c?.T ?? 0;
+  let s = sky(sp.time, 3840, 660) + ground(660, '#eed23c', '#d8b624', 3840);
+  // swaying yellow mustard blossoms + narrow mud path
+  for (let x = 60; x < 3800; x += 72) {
+    const sw = Math.sin(T * 2.2 + x * 0.03) * 6;
+    s += circ(x + sw, 645 - (x % 3) * 14, 12, '#f6de48', { sw: 1.8 });
+  }
+  s += path('M 0 850 Q 1920 770 3840 850 L 3840 1080 L 0 1080 Z', '#c4a672', { sw: 2.8 });
+  for (const tx of [480, 1920, 3360]) s += P.tree(tx, 665, 1.05);
+  return s + extras(sp.extras, c, { y: 790, xs: [1100, 2740], s: 0.9 });
+});
+
+B.launch_pontoon_rural = outScene(3840, 985, 1.45, [1900, 2240, 1560, 2580], (sp, c) => {
+  const T = c?.T ?? 0, nt = isNight(sp);
+  let s = sky(sp.time, 3840, 540) + rect(-20, 540, 3880, 260, nt ? '#1e2c44' : '#5e96b4', { sw: 2.6 });
+  for (let i = 0; i < 28; i++) s += path(`M ${((i * 181 + T * 26) % 3800)} ${575 + (i % 5) * 40} q 22 -6 44 0`, 'none', { stroke: '#d9eef6', sw: 2.2, op: 0.65 });
+  // classic 90s two-deck rural steel/wood river launch docked at pontoon!
+  s += rect(1080, 410, 740, 240, '#e8e4da', { sw: 3, rx: 12 }) + rect(1060, 370, 780, 46, '#2f6b8a', { sw: 2.8 });
+  for (let x = 1140; x < 1760; x += 110) s += rect(x, 450, 68, 72, nt ? '#ffe082' : '#4a6882', { sw: 2.2, rx: 4 });
+  // iron pontoon barge + gangplank + signboard
+  s += rect(1480, 690, 960, 90, '#6a727a', { sw: 3 }) + ground(780, '#baa074', '#a08458', 3840);
+  s += rect(2160, 560, 260, 52, '#fbf8f0', { sw: 2.4, rx: 4 }) + line(2290, 612, 2290, 780, { sw: 6 }) + text(2290, 596, sp.sign ?? 'লঞ্চ ঘাট', { size: 28 });
+  return s + extras(sp.extras, c, { y: 840, xs: [740, 2980], s: 0.9 });
+});
+
+B.village_mela_day = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
+  const T = c?.T ?? 0, nt = isNight(sp);
+  let s = sky(sp.time, 3840, 680) + ground(680, '#c8ac7c', '#b09464', 3840) + P.tree(280, 690, 1.3) + P.tree(3560, 690, 1.25);
+  // decorative bamboo archway entrance with sign
+  s += rect(1540, 310, 26, 370, '#7a5c28', { sw: 2.6 }) + rect(2274, 310, 26, 370, '#7a5c28', { sw: 2.6 });
+  s += rect(1500, 250, 840, 74, '#d0342c', { sw: 3, rx: 8 }) + text(1920, 298, sp.sign ?? 'গ্রামের মেলা', { size: 36, fill: '#fff8e2' });
+  // festive clay-toy, sweets & balloon stalls
+  for (let i = 0; i < 4; i++) {
+    const sx = i < 2 ? 360 + i * 520 : 1480 + i * 520;
+    s += rect(sx, 430, 340, 250, '#a67a4e', { sw: 2.8 }) + path(`M ${sx - 20} 430 L ${sx + 170} 350 L ${sx + 360} 430 Z`, ['#e0703a', '#2f6b8a', '#3b7a5a', '#c0392b'][i], { sw: 2.6 });
+    s += rect(sx + 20, 560, 300, 120, '#7a5230', { sw: 2.2 });
+  }
+  // floating clusters of colorful balloons gently swaying
+  for (const bx of [840, 1480, 2360, 3040]) {
+    const sw = Math.sin(T * 2 + bx * 0.01) * 10;
+    s += line(bx, 680, bx + sw, 470, { stroke: '#4a3525', sw: 2 });
+    for (const [dx, dy, col] of [[-16, -12, '#e84a5f'], [16, -8, '#f2c94c'], [0, -28, '#3f8ea2'], [-8, 10, '#6bc96c']]) s += circ(bx + sw + dx, 470 + dy, 16, col, { sw: 2 });
+  }
+  // triangular paper buntings overhead
+  for (let x = 180; x < 3660; x += 90) s += path(`M ${x} 230 L ${x + 36} 230 L ${x + 18} 270 Z`, ['#c9352b', '#e9c24c', '#2f6b8a', '#3b7a5a'][(x / 90) % 4], { sw: 1.6 });
+  if (nt) s += fairyLights(200, 3640, 230, 32, true, 110);
+  return s + extras(sp.extras, c, { y: 780, xs: [1150, 2700], s: 0.9 });
+});
+
+B.metho_path = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
+  let s = sky(sp.time, 3840, 640) + ground(640, '#749f46', '#5e8836', 3840);
+  // winding earthy village trail (মেঠো পথ) narrowing slightly into distance
+  s += path('M 0 880 Q 960 760 1920 800 Q 2880 840 3840 770 L 3840 1080 L 0 1080 Z', '#cfb07a', { sw: 3 });
+  for (let x = 220; x < 3600; x += 480) {
+    s += (x % 960 === 220 ? L.coconut(x, 650, 360, 0.85, 7) : P.tree(x, 660, 1.15));
+    s += ell(x + 140, 740, 26, 8, '#4a7a32', { sw: 1.6 }) + circ(x + 132, 725, 5, '#f6de48', { sw: 1 }) + circ(x + 148, 728, 5, '#fff', { sw: 1 });
+  }
+  // small distant thatched hut + banana grove
+  s += rect(2760, 510, 280, 140, '#c8925a', { sw: 2.6 }) + path('M 2720 515 L 2900 430 L 3080 515 Z', '#d9b35c', { sw: 2.8 });
+  s += P.banana(3140, 660, 0.8);
+  return s + extras(sp.extras, c, { y: 790, xs: [1050, 2450], s: 0.9 });
+});
+
+B.fish_farming_ghat = outScene(3840, 985, 1.45, [1900, 2240, 1560, 2580], (sp, c) => {
+  const T = c?.T ?? 0, nt = isNight(sp);
+  let s = sky(sp.time, 3840, 540) + ground(540, '#6a9644', '#568034', 3840);
+  for (let x = 240; x < 3600; x += 560) s += L.coconut(x, 550, 260, 0.72, (x % 1120) ? 7 : -7);
+  // wide aquaculture fish pond + ripples + jumping/swimming fish arcs
+  s += rect(-20, 580, 3880, 230, nt ? '#1c3246' : '#4a8ea8', { sw: 2.8 });
+  for (let i = 0; i < 20; i++) {
+    const rx = (i * 210 + 140) % 3680 + 80, ry = 630 + (i % 4) * 40;
+    const ph = (T * 1.4 + i * 0.4) % 1;
+    s += ell(rx, ry, 10 + ph * 28, 3 + ph * 8, 'none', { stroke: '#d9eef6', sw: 2, op: +(0.65 * (1 - ph)).toFixed(2) });
+  }
+  // bamboo feeding platform (মাচা) + hanging dip net + fish feed sacks & signboard
+  s += ground(805, '#c0a274', '#a6885c', 3840);
+  s += rect(1540, 745, 360, 18, '#8a6834', { sw: 2.6 }) + line(1580, 763, 1580, 845, { stroke: '#6a4c24', sw: 7 }) + line(1860, 763, 1860, 845, { stroke: '#6a4c24', sw: 7 });
+  for (const sx of [2120, 2195]) s += ell(sx, 775, 34, 46, '#c8a664', { sw: 2.4 });
+  s += rect(1160, 560, 240, 50, '#fbf8f0', { sw: 2.4, rx: 4 }) + line(1280, 610, 1280, 810, { sw: 6 }) + text(1280, 594, sp.sign ?? 'মৎস্য খামার', { size: 28 });
+  return s + extras(sp.extras, c, { y: 840, xs: [800, 2860], s: 0.9 });
+});
+
+B.gher_embankment = outScene(3840, 985, 1.45, [1900, 2240, 1560, 2580], (sp, c) => {
+  const T = c?.T ?? 0, nt = isNight(sp);
+  let s = sky(sp.time, 3840, 520) + rect(-20, 520, 3880, 270, nt ? '#1d3246' : '#5290a8', { sw: 2.6 });
+  for (let i = 0; i < 24; i++) s += path(`M ${((i * 195 + T * 24) % 3800)} ${560 + (i % 5) * 40} q 22 -6 44 0`, 'none', { stroke: '#d9eef6', sw: 2, op: 0.6 });
+  // bamboo fish-trap fencing (বান্না / বেড়া) sticking out of gher water
+  for (let x = 200; x < 3600; x += 900) {
+    s += rect(x, 610, 420, 95, '#a88446', { sw: 2.2, op: 0.92 });
+    for (let px = x + 20; px < x + 410; px += 28) s += line(px, 600, px, 715, { stroke: '#6a4c24', sw: 2.4 });
+  }
+  // raised mud embankment berm (ঘেরের বেড়িবাঁধ) + watchman stilt hut (পাহারা টং ঘর)
+  s += ground(770, '#b59a6e', '#9c8256', 3840);
+  s += rect(1080, 480, 260, 210, '#b58852', { sw: 2.8 }) + path('M 1040 485 L 1210 385 L 1380 485 Z', '#d9b35c', { sw: 3 });
+  s += line(1110, 690, 1110, 775, { stroke: '#6a4428', sw: 8 }) + line(1310, 690, 1310, 775, { stroke: '#6a4428', sw: 8 });
+  s += g(P.boat(0, 0, 0.85), `translate(2740 ${690 + Math.sin(T * 1.5) * 3})`);
+  return s + extras(sp.extras, c, { y: 830, xs: [640, 2940], s: 0.9 });
+});
+
+B.kids_play_afternoon = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
+  const T = c?.T ?? 0;
+  let s = sky('golden', 3840, 650) + ground(650, '#6ca444', '#588c34', 3840);
+  for (const tx of [340, 1460, 2480, 3480]) s += P.tree(tx, 660, 1.2);
+  // distant mud huts in warm golden afternoon light
+  s += rect(760, 500, 320, 150, '#c8925a', { sw: 2.6 }) + path('M 720 505 L 920 415 L 1120 505 Z', '#d9b35c', { sw: 2.8 });
+  // animated kite flying high in the golden afternoon sky!
+  const kx = 1960 + Math.sin(T * 1.8) * 65, ky = 220 + Math.cos(T * 2.4) * 24;
+  s += path(`M 1760 560 Q ${1860 + Math.sin(T * 2) * 20} 400 ${kx} ${ky}`, 'none', { stroke: '#fbf8f0', sw: 1.8, op: 0.75 });
+  s += path(`M ${kx} ${ky - 26} L ${kx + 22} ${ky} L ${kx} ${ky + 26} L ${kx - 22} ${ky} Z`, '#e84a5f', { sw: 2.2 });
+  s += path(`M ${kx} ${ky + 26} q ${Math.sin(T * 6) * 14} 18 0 36`, 'none', { stroke: '#f2c94c', sw: 3 });
+  // animated background village kids running, chasing & playing in the meadow!
+  const kid = (colorTop, colorBot, x, y, dir, ph, pose) => g(L.character({
+    skin: '#e8b47c', hair: 'short', top: colorTop, skirt: colorBot, walk: ph, poseL: pose, poseR: 'wave',
+    expr: 'happy', R: 54, torsoW: 42, scale: 1
+  }), `translate(${x.toFixed(1)} ${y}) scale(${(dir * 0.62).toFixed(2)} 0.62)`);
+  const run1 = 1080 + ((T * 110) % 720), run2 = 1220 + ((T * 110) % 720);
+  const run3 = 2760 - ((T * 95) % 620);
+  s += kid('#e9c24c', '#2c3e66', run1, 745, 1, T * 10, 'run');
+  s += kid('#e0703a', '#3b7a5a', run2, 735, 1, T * 10 + 1.4, 'present');
+  s += kid('#3f8ea2', '#b5323a', run3, 755, -1, T * 9 + 0.8, 'wave');
+  // rolling football on the field
+  const bx = 2280 + Math.sin(T * 2.6) * 140;
+  s += circ(bx, 760 - Math.abs(Math.sin(T * 5)) * 18, 15, '#fbf8f0', { sw: 2.2 });
+  return s + extras(sp.extras, c, { y: 800, xs: [600, 3100], s: 0.9 });
+});
+
+const FG_LEAF_TYPES = new Set(['village_home', 'tin_house', 'courtyard', 'river', 'pond', 'field', 'bamboo_grove', 'road', 'tea_garden', 'village_paddy_path', 'kashful_riverbank', 'deep_forest', 'city_park', 'lakeside_walkway', 'pond_ghat', 'waterfall', 'camping_site', 'flower_nursery', 'garden_villa', 'village_yard', 'university_campus', 'magic_forest', 'bamboo_bridge', 'banyan_square', 'ferry_ghat', 'mango_orchard', 'khejur_ras_dawn', 'potter_yard', 'palm_tree_path', 'tulsi_courtyard', 'rainy_pond_lotus', 'paddy_harvest_field', 'jute_drying_yard', 'village_graveyard_edge', 'open_field_football', 'eid_gah_field', 'mustard_field', 'village_mela_day', 'metho_path', 'fish_farming_ghat', 'gher_embankment', 'kids_play_afternoon']);
+const DESK_FG = {
+  boss_cabin: [740, 520, '#5a3820'],
+  doctor_chamber: [680, 420, '#7b4d2f'],
+  conference_room: [480, 960, '#6a4428'],
+};
+
+function fgFrame(spec, k, c) {
+  let out = '';
+  const st = c?.st;
+  const anySit = !st || Object.values(st).some(s => s.vis && s.sit && !s.floor);
+  if (k.desk && anySit) {
+    out += S.deskFront(1200, k.floor - 135, 440, 145);
+  } else if (DESK_FG[spec.type] && st && anySit) {
+    const [dx, dw, col] = DESK_FG[spec.type];
+    const dy = k.floor - 135, dh = 145;
+    const behind = Object.values(st).some(s => s.vis && s.sit && !s.floor && s.x >= dx - 60 && s.x <= dx + dw + 60);
+    if (behind) {
+      out += shadowEll(dx + dw / 2, k.floor + 8, dw * 0.52, 12) +
+        rect(dx, dy, dw, 22, col, { sw: 2.6, rx: 4 }) +
+        rect(dx + 14, dy + 22, dw - 28, dh - 22, shade(col, -0.14), { sw: 2.4 }) +
+        rect(dx + 38, dy + 42, dw - 76, dh - 62, 'none', { stroke: shade(col, -0.28), sw: 2 });
+    }
+  }
+  if (k.indoor || !FG_LEAF_TYPES.has(spec.type)) return out;
+  const T = c?.T ?? 0;
+  const px = (k.bw > W && c?.cx != null) ? Math.max(-160, Math.min(160, -(c.cx - k.bw / 2) * 0.14)) : 0;
+  const sw = Math.sin(T * 1.4) * 4;
+  const col = spec.type === 'magic_forest' ? '#17383a' : spec.time === 'night' ? '#16221b' : '#2d4424';
+  const leftEdge = k.bw > W ? Math.max(0, (c?.cx ?? k.bw / 2) - W / 2) : 0;
+  const rightEdge = leftEdge + W;
+  const sprig = (x, dir) => g(
+    path(`M 0 0 Q ${dir * 90} ${34 + sw} ${dir * 165} ${90 + sw}`, 'none', { stroke: col, sw: 5, op: 0.28 }) +
+    ell(dir * 70, 32 + sw * 0.4, 34, 13, col, { stroke: 'none', op: 0.24, tf: `rotate(${dir * 18} ${dir * 70} ${32})` }) +
+    ell(dir * 130, 68 + sw * 0.8, 38, 14, col, { stroke: 'none', op: 0.22, tf: `rotate(${dir * 26} ${dir * 130} ${68})` }),
+    `translate(${(x + px).toFixed(1)} -4)`
+  );
+  return out + sprig(leftEdge, 1) + sprig(rightEdge, -1);
+}
+
+/** kit(spec) -> {draw(c) (scene incl. weather/time overlay), fg(c), floor, sc, slots, bw, indoor, walk, desk} */
+function kit(spec) {
+  const b = (B[spec.type] ?? B.village_home)(spec);
+  const k = { ...b, bw: b.bw ?? W, spec };
+  const post = b.post ?? (() => '');
+  k.draw = (c) => {
+    _drawCtx = c;
+    try { return b.draw(c) + post(c) + overlay({ ...spec, indoor: b.indoor }, c, k.bw); }
+    finally { _drawCtx = null; }
+  };
+  k.fg = (c) => fgFrame(spec, k, c);
+  return k;
+}
+module.exports = { kit, TYPES: Object.keys(B), PROPS: Object.keys(P), ANIMAL_EXTRAS: Object.keys(ANIMALS), props: P };

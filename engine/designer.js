@@ -1,0 +1,115 @@
+// =====================================================================================
+//  CHARACTER DESIGNER — turns a plain-language design spec (written by the AI from the script)
+//  into a lib.character() parameter object, so ANY cast can be built: elders, women, girls,
+//  boys, babies, villagers, office people, doctors, police, imams… plus animals.
+//
+//  spec = {
+//    id, name, kind: 'human'|'animal',
+//    // human
+//    gender: 'male'|'female', age: 'baby'|'child'|'teen'|'young'|'adult'|'middle'|'elder',
+//    build: 'thin'|'normal'|'heavy', skin: 'fair'|'wheat'|'tan'|'brown'|'dark'|'#hex',
+//    hair: { style, color },     // male: short sidePart flat curly bald | female: long bun lowbun ponytail braid bob pigtails
+//    face: { beard: 'none'|'stubble'|'black'|'grey'|'short', mustache: 'none'|'thin'|'handlebar'|'grey', glasses, blush, freckles, lashes, lips, bindi, nosePin, earrings },
+//    headwear: 'none'|'tupi'|'cap'|'gamchha'|'mathal'|'hat'|'hijab'|'ghomta'|'burqa'|'niqab'|'keffiyeh',
+//    outfit: { type, colors: { top, bottom, accent, scarf } }, // types below
+//    headShape: 'round'|'squircle'|'egg', props: ['stick'|'bag'|'phone'|'file'|'umbrella'...],
+//    // animal
+//    species: 'cow'|'goat'|'dog'|'cat'|'hen'|'duck'|'crow'|'buffalo'|'horse', color, spots
+//  }
+// =====================================================================================
+const { C } = require('./lib');
+
+const SKIN = { fair: '#f4caa0', wheat: '#f0c38e', tan: '#ecb886', brown: '#e3ad78', dark: '#d39c68', deep: '#c38a5a' };
+const HAIRC = { black: C.hair, darkbrown: '#3d2a1e', brown: '#5a3d28', grey: '#cfc9bd', white: '#ebe7df', salt: '#8f8a82', henna: '#9a3d1e' };
+const AGE = { // scale of the whole figure, head radius, torso width, eye size
+  baby: { sc: 0.52, R: 64, tw: 40, eye: 1.15 }, child: { sc: 0.74, R: 60, tw: 44, eye: 1.1 }, teen: { sc: 0.9, R: 59, tw: 48, eye: 1.05 },
+  young: { sc: 1, R: 61, tw: 52, eye: 1 }, adult: { sc: 1, R: 61, tw: 54, eye: 1 }, middle: { sc: 1, R: 62, tw: 58, eye: 1 }, elder: { sc: 0.97, R: 61, tw: 52, eye: 1 },
+};
+const hex = (c, map, d) => !c ? d : c.startsWith('#') ? c : (map[c] ?? d);
+const NAMED = { white: '#f4efe3', offwhite: '#f1ece0', cream: '#e9d9b0', black: '#1f1d22', navy: '#2c3e66', blue: '#5b86b5', skyblue: '#8fb8de', red: '#b5323a', maroon: '#7d3a2c', pink: '#d06b8f', magenta: '#c0396b', orange: '#e0703a', yellow: '#e9c24c', green: '#3b7a5a', olive: '#7a7a45', teal: '#2f8a8a', purple: '#7a4c8a', brown: '#7b4d2f', grey: '#8a8f96', khaki: '#b9a57a' };
+const col = (c, d) => !c ? d : c.startsWith('#') ? c : (NAMED[c] ?? d);
+
+// outfit types -> lib params. colors: top, bottom, accent (border/sash/tie/vest), scarf (orna/pallu)
+const OUTFIT = {
+  lungi_shirt:     (c) => ({ top: col(c.top, '#6a90b8'), sleeve: col(c.top, '#6a90b8'), topDetail: 'collar', bottom: 'lungi', lungi: col(c.bottom, '#56698a') }),
+  lungi_ganji:     (c) => ({ top: col(c.top, '#f1ece0'), sleeve: 'skin', topDetail: 'ganji', bottom: 'lungi', lungi: col(c.bottom, '#5d7d4c') }),
+  panjabi_lungi:   (c) => ({ top: col(c.top, '#f1ece0'), sleeve: col(c.top, '#f1ece0'), topLen: 66, topDetail: 'placket', bottom: 'lungi', lungi: col(c.bottom, '#56698a'), lungiLen: 40 }),
+  panjabi_pajama:  (c) => ({ top: col(c.top, '#f4efe3'), sleeve: col(c.top, '#f4efe3'), topLen: 70, topDetail: 'placket', bottom: 'pajama', pajama: col(c.bottom, '#f4efe3'), ...(c.accent ? { vest: col(c.accent) } : {}) }),
+  shirt_pants:     (c) => ({ top: col(c.top, '#6a90b8'), sleeve: col(c.top, '#6a90b8'), topDetail: 'collar', pocket: true, bottom: 'pajama', pajama: col(c.bottom, '#454a57'), ...(c.accent ? { tie: col(c.accent) } : {}) }),
+  tshirt_pants:    (c) => ({ top: col(c.top, '#d0563a'), sleeve: col(c.top, '#d0563a'), sleeveShort: true, bottom: 'pajama', pajama: col(c.bottom, '#3d5e8c') }),
+  suit:            (c) => ({ top: '#f4f4f0', sleeve: col(c.top, '#3b404c'), vest: col(c.top, '#3b404c'), tie: col(c.accent, '#2c3e66'), collar: '#ffffff', bottom: 'pajama', pajama: col(c.bottom ?? c.top, '#3b404c') }),
+  school_boy:      (c) => ({ top: col(c.top, '#f4f4f0'), sleeve: col(c.top, '#f4f4f0'), sleeveShort: true, topDetail: 'collar', bottom: 'shorts', shorts: col(c.bottom, '#2c3e66') }),
+  school_girl:     (c) => ({ top: col(c.top, '#f6f3ec'), sleeve: col(c.top, '#f6f3ec'), topLen: 40, flare: 10, topDetail: 'sash', sash: col(c.accent, '#30508a'), bottom: 'pajama', pajama: col(c.bottom, '#f6f3ec') }),
+  frock:           (c) => ({ top: col(c.top, '#e9708f'), sleeve: col(c.top, '#e9708f'), sleeveShort: true, topLen: 30, flare: 26, bottom: 'pajama', pajama: 'skin' }),
+  boy_kid:         (c) => ({ top: col(c.top, '#4d7fb8'), sleeve: col(c.top, '#4d7fb8'), sleeveShort: true, bottom: 'shorts', shorts: col(c.bottom, '#3a3330') }),
+  saree:           (c) => ({ top: col(c.top, '#f4efe3'), sleeve: col(c.top, '#f4efe3'), topDetail: 'sash', sash: col(c.accent ?? c.top, '#f4efe3'), bottom: 'skirt', skirt: col(c.top, '#f4efe3'), border: col(c.accent, '#4f7fb5') }),
+  salwar_kameez:   (c) => ({ top: col(c.top, '#c0396b'), sleeve: col(c.top, '#c0396b'), topLen: 40, flare: 12, bottom: 'pajama', pajama: col(c.bottom ?? c.top, '#c0396b'), orna: col(c.scarf, '#e9c24c') }),
+  long_dress:      (c) => ({ top: col(c.top, '#a52f3c'), sleeve: col(c.top, '#a52f3c'), topLen: 14, flare: 18 }),
+  burqa:           (c) => ({ top: col(c.top, '#1f1d22'), sleeve: col(c.top, '#1f1d22'), topLen: 6, flare: 20 }),
+  thobe:           (c) => ({ top: col(c.top, '#f4efe3'), sleeve: col(c.top, '#f4efe3'), topLen: 48, flare: 8 }),
+  doctor:          (c) => ({ top: col(c.top, '#cfe0f0'), sleeve: '#fbfbfb', topDetail: 'collar', coat: '#fbfbfb', coatLen: 40, bottom: 'pajama', pajama: col(c.bottom, '#3b404c') }),
+  police:          (c) => ({ top: col(c.top, '#3d4a6b'), sleeve: col(c.top, '#3d4a6b'), topDetail: 'collar', pocket: true, badge: true, belt: true, bottom: 'pajama', pajama: col(c.bottom, '#2f3a55') }),
+  farmer:          (c) => ({ top: col(c.top, '#f1ece0'), sleeve: 'skin', topDetail: 'ganji', bottom: 'lungi', lungi: col(c.bottom, '#7a4c8a'), lungiLen: 60 }),
+  imam:            (c) => ({ top: col(c.top, '#f4efe3'), sleeve: col(c.top, '#f4efe3'), topLen: 20, flare: 8, topDetail: 'placket' }),
+  baby_wrap:       (c) => ({ top: col(c.top, '#f2e6c8'), sleeve: col(c.top, '#f2e6c8'), topLen: 20, flare: 10 }),
+};
+
+function design(spec) {
+  if (spec.kind === 'animal') return { __animal: true, species: spec.species ?? 'goat', color: spec.color, spots: spec.spots, __scale: spec.scale ?? 1, __desc: spec.description ?? spec.species, __name: spec.name ?? spec.id, __id: spec.id };
+  const female = spec.gender === 'female';
+  const age = AGE[spec.age] ? spec.age : 'adult', A = AGE[age];
+  const old = age === 'elder';
+  const o = { expr: 'neutral' };
+  o.skin = hex(spec.skin, SKIN, old ? '#e7b985' : '#f0c38e');
+  o.R = spec.headRadius ?? A.R;
+  o.torsoW = A.tw + (spec.build === 'heavy' ? 12 : spec.build === 'thin' ? -4 : 0) + (female && age !== 'child' && age !== 'baby' ? -4 : 0);
+  if (spec.build === 'heavy') o.torsoBW = o.torsoW + 4;
+  if (A.eye !== 1) o.eyeSize = A.eye;
+  if (old) { o.old = true; o.lidAdd = 0.18; }
+  if (spec.headShape) o.headShape = spec.headShape;
+  // hair
+  const hair = spec.hair ?? {};
+  let style = hair.style ?? (female ? (age === 'child' ? 'pigtails' : age === 'elder' ? 'lowbun' : 'long') : old ? 'bald' : age === 'baby' ? 'short' : 'sidePart');
+  if (age === 'baby' && !hair.style) style = female ? 'bob' : 'short';
+  o.hair = style === 'none' ? null : style;
+  const hc = hex(hair.color, HAIRC, old ? '#cfc9bd' : C.hair);
+  if (hc !== C.hair) o.hairColor = hc;
+  if (hair.volume) o.volume = hair.volume;
+  if (old) o.browColor = '#a69f92';
+  // face
+  const f = spec.face ?? {};
+  if (f.beard === 'stubble') o.stubble = true; else if (f.beard === 'grey' || (f.beard === 'long' && old)) o.beard = 'grey'; else if (f.beard === 'black' || f.beard === 'long') { o.beard = 'black'; o.beardLen = f.beardLen ?? 24; } else if (f.beard === 'short') { o.beard = 'black'; o.beardLen = 8; }
+  if (f.beard && f.beardColor === 'grey') o.beard = 'grey';
+  if (f.mustache && f.mustache !== 'none') o.mustache = f.mustache === 'grey' || (old && f.mustache === true) ? 'grey' : f.mustache === true ? 'thin' : f.mustache;
+  for (const k of ['glasses', 'blush', 'freckles', 'nosePin', 'earrings']) if (f[k]) o[k] = f[k];
+  if (female && f.lashes !== false) o.lashes = true;
+  if (female && f.lips !== false && age !== 'baby' && age !== 'child') o.lips = typeof f.lips === 'string' ? f.lips : '#9e3b43';
+  if (f.bindi) o.bindi = f.bindi;
+  if (age === 'baby' || age === 'child') o.blush = f.blush ?? true;
+  // outfit
+  const ot = spec.outfit?.type ?? (female ? (age === 'child' ? 'frock' : age === 'baby' ? 'baby_wrap' : old ? 'saree' : 'salwar_kameez') : (age === 'child' ? 'boy_kid' : age === 'baby' ? 'baby_wrap' : old ? 'panjabi_lungi' : 'shirt_pants'));
+  Object.assign(o, (OUTFIT[ot] ?? OUTFIT.shirt_pants)(spec.outfit?.colors ?? {}));
+  if (o.pajama === 'skin') o.pajama = o.skin;
+  // headwear
+  const hw = spec.headwear ?? 'none';
+  if (hw === 'tupi') o.headwear = 'tupi';
+  if (hw === 'cap') { o.headwear = 'cap'; o.capColor = col(spec.headwearColor, '#2d3340'); }
+  if (hw === 'gamchha') o.headwear = 'headband';
+  if (hw === 'mathal') o.headwear = 'mathal';
+  if (hw === 'hat') { o.headwear = 'hat'; o.hatColor = col(spec.headwearColor, '#8a6a45'); }
+  if (hw === 'keffiyeh') o.headwear = 'keffiyeh';
+  if (hw === 'hijab') { o.headwear = 'hijab'; o.hijabColor = col(spec.headwearColor, '#3b7a5a'); }
+  if (hw === 'ghomta') { o.headwear = old ? 'hijabOld' : 'hijab'; o.hijabColor = col(spec.headwearColor, o.skirt ?? o.top); o.frontHair = hc; if (style === 'lowbun' || style === 'bun') { o.bun = true; o.bunColor = hc; } }
+  if (hw === 'burqa' || hw === 'niqab') { o.headwear = 'hijab'; o.hijabColor = col(spec.headwearColor, '#1f1d22'); if (hw === 'niqab' || spec.niqab) o.niqab = o.hijabColor; }
+  if (['hijab', 'hijabOld'].includes(o.headwear)) { o.frontHair = o.frontHair ?? hc; }
+  // props & meta
+  const props = spec.props ?? (old ? ['stick'] : []);
+  if (props.includes('stick')) o.prop = 'stick';
+  o.__scale = (spec.scale ?? 1) * A.sc;
+  o.__desc = spec.description ?? `${spec.name ?? spec.id}: ${age} ${spec.gender ?? ''} ${ot}`;
+  o.__name = spec.name ?? spec.id; o.__id = spec.id; o.__female = female; o.__age = age;
+  if (spec.silhouette) o.__silhouette = true;
+  if (spec.params) Object.assign(o, spec.params);   // raw lib params win (fine-tuning)
+  return o;
+}
+module.exports = { design, OUTFIT: Object.keys(OUTFIT), SKIN, HAIRC, NAMED, AGE };

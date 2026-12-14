@@ -1,0 +1,40 @@
+{
+  "title": "মিতুর গল্প",
+  "titleCard": null,
+  "endCard": { "text": "চলবে…", "sub": "পর্ব ২ — শীঘ্রই" },
+  "narrator": { "speaker": 0, "character": "mitu", "onScreen": true },
+  "characters": [
+    { "id": "mitu", "name": "মিতু", "speaker": 0, "gender": "female", "age": "young", "skin": "wheat", "hair": { "style": "braid" }, "outfit": { "type": "salwar_kameez", "colors": { "top": "teal", "scarf": "yellow" } }, "face": { "earrings": true }, "description": "২৪ বছরের শিক্ষিত বেকার মেয়ে, শান্ত কিন্তু ক্লান্ত" },
+    { "id": "dadi", "name": "দাদি", "speaker": 1, "gender": "female", "age": "elder", "skin": "tan", "hair": { "style": "lowbun", "color": "white" }, "headwear": "ghomta", "outfit": { "type": "saree", "colors": { "top": "white", "accent": "green" } }, "face": { "glasses": true }, "props": ["stick"], "description": "৭০ বছরের মায়াময় দাদি" },
+    { "id": "tutul", "name": "টুটুল", "speaker": 2, "gender": "male", "age": "child", "hair": { "style": "curly" }, "outfit": { "type": "school_boy" }, "description": "৯ বছরের ছোট ভাই" },
+    { "id": "chacha", "name": "মোতালেব চাচা", "speaker": 3, "gender": "male", "age": "middle", "build": "heavy", "skin": "brown", "headwear": "tupi", "face": { "beard": "short", "mustache": "none" }, "outfit": { "type": "panjabi_pajama", "colors": { "top": "cream", "accent": "maroon" } }, "headShape": "squircle", "description": "খোঁচা দেওয়া প্রতিবেশী চাচা" },
+    { "id": "officer", "name": "ম্যাডাম", "speaker": 4, "gender": "female", "age": "adult", "headwear": "hijab", "headwearColor": "navy", "outfit": { "type": "salwar_kameez", "colors": { "top": "skyblue", "scarf": "navy" } }, "face": { "glasses": true }, "description": "অফিসের ইন্টারভিউ নেওয়া কর্মকর্তা" },
+    { "id": "caller", "name": "অপরিচিত লোক", "speaker": 5, "gender": "male", "age": "adult", "headwear": "cap", "outfit": { "type": "tshirt_pants", "colors": { "top": "black", "bottom": "black" } }, "silhouette": true, "onPhone": true, "phoneLocation": "alley" },
+    { "id": "lali", "name": "লালী (গরু)", "kind": "animal", "species": "cow", "color": "#c9784a", "spots": "#f2efe6" },
+    { "id": "bhulu", "name": "ভুলু (কুকুর)", "kind": "animal", "species": "dog", "color": "#d9b07a" }
+  ],
+  "locations": [
+    { "id": "uthon", "name": "বাড়ির উঠান", "type": "courtyard", "time": "morning", "extras": ["hens", "goat"] },
+    { "id": "kitchen", "name": "রান্নাঘর", "type": "kitchen", "time": "day", "extras": ["cat"] },
+    { "id": "bazar", "name": "বাজার", "type": "market", "time": "day", "extras": [] },
+    { "id": "nodi", "name": "নদীর ঘাট", "type": "river", "time": "golden", "extras": ["duck"] },
+    { "id": "ghor", "name": "মিতুর ঘর", "type": "room", "time": "day" },
+    { "id": "tong", "name": "চায়ের দোকান", "type": "tea_stall", "time": "day", "extras": ["crow"] },
+    { "id": "office", "name": "অফিস", "type": "office", "time": "day" },
+    { "id": "alley", "name": "অন্ধকার গলি", "type": "alley", "time": "night" }
+  ],
+  "scenes": [
+    { "from": 0, "to": 5, "location": "uthon", "time": "morning", "characters": ["mitu", "lali"], "mood": "theme" },
+    { "from": 6, "to": 8, "location": "kitchen", "characters": ["mitu", "dadi"] },
+    { "from": 9, "to": 12, "location": "bazar", "characters": ["mitu", "bhulu"], "mood": "sad" },
+    { "from": 13, "to": 13, "location": "nodi", "time": "golden", "characters": ["mitu", "dadi"], "memory": true },
+    { "from": 14, "to": 19, "location": "uthon", "time": "dusk", "characters": ["dadi", "mitu", "lali"], "mood": "sad" },
+    { "from": 20, "to": 25, "location": "ghor", "characters": ["mitu", "tutul"] },
+    { "from": 26, "to": 29, "location": "tong", "characters": ["chacha", "dadi"], "mood": "sparse" },
+    { "from": 30, "to": 32, "location": "ghor", "time": "dusk", "characters": ["mitu"], "mood": "swell" },
+    { "from": 33, "to": 39, "location": "office", "characters": ["mitu", "officer"], "mood": "light" },
+    { "from": 40, "to": 51, "location": "ghor", "time": "night", "characters": ["mitu"], "mood": "tense" }
+  ],
+  "inserts": [ { "at": 24, "type": "money", "value": "২০" } ],
+  "narratorDialogue": [22, 23, 44, 47, 48]
+}

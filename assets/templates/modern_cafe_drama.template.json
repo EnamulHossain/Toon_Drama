@@ -1,0 +1,84 @@
+{
+  "title": "বিকেলের চা ও নতুন স্বপ্ন",
+  "titleCard": { "text": "বিকেলের চা ও নতুন স্বপ্ন", "sub": "আধুনিক শহরের গল্প" },
+  "endCard": { "text": "সমাপ্ত" },
+  "endMusic": "happy",
+  "autoSound": true,
+  "characters": [
+    {
+      "id": "rafi",
+      "name": "রাফি",
+      "gender": "male",
+      "age": "young",
+      "skin": "wheat",
+      "hair": { "style": "sidePart" },
+      "face": { "beard": "stubble", "glasses": true },
+      "outfit": { "type": "tshirt_pants", "colors": { "top": "teal", "bottom": "navy" } },
+      "description": "ফ্রিল্যান্স ডিজাইনার, ২৬ বছর"
+    },
+    {
+      "id": "tania",
+      "name": "তানিয়া",
+      "gender": "female",
+      "age": "young",
+      "skin": "fair",
+      "hair": { "style": "ponytail" },
+      "outfit": { "type": "salwar_kameez", "colors": { "top": "maroon", "scarf": "cream" } },
+      "face": { "earrings": true },
+      "description": "রাফির বন্ধু, উদ্যোক্তা"
+    },
+    {
+      "id": "amma",
+      "name": "আম্মা",
+      "gender": "female",
+      "age": "elder",
+      "skin": "wheat",
+      "hair": { "style": "lowbun", "color": "grey" },
+      "headwear": "ghomta",
+      "headwearColor": "cream",
+      "outfit": { "type": "saree", "colors": { "top": "offwhite", "accent": "green" } },
+      "face": { "glasses": true },
+      "description": "স্নেহময়ী মা"
+    }
+  ],
+  "locations": [
+    { "id": "living", "name": "লিভিং রুম", "type": "modern_living_room", "time": "morning" },
+    { "id": "cafe", "name": "কফি শপ", "type": "modern_cafe", "time": "golden" },
+    { "id": "rooftop", "name": "বাসার ছাদ", "type": "rooftop_terrace", "time": "night" }
+  ],
+  "scenes": [
+    {
+      "location": "living",
+      "mood": "light",
+      "cast": ["rafi@left", "amma@right"],
+      "beats": [
+        { "do": ["sit:rafi", "hold:amma:breakfast_tea"], "dur": 1.6, "shot": "wide" },
+        { "by": "amma", "say": "রাফি, নাশতাটা খেয়ে তারপর বের হও বাবা।", "emotion": "happy", "shot": "two", "on": ["amma", "rafi"] },
+        { "by": "rafi", "say": "আচ্ছা আম্মা, বিকেলে তানিয়ার সাথে ক্যাফেতে দেখা আছে।", "emotion": "neutral", "do": ["stand:rafi", "hold:rafi:laptop"], "shot": "medium", "pause": 0.5 }
+      ]
+    },
+    {
+      "location": "cafe",
+      "mood": "theme",
+      "transition": "fade",
+      "cast": ["rafi@1650", "tania@2150"],
+      "beats": [
+        { "do": ["sit:rafi", "sit:tania", "hold:tania:tea_cup"], "dur": 1.5, "shot": "wide" },
+        { "by": "tania", "say": "নতুন প্রজেক্টের ডিজাইন কি রেডি?", "emotion": "happy", "shot": "medium", "on": "tania" },
+        { "by": "rafi", "say": "হ্যাঁ, এই দেখো ল্যাপটপে পুরো লেআউট!", "emotion": "happy", "shot": "medium", "on": "rafi", "insert": { "type": "object", "prop": "laptop_code", "scale": 4 } },
+        { "by": "tania", "say": "দারুণ হয়েছে! আজই ক্লায়েন্টকে পাঠিয়ে দিই।", "emotion": "happy", "do": ["give:rafi>tania:notebook"], "shot": "two", "on": ["rafi", "tania"], "pause": 0.6 }
+      ]
+    },
+    {
+      "location": "rooftop",
+      "mood": "happy",
+      "transition": "dip",
+      "cast": ["rafi@1850", "tania@2150"],
+      "beats": [
+        { "do": ["hold:rafi:clay_cup", "hold:tania:clay_cup"], "dur": 1.5, "shot": "wide" },
+        { "by": "rafi", "say": "ক্লায়েন্ট ডিজাইনটা পছন্দ করেছে!", "emotion": "happy", "shot": "close", "on": "rafi" },
+        { "by": "narrator", "say": "শহরের রাতের আকাশের নিচে শুরু হলো তাদের নতুন পথচলা।", "pause": 1.0 }
+      ]
+    }
+  ]
+}

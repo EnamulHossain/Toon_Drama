@@ -1,0 +1,434 @@
+#!/usr/bin/env python3
+"""Soundtrack builder:  python3 audio.py cues.json out.wav   (cues.json is written by make.js)
+
+Mixing model (fixed gain staging, NOT auto-normalised effects):
+  layer      | target RMS (with voice) | (no voice)
+  voice      | -20 dBFS                |  —
+  music bed  | -32 dBFS                | -25 dBFS
+  ambience   | -57 dBFS                | -50 dBFS   (birds, murmur, traffic, water, crickets, rain) — ~25 dB under the music, barely there
+  effects    | -48 dBFS                | -41 dBFS   (steps, coins, horn, bell, animal calls, phone, knock…) — ~16 dB under the music
+Each layer is normalised once over the parts where it is active, then set to its target, so the per-event
+`vol` values only change balance INSIDE a layer and can never make ambience louder than the music.
+Ambience/effects are ducked under the voice. Real recordings in sounds/<name>.(wav|mp3) replace synths.
+"""
+import json, sys, os, subprocess, io, numpy as np, soundfile as sf
+from scipy.signal import lfilter, butter, sosfilt
+
+cue = json.load(open(sys.argv[1])); OUT = sys.argv[2]
+SR = 44100
+N = int((cue['total'] + 0.5) * SR)
+rng = np.random.default_rng(7)
+
+def at(t): return int(t * SR)
+def env(n, a=0.01, r=0.1):
+    e = np.ones(n); ai, ri = max(1, min(n, int(a * SR))), max(1, min(n, int(r * SR)))
+    e[:ai] = np.linspace(0, 1, ai); e[-ri:] *= np.linspace(1, 0, ri); return e
+def add(buf, sig, t, gain=1.0):
+    i = at(t)
+    if i < 0: sig = sig[-i:]; i = 0
+    if isinstance(buf, tuple):
+        bl, br, pan = buf[0], buf[1], float(CUR_PAN[0])
+        j = min(len(bl), i + len(sig))
+        if i < len(bl) and j > i:
+            ang = (np.clip(pan, -1.0, 1.0) + 1.0) * (np.pi / 4.0)
+            seg = sig[:j - i] * gain
+            bl[i:j] += seg * np.cos(ang); br[i:j] += seg * np.sin(ang)
+        return
+    j = min(len(buf), i + len(sig))
+    if i < len(buf) and j > i: buf[i:j] += sig[:j - i] * gain
+CUR_PAN = [0.0]
+def lp(x, a): return lfilter([a], [1, -(1 - a)], x)
+def band(x, lo, hi):
+    sos = butter(2, [lo / (SR / 2), hi / (SR / 2)], btype='band', output='sos'); return sosfilt(sos, x)
+def lowp(x, fc):
+    sos = butter(2, fc / (SR / 2), btype='low', output='sos'); return sosfilt(sos, x)
+def harm(f0, n, k=8, roll=1.0):
+    """harmonic tone with a time-varying f0 array (len n)"""
+    ph = 2 * np.pi * np.cumsum(f0) / SR; s = np.zeros(n)
+    for h in range(1, k + 1): s += np.sin(h * ph) / (h ** roll)
+    return s
+NAMES = {'C': -9, 'C#': -8, 'D': -7, 'D#': -6, 'E': -5, 'F': -4, 'F#': -3, 'G': -2, 'G#': -1, 'A': 0, 'A#': 1, 'B': 2}
+def nf(n): return 440 * 2 ** ((NAMES[n[:-1]] + (int(n[-1]) - 4) * 12) / 12)
+def load_audio(p):
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', p, '-ac', '1', '-ar', str(SR), '-f', 'wav', '-'], capture_output=True, check=True).stdout
+    x, _ = sf.read(io.BytesIO(raw)); return x
+SOUNDS = cue.get('soundsDir')
+def real(name):
+    if not SOUNDS: return None
+    for ext in ('.wav', '.mp3', '.ogg', '.m4a', '.flac'):
+        p = os.path.join(SOUNDS, name + ext)
+        if os.path.exists(p): return load_audio(p)
+    return None
+
+# ================================================================== VOICE
+voice = np.zeros(N)
+if cue.get('voice'):
+    v = load_audio(cue['voice'])
+    for a, b, t in cue['voicePlacement']:
+        seg = v[at(a):at(b)].copy()
+        if len(seg) == 0: continue
+        f = min(len(seg) // 2, int(0.012 * SR)); seg[:f] *= np.linspace(0, 1, f); seg[len(seg) - f:] *= np.linspace(1, 0, f)
+        add(voice, seg, t)
+HAS_VOICE = bool(np.any(voice))
+
+# ================================================================== MUSIC
+score = np.zeros(N)
+def pad(chord, dur, vol):
+    n = int(dur * SR); t = np.arange(n) / SR; s = np.zeros(n)
+    for note in chord:
+        f = nf(note)
+        for det in (-0.6, 0.6): s += np.sin(2 * np.pi * (f + det) * t) * 0.5 + 0.1 * np.sin(2 * np.pi * 2 * (f + det) * t)
+    s *= env(n, min(1.2, dur / 3), min(1.4, dur / 2.5)) * (1 + 0.06 * np.sin(2 * np.pi * 0.3 * t))
+    return s / len(chord) * vol
+def pluck(note, dur=2.2, vol=1.0, bright=1.0):
+    n = int(dur * SR); t = np.arange(n) / SR; f = nf(note)
+    s = np.sin(2 * np.pi * f * t) + 0.3 * bright * np.sin(4 * np.pi * f * t) * np.exp(-t * 3) + 0.1 * bright * np.sin(6 * np.pi * f * t) * np.exp(-t * 5)
+    return s * np.exp(-t * 2.2) * env(n, 0.004, 0.2) * vol
+def progression(buf, t0, t1, chords, bar, vol, arp=None, arpvol=0.0, bright=1.0, up=0):
+    t = t0; i = 0
+    while t < t1 - 0.3:
+        d = min(bar, t1 - t); ch = chords[i % len(chords)]
+        add(buf, pad(ch, d + 0.8, vol), t)
+        if arp:
+            notes = [n[:-1] + str(int(n[-1]) + up) for n in ch] + [ch[0][:-1] + str(int(ch[0][-1]) + up + 1)]
+            for k, step in enumerate(arp):
+                if t + step < t1: add(buf, pluck(notes[k % len(notes)], vol=arpvol, bright=bright), t + step)
+        t += bar; i += 1
+AM, F, C, G, DM, E = ['A2', 'C3', 'E3'], ['F2', 'A2', 'C3'], ['C3', 'E3', 'G3'], ['G2', 'B2', 'D3'], ['D3', 'F3', 'A3'], ['E2', 'G#2', 'B2']
+def tense(buf, t0, t1, vol):
+    n = at(t1 - t0); t = np.arange(n) / SR; ramp = np.clip(t / max(0.1, t1 - t0), 0, 1)
+    d = (np.sin(2 * np.pi * 55 * t) + 0.7 * np.sin(2 * np.pi * 58.27 * t) + 0.3 * np.sin(2 * np.pi * 110 * t)) * (0.6 + 0.4 * np.sin(2 * np.pi * (0.5 + 2.5 * ramp) * t) ** 2)
+    add(buf, d * env(n, 2.0, 1.5) * (0.4 + 0.6 * ramp) * vol * 0.2, t0)
+MOODS = {
+    'theme':  lambda b, a, z, v: progression(b, a, z, [AM, F, C, G], 4.0, 0.16 * v, [0, 1, 2, 3], 0.09 * v),
+    'sad':    lambda b, a, z, v: progression(b, a, z, [AM, F, DM, E], 4.0, 0.14 * v, [0, 2], 0.07 * v),
+    'memory': lambda b, a, z, v: progression(b, a, z, [F, C, G, AM], 3.2, 0.15 * v, [0, .4, .8, 1.2, 1.6, 2.0, 2.4], 0.06 * v, 0.4, 1),
+    'sparse': lambda b, a, z, v: progression(b, a, z, [AM, DM], 5.0, 0.12 * v, [0], 0.06 * v),
+    'swell':  lambda b, a, z, v: progression(b, a, z, [AM, F, DM, E], 2.2, 0.18 * v, [0, .55, 1.1, 1.65], 0.08 * v),
+    'light':  lambda b, a, z, v: progression(b, a, z, [C, G, AM, F], 3.0, 0.12 * v, [0, .75, 1.5, 2.25], 0.06 * v, 0.6),
+    'happy':  lambda b, a, z, v: progression(b, a, z, [C, F, G, C], 2.5, 0.13 * v, [0, .3125, .625, .9375, 1.25, 1.5625, 1.875, 2.1875], 0.06 * v, 0.7, 1),
+    'tense':  lambda b, a, z, v: tense(b, a, z, v),
+    'none':   lambda b, a, z, v: None,
+}
+MEL = {'theme': ['A4', 'C5', 'E5', 'D5', 'C5', 'A4', 'G4', 'A4'], 'sad': ['E5', 'D5', 'C5', 'A4', 'C5', 'B4', 'A4', 'E4'], 'memory': ['C5', 'E5', 'G5', 'E5', 'D5', 'C5', 'A4', 'G4'],
+       'happy': ['C5', 'D5', 'E5', 'G5', 'E5', 'D5', 'C5', 'G4'], 'swell': ['A4', 'B4', 'C5', 'E5', 'D5', 'C5', 'B4', 'A4'], 'light': ['G4', 'A4', 'C5', 'D5', 'C5', 'A4', 'G4', 'E4']}
+def flute(note, dur, vol):
+    n = int(dur * SR); t = np.arange(n) / SR; f = nf(note) * (1 + 0.004 * np.sin(2 * np.pi * 5.2 * t) * np.clip(t / 0.4, 0, 1))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    return (np.sin(ph) + 0.18 * np.sin(2 * ph) + 0.05 * np.sin(3 * ph)) * env(n, 0.12, min(0.8, dur * 0.6)) * vol
+def section(m):
+    buf = np.zeros(N); a, b, v = m['t0'], m['t1'], m.get('vol', 1)
+    r = real('music_' + m['mood'])
+    if r is not None:
+        i0, i1 = at(a), min(N, at(b)); n = i1 - i0
+        if n > 0: buf[i0:i1] = np.tile(r, n // len(r) + 1)[:n] * 0.3
+    else:
+        MOODS.get(m['mood'], MOODS['sad'])(buf, a, b, v)
+        if cue.get('melody', True) and m['mood'] in MEL:
+            mel = MEL[m['mood']]; t = a + 1.2; k = 0; step = 2.0 if m['mood'] in ('sad', 'memory', 'swell') else 1.6
+            while t < b - 1.5:
+                if k % 8 not in (3, 7): add(buf, flute(mel[k % len(mel)], step * 1.6, 0.045 * v), t)
+                t += step; k += 1
+    i0, i1 = max(0, at(a)), min(N, at(b))
+    if i1 > i0:
+        e = np.ones(i1 - i0); f = min(len(e) // 2, int(1.6 * SR))
+        if f > 0:
+            fade = 0.5 * (1.0 - np.cos(np.pi * np.linspace(0, 1, f)))
+            e[:f] = fade; e[-f:] = fade[::-1]
+        buf[i0:i1] *= e; buf[:i0] = 0; buf[i1:] = 0
+        seg = buf[i0:i1]; r = np.sqrt(np.mean(seg ** 2))   # every mood section at the same loudness (tense drones were ~10 dB hotter)
+        if r > 0: buf *= (0.05 / r) * v * (0.8 if m['mood'] in ('tense', 'sparse') else 1.0)
+    return buf
+for m in cue.get('moods', []): score += section(m)
+card = cue.get('card')
+
+# ================================================================== AMBIENCE (continuous, very soft)
+amb = np.zeros(N)
+def chirp(buf, t, f0, f1, dur, vol):
+    n = int(dur * SR); tt = np.arange(n) / SR; ph = 2 * np.pi * np.cumsum(np.linspace(f0, f1, n)) / SR
+    add(buf, np.sin(ph) * np.sin(np.pi * tt / dur) ** 2 * vol, t)
+def A_birds(e):
+    t = e['t0'] + rng.uniform(0.3, 1.5); dens = e.get('density', 0.6)
+    while t < e['t1'] - 0.5:
+        f = rng.uniform(2600, 4600); n = rng.integers(2, 5)
+        for k in range(n): chirp(amb, t + k * rng.uniform(0.08, 0.13), f, f * rng.uniform(1.05, 1.35), rng.uniform(0.05, 0.09), e.get('vol', 1) * rng.uniform(0.5, 1))
+        t += rng.exponential(1 / dens) + 0.4
+def A_murmur(e):   # distant crowd: several band-limited "voices" with syllable rhythm
+    n = at(e['t1'] - e['t0']); s = np.zeros(n); tt = np.arange(n) / SR
+    for k in range(6):
+        syl = np.clip(np.sin(2 * np.pi * rng.uniform(2.5, 5) * tt + rng.uniform(0, 6)) + rng.uniform(-0.2, 0.4), 0, None)
+        syl = lp(syl, 0.002) * (0.6 + 0.4 * np.sin(2 * np.pi * rng.uniform(0.05, 0.2) * tt + k))
+        s += band(rng.standard_normal(n), 250 + 60 * k, 900 + 80 * k) * syl
+    add(amb, s * env(n, 1.0, 1.0) * e.get('vol', 1), e['t0'])
+def A_traffic(e):
+    n = at(e['t1'] - e['t0']); tt = np.arange(n) / SR
+    s = lowp(rng.standard_normal(n), 180) * (0.7 + 0.3 * np.sin(2 * np.pi * 0.07 * tt))
+    add(amb, s * env(n, 1.0, 1.0) * e.get('vol', 1), e['t0'])
+def A_water(e):
+    n = at(e['t1'] - e['t0']); tt = np.arange(n) / SR
+    s = band(rng.standard_normal(n), 200, 1400) * (0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 0.25 * tt)))
+    add(amb, s * env(n, 1.0, 1.0) * e.get('vol', 1), e['t0'])
+def A_rain(e):
+    n = at(e['t1'] - e['t0']); add(amb, band(rng.standard_normal(n), 800, 6000) * env(n, 1.2, 1.2) * e.get('vol', 1), e['t0'])
+def A_crickets(e):
+    t = e['t0']
+    while t < e['t1']:
+        for k in range(rng.integers(3, 6)): chirp(amb, t + k * 0.045, 4300, 4500, 0.03, e.get('vol', 1) * 0.6)
+        t += rng.uniform(0.4, 1.0)
+AMB = {'birds': A_birds, 'murmur': A_murmur, 'crowd': A_murmur, 'traffic': A_traffic, 'water': A_water, 'rain': A_rain, 'crickets': A_crickets}
+
+# ================================================================== EFFECTS (one-shots tied to visible things, stereo panned)
+fxL, fxR = np.zeros(N), np.zeros(N)
+fx = (fxL, fxR)
+def tone_env(n, a, r): return env(n, a, r)
+def F_moo(e):
+    d = 1.5; n = int(d * SR); tt = np.arange(n) / SR
+    f0 = 105 + 35 * np.sin(np.pi * np.clip(tt / d, 0, 1)) ** 0.7 * (1 - 0.3 * tt / d)
+    s = lowp(harm(f0, n, 10, 0.9), 900) * env(n, 0.25, 0.45); add(fx, s * e.get('vol', 1), e['t0'])
+def F_bleat(e):
+    d = 0.75; n = int(d * SR); tt = np.arange(n) / SR
+    f0 = 390 * (1 + 0.07 * np.sin(2 * np.pi * 7.5 * tt))
+    s = band(harm(f0, n, 7, 1.0), 300, 2500) * env(n, 0.05, 0.25) * (0.7 + 0.3 * np.sin(2 * np.pi * 7.5 * tt)); add(fx, s * e.get('vol', 1), e['t0'])
+def F_rooster(e):
+    t = e['t0']
+    for f0, f1, d in [(480, 600, 0.14), (640, 700, 0.16), (620, 660, 0.18), (760, 480, 0.75)]:
+        n = int(d * SR); s = band(harm(np.linspace(f0, f1, n), n, 6, 0.8), 300, 3500) * env(n, 0.02, 0.08 if d < 0.3 else 0.3)
+        add(fx, s * e.get('vol', 1) * 0.8, t); t += d + 0.03
+def F_cluck(e):
+    t = e['t0']
+    for k in range(rng.integers(3, 6)):
+        d = 0.06; n = int(d * SR); s = band(harm(np.full(n, rng.uniform(650, 850)), n, 5), 400, 3000) * env(n, 0.005, 0.04); add(fx, s * e.get('vol', 1) * 0.7, t); t += rng.uniform(0.12, 0.3)
+def F_bark(e):
+    t = e['t0']
+    for k in range(2):
+        d = 0.18; n = int(d * SR); s = band(harm(np.linspace(460, 300, n), n, 8) + 0.6 * rng.standard_normal(n), 250, 3000) * env(n, 0.01, 0.1); add(fx, s * e.get('vol', 1), t); t += 0.32
+def F_caw(e):
+    t = e['t0']
+    for k in range(2):
+        d = 0.32; n = int(d * SR); s = band(harm(np.linspace(620, 540, n), n, 9, 0.7) + 0.4 * rng.standard_normal(n), 400, 3500) * env(n, 0.02, 0.12); add(fx, s * e.get('vol', 1) * 0.7, t); t += 0.45
+def F_quack(e):
+    t = e['t0']
+    for k in range(2):
+        d = 0.22; n = int(d * SR); s = band(harm(np.linspace(300, 260, n), n, 10, 0.6), 500, 2500) * env(n, 0.01, 0.1); add(fx, s * e.get('vol', 1) * 0.8, t); t += 0.3
+def F_horn(e):   # distant car horn, one or two short beeps
+    t = e['t0']
+    for k in range(rng.integers(1, 3)):
+        d = rng.uniform(0.2, 0.4); n = int(d * SR); tt = np.arange(n) / SR
+        s = np.sign(np.sin(2 * np.pi * 415 * tt)) * 0.5 + np.sign(np.sin(2 * np.pi * 523 * tt)) * 0.5
+        add(fx, lowp(s, 1800) * env(n, 0.01, 0.05) * e.get('vol', 1) * 0.5, t); t += d + 0.12
+def F_bell(e):   # rickshaw bell: tring-tring
+    t = e['t0']
+    for k in range(rng.integers(2, 4)):
+        d = 0.6; n = int(d * SR); tt = np.arange(n) / SR
+        s = (np.sin(2 * np.pi * 2450 * tt) + 0.6 * np.sin(2 * np.pi * 3420 * tt) + 0.3 * np.sin(2 * np.pi * 5100 * tt)) * np.exp(-tt * 9)
+        add(fx, s * e.get('vol', 1) * 0.5, t); t += 0.13
+def F_steps(e):
+    t = e['t0']; k = 0
+    while t < e['t1']:
+        d = 0.06; n = int(d * SR); s = lowp(rng.standard_normal(n), 1400) * env(n, 0.003, 0.05)
+        add(fx, s * e.get('vol', 1) * (0.8 + 0.2 * (k % 2)), t); t += 0.44 + rng.uniform(-0.03, 0.03); k += 1
+def F_coins(e):
+    for k in range(3): chirp(fx, e['t0'] + k * 0.07, 3200 + k * 400, 3000, 0.05, e.get('vol', 1) * 1.2)
+def F_knock(e):
+    for k in range(3):
+        d = 0.08; n = int(d * SR); tt = np.arange(n) / SR; add(fx, (np.sin(2 * np.pi * 180 * tt) * np.exp(-tt * 40) + 0.3 * lowp(rng.standard_normal(n), 900)) * e.get('vol', 1), e['t0'] + k * 0.26)
+def F_phone(e):
+    t = e['t0']
+    while t < e['t1']:
+        for k, f in enumerate([1318.5, 1046.5, 1568]): m = int(0.12 * SR); add(fx, np.sin(2 * np.pi * f * np.arange(m) / SR) * env(m, 0.005, 0.05) * e.get('vol', 1) * 0.6, t + k * 0.13)
+        t += 1.0
+def F_heartbeat(e):
+    t = e['t0']; bpm = e.get('bpm', 64)
+    while t < e['t1']:
+        for off, f, g in [(0, 55, 1.0), (0.17, 48, 0.7)]:
+            d = 0.16; n = int(d * SR); tt = np.arange(n) / SR; add(fx, np.sin(2 * np.pi * f * tt) * np.exp(-tt * 22) * g * e.get('vol', 1), t + off)
+        bpm = min(e.get('maxBpm', 110), bpm + 3); t += 60 / bpm
+def F_click(e): chirp(fx, e['t0'], 1200, 1500, 0.05, e.get('vol', 1))
+def F_pop(e): chirp(fx, e['t0'], 500, 900, 0.07, e.get('vol', 1))
+def F_stamp(e):
+    d = 0.12; n = int(d * SR); tt = np.arange(n) / SR; add(fx, np.sin(2 * np.pi * 90 * tt) * np.exp(-tt * 30) * e.get('vol', 1), e['t0'])
+def F_stinger(e):
+    d = 1.8; n = int(d * SR); tt = np.arange(n) / SR; add(fx, np.sin(2 * np.pi * 42 * tt) * np.exp(-tt * 2.2) * e.get('vol', 1) * 0.9, e['t0'])
+def F_slip(e):
+    d = 0.1; n = int(d * SR); tt = np.arange(n) / SR; add(fx, np.sin(2 * np.pi * 130 * tt) * np.exp(-tt * 30) * e.get('vol', 1) * 0.6, e['t0'])
+def F_whoosh(e):
+    n = int(0.6 * SR); y = band(rng.standard_normal(n), 300, 2500) * np.sin(np.pi * np.arange(n) / n) ** 2; add(fx, y * e.get('vol', 1) * 0.3, e['t0'] - 0.4)
+def F_meow(e):
+    d = 0.7; n = int(d * SR); tt = np.arange(n) / SR
+    f0 = 520 + 240 * np.sin(np.pi * np.clip(tt / d, 0, 1)) ** 0.7 - 160 * (tt / d)
+    add(fx, band(harm(f0, n, 7, 1.1), 350, 3200) * env(n, 0.06, 0.25) * e.get('vol', 1), e['t0'])
+def F_roar(e):
+    d = 1.4; n = int(d * SR); tt = np.arange(n) / SR
+    f0 = 85 + 28 * np.sin(np.pi * tt / d)
+    s = harm(f0, n, 12, 0.75) + 0.8 * band(rng.standard_normal(n), 140, 1100)
+    add(fx, lowp(s, 1400) * env(n, 0.14, 0.45) * e.get('vol', 1) * 0.9, e['t0'])
+def F_howl(e):
+    d = 1.6; n = int(d * SR); tt = np.arange(n) / SR
+    f0 = 320 + 210 * np.sin(np.pi * np.clip(tt / d, 0, 1)) ** 0.85
+    add(fx, band(harm(f0, n, 5, 1.3), 260, 2400) * env(n, 0.18, 0.4) * e.get('vol', 1), e['t0'])
+def F_neigh(e):
+    d = 1.1; n = int(d * SR); tt = np.arange(n) / SR
+    f0 = (680 - 280 * (tt / d)) * (1 + 0.09 * np.sin(2 * np.pi * 13 * tt))
+    add(fx, band(harm(f0, n, 8, 0.9), 300, 3500) * env(n, 0.05, 0.35) * e.get('vol', 1) * 0.85, e['t0'])
+def F_bray(e):
+    t = e['t0']
+    for f0, f1, d in [(620, 760, 0.22), (320, 260, 0.28), (590, 710, 0.22), (300, 240, 0.32)]:
+        n = int(d * SR); add(fx, band(harm(np.linspace(f0, f1, n), n, 7, 0.9), 260, 3000) * env(n, 0.03, 0.08) * e.get('vol', 1) * 0.8, t); t += d + 0.04
+def F_trumpet(e):
+    d = 1.0; n = int(d * SR); tt = np.arange(n) / SR
+    f0 = 420 + 220 * np.sin(np.pi * np.clip(tt / 0.55, 0, 1)) - 120 * np.clip((tt - 0.5) / 0.5, 0, 1)
+    add(fx, band(harm(f0, n, 10, 0.7), 300, 4200) * env(n, 0.06, 0.3) * e.get('vol', 1) * 0.9, e['t0'])
+def F_oink(e):
+    t = e['t0']
+    for k in range(2):
+        d = 0.22; n = int(d * SR); tt = np.arange(n) / SR
+        s = band(harm(np.linspace(140, 185, n), n, 8, 0.7) + 0.35 * rng.standard_normal(n), 150, 1600)
+        add(fx, s * env(n, 0.02, 0.09) * e.get('vol', 1) * 0.85, t); t += 0.28
+def F_chirp_song(e):
+    t = e['t0']
+    for k in range(3):
+        f = rng.uniform(2400, 4200); chirp(fx, t, f, f * 1.28, 0.08, e.get('vol', 1) * 0.9); t += 0.14
+def F_squawk(e):
+    t = e['t0']
+    for k in range(2):
+        d = 0.22; n = int(d * SR); add(fx, band(harm(np.linspace(980, 740, n), n, 8, 0.65), 600, 4200) * env(n, 0.01, 0.08) * e.get('vol', 1) * 0.8, t); t += 0.3
+def F_cuckoo(e):
+    t = e['t0']
+    for f0, gap in [(690, 0.22), (550, 0.55)]:
+        d = 0.16; n = int(d * SR); add(fx, harm(np.full(n, f0), n, 3, 1.8) * env(n, 0.03, 0.07) * e.get('vol', 1) * 0.9, t); t += gap
+def F_hoot(e):
+    t = e['t0']
+    for d, gap in [(0.24, 0.35), (0.65, 0.2)]:
+        n = int(d * SR); add(fx, harm(np.full(n, 330), n, 2, 2.2) * env(n, 0.05, 0.15) * e.get('vol', 1) * 0.9, t); t += gap
+def F_coo(e):
+    t = e['t0']
+    for k in range(3):
+        d = 0.22; n = int(d * SR); tt = np.arange(n) / SR; f0 = 420 * (1 + 0.03 * np.sin(2 * np.pi * 16 * tt))
+        add(fx, harm(f0, n, 3, 1.8) * env(n, 0.04, 0.09) * e.get('vol', 1) * 0.8, t); t += 0.28
+def F_eagle_cry(e): chirp(fx, e['t0'], 3200, 1750, 0.55, e.get('vol', 1) * 0.9)
+def F_peacock_call(e):
+    d = 0.85; n = int(d * SR); tt = np.arange(n) / SR
+    f0 = 1350 - 420 * (tt / d)
+    add(fx, band(harm(f0, n, 7, 0.8), 700, 4500) * env(n, 0.05, 0.25) * e.get('vol', 1) * 0.8, e['t0'])
+def F_honk(e):
+    t = e['t0']
+    for k in range(2):
+        d = 0.28; n = int(d * SR); add(fx, band(harm(np.linspace(380, 340, n), n, 9, 0.7), 300, 2600) * env(n, 0.02, 0.09) * e.get('vol', 1) * 0.8, t); t += 0.36
+def F_gobble(e):
+    t = e['t0']
+    for k in range(5):
+        chirp(fx, t, 580 + (k % 2) * 190, 480 + (k % 2) * 140, 0.07, e.get('vol', 1) * 0.85); t += 0.09
+def F_peep(e):
+    t = e['t0']
+    for k in range(3): chirp(fx, t + k * 0.14, 3400, 4200, 0.06, e.get('vol', 1) * 0.75)
+def F_croak(e):
+    t = e['t0']
+    for k in range(2):
+        d = 0.16; n = int(d * SR); tt = np.arange(n) / SR; f0 = 140 + 90 * (tt / d)
+        add(fx, band(harm(f0, n, 8, 0.7), 180, 1800) * env(n, 0.01, 0.06) * e.get('vol', 1) * 0.85, t); t += 0.24
+def F_hiss(e):
+    d = 0.75; n = int(d * SR); add(fx, band(rng.standard_normal(n), 2800, 7500) * env(n, 0.06, 0.25) * e.get('vol', 1) * 0.65, e['t0'])
+def F_buzz(e):
+    d = 0.85; n = int(d * SR); tt = np.arange(n) / SR
+    f0 = 210 * (1 + 0.06 * np.sin(2 * np.pi * 7 * tt))
+    add(fx, band(harm(f0, n, 10, 0.8), 200, 2600) * env(n, 0.1, 0.2) * e.get('vol', 1) * 0.65, e['t0'])
+def F_flutter(e):
+    d = 0.55; n = int(d * SR); tt = np.arange(n) / SR
+    s = band(rng.standard_normal(n), 500, 2400) * (0.4 + 0.6 * np.abs(np.sin(2 * np.pi * 16 * tt)))
+    add(fx, s * env(n, 0.05, 0.15) * e.get('vol', 1) * 0.65, e['t0'])
+def F_chatter(e):
+    t = e['t0']
+    for k in range(5): chirp(fx, t, 850 + (k % 3) * 260, 1300 + (k % 2) * 320, 0.07, e.get('vol', 1) * 0.85); t += 0.11
+def F_squeak(e):
+    t = e['t0']
+    for k in range(3): chirp(fx, t + k * 0.12, 3600, 5200, 0.05, e.get('vol', 1) * 0.7)
+def F_sonar_squeak(e):
+    t = e['t0']
+    for k in range(4): chirp(fx, t + k * 0.09, 5800, 4400, 0.035, e.get('vol', 1) * 0.65)
+def F_dolphin_click(e):
+    t = e['t0']
+    for k in range(3): chirp(fx, t + k * 0.14, 1800, 4200, 0.06, e.get('vol', 1) * 0.8)
+def F_whale_song(e):
+    d = 1.6; n = int(d * SR); tt = np.arange(n) / SR
+    f0 = 160 + 95 * np.sin(np.pi * tt / d)
+    add(fx, lowp(harm(f0, n, 4, 1.5), 900) * env(n, 0.3, 0.5) * e.get('vol', 1) * 0.8, e['t0'])
+def F_seal_bark(e):
+    t = e['t0']
+    for k in range(3):
+        d = 0.14; n = int(d * SR); add(fx, band(harm(np.linspace(380, 260, n), n, 6, 0.85), 250, 2200) * env(n, 0.01, 0.06) * e.get('vol', 1) * 0.8, t); t += 0.22
+def F_splash(e):
+    d = 0.55; n = int(d * SR); add(fx, band(rng.standard_normal(n), 400, 4200) * env(n, 0.02, 0.35) * e.get('vol', 1) * 0.7, e['t0'])
+def F_mosquito_buzz(e):
+    d = 1.2; n = int(d * SR); tt = np.arange(n) / SR
+    f0 = 640 + 85 * np.sin(2 * np.pi * 2.4 * tt) + 25 * np.sin(2 * np.pi * 11 * tt)
+    add(fx, band(harm(f0, n, 6, 0.9), 450, 4800) * env(n, 0.15, 0.25) * e.get('vol', 1) * 0.75, e['t0'])
+def F_scuttle(e):
+    t = e['t0']
+    for k in range(6):
+        d = 0.03; n = int(d * SR); add(fx, band(rng.standard_normal(n), 1800, 5200) * env(n, 0.002, 0.025) * e.get('vol', 1) * 0.6, t); t += 0.055
+
+FX = {'moo': F_moo, 'bleat': F_bleat, 'rooster': F_rooster, 'cluck': F_cluck, 'bark': F_bark, 'caw': F_caw, 'quack': F_quack,
+      'meow': F_meow, 'roar': F_roar, 'howl': F_howl, 'neigh': F_neigh, 'bray': F_bray, 'trumpet': F_trumpet, 'oink': F_oink,
+      'chirp_song': F_chirp_song, 'squawk': F_squawk, 'cuckoo': F_cuckoo, 'hoot': F_hoot, 'coo': F_coo, 'eagle_cry': F_eagle_cry,
+      'peacock_call': F_peacock_call, 'honk': F_honk, 'gobble': F_gobble, 'peep': F_peep, 'croak': F_croak, 'hiss': F_hiss,
+      'buzz': F_buzz, 'mosquito_buzz': F_mosquito_buzz, 'scuttle': F_scuttle, 'flutter': F_flutter, 'chatter': F_chatter, 'squeak': F_squeak,
+      'sonar_squeak': F_sonar_squeak, 'dolphin_click': F_dolphin_click, 'whale_song': F_whale_song, 'seal_bark': F_seal_bark, 'splash': F_splash,
+      'horn': F_horn, 'bell': F_bell, 'rickshaw_bell': F_bell, 'steps': F_steps, 'coins': F_coins, 'knock': F_knock, 'phone': F_phone,
+      'heartbeat': F_heartbeat, 'click': F_click, 'pop': F_pop, 'stamp': F_stamp, 'stinger': F_stinger, 'slip': F_slip, 'whoosh': F_whoosh}
+
+for e in cue.get('sfx', []):
+    typ = e['type']; layer = amb if typ in AMB else fx
+    CUR_PAN[0] = float(e.get('pan', 0.0))
+    r = real(typ)
+    if r is not None:
+        if typ in AMB and e.get('t1'):
+            n = at(e['t1'] - e['t0']); rr = np.tile(r, n // len(r) + 1)[:n] * env(n, 1.0, 1.0); add(layer, rr * e.get('vol', 1), e['t0'])
+        else: add(layer, r * e.get('vol', 1), e['t0'])
+    elif typ in AMB: AMB[typ](e)
+    elif typ in FX: FX[typ](e)
+CUR_PAN[0] = 0.0
+if not cue.get('noWhoosh'):
+    for t in cue.get('transitions', []): F_whoosh({'t0': t, 'vol': 0.6})
+if card and cue.get('endStinger', True): F_stinger({'t0': card - 0.05})
+
+# ================================================================== MIX (fixed gain staging + subtle stereo spatiality)
+def movavg(x, k):   # O(n) moving average (np.convolve with a long kernel is far too slow)
+    c = np.cumsum(np.concatenate([[0.0], x])); y = (c[k:] - c[:-k]) / k
+    pad = len(x) - len(y); return np.concatenate([np.full(pad // 2, y[0] if len(y) else 0), y, np.full(pad - pad // 2, y[-1] if len(y) else 0)])
+def active_rms(x):
+    if not np.any(x): return 0.0
+    k = int(0.05 * SR); e = np.sqrt(np.maximum(movavg(x ** 2, k), 0))
+    m = e > (e.max() * 0.05 if e.max() > 0 else 1)
+    return np.sqrt(np.mean(x[m] ** 2)) if m.any() else 0.0
+def set_level(x, dbfs):
+    r = active_rms(x); return x * (10 ** (dbfs / 20) / r) if r > 0 else x
+def stereo_widen(x, shift_ms=14, amt=0.22):
+    d = max(1, int(shift_ms * SR / 1000))
+    if len(x) <= d: return x, x
+    r = np.concatenate([np.zeros(d), x[:-d]])
+    return x * (1 - amt * 0.5) + r * (amt * 0.5), x * (1 - amt * 0.5) - r * (amt * 0.5)
+L = cue.get('levels', {})
+fxM = 0.5 * (fxL + fxR)
+fx_rms = active_rms(fxM)
+def scale_fx(dbfs):
+    g = (10 ** (dbfs / 20) / fx_rms) if fx_rms > 0 else 1.0
+    return fxL * g, fxR * g
+if HAS_VOICE:
+    voice = set_level(voice, L.get('voice', -20))
+    score = set_level(score, L.get('music', -32))
+    amb = set_level(amb, L.get('ambience', -57))
+    fxL, fxR = scale_fx(L.get('effects', -48))
+else:
+    score = set_level(score, L.get('music', -25))
+    amb = set_level(amb, L.get('ambience', -50))
+    fxL, fxR = scale_fx(L.get('effects', -41))
+scoreL, scoreR = stereo_widen(score, 12, 0.16)
+ambL, ambR = stereo_widen(amb, 19, 0.28)
+k = int(0.3 * SR); venv = movavg(np.abs(voice), k); venv = np.clip(venv / (venv.max() * 0.25 + 1e-9), 0, 1)
+mixL = voice + scoreL * (1 - 0.45 * venv) + ambL * (1 - 0.5 * venv) + fxL * (1 - 0.3 * venv)
+mixR = voice + scoreR * (1 - 0.45 * venv) + ambR * (1 - 0.5 * venv) + fxR * (1 - 0.3 * venv)
+pk = max(np.max(np.abs(mixL)), np.max(np.abs(mixR)))
+if pk > 0.9: mixL = np.tanh(mixL / 0.9) * 0.9; mixR = np.tanh(mixR / 0.9) * 0.9
+sf.write(OUT, np.stack([mixL, mixR], 1), SR, subtype='PCM_16')
+def dbs(x): r = active_rms(x); return round(20 * np.log10(r), 1) if r > 0 else None
+print('soundtrack', round(len(mixL) / SR, 2), 's ->', OUT, '| layers dBFS voice', dbs(voice), 'music', dbs(score), 'ambience', dbs(amb), 'effects', dbs(0.5 * (fxL + fxR)))

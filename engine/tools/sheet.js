@@ -1,0 +1,35 @@
+#!/usr/bin/env node
+// Character sheet (main pose, turnaround, 8 expressions, palette) for any preset in cast_presets.js
+//   node sheet.js RAKIB BABA BON ... --out sheets/       (or --all)
+const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
+const F = require('../framework'); const { L, K, C, g, rect, text, line, ell, circ } = F;
+const args = process.argv.slice(2); const oi = args.indexOf('--out'); const out = path.resolve(oi >= 0 ? args[oi + 1] : 'sheets');
+let keys = args.filter((a, i) => !a.startsWith('--') && i !== oi + 1); if (args.includes('--all') || !keys.length) keys = K.list().map(x => x.key);
+const INK = C.ink, CARD = '#f3ead6', ACC = '#b8452f', EN = "'Hind Siliguri'";
+const EXPR = [['neutral', 'স্বাভাবিক'], ['happy', 'খুশি'], ['sad', 'দুঃখ'], ['angry', 'রাগ'], ['talking', 'কথা বলা'], ['surprised', 'অবাক'], ['crying', 'কান্না'], ['smug', 'চালাকি']];
+const cardBox = (x, y, w, h, label) => rect(x, y, w, h, CARD, { sw: 2.5, rx: 14 }) + (label ? rect(x + 18, y - 16, label.length * 11 + 34, 32, INK, { rx: 8, sw: 0, stroke: 'none' }) + text(x + 18 + (label.length * 11 + 34) / 2, y + 7, label, { font: EN, w: 600, size: 17, fill: '#f3ead6' }) : '');
+function sheet(key) {
+  const o = K.clean(K[key]), sc = K[key].__scale ?? 1, desc = K[key].__desc;
+  let s = `<rect width="1920" height="1080" fill="#e9dcc0"/>` + rect(0, 0, 1920, 108, INK, { sw: 0, stroke: 'none' });
+  s += text(40, 44, 'CHARACTER SHEET · BANGLA TOON DRAMA', { anchor: 'start', font: EN, w: 600, size: 20, fill: '#e3b66b' }) + text(40, 92, key, { anchor: 'start', size: 46, fill: '#f6efe0' }) + text(1880, 70, desc, { anchor: 'end', size: 24, fill: '#cdbb98', w: 500 });
+  s += cardBox(36, 140, 600, 905, 'MAIN POSE') + g(L.character(o), `translate(336 990) scale(${2.25 * sc})`);
+  s += cardBox(664, 140, 840, 470, 'TURNAROUND');
+  [['সামনে', L.character({ ...o })], ['বামে', L.character({ ...o, look: -1 })], ['ডানে', L.character({ ...o, look: 1 })], ['পিছনে', L.characterBack(o)]].forEach(([n, svg], i) => { const x = 770 + i * 210; s += g(svg, `translate(${x} 583) scale(${sc})`) + text(x, 190, n, { size: 22 }); });
+  s += cardBox(664, 640, 840, 405, 'EXPRESSIONS');
+  EXPR.forEach(([ex, bn], i) => { const x = 770 + (i % 4) * 210, y = 760 + Math.floor(i / 4) * 190; s += circ(x, y, 88, '#e9dcbf', { stroke: 'none' }) + g(L.head({ skin: C.skin, R: 61, ...o, __withHairBack: true }, o.R ?? 61, { ...L.EXPR[ex] }), `translate(${x} ${y - 6}) scale(.95)`) + rect(x - 58, y + 72, 116, 30, CARD, { rx: 8, sw: 1.8 }) + text(x, y + 95, bn, { size: 20 }); });
+  s += cardBox(1532, 140, 352, 905, 'PALETTE · PARAMS');
+  const pal = [['skin', o.skin], ['top', o.top], ['sleeve', o.sleeve], ['lungi', o.lungi], ['pajama', o.pajama], ['hair', o.hairColor ?? (o.hair ? C.hair : null)], ['hijab', o.hijabColor], ['vest', o.vest], ['tie', o.tie]].filter(p => p[1] && p[1].startsWith && p[1].startsWith('#'));
+  pal.forEach(([n, h], i) => { const y = 180 + i * 50; s += rect(1556, y, 64, 36, h, { rx: 6, sw: 2 }) + text(1636, y + 26, n, { anchor: 'start', font: EN, w: 600, size: 20 }) + text(1862, y + 26, h.toUpperCase(), { anchor: 'end', font: EN, w: 500, size: 17, fill: '#7a6a55' }); });
+  const params = Object.entries(o).filter(([k, v]) => typeof v !== 'object' && !String(v).startsWith('#')).map(([k, v]) => `${k}: ${v}`);
+  params.forEach((p, i) => { s += text(1556, 180 + pal.length * 50 + 30 + i * 28, p, { anchor: 'start', font: 'monospace', w: 500, size: 17, fill: '#4a3a2a' }); });
+  return s;
+}
+fs.mkdirSync(out, { recursive: true });
+const tmp = path.join(out, '_sheets.js');
+fs.writeFileSync(tmp, `const P={TOTAL:${keys.length},SH:[],frame:(T)=>${JSON.stringify('')}};module.exports=P;`);
+// render through render.js --stills using a tiny pseudo storyboard: one "frame" per key
+const svgs = keys.map(sheet);
+fs.writeFileSync(tmp, `const S=${JSON.stringify(svgs)};module.exports={frame:(T)=>S[Math.round(T)]};`);
+spawnSync('node', [path.join(__dirname, '../render.js'), '--stills', tmp, keys.map((_, i) => i).join(','), out], { stdio: 'inherit' });
+keys.forEach((k, i) => { const f = path.join(out, `still_${i.toFixed(2).padStart(7, '0')}.jpg`); if (fs.existsSync(f)) fs.renameSync(f, path.join(out, `sheet_${k}.jpg`)); });
+fs.unlinkSync(tmp); console.log('sheets ->', out);

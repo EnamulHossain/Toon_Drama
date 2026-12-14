@@ -1,0 +1,146 @@
+# Screenplay format (`screenplay.json`) — the recommended way to make a video
+
+A screenplay = story bible (characters, locations, cards) + **scenes made of beats**. Each beat is one line
+of the script (or a silent action) **plus its visual plan**. The engine (`engine/play.js`) animates exactly
+what the plan says, so *what is said always matches what is seen*.
+Full example: `examples/salma/screenplay.json` (widow story, 10 scenes, 42 beats, no voice-over).
+
+```jsonc
+{
+  "title": "সালমার কাঁথা",
+  "titleCard": { "text": "সালমার কাঁথা", "sub": "একটি গ্রামের গল্প" },   // or null
+  "endCard": { "text": "সমাপ্ত" },                                    // or null  ("চলবে…" for series)
+  "endMusic": "happy",                                                // music under the end card
+  "characters": [ ...same as the story bible (character-design.md)... ],
+  "locations":  [ ...same as the story bible (environment-design.md)... ],
+  "voice": { "audio": "voice.mp3", "transcript": "voice.json" },     // OPTIONAL — omit for a silent (bubbles + subtitles) film
+  "narrator": { "speaker": 0 },                                       // only with voice: transcript speaker id of the narrator
+  "scenes": [
+    { "location": "ghor", "time": "night", "weather": "rain", "mood": "sparse", "memory": false, "transition": "dip",
+      "cast": ["salma@700", "mim@1080", "rokeya@off"],
+      "beats": [
+        { "do": ["floor:salma", "sit:mim"], "dur": 1.6, "shot": "wide" },
+        { "by": "mim", "say": "আম্মা, আব্বা কবে আসবে?", "emotion": "worried", "shot": "two", "on": ["salma", "mim"] },
+        { "by": "salma", "say": "আব্বা… অনেক দূরে গেছে মা।", "emotion": "sad", "shot": "medium", "pause": 0.6 },
+        { "do": ["stand:mim", "hug:mim,salma"], "face": { "salma": "crying" }, "dur": 3, "shot": "close", "on": "salma" },
+        { "by": "narrator", "say": "সেই রাতে সালমা ঘুমাতে পারেনি।", "insert": { "type": "clock", "from": 12, "speed": 2.5 } }
+      ] }
+  ]
+}
+```
+
+## Scene fields
+| field | meaning |
+|---|---|
+| `location` | a location id; `time`, `weather` override it for this scene |
+| `cast` | who is in the scene, left→right: `"id"`, `"id@left|center|right|farleft|farright"`, `"id@860"` (x in scene units), `"id@off"` (off-stage, enters later with `enter:`) |
+| `mood` / `music` | music bed: `theme sad memory sparse swell light happy tense none` (continuous for the whole scene) |
+| `memory` | flashback look (warm white edges) + white-flash transition |
+| `transition` | into this scene: `fade` (default) `dip` (to black: time jump/night) `white` (memory) `cut` `wipe` |
+| `ambience` | omit = automatic by place/time (see Sound); `false` = silence (music only); or an explicit list e.g. `["birds", "moo"]` |
+
+## Beat fields
+| field | meaning |
+|---|---|
+| `by` | speaker id, or `"narrator"` (off-screen voice → subtitle) |
+| `say` | the line (Bangla). Character lines → speech bubble over the speaker; narrator → bottom subtitle |
+| `vo` | `true` = this character speaks as voice-over (subtitle, no lip-sync) |
+| `emotion` | speaker's expression: `neutral happy sad angry talking surprised crying smug worried sleepy scared laughing shy confused sick love shocked determined relieved annoyed excited` (listeners react automatically) |
+| `face` | per-character expression override `{ "salma": "crying", "mim": "sad" }` |
+| `fx` | extra face FX tags per character `{ "salma": ["sweat_drop", "blush_glow"] }` — tags: `sweat_drop eye_sparkle anger_vein question_mark heart_pop blush_glow bang_mark zzz sigh_wave` |
+| `shot` | `wide` (whole set) · `full` / `two` (the `on` group) · `ots` (over-the-shoulder using `ots: "listenerId"`) · `medium` (waist-up) · `close` (face) · `extreme` (eyes) |
+| `ots` | optional listener id for over-the-shoulder foreground framing when `shot: "ots"` |
+| `style` | bubble shape override (`normal`, `thought`, `angry`, `phone`, `whisper`) — auto-picked from emotion/action if omitted |
+| `on` | focus character id, or list for `two`/`full` |
+| `move` | `push` (default slow push-in) · `pull` · `still` · `pan` · `follow` · `cam_zoom_in` · `cam_zoom_out` · `cam_pan_left` · `cam_pan_right` · `cam_shake` |
+| `do` | list of actions (below) — animated during the beat |
+| `insert` | full-frame cut-away instead of the stage (below); the line becomes a subtitle |
+| `sfx` | one-shot sounds at this beat: `"knock"`, `"coins@0.3"` (offset seconds). Scene/UI: `knock coins phone horn bell heartbeat stinger slip click pop stamp steps`; Animals: `moo bleat rooster cluck bark caw quack meow roar howl neigh bray trumpet oink chirp_song squawk cuckoo hoot coo eagle_cry peacock_call honk gobble peep croak hiss buzz mosquito_buzz scuttle flutter chatter squeak sonar_squeak dolphin_click whale_song seal_bark splash` |
+| `dur` | length of a silent beat (no `say`), seconds |
+| `pause` | extra hold after the line (silent reaction, breathing room) |
+| `voice` | `{ "audio": "voice.mp3", "transcript": "voice.json" }` or `{ "audio": "voice.mp3", "srt": "voice.srt" }` (optional — omit for bubble+subtitle silent timing) |
+| `lines` | with a voice-over (`.json` or `.srt`): `[firstSentence, lastSentence]` from `inspect.js` — timing & lip-sync come from the voice |
+| `transition` | `cut`/`fade`/`dip` inside a scene (rarely needed) |
+
+## Actions (`do`)
+`a`, `b` = character ids. Positions can be ids (stop beside them), numbers, or `left/center/right…`.
+| action | effect |
+|---|---|
+| `enter:a:left>700` / `enter_left:a` / `enter_right:a` | walks in from left/right to x (or to cast position) |
+| `exit:a:left` / `exit_left:a` / `exit_right:a` | walks out of frame |
+| `walk:a>b` / `walk:a>900` / `pace:a` | walks next to b / to x / paces back and forth while thinking |
+| `sit:a` (`sit_down:a`) / `floor:a` / `stand:a` (`stand_up:a`) | sit on stool · sit cross-legged on mat · stand up |
+| `lie:a` / `sleep:a` / `wake:a` | lie on the bed (room) · asleep (eyes closed) · sit up |
+| `hold:a:prop[:value]` / `drop:a` | hold any prop from `PROPS` in both hands |
+| `give:a>b:prop[:value]` | a hands the prop to b (arms reach, prop travels, b keeps it). Money adds a coin sound |
+| `hug:a,b` | a walks to b and they embrace |
+| `point:a>b` `present:a` `look:a>b` `turn:a>left` | point at / present open-palm / look at / face |
+| `wave:a` `pray:a` `nod:a` `shake:a` (`shake_head:a`) `bow:a` `wipe:a` `eat:a` | gestures |
+| `think:a` `rub_eyes:a` `stretch:a` `check_watch:a` `take_medicine:a` | everyday & emotional actions |
+| `sip:a[:prop]` `pour:a[:prop]` `stir:a[:prop]` `scroll_phone:a` | cafe & drink actions (`tea_cup`, `brass_kettle`, `porcelain_cup`, `smartphone`) |
+| `laptop:a` `write:a` `read:a[:prop]` `phone:a` `cook:a` `sew:a` | work, study & domestic actions (`laptop_code`, `notebook`, `open_book`, `needle`) |
+| `hand:a:pose` | hand pose: `open_palm fist pointing holding_cup holding_phone holding_book crossed_arms` |
+| `fx:a:tag1,tag2` | attach face FX: `sweat_drop eye_sparkle anger_vein question_mark heart_pop blush_glow bang_mark zzz sigh_wave` |
+| `prop:steam_rise` `screen_glow` `page_flip` `door_open` `curtain_sway` | stage & prop micro-animations |
+| `cam_zoom_in` `cam_zoom_out` `cam_pan_left` `cam_pan_right` `cam_shake` `lamp_on` `lamp_off` `day_to_night` | camera & lighting controls inside a beat |
+| `cry:a` `smile:a` `angry:a` `sad:a` `surprised:a` `worried:a` `scared:a` `laughing:a` `shy:a` `confused:a` `sick:a` `love:a` `shocked:a` `determined:a` `relieved:a` `annoyed:a` `excited:a` | expression for the whole beat |
+
+Props (`engine/props.js`, 138 total — usable in `hold`, `give`, and `insert: { type: "object", prop }`):
+- **Core:** `money kantha kantha_folded needle letter phone bag file baby sweets pot plate umbrella flower book glass roti_plate claw_plate floating_roti lantern`
+- **Tea & Beverages:** `tea_cup tea_pot clay_cup porcelain_cup brass_kettle iced_coffee green_tea iced_tea breakfast_tea tea_leaf`
+- **Mobile & Tech:** `smartphone smartphone_charging smartphone_call smartphone_camera smartphone_map button_phone earbuds laptop laptop_code laptop_closed monitor headphones desk_lamp smartwatch keyboard_mouse tablet_stylus headset coffee_maker`
+- **Books & Study:** `open_book book_stack notebook fountain_pen highlighter diary kids_book desk_calendar sticky_notes invoice checklist globe microscope lab_flask`
+- **Health & Medicine:** `medicine_bottle capsules pill_box dropper_bottle syrup_bottle first_aid_kit inhaler blister_pack`
+- **Food & Kitchen:** `mango pizza_slice milk_biscuit roti_tawa biryani_pot ice_cream honey_jar egg_pan soup_bowl cake watermelon noodles pancakes juice_glass samosa_plate fruit_basket chocolate_bar popcorn mortar_pestle coconut_drink hot_chocolate kitchen_knife spice_jars water_jug`
+- **Everyday, Travel & Business:** `keys eyeglasses sunglasses wristwatch candle water_bottle backpack spice_pot flower_vase wallet sneakers perfume suitcase traffic_light street_sign boat_oar motorcycle airplane train_window cardboard_box shopping_bag gift_box potted_plant coins cleaning_spray paint_palette guitar watering_can alarm_clock trophy toy_blocks`
+- **Nature & Sci-Fi Inserts:** `sunrise_card rain_window dew_leaf night_sky butterfly water_lily planet prism crystal robot_hand magic_lantern hologram magic_book`
+
+## Inserts
+| type | fields |
+|---|---|
+| `photo` | `of` (character id), `deceased: true` → marigold garland on a dark frame |
+| `money` | `value` ("১৫০০"), `color` |
+| `text` / `letter` | `value` (letter, SMS, sign, newspaper headline) |
+| `object` | `prop` (any prop name), `scale`, `value`, `full:false` (empty pot) |
+| `clock` | `from` hour, `speed` (hours per second) — time passing |
+| `card` | black card with `value` text ("কয়েকদিন পর…") |
+
+## Directing checklist (do this for every line)
+1. **What does the line say? Show it.** A noun → insert or prop; an action → `do`; a feeling → `emotion`/`face` + `close`.
+2. **Framing rhythm**: scene opens `wide` → `two` for the first exchange → `medium` singles alternating between
+   speakers (shot / reverse-shot) → `close` only for the emotional peak → back to `full` when someone enters.
+3. **Movement**: entrances/exits/walks make scenes alive; `give`, `hug`, `sew`, `cook` show the story.
+4. **Breathing room**: `pause` 0.5–1.2 after heavy lines; silent beats (`dur`) for reactions.
+5. **Scene changes**: `fade`; time jumps & nights: `dip`; memories: `memory: true`.
+6. **Music** per scene by its emotional colour; ambience is automatic per location.
+7. **Cards** only when the content wants them.
+
+## Sound — OPTIONAL, chosen by you per scene
+**Default = music only.** The engine adds no ambience or effects unless the screenplay asks. Add sounds only where
+they genuinely help the scene; it is perfectly fine to add none. Keep them few and subtle.
+
+How to ask:
+- Scene ambience (soft continuous bed): `"ambience": ["birds"]` — one of `birds murmur traffic water rain crickets`.
+- One-shots at a beat: `"sfx": ["rooster@0.4", "coins@1.0"]` (`@` = seconds into the beat). Names:
+  `rooster moo bleat cluck bark caw quack` (village animals) · `horn bell` (city: car horn, rickshaw bell) ·
+  `steps knock coins phone click pop stamp slip` · `heartbeat stinger` (suspense).
+- `"autoSound": true` at the top level = let the engine choose automatically (birds/animals in villages,
+  traffic + occasional horn in cities, crickets at night, murmur in markets, footsteps, coins…).
+
+Good taste (examples):
+| scene | good choice |
+|---|---|
+| village morning | `ambience: ["birds"]` + one `rooster` at the start |
+| a cow/goat is on screen and the line mentions it | one `moo` / `bleat` |
+| city street | `ambience: ["traffic"]` + one distant `horn` or `bell` |
+| market / tea stall | `ambience: ["murmur"]` |
+| night outdoors / fear | `ambience: ["crickets"]`, `heartbeat` on the scary line, `stinger` on a shock |
+| rain | `ambience: ["rain"]` |
+| someone knocks / phone rings / money given | `knock` / `phone` / `coins` on that beat |
+| indoors, emotional talk, memories, crying | **nothing** — let the music carry it |
+
+Levels are fixed and low (audio.py): voice −20 dBFS, music −32 (−25 without voice), ambience ~25 dB under the music,
+effects ~16 dB under the music — sounds stay in the background. Fine-tune globally with
+`"levels": {"music": -25, "ambience": -50, "effects": -41}` in the cues if ever needed.
+Real recordings in `sounds/` (same names, `.wav/.mp3`) replace the synths. After changing only sounds, re-mix
+without re-rendering the picture: `node <SKILL>/engine/make.js --play screenplay.json --out output --audio-only`.

@@ -1,0 +1,919 @@
+// Story props in the same flat style. Every prop is drawn centred at (0,0) unless noted; size ≈ 60-120 units.
+// PROPS[name](o) -> svg.  Used by the screenplay director for hand-held props (hold/give) and inserts.
+const L = require('./lib');
+const S = require('./scenes');
+const { C, g, rect, path, circ, ell, line, text } = L;
+
+function kanthaPattern(w, h, base = '#c9352b', thread = '#f4e2b0') {
+  let s = rect(-w / 2, -h / 2, w, h, base, { sw: 2.6, rx: 4 }) + rect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12, 'none', { stroke: thread, sw: 2, rx: 2 });
+  for (let y = -h / 2 + 18; y < h / 2 - 10; y += 14) s += path(`M ${-w / 2 + 12} ${y} ` + [...Array(Math.floor((w - 24) / 12))].map((_, i) => `l 6 ${i % 2 ? 3 : -3} l 6 ${i % 2 ? -3 : 3}`).join(' '), 'none', { stroke: thread, sw: 1.4, op: 0.85 });
+  s += circ(0, 0, Math.min(w, h) * 0.18, 'none', { stroke: '#e9c24c', sw: 2.4 }) + circ(0, 0, Math.min(w, h) * 0.08, '#e9c24c', { sw: 1.4 });
+  return s;
+}
+function steamWisps(cx, cy, t = 0.5, count = 3) {
+  let s = '';
+  for (let i = 0; i < count; i++) {
+    const x = cx + (i - (count - 1) / 2) * 12, dx = Math.sin(t * 6 + i * 2) * 4;
+    s += path(`M ${x} ${cy} Q ${x + 6 + dx} ${cy - 10} ${x} ${cy - 20} Q ${x - 5 + dx} ${cy - 28} ${x + 2} ${cy - 36}`, 'none', { stroke: '#cbbca6', sw: 2.6, op: 0.85 });
+  }
+  return s;
+}
+function pillShape(cx, cy, len, rot, c1, c2) {
+  return g(
+    path(`M ${-len} -6 L 0 -6 L 0 6 L ${-len} 6 A 6 6 0 0 1 ${-len} -6 Z`, c1, { sw: 2 }) +
+    path(`M 0 -6 L ${len} -6 A 6 6 0 0 1 ${len} 6 L 0 6 Z`, c2, { sw: 2 }),
+    `translate(${cx} ${cy}) rotate(${rot})`
+  );
+}
+const PROPS = {
+  money: (o = {}) => S.taka(0, 0, o.scale ?? 0.45, o.value ?? '১০০', o.color ?? '#8ea6c9'),
+  letter: () => g(rect(-34, -24, 68, 48, '#fbf8f0', { sw: 2.2 }) + path('M -34 -24 L 0 4 L 34 -24', 'none', { sw: 1.8 })),
+  phone: () => S.phoneSmall(0, 0, 1, false),
+  bag: () => g(rect(-30, -24, 60, 46, '#3e5f8f', { rx: 4, sw: 2.8 }) + path('M -10 -24 L -10 -32 L 10 -32 L 10 -24', 'none', { sw: 2.6 })),
+  file: () => S.fileFolder(0, 0, 0.9),
+  baby: (o = {}) => g(ell(0, 0, 30, 17, '#f2e6c8', { sw: 2.6 }) + circ(20, -5, 11, o.skin ?? '#f2c592', { sw: 2.2 }) + path('M 16 -6 q 2 2 4 0 M 22 -6 q 2 2 4 0', 'none', { sw: 1.4 })),
+  kantha: (o = {}) => g(kanthaPattern(o.w ?? 120, o.h ?? 70, o.color ?? '#c9352b')),
+  kantha_folded: (o = {}) => g(kanthaPattern(110, 26, o.color ?? '#c9352b') + g(kanthaPattern(110, 26, '#2f6b8a'), 'translate(4 -24)') + g(kanthaPattern(110, 26, '#3b7a5a'), 'translate(-3 -48)')),
+  needle: () => g(line(-18, 10, 18, -10, { stroke: '#9aa3a8', sw: 3 }) + path('M 18 -10 Q 40 -30 30 10 Q 24 30 50 20', 'none', { stroke: '#d0342c', sw: 1.6 })),
+  sweets: () => g(rect(-40, -26, 80, 52, '#f4efe3', { sw: 2.6, rx: 4 }) + rect(-40, -26, 80, 14, '#c9352b', { sw: 2.2 }) + text(0, 14, 'মিষ্টি', { size: 18, fill: '#c9352b' })),
+  pot: (o = {}) => g(path('M -40 0 Q -44 -50 0 -54 Q 44 -50 40 0 Q 30 20 0 22 Q -30 20 -40 0 Z', '#3a3a3a', { sw: 3 }) + ell(0, -50, 40, 9, o.full === false ? '#2a2a2a' : '#f4f1e6', { sw: 2.4 })),
+  plate: (o = {}) => g(ell(0, 0, 46, 12, '#d8dcdf', { sw: 2.4 }) + (o.empty ? '' : ell(0, -4, 26, 7, '#f4f1e6', { sw: 1.6 }))),
+  umbrella: () => g(path('M -60 0 Q 0 -70 60 0 Z', '#2c2c34', { sw: 2.6 }) + line(0, -36, 0, 50, { sw: 3 }) + path('M 0 50 q 0 10 -10 10', 'none', { sw: 3 })),
+  flower: () => g(line(0, 0, 0, 40, { stroke: '#3b7a5a', sw: 3 }) + [0, 72, 144, 216, 288].map(a => ell(Math.cos(a * Math.PI / 180) * 9, Math.sin(a * Math.PI / 180) * 9, 7, 5, '#e9708f', { sw: 1.4 })).join('') + circ(0, 0, 5, '#e9c24c', { sw: 1.2 })),
+  book: () => g(rect(-30, -22, 60, 44, '#2f6b8a', { sw: 2.4, rx: 2 }) + line(0, -22, 0, 22, { sw: 1.6 })),
+  glass: () => g(path('M -12 -24 L 12 -24 L 9 20 L -9 20 Z', '#e9f2f6', { sw: 2.2 }) + rect(-10, -4, 20, 22, '#c98a52', { sw: 0, stroke: 'none', op: 0.8 })),
+  roti_plate: (o = {}) => {
+    const cnt = o.count ?? (o.value ? parseInt(o.value, 10) || 1 : 5);
+    let s = ell(0, 4, 52, 16, '#9c7128', { sw: 2.4 }) + ell(0, 0, 50, 14, '#d9ab50', { sw: 2.4 }) + ell(0, 0, 38, 9, '#c49236', { sw: 1.4 });
+    const roti = (rx, ry) => ell(rx, ry, 20, 7, '#e8c688', { sw: 1.8 }) + circ(rx - 6, ry - 1, 2.2, '#8b5a2b', { stroke: 'none', op: 0.6 }) + circ(rx + 5, ry + 1, 2.8, '#8b5a2b', { stroke: 'none', op: 0.55 }) + circ(rx, ry - 2, 1.8, '#8b5a2b', { stroke: 'none', op: 0.5 });
+    for (let i = 0; i < Math.min(cnt, 5); i++) s += roti((i % 2 ? 3 : -3), -3 - i * 4.5);
+    return s;
+  },
+  claw_plate: (o = {}) => {
+    const t = o.t ?? 1;
+    const s1 = t > 0.2 ? path('M -22 -6 L 18 7', 'none', { stroke: '#2a0f0f', sw: 2.6 }) : '';
+    const s2 = t > 0.42 ? path('M -14 -8 L 26 5', 'none', { stroke: '#2a0f0f', sw: 2.6 }) : '';
+    const s3 = t > 0.64 ? path('M -26 -2 L 10 9', 'none', { stroke: '#2a0f0f', sw: 2.6 }) : '';
+    return g(ell(0, 4, 52, 16, '#9c7128', { sw: 2.4 }) + ell(0, 0, 50, 14, '#d9ab50', { sw: 2.4 }) + ell(0, 0, 38, 9, '#c49236', { sw: 1.4 }) + s1 + s2 + s3);
+  },
+  floating_roti: (o = {}) => {
+    const t = o.t ?? 0.5;
+    const lift = t < 0.28 ? (t / 0.28) : 1;
+    const easeLift = 1 - Math.pow(1 - lift, 3);
+    const ry = 10 - easeLift * 54 + Math.sin(t * 28) * 1.4;
+    const rx = Math.sin(t * 17) * 1.2;
+    const eat = t < 0.28 ? 0 : Math.min(1, (t - 0.28) / 0.62);
+    const remScale = Math.max(0, 1 - eat);
+    const op = t > 0.88 ? Math.max(0, 1 - (t - 0.88) / 0.12) : 1;
+    let s = ell(0, 16, 52, 16, '#9c7128', { sw: 2.4 }) + ell(0, 12, 50, 14, '#d9ab50', { sw: 2.4 }) + ell(0, 12, 38, 9, '#c49236', { sw: 1.4 });
+    // eerie shadow on the empty plate as roti rises
+    s += ell(0, 12, 18 * (1 - 0.5 * easeLift), 5 * (1 - 0.5 * easeLift), '#1a1410', { stroke: 'none', op: 0.35 * (1 - eat) });
+    if (remScale > 0.02 && op > 0.02) {
+      const w = 22 * (0.35 + 0.65 * remScale), h = 8 * (0.4 + 0.6 * remScale);
+      s += g(
+        ell(rx, ry, w, h, '#e8c688', { sw: 1.8 }) +
+        circ(rx - w * 0.3, ry - 1, 2.0 * remScale, '#8b5a2b', { stroke: 'none', op: 0.6 }) +
+        circ(rx + w * 0.25, ry + 1, 2.4 * remScale, '#8b5a2b', { stroke: 'none', op: 0.55 }),
+        null, { op }
+      );
+      // torn crumbs falling & vanishing while being eaten
+      if (eat > 0.05 && eat < 0.95) {
+        for (let i = 0; i < 4; i++) {
+          const ct = ((eat * 5 + i * 0.27) % 1);
+          const cx = rx + (i - 1.5) * 9 + Math.sin(ct * 12 + i) * 3;
+          const cy = ry + ct * 28;
+          s += circ(cx, cy, 2.2 * (1 - ct), '#e8c688', { stroke: '#8b5a2b', sw: 0.8, op: (1 - ct) * 0.85 });
+        }
+      }
+    }
+    return s;
+  },
+  lantern: (o = {}) => {
+    const lit = o.lit !== false;
+    return g(
+      (lit ? circ(0, -14, 48, '#ffb838', { stroke: 'none', op: 0.28 }) : '') +
+      rect(-16, 12, 32, 10, '#4a3525', { sw: 2.2, rx: 3 }) +
+      path('M -12 12 L -16 -24 L 16 -24 L 12 12 Z', lit ? '#ffd97a' : '#4a5260', { sw: 2.2, op: lit ? 0.9 : 0.6 }) +
+      (lit ? ell(0, -6, 6, 11, '#fff3b0', { stroke: 'none' }) + ell(0, -4, 3.5, 6, '#ff8811', { stroke: 'none' }) : '') +
+      rect(-18, -30, 36, 8, '#4a3525', { sw: 2.2, rx: 2 }) +
+      path('M -14 -28 Q 0 -52 14 -28', 'none', { stroke: '#3a2a20', sw: 2.6 })
+    );
+  },
+
+  // ---------- 1. Tea Cups & Beverages ----------
+  tea_cup: (o = {}) => g(
+    ell(0, 22, 42, 10, '#ebe4d2', { sw: 2.4 }) +
+    path('M 24 -8 Q 42 -8 42 4 Q 42 16 20 16', 'none', { sw: 4.5 }) +
+    path('M 24 -8 Q 42 -8 42 4 Q 42 16 20 16', 'none', { stroke: o.color ?? '#f4efe3', sw: 2.2 }) +
+    path('M -28 -16 L 28 -16 Q 26 20 0 22 Q -26 20 -28 -16 Z', o.color ?? '#f4efe3', { sw: 2.6 }) +
+    ell(0, -16, 28, 7, o.liquid ?? '#c9884c', { sw: 2 }) +
+    steamWisps(0, -28, o.t ?? 0.5)
+  ),
+  tea_pot: (o = {}) => g(
+    path('M -28 24 Q -42 22 -42 0 Q -42 -22 -20 -26 L 20 -26 Q 42 -22 42 0 Q 42 22 28 24 Z', '#dff0f6', { sw: 2.6, op: 0.9 }) +
+    path('M -38 4 Q 0 10 38 4 Q 36 22 26 23 L -26 23 Q -36 22 -38 4 Z', '#c97c38', { sw: 0, stroke: 'none', op: 0.85 }) +
+    path('M -24 14 Q -10 18 4 14 M -12 20 Q 6 22 20 17', 'none', { stroke: '#4a5a28', sw: 3 }) +
+    path('M -40 -2 Q -58 -10 -56 -22 L -46 -22 Q -46 -12 -36 -10', 'none', { sw: 4.5 }) +
+    path('M 40 -14 Q 56 -14 56 2 Q 56 16 38 16', 'none', { sw: 4.5 }) +
+    ell(0, -26, 20, 6, '#e6f4f8', { sw: 2.2 }) +
+    circ(0, -34, 6, '#7b4d2f', { sw: 2 }) +
+    steamWisps(-48, -30, o.t ?? 0.5, 2)
+  ),
+  clay_cup: (o = {}) => g(
+    path('M -24 -18 L 24 -18 L 18 24 Q 0 28 -18 24 Z', '#b86a42', { sw: 2.6 }) +
+    path('M -22 -4 Q 0 0 22 -4 M -20 8 Q 0 12 20 8', 'none', { stroke: '#8f4c2a', sw: 1.8 }) +
+    ell(0, -18, 24, 6.5, '#c9884c', { sw: 2 }) +
+    steamWisps(0, -28, o.t ?? 0.5)
+  ),
+  porcelain_cup: (o = {}) => g(
+    ell(0, 22, 44, 10, '#f8f5ec', { sw: 2.4 }) +
+    ell(0, 22, 32, 6, 'none', { stroke: '#4f7fb5', sw: 1.4 }) +
+    path('M 24 -8 Q 42 -10 40 2 Q 38 14 20 14', 'none', { sw: 4 }) +
+    path('M -28 -16 L 28 -16 Q 24 20 0 22 Q -24 20 -28 -16 Z', '#fbf9f2', { sw: 2.6 }) +
+    path('M -26 -6 Q 0 -1 26 -6', 'none', { stroke: '#4f7fb5', sw: 2 }) +
+    ell(0, -16, 28, 7, '#d99640', { sw: 2 }) +
+    line(6, -15, 24, -40, { stroke: '#9aa3a8', sw: 3.4 }) +
+    ell(26, -42, 5, 3, '#c8d0d4', { sw: 1.6 })
+  ),
+  brass_kettle: () => g(
+    path('M -32 24 L -36 -10 Q -34 -24 0 -24 Q 34 -24 36 -10 L 32 24 Z', '#d9a43c', { sw: 2.8 }) +
+    path('M -32 -4 L 32 -4', 'none', { stroke: '#9e701e', sw: 2 }) +
+    path('M 34 0 Q 54 -12 58 -28 L 50 -30 Q 46 -18 32 -12', '#d9a43c', { sw: 2.4 }) +
+    path('M -28 -16 Q -30 -44 0 -44 Q 30 -44 28 -16', 'none', { stroke: '#5a3a20', sw: 4.2 }) +
+    ell(0, -24, 18, 5, '#e8be5a', { sw: 2 }) +
+    circ(0, -31, 5, '#9e701e', { sw: 1.8 })
+  ),
+  iced_coffee: () => g(
+    line(8, -24, 22, -52, { stroke: '#d0342c', sw: 4 }) +
+    path('M -22 -24 L 22 -24 L 16 32 Q 0 36 -16 32 Z', '#f4efe3', { sw: 2.6 }) +
+    path('M -20 -6 L 20 -6 L 16 30 Q 0 34 -16 30 Z', '#8c5a3c', { sw: 0, stroke: 'none' }) +
+    path('M -20 -6 Q 0 2 20 -6 L 21 -16 Q 0 -10 -21 -16 Z', '#efe5d2', { sw: 0, stroke: 'none' }) +
+    rect(-12, -16, 12, 12, '#dff2f8', { sw: 1.6, rx: 2, tf: 'rotate(-10)' }) +
+    rect(2, -14, 11, 11, '#dff2f8', { sw: 1.6, rx: 2, tf: 'rotate(14)' }) +
+    path('M -22 -24 L 22 -24 L 16 32 Q 0 36 -16 32 Z', 'none', { sw: 2.6 })
+  ),
+  green_tea: (o = {}) => g(
+    path('M -24 -18 L 24 -18 L 19 24 Q 0 28 -19 24 Z', '#e4f2ee', { sw: 2.4, op: 0.92 }) +
+    path('M -21 -8 L 21 -8 L 18 22 Q 0 26 -18 22 Z', '#8cb85c', { sw: 0, stroke: 'none', op: 0.78 }) +
+    ell(0, -18, 24, 6, '#9ec96e', { sw: 2 }) +
+    path('M 6 -16 Q 18 -30 28 -26 Q 22 -14 6 -16 Z', '#3b7a4a', { sw: 1.8 }) +
+    path('M 6 -16 Q -4 -30 -12 -24 Q -6 -14 6 -16 Z', '#4c945c', { sw: 1.8 }) +
+    steamWisps(0, -30, o.t ?? 0.5, 2)
+  ),
+  iced_tea: () => g(
+    circ(20, -24, 14, '#f4c842', { sw: 2.2 }) +
+    circ(20, -24, 10, '#fbe68a', { sw: 1.2 }) +
+    path('M -22 -24 L 22 -24 L 17 32 Q 0 36 -17 32 Z', '#e8f4f8', { sw: 2.6 }) +
+    path('M -20 -10 L 20 -10 L 16 30 Q 0 34 -16 30 Z', '#c96828', { sw: 0, stroke: 'none', op: 0.85 }) +
+    rect(-12, -14, 12, 12, '#dff2f8', { sw: 1.6, rx: 2, tf: 'rotate(-8)' }) +
+    rect(2, -10, 11, 11, '#dff2f8', { sw: 1.6, rx: 2, tf: 'rotate(12)' }) +
+    path('M -22 -24 L 22 -24 L 17 32 Q 0 36 -17 32 Z', 'none', { sw: 2.6 })
+  ),
+  breakfast_tea: (o = {}) => g(
+    ell(-16, 16, 40, 12, '#f4efe3', { sw: 2.4 }) +
+    path('M -38 14 L -32 -12 Q -16 -22 2 -12 L 8 14 Z', '#d49a5a', { sw: 2.2 }) +
+    path('M -32 12 L -28 -8 Q -16 -16 -4 -8 L 0 12 Z', '#e8c488', { sw: 1.6 }) +
+    rect(-20, -4, 12, 8, '#f6d44c', { sw: 1.4, rx: 2 }) +
+    path('M 14 -6 L 44 -6 Q 42 18 29 20 Q 16 18 14 -6 Z', '#f4efe3', { sw: 2.4 }) +
+    path('M 42 -2 Q 52 -2 52 6 Q 52 14 40 14', 'none', { sw: 3 }) +
+    ell(29, -6, 15, 4.5, '#c9884c', { sw: 1.8 }) +
+    steamWisps(29, -16, o.t ?? 0.5, 2)
+  ),
+  tea_leaf: () => g(
+    path('M -4 34 Q -2 0 4 -24', 'none', { stroke: '#4c7a34', sw: 3 }) +
+    path('M 0 10 Q -32 2 -36 -16 Q -14 -20 0 10 Z', '#5f9a3e', { sw: 2.2 }) +
+    path('M 1 -2 Q 34 -10 38 -28 Q 14 -30 1 -2 Z', '#4c8832', { sw: 2.2 }) +
+    path('M 4 -24 Q 0 -40 8 -46 Q 14 -36 4 -24 Z', '#7eb852', { sw: 2 })
+  ),
+
+  // ---------- 2. Mobile & Smartphones ----------
+  smartphone: (o = {}) => g(
+    (o.lit ? circ(0, 0, 56, '#7fe0d0', { stroke: 'none', op: 0.22 }) : '') +
+    rect(-22, -42, 44, 84, '#242933', { rx: 8, sw: 2.8 }) +
+    rect(-18, -34, 36, 68, o.screen ?? '#9fe0d0', { rx: 4, sw: 1.6 }) +
+    rect(-8, -39, 16, 3, '#11141a', { rx: 1.5, stroke: 'none' }) +
+    rect(-14, -22, 28, 12, '#ffffff', { rx: 3, sw: 1.4 }) +
+    circ(-9, -16, 3, '#d0342c', { stroke: 'none' }) +
+    line(-3, -16, 10, -16, { sw: 1.8 })
+  ),
+  smartphone_charging: () => g(
+    rect(-22, -48, 44, 78, '#242933', { rx: 8, sw: 2.8 }) +
+    rect(-18, -40, 36, 62, '#1e2c3a', { rx: 4, sw: 1.6 }) +
+    rect(-10, -22, 20, 30, 'none', { stroke: '#7ae082', sw: 2.2, rx: 3 }) +
+    rect(-8, -10, 16, 16, '#58c964', { stroke: 'none', rx: 1 }) +
+    path('M 2 -18 L -4 -8 L 1 -8 L -2 2 L 5 -10 L 0 -10 Z', '#ffe066', { stroke: 'none' }) +
+    rect(-5, 30, 10, 9, '#d8dce0', { sw: 2 }) +
+    path('M 0 39 Q 0 50 18 52', 'none', { stroke: '#4a5260', sw: 3 })
+  ),
+  smartphone_call: () => g(
+    rect(-24, -44, 48, 88, '#242933', { rx: 8, sw: 2.8 }) +
+    rect(-20, -36, 40, 72, '#cfe4f2', { rx: 4, sw: 1.6 }) +
+    circ(0, -10, 12, '#f0c38e', { sw: 2 }) +
+    path('M -14 14 Q 0 2 14 14 L 14 20 L -14 20 Z', '#4f7fb5', { sw: 2 }) +
+    circ(-4, -12, 1.8, C.ink, { stroke: 'none' }) + circ(4, -12, 1.8, C.ink, { stroke: 'none' }) +
+    path('M -4 -5 Q 0 -1 4 -5', 'none', { sw: 1.6 }) +
+    circ(0, 28, 5, '#3b9a5a', { sw: 1.4 })
+  ),
+  smartphone_camera: () => g(
+    rect(-24, -44, 48, 88, '#303846', { rx: 8, sw: 2.8 }) +
+    rect(-18, -38, 22, 26, '#1b2028', { rx: 5, sw: 2 }) +
+    circ(-11, -31, 4.5, '#3a6b9a', { sw: 1.6 }) +
+    circ(-11, -19, 4.5, '#5a4a9a', { sw: 1.6 }) +
+    circ(-1, -25, 4.5, '#3a6b9a', { sw: 1.6 }) +
+    circ(-1, -33, 2.2, '#f4e8b0', { stroke: 'none' })
+  ),
+  smartphone_map: () => g(
+    rect(-24, -44, 48, 88, '#242933', { rx: 8, sw: 2.8 }) +
+    rect(-20, -36, 40, 72, '#e8efe2', { rx: 4, sw: 1.6 }) +
+    path('M -18 -10 L 18 -10 M -6 -34 L -6 34 M 10 -34 L 10 34', 'none', { stroke: '#cbd6c4', sw: 4 }) +
+    path('M -10 24 L -10 0 L 10 0 L 10 -20', 'none', { stroke: '#2d82d6', sw: 4.5 }) +
+    circ(10, -22, 5, '#d0342c', { sw: 1.6 })
+  ),
+  button_phone: () => g(
+    rect(-18, -42, 36, 84, '#363c48', { rx: 7, sw: 2.6 }) +
+    rect(-13, -34, 26, 26, '#9cb89c', { rx: 3, sw: 1.8 }) +
+    rect(-12, -2, 24, 38, '#4a5262', { rx: 3, sw: 1.6 }) +
+    [0, 1, 2, 3].map(r => [0, 1, 2].map(c => rect(-9 + c * 7, 2 + r * 8, 5, 5, '#e8ecf0', { sw: 1, rx: 1 })).join('')).join('')
+  ),
+  earbuds: () => g(
+    rect(-28, -14, 56, 40, '#f4efe3', { rx: 14, sw: 2.6 }) +
+    path('M -28 2 Q 0 8 28 2', 'none', { sw: 2 }) +
+    rect(-22, -26, 44, 16, '#e6dfd0', { rx: 8, sw: 2.2 }) +
+    circ(-11, -18, 6, '#ffffff', { sw: 2 }) + line(-11, -12, -11, -2, { sw: 3.5 }) +
+    circ(11, -18, 6, '#ffffff', { sw: 2 }) + line(11, -12, 11, -2, { sw: 3.5 }) +
+    circ(0, 16, 2.5, '#58c964', { stroke: 'none' })
+  ),
+
+  // ---------- 3. Laptops & Workspace ----------
+  laptop: (o = {}) => g(
+    rect(-46, -40, 92, 56, '#3a4250', { rx: 5, sw: 2.8 }) +
+    rect(-40, -34, 80, 44, o.screen ?? '#bfe0ee', { rx: 2, sw: 1.8 }) +
+    path('M -46 16 L 46 16 L 56 32 L -56 32 Z', '#8f98a6', { sw: 2.6 }) +
+    rect(-36, 19, 72, 6, '#4a5260', { sw: 1.2, rx: 1 }) +
+    rect(-10, 27, 20, 4, '#6a7280', { sw: 1, rx: 1 })
+  ),
+  laptop_code: () => g(
+    rect(-46, -40, 92, 56, '#2a303c', { rx: 5, sw: 2.8 }) +
+    rect(-40, -34, 80, 44, '#1b222c', { rx: 2, sw: 1.8 }) +
+    line(-34, -26, -12, -26, { stroke: '#58d4e8', sw: 2.8 }) +
+    line(-30, -18, 8, -18, { stroke: '#e8b658', sw: 2.8 }) +
+    line(-30, -10, -4, -10, { stroke: '#7ae082', sw: 2.8 }) +
+    line(-34, -2, 16, -2, { stroke: '#e86f68', sw: 2.8 }) +
+    rect(16, -28, 18, 30, '#263242', { sw: 1.2, rx: 2 }) +
+    path('M -46 16 L 46 16 L 56 32 L -56 32 Z', '#8f98a6', { sw: 2.6 })
+  ),
+  laptop_closed: () => g(
+    path('M -48 6 L 48 6 L 56 18 L -56 18 Z', '#b4bcc8', { sw: 2.6 }) +
+    rect(-56, 18, 112, 8, '#7a8290', { sw: 2.4, rx: 3 }) +
+    line(-14, 22, 14, 22, { stroke: '#3a4250', sw: 2.2 })
+  ),
+  monitor: () => g(
+    rect(-52, -42, 104, 62, '#2c323e', { rx: 5, sw: 2.8 }) +
+    rect(-46, -36, 92, 50, '#d8ebf6', { rx: 2, sw: 1.8 }) +
+    rect(-8, 20, 16, 14, '#6a7280', { sw: 2.4 }) +
+    ell(0, 36, 26, 6, '#505864', { sw: 2.4 })
+  ),
+  headphones: () => g(
+    path('M -32 8 C -36 -38 36 -38 32 8', 'none', { sw: 7 }) +
+    path('M -32 8 C -36 -38 36 -38 32 8', 'none', { stroke: '#4a5260', sw: 3.4 }) +
+    ell(-32, 14, 10, 16, '#2c323e', { sw: 2.6 }) +
+    ell(32, 14, 10, 16, '#2c323e', { sw: 2.6 }) +
+    ell(-27, 14, 4, 11, '#7b8494', { sw: 1.4 }) +
+    ell(27, 14, 4, 11, '#7b8494', { sw: 1.4 })
+  ),
+  desk_lamp: (o = {}) => g(
+    (o.lit !== false ? path('M 10 -14 L -26 42 L 48 42 Z', '#ffe699', { stroke: 'none', op: 0.35 }) : '') +
+    ell(-16, 36, 24, 7, '#7b4d2f', { sw: 2.6 }) +
+    path('M -16 34 L -26 -8 L 6 -28', 'none', { sw: 5.5 }) +
+    path('M -16 34 L -26 -8 L 6 -28', 'none', { stroke: '#c9883c', sw: 2.4 }) +
+    path('M -4 -30 L 22 -30 L 32 -12 L -12 -12 Z', '#3b7a5a', { sw: 2.6 }) +
+    circ(10, -11, 5, '#fff3b0', { sw: 1.6 })
+  ),
+
+  // ---------- 4. Books, Notebooks & Reading ----------
+  open_book: () => g(
+    path('M -44 -22 L 0 -16 L 44 -22 L 48 22 L 0 28 L -48 22 Z', '#7b4d2f', { sw: 2.6 }) +
+    path('M -40 -26 Q -20 -30 0 -20 L 0 22 Q -20 14 -44 18 Z', '#fbf8f0', { sw: 2.2 }) +
+    path('M 40 -26 Q 20 -30 0 -20 L 0 22 Q 20 14 44 18 Z', '#f4efe3', { sw: 2.2 }) +
+    line(-32, -12, -8, -10, { sw: 1.5, op: 0.55 }) + line(-32, -2, -8, 0, { sw: 1.5, op: 0.55 }) + line(-32, 8, -12, 9, { sw: 1.5, op: 0.55 }) +
+    line(8, -10, 32, -12, { sw: 1.5, op: 0.55 }) + line(8, 0, 32, -2, { sw: 1.5, op: 0.55 }) +
+    path('M 14 -22 L 14 34 L 18 28 L 22 34 L 22 -22 Z', '#c9352b', { sw: 1.6 })
+  ),
+  book_stack: () => g(
+    rect(-42, 12, 84, 16, '#2f6b8a', { sw: 2.4, rx: 3 }) + rect(-36, 15, 72, 10, '#f4efe3', { sw: 1.2 }) +
+    rect(-38, -6, 76, 16, '#c9352b', { sw: 2.4, rx: 3 }) + rect(-32, -3, 64, 10, '#f4efe3', { sw: 1.2 }) +
+    rect(-34, -24, 68, 16, '#3b7a5a', { sw: 2.4, rx: 3 }) + rect(-28, -21, 56, 10, '#f4efe3', { sw: 1.2 })
+  ),
+  notebook: () => g(
+    rect(-28, -34, 56, 68, '#d9b35c', { sw: 2.6, rx: 4 }) +
+    rect(-22, -30, 44, 60, '#fbf8f0', { sw: 1.8, rx: 2 }) +
+    [-22, -10, 2, 14, 24].map(y => line(-14, y, 16, y, { stroke: '#9ab6d4', sw: 1.4 })).join('') +
+    [-24, -12, 0, 12, 24].map(y => circ(-28, y, 3, '#3a4250', { sw: 1.4 })).join('') +
+    line(18, 22, 34, -26, { stroke: '#2c3e66', sw: 5 })
+  ),
+  fountain_pen: () => g(
+    path('M -32 24 L -18 14 L 28 -26 L 34 -20 L -12 20 Z', '#1f232c', { sw: 2.4 }) +
+    path('M -36 28 L -32 24 L -20 18 L -28 28 Z', '#e3b23c', { sw: 1.8 }) +
+    line(6, -6, 12, 0, { stroke: '#e3b23c', sw: 3 })
+  ),
+  highlighter: () => g(
+    rect(-34, -10, 48, 20, '#f6d83c', { sw: 2.4, rx: 4 }) +
+    rect(12, -8, 10, 16, '#2b211b', { sw: 1.8, rx: 2 }) +
+    path('M 22 -6 L 34 -4 L 30 6 L 22 6 Z', '#ffe84d', { sw: 2 }),
+    'rotate(-25)'
+  ),
+  diary: () => g(
+    rect(-26, -34, 52, 68, '#6e3b28', { sw: 2.8, rx: 5 }) +
+    rect(-20, -28, 40, 56, 'none', { stroke: '#d9a448', sw: 1.8, rx: 3 }) +
+    rect(16, -6, 14, 12, '#d9a448', { sw: 2, rx: 3 }) +
+    path('M 4 34 L 4 46 L 8 42 L 12 46 L 12 34 Z', '#c9352b', { sw: 1.4 })
+  ),
+  kids_book: () => g(
+    path('M -44 -20 L 0 -14 L 44 -20 L 46 24 L 0 30 L -46 24 Z', '#e0703a', { sw: 2.6 }) +
+    path('M -40 -22 L 0 -16 L 0 24 L -42 20 Z', '#fff8e8', { sw: 2 }) +
+    path('M 40 -22 L 0 -16 L 0 24 L 42 20 Z', '#fff8e8', { sw: 2 }) +
+    circ(-20, -4, 9, '#f6c94c', { sw: 1.6 }) +
+    path('M 10 14 L 22 -6 L 34 14 Z', '#5f9a4e', { sw: 1.6 }) +
+    circ(28, -10, 5, '#e9708f', { sw: 1.4 })
+  ),
+
+  // ---------- 5. Medicine Bottles, Pills & Health ----------
+  medicine_bottle: (o = {}) => g(
+    rect(-20, -16, 40, 50, o.color ?? '#c86a24', { sw: 2.6, rx: 6 }) +
+    rect(-16, -26, 32, 12, '#f4efe3', { sw: 2.4, rx: 2 }) +
+    rect(-18, -2, 36, 26, '#fbf8f0', { sw: 1.8, rx: 2 }) +
+    path('M 0 3 L 0 19 M -8 11 L 8 11', 'none', { stroke: '#c9352b', sw: 4 })
+  ),
+  capsules: () => g(
+    pillShape(-18, -6, 14, -25, '#d0342c', '#f4efe3') +
+    pillShape(12, -10, 14, 30, '#2f6b8a', '#f6c94c') +
+    circ(-4, 16, 8, '#fbf8f0', { sw: 2.2 }) + line(-10, 16, 2, 16, { sw: 1.4 }) +
+    circ(18, 16, 7, '#f2a33a', { sw: 2 })
+  ),
+  pill_box: () => g(
+    rect(-44, -18, 88, 36, '#e8f0f4', { sw: 2.6, rx: 5 }) +
+    [-22, 0, 22].map(x => line(x, -18, x, 18, { sw: 2 })).join('') +
+    circ(-33, 0, 5.5, '#d0342c', { sw: 1.5 }) +
+    circ(-11, 0, 5.5, '#f6c94c', { sw: 1.5 }) +
+    circ(11, 0, 5.5, '#3b7a5a', { sw: 1.5 }) +
+    circ(33, 0, 5.5, '#4f7fb5', { sw: 1.5 })
+  ),
+  dropper_bottle: () => g(
+    rect(-16, -4, 32, 38, '#7a441e', { sw: 2.6, rx: 5 }) +
+    rect(-14, 6, 28, 20, '#f4efe3', { sw: 1.6 }) +
+    rect(-9, -14, 18, 10, '#2c2c34', { sw: 2, rx: 2 }) +
+    path('M -7 -14 Q -7 -32 0 -32 Q 7 -32 7 -14 Z', '#2c2c34', { sw: 2.2 }) +
+    path('M 22 -14 Q 28 -4 22 0 Q 16 -4 22 -14 Z', '#9fe0f0', { sw: 1.8 })
+  ),
+  syrup_bottle: () => g(
+    rect(-28, -14, 36, 50, '#8a4a24', { sw: 2.6, rx: 6 }) +
+    rect(-22, -26, 24, 12, '#f4efe3', { sw: 2.2, rx: 2 }) +
+    rect(-25, 0, 30, 24, '#fbf8f0', { sw: 1.8 }) +
+    path('M 14 14 L 34 14 L 31 36 L 17 36 Z', '#e4f2f8', { sw: 2.2 }) +
+    path('M 16 24 L 32 24 L 30 35 L 18 35 Z', '#e0703a', { sw: 0, stroke: 'none' })
+  ),
+  first_aid_kit: () => g(
+    path('M -14 -26 L -14 -36 L 14 -36 L 14 -26', 'none', { sw: 4 }) +
+    rect(-36, -26, 72, 54, '#f8f6f0', { sw: 2.8, rx: 6 }) +
+    path('M 0 -14 L 0 16 M -15 1 L 15 1', 'none', { stroke: '#d0342c', sw: 7 })
+  ),
+  inhaler: () => g(
+    path('M -16 -30 L 6 -30 L 6 12 L 26 12 L 26 30 L -16 30 Z', '#4f86c6', { sw: 2.6 }) +
+    rect(-12, -44, 14, 16, '#d8dee4', { sw: 2.2, rx: 2 }) +
+    rect(22, 13, 6, 16, '#2c3e66', { sw: 1.8 })
+  ),
+  blister_pack: () => g(
+    rect(-30, -22, 60, 44, '#cfd6dc', { sw: 2.6, rx: 4 }) +
+    [-16, 0, 16].map(x => [-9, 9].map(y => circ(x, y, 6, '#f8f6f0', { sw: 1.8 })).join('')).join('')
+  ),
+
+  // ---------- 6. Everyday Objects & Lifestyle ----------
+  keys: () => g(
+    circ(-10, -16, 12, 'none', { stroke: '#9aa3a8', sw: 3.5 }) +
+    path('M -4 -8 L 16 20 L 22 14 L 16 8 L 22 4 L 2 -12', '#d9a448', { sw: 2.2 }) +
+    path('M -14 -6 L -22 24 L -14 26 L -14 18 L -8 18 L -8 -6', '#b8c0c8', { sw: 2.2 })
+  ),
+  eyeglasses: () => g(
+    circ(-20, 4, 15, 'rgba(255,255,255,0.28)', { stroke: '#3a2c22', sw: 3 }) +
+    circ(20, 4, 15, 'rgba(255,255,255,0.28)', { stroke: '#3a2c22', sw: 3 }) +
+    path('M -5 2 Q 0 -4 5 2', 'none', { stroke: '#3a2c22', sw: 3 }) +
+    path('M -35 2 L -46 -18 L -38 -22 M 35 2 L 46 -18 L 38 -22', 'none', { stroke: '#3a2c22', sw: 2.6 })
+  ),
+  sunglasses: () => g(
+    path('M -40 -6 L -4 -6 Q -6 16 -22 16 Q -38 16 -40 -6 Z', '#1f232c', { sw: 2.8 }) +
+    path('M 4 -6 L 40 -6 Q 38 16 22 16 Q 6 16 4 -6 Z', '#1f232c', { sw: 2.8 }) +
+    line(-4, -4, 4, -4, { sw: 3 }) +
+    line(-32, -2, -22, 10, { stroke: '#6c7a8e', sw: 2.2 }) +
+    line(12, -2, 22, 10, { stroke: '#6c7a8e', sw: 2.2 })
+  ),
+  wristwatch: (o = {}) => {
+    const a = ((o.t ?? 0) * Math.PI * 2);
+    return g(
+      rect(-10, -44, 20, 88, '#6e3f24', { sw: 2.6, rx: 4 }) +
+      circ(0, 0, 22, '#d8dde2', { sw: 2.8 }) +
+      circ(0, 0, 17, '#fbf8f0', { sw: 1.8 }) +
+      line(0, 0, 0, -10, { sw: 2.6 }) +
+      line(0, 0, 9, 4, { sw: 2 }) +
+      line(0, 0, Math.sin(a) * 13, -Math.cos(a) * 13, { stroke: '#d0342c', sw: 1.4 })
+    );
+  },
+  candle: (o = {}) => {
+    const fl = 1 + Math.sin((o.t ?? 0) * 14) * 0.08;
+    return g(
+      circ(0, -24, 34 * fl, '#ffcf66', { stroke: 'none', op: 0.3 }) +
+      rect(-14, -8, 28, 44, '#f6efe0', { sw: 2.4, rx: 3 }) +
+      path('M -14 -8 Q -6 2 0 -4 Q 6 4 14 -8', '#fffaf0', { sw: 1.6 }) +
+      line(0, -8, 0, -15, { sw: 2 }) +
+      path(`M 0 ${-14} Q -8 ${-24 * fl} 0 ${-36 * fl} Q 8 ${-24 * fl} 0 -14 Z`, '#ff9922', { sw: 1.6 }) +
+      ell(0, -22, 2.8, 6, '#fff4a8', { stroke: 'none' })
+    );
+  },
+  water_bottle: () => g(
+    rect(-14, -22, 28, 56, '#4f86b8', { sw: 2.6, rx: 6 }) +
+    rect(-12, -4, 24, 18, '#9fd0ee', { sw: 1.6 }) +
+    rect(-8, -32, 16, 10, '#2c3e66', { sw: 2.4, rx: 2 }) +
+    path('M -5 -32 Q -5 -40 0 -40 Q 5 -40 5 -32', 'none', { sw: 2.4 })
+  ),
+  backpack: () => g(
+    path('M -10 -34 Q 0 -46 10 -34', 'none', { sw: 4 }) +
+    rect(-26, -32, 52, 66, '#3b6a5a', { sw: 2.8, rx: 14 }) +
+    rect(-18, -2, 36, 26, '#2d5246', { sw: 2.2, rx: 6 }) +
+    line(-14, 6, 14, 6, { stroke: '#d9a448', sw: 2.6 })
+  ),
+  spice_pot: () => g(
+    path('M -32 0 Q -36 -30 0 -32 Q 36 -30 32 0 Q 24 22 0 24 Q -24 22 -32 0 Z', '#c97a38', { sw: 2.8 }) +
+    ell(0, -28, 30, 8, '#8a4c1c', { sw: 2.2 }) +
+    circ(-10, -28, 5, '#d0342c', { sw: 1.4 }) +
+    circ(2, -29, 5, '#e9c24c', { sw: 1.4 }) +
+    circ(12, -27, 5, '#5f8a3e', { sw: 1.4 })
+  ),
+  flower_vase: () => g(
+    line(0, -6, -12, -32, { stroke: '#3b7a5a', sw: 3 }) +
+    line(0, -6, 0, -38, { stroke: '#3b7a5a', sw: 3 }) +
+    line(0, -6, 14, -30, { stroke: '#3b7a5a', sw: 3 }) +
+    circ(-12, -34, 8, '#e9708f', { sw: 1.8 }) + circ(-12, -34, 3, '#f6c94c', { stroke: 'none' }) +
+    circ(0, -40, 9, '#f2a33a', { sw: 1.8 }) + circ(0, -40, 3.5, '#7b4d2f', { stroke: 'none' }) +
+    circ(14, -32, 8, '#c0396b', { sw: 1.8 }) + circ(14, -32, 3, '#f6c94c', { stroke: 'none' }) +
+    path('M -12 -6 L 12 -6 L 22 24 Q 0 32 -22 24 Z', '#4f7fb5', { sw: 2.6 })
+  ),
+  wallet: () => g(
+    rect(-22, -24, 34, 20, '#58a85c', { sw: 2, rx: 2, tf: 'rotate(-10)' }) +
+    rect(-32, -16, 64, 42, '#6b3e24', { sw: 2.8, rx: 6 }) +
+    rect(10, -2, 24, 14, '#542e18', { sw: 2.2, rx: 3 }) +
+    circ(18, 5, 3, '#e9c24c', { stroke: 'none' })
+  ),
+  sneakers: () => g(
+    path('M -38 14 L 38 14 L 38 22 L -38 22 Z', '#f4efe3', { sw: 2.4 }) +
+    path('M -34 14 L -32 -12 L -14 -14 L 6 0 L 34 4 Q 40 8 38 14 Z', '#d0342c', { sw: 2.6 }) +
+    path('M 14 14 Q 30 4 38 14 Z', '#f4efe3', { sw: 2 }) +
+    line(-12, -6, -4, -2, { stroke: '#f4efe3', sw: 2.2 }) +
+    line(-6, -1, 2, 3, { stroke: '#f4efe3', sw: 2.2 })
+  ),
+  perfume: () => g(
+    rect(-8, -36, 16, 14, '#d9a448', { sw: 2.2, rx: 2 }) +
+    rect(-5, -22, 10, 6, '#b8862e', { sw: 1.8 }) +
+    rect(-24, -16, 48, 48, '#f6dce4', { sw: 2.6, rx: 8 }) +
+    rect(-16, -4, 32, 24, '#fbf8f0', { sw: 1.6, rx: 2 }) +
+    line(-8, 8, 8, 8, { stroke: '#7b4d2f', sw: 1.8 })
+  ),
+
+  // ---------- 7. Nature, Weather & Atmosphere (Inserts) ----------
+  sunrise_card: () => g(
+    circ(0, 0, 38, '#f6dca5', { sw: 2.8 }) +
+    path('M -36 8 A 36 36 0 0 0 36 8 Z', '#6f9fb8', { sw: 2 }) +
+    path('M -18 8 A 18 18 0 0 1 18 8 Z', '#f28c38', { sw: 2 }) +
+    line(-30, 8, 30, 8, { sw: 2 }) +
+    line(-12, 18, 12, 18, { stroke: '#fff3d0', sw: 2 })
+  ),
+  rain_window: () => g(
+    rect(-36, -36, 72, 72, '#6f8ea6', { sw: 2.8, rx: 3 }) +
+    line(0, -36, 0, 36, { stroke: '#7b4d2f', sw: 4 }) +
+    line(-36, 0, 36, 0, { stroke: '#7b4d2f', sw: 4 }) +
+    [[-18, -18], [-12, 14], [16, -14], [20, 18]].map(([x, y]) => line(x, y, x - 4, y + 10, { stroke: '#e8f4fc', sw: 2.4 })).join('')
+  ),
+  dew_leaf: () => g(
+    path('M -32 24 Q -24 -24 32 -28 Q 22 22 -32 24 Z', '#4c8c42', { sw: 2.6 }) +
+    path('M -28 20 Q 0 0 26 -24', 'none', { stroke: '#2c5a24', sw: 2 }) +
+    circ(-4, -2, 6.5, '#d8f2fc', { sw: 1.8 }) +
+    circ(12, -12, 4.5, '#d8f2fc', { sw: 1.6 })
+  ),
+  night_sky: () => g(
+    circ(0, 0, 38, '#1b2444', { sw: 2.8 }) +
+    path('M -6 -20 A 18 18 0 1 0 18 6 A 14 14 0 1 1 -6 -20 Z', '#f6df88', { sw: 2 }) +
+    circ(16, -16, 2.5, '#fff', { stroke: 'none' }) +
+    circ(-20, 14, 2, '#fff', { stroke: 'none' }) +
+    circ(8, 20, 2, '#fff', { stroke: 'none' })
+  ),
+
+  // ---------- 8. Food, Fruits & Kitchen ----------
+  mango: () => g(
+    path('M 4 -24 Q 18 -36 28 -26 Q 16 -14 4 -24 Z', '#4c8832', { sw: 2 }) +
+    path('M 0 -24 C 24 -26 32 4 14 24 C -4 36 -26 24 -22 2 C -18 -16 -10 -22 0 -24 Z', '#f6b82c', { sw: 2.6 }) +
+    path('M -12 -6 Q -10 10 -2 18', 'none', { stroke: '#fbe288', sw: 2.4 })
+  ),
+  pizza_slice: () => g(
+    path('M -28 -22 Q 0 -30 28 -22 L 0 32 Z', '#f4c852', { sw: 2.6 }) +
+    path('M -30 -20 Q 0 -30 30 -20 L 26 -12 Q 0 -20 -26 -12 Z', '#d49048', { sw: 2.4 }) +
+    circ(-8, -6, 6, '#c9352b', { sw: 1.8 }) +
+    circ(9, -2, 5.5, '#c9352b', { sw: 1.8 }) +
+    circ(0, 12, 5, '#c9352b', { sw: 1.8 })
+  ),
+  milk_biscuit: () => g(
+    path('M -26 -24 L 4 -24 L 0 28 L -22 28 Z', '#e4f2f8', { sw: 2.4 }) +
+    path('M -24 -10 L 2 -10 L 0 26 L -22 26 Z', '#fbf9f2', { sw: 0, stroke: 'none' }) +
+    path('M -26 -24 L 4 -24 L 0 28 L -22 28 Z', 'none', { sw: 2.4 }) +
+    circ(22, 12, 16, '#d99c58', { sw: 2.4 }) +
+    circ(18, 8, 2.2, '#5a341c', { stroke: 'none' }) + circ(26, 12, 2.4, '#5a341c', { stroke: 'none' }) + circ(20, 18, 2, '#5a341c', { stroke: 'none' })
+  ),
+  roti_tawa: () => g(
+    line(28, 4, 52, 14, { stroke: '#2c2c34', sw: 6 }) +
+    ell(-6, 4, 38, 16, '#3a3a44', { sw: 2.8 }) +
+    ell(-6, 2, 22, 10, '#e8c688', { sw: 2 }) +
+    circ(-12, 0, 2.5, '#9c6228', { stroke: 'none', op: 0.7 }) +
+    circ(0, 4, 2.2, '#9c6228', { stroke: 'none', op: 0.7 })
+  ),
+  biryani_pot: (o = {}) => g(
+    path('M -32 -8 Q -42 22 0 28 Q 42 22 32 -8 Z', '#c96a38', { sw: 2.8 }) +
+    ell(0, -10, 32, 8, '#f6e4b4', { sw: 2.2 }) +
+    path('M -28 -18 Q 0 -30 28 -18 L 32 -12 Q 0 -18 -32 -12 Z', '#b05628', { sw: 2.4 }) +
+    circ(0, -26, 5, '#8a3e1c', { sw: 2 }) +
+    steamWisps(0, -34, o.t ?? 0.5, 2)
+  ),
+  ice_cream: () => g(
+    path('M -18 -6 L 18 -6 L 0 42 Z', '#e2aa5c', { sw: 2.4 }) +
+    line(-10, 6, 8, 16, { stroke: '#b87a32', sw: 1.6 }) +
+    line(10, 6, -6, 18, { stroke: '#b87a32', sw: 1.6 }) +
+    circ(-10, -12, 12, '#a8d878', { sw: 2.4 }) +
+    circ(10, -12, 12, '#f28ca8', { sw: 2.4 }) +
+    circ(0, -24, 13, '#fff4d8', { sw: 2.4 }) +
+    circ(0, -38, 4.5, '#d0342c', { sw: 1.6 })
+  ),
+  honey_jar: () => g(
+    rect(-22, -14, 44, 46, '#f4a828', { sw: 2.6, rx: 10 }) +
+    rect(-18, -24, 36, 10, '#8a5228', { sw: 2.4, rx: 3 }) +
+    rect(-16, 0, 32, 20, '#fbf8f0', { sw: 1.6, rx: 2 }) +
+    line(16, 4, 36, -34, { stroke: '#b87a38', sw: 3.5 }) +
+    ell(36, -34, 7, 5, '#d49448', { sw: 2, tf: 'rotate(25 36 -34)' })
+  ),
+  egg_pan: () => g(
+    line(26, 2, 52, 10, { stroke: '#2c2c34', sw: 6 }) +
+    circ(-6, 0, 34, '#3a3a44', { sw: 2.8 }) +
+    circ(-6, 0, 28, '#4e4e58', { sw: 1.6 }) +
+    path('M -22 -4 Q -10 -18 8 -10 Q 18 2 4 14 Q -12 20 -22 -4 Z', '#fbf9f2', { sw: 2 }) +
+    circ(-4, 0, 9, '#f6b828', { sw: 1.8 })
+  ),
+  soup_bowl: (o = {}) => g(
+    path('M -36 -4 L 36 -4 Q 32 24 0 26 Q -32 24 -36 -4 Z', '#d06a38', { sw: 2.6 }) +
+    ell(0, -4, 36, 9, '#f2b840', { sw: 2.2 }) +
+    circ(-10, -4, 3, '#4c8832', { stroke: 'none' }) + circ(8, -2, 3, '#4c8832', { stroke: 'none' }) +
+    line(14, -4, 34, -26, { stroke: '#9aa3a8', sw: 3.4 }) +
+    steamWisps(-4, -18, o.t ?? 0.5, 2)
+  ),
+  cake: () => g(
+    ell(0, 26, 42, 10, '#ebe4d2', { sw: 2.4 }) +
+    rect(-30, -8, 60, 32, '#f4b8c8', { sw: 2.6, rx: 4 }) +
+    path('M -30 -8 L 30 -8 L 30 4 Q 20 12 10 4 Q 0 12 -10 4 Q -20 12 -30 4 Z', '#fffaf4', { sw: 2.2 }) +
+    line(0, -8, 0, -24, { stroke: '#f6d24c', sw: 4 }) +
+    ell(0, -28, 3, 5, '#ff8811', { stroke: 'none' })
+  ),
+  watermelon: () => g(
+    path('M -36 -6 A 36 36 0 0 0 36 -6 Z', '#3b7a3a', { sw: 2.8 }) +
+    path('M -30 -6 A 30 30 0 0 0 30 -6 Z', '#e44248', { sw: 2 }) +
+    circ(-12, 4, 2, '#1f1d22', { stroke: 'none' }) + circ(0, 10, 2, '#1f1d22', { stroke: 'none' }) + circ(12, 4, 2, '#1f1d22', { stroke: 'none' })
+  ),
+  noodles: (o = {}) => g(
+    path('M -34 -2 L 34 -2 Q 28 24 0 26 Q -28 24 -34 -2 Z', '#c9352b', { sw: 2.6 }) +
+    path('M -26 -2 Q -14 -16 0 -4 Q 14 -16 26 -2', '#f6d468', { sw: 2.2 }) +
+    line(6, -6, 26, -34, { stroke: '#9aa3a8', sw: 3 }) +
+    steamWisps(-6, -18, o.t ?? 0.5, 2)
+  ),
+  pancakes: () => g(
+    ell(0, 22, 38, 10, '#ebe4d2', { sw: 2.4 }) +
+    ell(0, 14, 28, 9, '#d9984c', { sw: 2.2 }) +
+    ell(0, 4, 28, 9, '#e0a256', { sw: 2.2 }) +
+    ell(0, -6, 28, 9, '#e6ae62', { sw: 2.2 }) +
+    path('M -18 -8 Q 0 -14 18 -8 L 14 8 Q 8 2 2 10 L -6 4 Q -14 12 -18 -8 Z', '#a8561c', { sw: 1.6 }) +
+    rect(-6, -16, 12, 7, '#f6d84c', { sw: 1.8, rx: 1 })
+  ),
+  juice_glass: () => g(
+    circ(18, -22, 12, '#f29828', { sw: 2 }) +
+    line(-8, -22, -16, -46, { stroke: '#3b9a5a', sw: 3.8 }) +
+    path('M -20 -22 L 20 -22 L 15 30 Q 0 34 -15 30 Z', '#e8f4f8', { sw: 2.6 }) +
+    path('M -18 -8 L 18 -8 L 14 28 Q 0 32 -14 28 Z', '#f6a828', { sw: 0, stroke: 'none' }) +
+    path('M -20 -22 L 20 -22 L 15 30 Q 0 34 -15 30 Z', 'none', { sw: 2.6 })
+  ),
+  samosa_plate: () => g(
+    ell(0, 14, 42, 12, '#d8dcdf', { sw: 2.4 }) +
+    path('M -26 12 L -10 -14 L 4 12 Z', '#d9983c', { sw: 2.2 }) +
+    path('M -4 14 L 14 -12 L 28 14 Z', '#e2a648', { sw: 2.2 })
+  ),
+  fruit_basket: () => g(
+    circ(-14, -10, 14, '#d0342c', { sw: 2.2 }) +
+    circ(14, -12, 13, '#f6b82c', { sw: 2.2 }) +
+    path('M -12 -24 Q 4 -34 22 -16 Q 6 -16 -12 -24 Z', '#f6d84c', { sw: 2.2 }) +
+    path('M -34 -2 L 34 -2 L 24 24 Q 0 30 -24 24 Z', '#b07a3c', { sw: 2.6 }) +
+    line(-26, 8, 26, 8, { stroke: '#7a4e20', sw: 1.8 })
+  ),
+  chocolate_bar: () => g(
+    rect(-22, -32, 44, 64, '#d0342c', { sw: 2.4, rx: 3 }) +
+    rect(-20, -30, 40, 26, '#5c321c', { sw: 2.2, rx: 2 }) +
+    line(0, -30, 0, -4, { stroke: '#3a1c0e', sw: 1.8 }) +
+    line(-20, -17, 20, -17, { stroke: '#3a1c0e', sw: 1.8 })
+  ),
+  popcorn: () => g(
+    circ(-14, -18, 9, '#fff6d8', { sw: 2 }) + circ(0, -22, 10, '#fff6d8', { sw: 2 }) + circ(14, -18, 9, '#fff6d8', { sw: 2 }) +
+    path('M -24 -12 L 24 -12 L 18 32 L -18 32 Z', '#fbf8f0', { sw: 2.6 }) +
+    path('M -14 -12 L -10 32 M 0 -12 L 0 32 M 14 -12 L 10 32', 'none', { stroke: '#d0342c', sw: 5 })
+  ),
+  mortar_pestle: () => g(
+    line(8, -4, 24, -34, { stroke: '#8a8278', sw: 8 }) +
+    path('M -30 -4 L 30 -4 Q 26 24 0 26 Q -26 24 -30 -4 Z', '#78726a', { sw: 2.6 }) +
+    ell(0, -4, 30, 7, '#989088', { sw: 2.2 })
+  ),
+  coconut_drink: () => g(
+    line(4, -22, 18, -46, { stroke: '#e0703a', sw: 3.8 }) +
+    path('M -24 -10 Q -26 -30 0 -30 Q 26 -30 24 -10 Q 28 24 0 28 Q -28 24 -24 -10 Z', '#4c8c38', { sw: 2.6 }) +
+    ell(0, -20, 12, 4, '#f4efe3', { sw: 1.8 })
+  ),
+  hot_chocolate: (o = {}) => g(
+    path('M 22 -8 Q 36 -8 36 4 Q 36 16 20 16', 'none', { sw: 4.2 }) +
+    rect(-24, -16, 48, 40, '#8c3a2c', { sw: 2.6, rx: 6 }) +
+    ell(0, -16, 24, 6, '#5c321c', { sw: 2 }) +
+    rect(-12, -22, 10, 7, '#fffaf4', { sw: 1.6, rx: 2 }) +
+    rect(2, -21, 10, 7, '#fffaf4', { sw: 1.6, rx: 2 }) +
+    steamWisps(0, -30, o.t ?? 0.5, 2)
+  ),
+  kitchen_knife: () => g(
+    rect(-36, -12, 72, 44, '#c48a4c', { sw: 2.6, rx: 5 }) +
+    path('M -24 6 L 8 -14 L 16 -6 L -14 14 Z', '#cfd6dc', { sw: 2.2 }) +
+    line(12, -10, 28, -24, { stroke: '#3a2a20', sw: 6 }) +
+    circ(-18, 20, 5, '#d0342c', { sw: 1.6 }) + circ(12, 18, 5, '#4c8c38', { sw: 1.6 })
+  ),
+  spice_jars: () => g(
+    [[-24, '#e6a828'], [0, '#c9352b'], [24, '#4c8832']].map(([x, c]) =>
+      rect(x - 10, -14, 20, 34, c, { sw: 2.2, rx: 4 }) +
+      rect(x - 8, -22, 16, 8, '#7b4d2f', { sw: 2, rx: 2 }) +
+      rect(x - 8, -2, 16, 12, '#fbf8f0', { sw: 1.2 })
+    ).join('')
+  ),
+
+  // ---------- 9. Transport, City & Travel ----------
+  suitcase: () => g(
+    path('M -12 -32 L -12 -46 L 12 -46 L 12 -32', 'none', { stroke: '#4a5260', sw: 3.5 }) +
+    rect(-26, -32, 52, 64, '#3a6a9a', { sw: 2.8, rx: 6 }) +
+    line(-12, -32, -12, 32, { stroke: '#264a70', sw: 2.2 }) +
+    line(12, -32, 12, 32, { stroke: '#264a70', sw: 2.2 }) +
+    circ(-18, 36, 5, '#222', { sw: 1.8 }) + circ(18, 36, 5, '#222', { sw: 1.8 })
+  ),
+  traffic_light: () => g(
+    line(0, 26, 0, 44, { stroke: '#4a5260', sw: 5 }) +
+    rect(-16, -40, 32, 68, '#2c323e', { sw: 2.8, rx: 6 }) +
+    circ(0, -24, 7.5, '#e03a32', { sw: 1.8 }) +
+    circ(0, -6, 7.5, '#f2c230', { sw: 1.8 }) +
+    circ(0, 12, 7.5, '#3aa858', { sw: 1.8 })
+  ),
+  street_sign: () => g(
+    line(0, -32, 0, 40, { stroke: '#6a7280', sw: 5 }) +
+    path('M -34 -26 L 20 -26 L 34 -16 L 20 -6 L -34 -6 Z', '#2f7a4a', { sw: 2.4 }) +
+    path('M 34 0 L -20 0 L -34 10 L -20 20 L 34 20 Z', '#2f7a4a', { sw: 2.4 })
+  ),
+  boat_oar: () => g(
+    path('M -40 4 L 40 4 L 28 24 L -28 24 Z', '#7b4d2f', { sw: 2.6 }) +
+    path('M -22 4 Q 0 -18 22 4 Z', '#b08450', { sw: 2.2 }) +
+    line(-6, 12, 32, -26, { stroke: '#5a381e', sw: 3.5 }) +
+    ell(-10, 16, 10, 5, '#9c6838', { sw: 2, tf: 'rotate(-40 -10 16)' })
+  ),
+  motorcycle: () => g(
+    circ(-24, 14, 14, '#2c323e', { sw: 2.6 }) + circ(-24, 14, 6, '#9aa3a8', { sw: 1.6 }) +
+    circ(24, 14, 14, '#2c323e', { sw: 2.6 }) + circ(24, 14, 6, '#9aa3a8', { sw: 1.6 }) +
+    path('M -24 14 L -6 -6 L 16 -6 L 24 14', 'none', { sw: 3.5 }) +
+    path('M -16 -8 L 4 -12 L 16 -4 L -10 4 Z', '#d0342c', { sw: 2.4 }) +
+    line(14, -6, 20, -22, { sw: 3 })
+  ),
+  airplane: () => g(
+    path('M -38 2 Q 0 -10 38 0 Q 44 6 34 10 L -32 10 Z', '#f4f6f8', { sw: 2.6 }) +
+    path('M -6 4 L -18 -24 L -4 -24 L 12 4 Z', '#3a6a9a', { sw: 2.2 }) +
+    path('M -34 2 L -42 -14 L -32 -14 L -22 2 Z', '#d0342c', { sw: 2 })
+  ),
+  train_window: () => g(
+    rect(-36, -32, 72, 64, '#5a6a7a', { sw: 2.8, rx: 10 }) +
+    rect(-28, -24, 56, 48, '#bfe0ee', { sw: 2.2, rx: 6 }) +
+    path('M -28 8 Q 0 -2 28 8 L 28 24 L -28 24 Z', '#5f9a4a', { sw: 1.8 }) +
+    circ(14, -10, 7, '#f6d868', { stroke: 'none' })
+  ),
+
+  // ---------- 10. Business, Office & Tech ----------
+  cardboard_box: () => g(
+    rect(-30, -20, 60, 46, '#c89a64', { sw: 2.6, rx: 3 }) +
+    path('M -30 -20 L -22 -32 L 22 -32 L 30 -20 Z', '#dfb47e', { sw: 2.4 }) +
+    rect(-6, -32, 12, 24, '#e9d8b0', { sw: 1.6 })
+  ),
+  smartwatch: () => g(
+    rect(-12, -40, 24, 80, '#2c323e', { sw: 2.4, rx: 4 }) +
+    rect(-18, -20, 36, 40, '#1e242c', { sw: 2.6, rx: 8 }) +
+    rect(-14, -15, 28, 30, '#2c4a66', { sw: 1.4, rx: 4 }) +
+    text(0, 4, '10:30', { size: 11, fill: '#9fe0d0' })
+  ),
+  keyboard_mouse: () => g(
+    rect(-44, -16, 62, 32, '#d8dee4', { sw: 2.4, rx: 4 }) +
+    [0, 1, 2].map(r => [0, 1, 2, 3, 4].map(c => rect(-38 + c * 11, -10 + r * 8, 8, 5, '#fbf8f0', { sw: 1, rx: 1 })).join('')).join('') +
+    ell(34, 2, 10, 16, '#f4f6f8', { sw: 2.4 }) +
+    line(34, -14, 34, -2, { sw: 1.6 })
+  ),
+  invoice: () => g(
+    rect(-26, -34, 52, 68, '#fbf8f0', { sw: 2.4, rx: 2 }) +
+    line(-16, -20, 16, -20, { stroke: '#4f7fb5', sw: 3 }) +
+    [-8, 2, 12].map(y => line(-16, y, 16, y, { sw: 1.6, op: 0.6 })).join('') +
+    path('M -14 24 Q -4 18 4 24 Q 10 28 16 20', 'none', { stroke: '#2c3e66', sw: 2 })
+  ),
+  tablet_stylus: () => g(
+    rect(-36, -26, 72, 52, '#2c323e', { sw: 2.6, rx: 6 }) +
+    rect(-30, -20, 60, 40, '#e8f2f8', { sw: 1.6, rx: 2 }) +
+    path('M -18 8 Q -2 -14 14 4', 'none', { stroke: '#e0703a', sw: 3 }) +
+    line(10, 18, 36, -18, { stroke: '#f4f6f8', sw: 4.5 })
+  ),
+  shopping_bag: () => g(
+    path('M -10 -22 Q 0 -38 10 -22', 'none', { sw: 3 }) +
+    path('M -24 -22 L 24 -22 L 28 28 L -28 28 Z', '#c89a64', { sw: 2.6 }) +
+    circ(0, 4, 8, '#3b7a5a', { sw: 1.8 })
+  ),
+  gift_box: () => g(
+    rect(-28, -14, 56, 44, '#d0342c', { sw: 2.6, rx: 3 }) +
+    rect(-32, -24, 64, 14, '#e0423a', { sw: 2.6, rx: 3 }) +
+    rect(-6, -24, 12, 54, '#f6d24c', { sw: 1.8 }) +
+    path('M 0 -24 Q -18 -40 -14 -24 Z M 0 -24 Q 18 -40 14 -24 Z', '#f6d24c', { sw: 2 })
+  ),
+  desk_calendar: () => g(
+    path('M -26 28 L -18 -24 L 18 -24 L 26 28 Z', '#fbf8f0', { sw: 2.4 }) +
+    rect(-20, -24, 40, 14, '#c9352b', { sw: 2.2 }) +
+    text(0, 14, '১৪', { size: 22, fill: C.ink })
+  ),
+  sticky_notes: () => g(
+    rect(-24, -22, 48, 48, '#f6e058', { sw: 2.4, rx: 2, tf: 'rotate(-6)' }) +
+    rect(-22, -20, 48, 48, '#a8e070', { sw: 2.4, rx: 2, tf: 'rotate(4)' }) +
+    circ(2, -16, 4, '#d0342c', { sw: 1.6 })
+  ),
+  potted_plant: () => g(
+    path('M -18 2 L 18 2 L 14 30 L -14 30 Z', '#c86a3a', { sw: 2.6 }) +
+    rect(-21, -4, 42, 8, '#d47846', { sw: 2.2, rx: 2 }) +
+    path('M 0 -4 Q -24 -28 -18 -40 Q -2 -26 0 -4 Z', '#4c8c42', { sw: 2.2 }) +
+    path('M 0 -4 Q 24 -28 18 -40 Q 2 -26 0 -4 Z', '#5fa452', { sw: 2.2 }) +
+    path('M 0 -4 Q -4 -36 0 -46 Q 6 -36 0 -4 Z', '#6cb85e', { sw: 2.2 })
+  ),
+  headset: () => g(
+    path('M -28 6 C -30 -34 30 -34 28 6', 'none', { sw: 6 }) +
+    ell(-28, 10, 9, 14, '#2c323e', { sw: 2.4 }) +
+    ell(28, 10, 9, 14, '#2c323e', { sw: 2.4 }) +
+    path('M -24 18 Q -12 30 4 28', 'none', { stroke: '#2c323e', sw: 3 }) +
+    circ(6, 28, 4, '#4a5260', { sw: 1.6 })
+  ),
+  coffee_maker: () => g(
+    rect(-28, -32, 56, 66, '#3a4250', { sw: 2.6, rx: 6 }) +
+    rect(-20, -14, 40, 34, '#202630', { sw: 1.8 }) +
+    path('M -10 -4 L 10 -4 L 8 18 L -8 18 Z', '#f4efe3', { sw: 2 }) +
+    line(0, -14, 0, -4, { stroke: '#6b3e24', sw: 3 })
+  ),
+  coins: () => g(
+    [16, 8, 0].map(y => ell(-10, y, 16, 6, '#e9b838', { sw: 2 })).join('') +
+    [18, 10].map(y => ell(14, y, 16, 6, '#f6cc4c', { sw: 2 })).join('')
+  ),
+
+  // ---------- 11. Nature, Fantasy, Sci-Fi & 3D ----------
+  butterfly: () => g(
+    path('M 0 -4 C -36 -36 -42 4 -12 10 C -34 20 -20 36 0 12 Z', '#f28c38', { sw: 2.4 }) +
+    path('M 0 -4 C 36 -36 42 4 12 10 C 34 20 20 36 0 12 Z', '#f28c38', { sw: 2.4 }) +
+    ell(0, 4, 3.5, 16, '#2b211b', { sw: 1.6 }) +
+    path('M -2 -12 Q -10 -24 -16 -24 M 2 -12 Q 10 -24 16 -24', 'none', { sw: 1.8 })
+  ),
+  water_lily: () => g(
+    ell(0, 14, 36, 12, '#4c8c42', { sw: 2.4 }) +
+    path('M -20 8 Q -24 -12 -6 -10 Q 0 -26 6 -10 Q 24 -12 20 8 Z', '#f49ab8', { sw: 2.4 }) +
+    path('M -10 8 Q 0 -18 10 8 Z', '#f8c4d4', { sw: 1.8 })
+  ),
+  planet: () => g(
+    circ(0, 0, 24, '#4f86c6', { sw: 2.6 }) +
+    ell(0, 0, 44, 10, 'none', { stroke: '#e9c24c', sw: 4.5, tf: 'rotate(-20)' })
+  ),
+  prism: () => g(
+    line(-42, 4, -8, -4, { stroke: '#fff8d8', sw: 3.5 }) +
+    path('M -26 24 L 0 -26 L 26 24 Z', '#d8f0f8', { sw: 2.6, op: 0.9 }) +
+    line(12, -2, 42, -10, { stroke: '#e0423a', sw: 3 }) +
+    line(14, 2, 42, 0, { stroke: '#f6d24c', sw: 3 }) +
+    line(16, 6, 42, 10, { stroke: '#4f86c6', sw: 3 })
+  ),
+  crystal: () => g(
+    path('M -16 24 L -20 -6 L 0 -32 L 20 -6 L 16 24 Z', '#9be2f8', { sw: 2.6 }) +
+    line(0, -32, 0, 24, { stroke: '#ffffff', sw: 2 }) +
+    line(-20, -6, 20, -6, { stroke: '#62b8d8', sw: 1.8 })
+  ),
+  robot_hand: () => g(
+    rect(-14, 4, 28, 28, '#9aa3a8', { sw: 2.4, rx: 4 }) +
+    [-10, -2, 6, 14].map((x, i) => rect(x - 3, -24 + (i === 3 ? 8 : 0), 6, 28 - (i === 3 ? 8 : 0), '#cfd6dc', { sw: 2, rx: 2 })).join('')
+  ),
+  magic_lantern: () => g(
+    circ(0, 0, 34, '#ffcf66', { stroke: 'none', op: 0.35 }) +
+    path('M -18 -14 L 18 -14 L 14 20 L -14 20 Z', '#f6b838', { sw: 2.4 }) +
+    path('M -22 -14 L 0 -32 L 22 -14 Z', '#3a2a20', { sw: 2.4 }) +
+    rect(-16, 20, 32, 8, '#3a2a20', { sw: 2.2 })
+  ),
+  hologram: () => g(
+    ell(0, 26, 28, 8, '#3a4250', { sw: 2.4 }) +
+    path('M -22 24 L -16 -24 L 16 -24 L 22 24 Z', '#7ae8f8', { stroke: 'none', op: 0.28 }) +
+    path('M 0 -32 L 16 -20 L 16 0 L 0 12 L -16 0 L -16 -20 Z', '#9ef4ff', { sw: 2, op: 0.85 })
+  ),
+  magic_book: () => g(
+    circ(0, -10, 36, '#ffe070', { stroke: 'none', op: 0.35 }) +
+    path('M -40 -14 L 0 -8 L 40 -14 L 44 24 L 0 30 L -44 24 Z', '#5a2e6a', { sw: 2.6 }) +
+    path('M -36 -16 Q -18 -20 0 -10 L 0 24 Q -18 16 -40 20 Z', '#fff8e0', { sw: 2 }) +
+    path('M 36 -16 Q 18 -20 0 -10 L 0 24 Q 18 16 40 20 Z', '#fff8e0', { sw: 2 }) +
+    circ(0, -24, 5, '#ffd24c', { sw: 1.6 })
+  ),
+
+  // ---------- 12. Education, Health, Home & Special ----------
+  globe: () => g(
+    circ(0, -6, 24, '#4f86c6', { sw: 2.6 }) +
+    path('M -14 -14 Q -4 -22 8 -10 Q 4 2 -10 0 Z', '#5f9a4a', { sw: 1.6 }) +
+    path('M 6 2 Q 18 0 14 12 Q 4 14 6 2 Z', '#5f9a4a', { sw: 1.6 }) +
+    path('M -28 -6 A 28 28 0 0 0 28 -6', 'none', { stroke: '#c99438', sw: 3.5 }) +
+    line(0, 22, 0, 34, { stroke: '#c99438', sw: 4 }) +
+    ell(0, 34, 18, 5, '#7b4d2f', { sw: 2.2 })
+  ),
+  microscope: () => g(
+    rect(-22, 26, 44, 10, '#3a4250', { sw: 2.4, rx: 3 }) +
+    path('M 12 26 Q 28 0 8 -22', 'none', { stroke: '#4a5260', sw: 6 }) +
+    rect(-12, -32, 14, 34, '#d8dee4', { sw: 2.4, tf: 'rotate(20)' }) +
+    rect(-20, 8, 26, 5, '#2c323e', { sw: 1.8 })
+  ),
+  lab_flask: () => g(
+    path('M -8 -32 L 8 -32 L 8 -14 L 26 24 Q 28 32 18 32 L -18 32 Q -28 32 -26 24 L -8 -14 Z', '#e4f2f8', { sw: 2.6 }) +
+    path('M -22 14 L 22 14 L 24 26 Q 24 30 16 30 L -16 30 Q -24 30 -22 14 Z', '#4cc49c', { sw: 0, stroke: 'none' }) +
+    path('M -8 -32 L 8 -32 L 8 -14 L 26 24 Q 28 32 18 32 L -18 32 Q -28 32 -26 24 L -8 -14 Z', 'none', { sw: 2.6 })
+  ),
+  cleaning_spray: () => g(
+    path('M -18 -6 L 18 -6 L 22 34 L -22 34 Z', '#58b4e0', { sw: 2.6 }) +
+    path('M -10 -6 L -10 -24 L 18 -24 L 18 -16 L 4 -16 L 4 -6', '#f4f6f8', { sw: 2.2 }) +
+    line(6, -16, 12, -8, { stroke: '#d0342c', sw: 3 })
+  ),
+  checklist: () => g(
+    rect(-26, -30, 52, 66, '#8a5a3a', { sw: 2.6, rx: 4 }) +
+    rect(-20, -22, 40, 52, '#fbf8f0', { sw: 1.8 }) +
+    rect(-10, -36, 20, 10, '#9aa3a8', { sw: 2, rx: 2 }) +
+    [-10, 4, 18].map(y => path(`M -14 ${y} l 4 4 l 6 -8`, 'none', { stroke: '#3b9a5a', sw: 2.4 }) + line(-2, y, 14, y, { sw: 2 })).join('')
+  ),
+  paint_palette: () => g(
+    path('M -30 -4 C -36 -28 18 -36 32 -12 C 40 14 14 32 -12 24 C -26 20 -26 8 -30 -4 Z', '#e2b878', { sw: 2.6 }) +
+    circ(-14, -12, 5, '#d0342c', { sw: 1.4 }) +
+    circ(2, -16, 5, '#f6c94c', { sw: 1.4 }) +
+    circ(16, -8, 5, '#3b7a5a', { sw: 1.4 }) +
+    circ(14, 10, 5, '#4f7fb5', { sw: 1.4 }) +
+    line(-16, 24, 24, -26, { stroke: '#7b4d2f', sw: 3.5 })
+  ),
+  guitar: () => g(
+    line(0, -10, 0, -42, { stroke: '#7b4d2f', sw: 6 }) +
+    rect(-5, -46, 10, 10, '#5a341c', { sw: 1.8 }) +
+    circ(0, 18, 22, '#d4863a', { sw: 2.6 }) +
+    circ(0, -2, 16, '#d4863a', { sw: 2.6 }) +
+    circ(0, 4, 7, '#3a2214', { sw: 1.8 })
+  ),
+  watering_can: () => g(
+    rect(-18, -8, 36, 36, '#3b9a6a', { sw: 2.6, rx: 4 }) +
+    path('M -18 14 L -40 -10 L -34 -16 L -18 4', '#3b9a6a', { sw: 2.4 }) +
+    path('M -10 -8 Q 0 -30 18 -8', 'none', { stroke: '#2c724e', sw: 4 })
+  ),
+  water_jug: () => g(
+    path('M -28 -24 L 8 -24 L 12 28 L -24 28 Z', '#d8f0f8', { sw: 2.6 }) +
+    path('M 8 -18 Q 22 -18 22 0 Q 22 14 10 14', 'none', { sw: 4 }) +
+    path('M -25 0 L 10 0 L 11 26 L -23 26 Z', '#8fd0ee', { sw: 0, stroke: 'none' }) +
+    path('M 20 0 L 38 0 L 35 28 L 23 28 Z', '#d8f0f8', { sw: 2.2 })
+  ),
+  alarm_clock: () => g(
+    circ(-18, -22, 9, '#d9a448', { sw: 2.2 }) +
+    circ(18, -22, 9, '#d9a448', { sw: 2.2 }) +
+    circ(0, 2, 24, '#d0342c', { sw: 2.6 }) +
+    circ(0, 2, 18, '#fbf8f0', { sw: 1.8 }) +
+    line(0, 2, 0, -10, { sw: 2.4 }) + line(0, 2, 10, 4, { sw: 2 })
+  ),
+  trophy: () => g(
+    path('M -20 -26 L 20 -26 L 14 2 Q 0 12 -14 2 Z', '#f2b828', { sw: 2.6 }) +
+    path('M -20 -20 Q -32 -20 -30 -8 Q -28 2 -16 0 M 20 -20 Q 32 -20 30 -8 Q 28 2 16 0', 'none', { stroke: '#d99a18', sw: 3 }) +
+    line(0, 8, 0, 22, { stroke: '#d99a18', sw: 5 }) +
+    rect(-16, 22, 32, 10, '#7b4d2f', { sw: 2.4, rx: 2 })
+  ),
+  toy_blocks: () => g(
+    rect(-28, 2, 24, 24, '#e05a4c', { sw: 2.4, rx: 3 }) + text(-16, 20, 'A', { size: 16, fill: '#fff' }) +
+    rect(2, 2, 24, 24, '#4f86c6', { sw: 2.4, rx: 3 }) + text(14, 20, 'B', { size: 16, fill: '#fff' }) +
+    rect(-12, -24, 24, 24, '#f6c94c', { sw: 2.4, rx: 3 }) + text(0, -6, 'C', { size: 16, fill: C.ink })
+  ),
+};
+/** framed portrait of a character head; deceased:true adds a flower garland and dark frame */
+function portrait(L2, o, opts = {}) {
+  const head = L2.head({ skin: C.skin, R: 61, ...o, __withHairBack: true }, o.R ?? 61, { ...L2.EXPR[opts.expr ?? 'neutral'] });
+  let s = rect(-120, -150, 240, 300, opts.deceased ? '#3a2a20' : '#7b4d2f', { sw: 4, rx: 6 }) + rect(-100, -130, 200, 260, '#d9cdb4', { sw: 2.4 });
+  s += `<defs><clipPath id="pf${opts.id ?? 'x'}"><rect x="-100" y="-130" width="200" height="260"/></clipPath></defs>` + g(g(head, 'translate(0 -10) scale(1.25)') + rect(-60, 70, 120, 80, o.top ?? '#f4efe3', { sw: 2.4 }), null, { clip: `url(#pf${opts.id ?? 'x'})` });
+  if (opts.deceased) { // garland of marigolds draped over the frame
+    let d = ''; for (let i = 0; i <= 16; i++) { const t = i / 16, x = -118 + t * 236, y = -150 + Math.sin(t * Math.PI) * 120; d += circ(x, y, 13, i % 2 ? '#f2a33a' : '#f6c94c', { sw: 1.6 }); }
+    s += d + circ(0, -24, 15, '#f4efe3', { sw: 1.6 }) + circ(-22, -36, 12, '#f2a33a', { sw: 1.4 }) + circ(22, -36, 12, '#f6c94c', { sw: 1.4 });
+  }
+  return s;
+}
+module.exports = { PROPS, portrait, kanthaPattern, list: Object.keys(PROPS) };

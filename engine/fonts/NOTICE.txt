@@ -1,0 +1,2 @@
+Hind Siliguri — Copyright (c) Indian Type Foundry. Licensed under the SIL Open Font License 1.1 (https://openfontlicense.org).
+Bundled here unmodified (woff2 subsets from the @fontsource/hind-siliguri package) so Bangla text renders identically everywhere.

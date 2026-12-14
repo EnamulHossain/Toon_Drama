@@ -1,0 +1,819 @@
+{
+ "title": "সালমার কাঁথা",
+ "titleCard": {
+  "text": "সালমার কাঁথা",
+  "sub": "একটি গ্রামের গল্প"
+ },
+ "endCard": {
+  "text": "সমাপ্ত"
+ },
+ "endMusic": "happy",
+ "characters": [
+  {
+   "id": "salma",
+   "name": "সালমা",
+   "gender": "female",
+   "age": "young",
+   "skin": "wheat",
+   "hair": {
+    "style": "lowbun"
+   },
+   "headwear": "ghomta",
+   "headwearColor": "white",
+   "outfit": {
+    "type": "saree",
+    "colors": {
+     "top": "white",
+     "accent": "#9aa0a6"
+    }
+   },
+   "face": {
+    "lips": "#a8595f"
+   },
+   "description": "২৮ বছরের বিধবা, সাদা শাড়ি, কোনো গয়না নেই; চাপা কষ্ট কিন্তু দৃঢ়"
+  },
+  {
+   "id": "mim",
+   "name": "মিম",
+   "gender": "female",
+   "age": "child",
+   "hair": {
+    "style": "pigtails"
+   },
+   "outfit": {
+    "type": "frock",
+    "colors": {
+     "top": "yellow"
+    }
+   },
+   "description": "সালমার ৬ বছরের মেয়ে"
+  },
+  {
+   "id": "shashuri",
+   "name": "শাশুড়ি",
+   "gender": "female",
+   "age": "elder",
+   "skin": "tan",
+   "build": "heavy",
+   "headShape": "squircle",
+   "hair": {
+    "style": "lowbun",
+    "color": "grey"
+   },
+   "headwear": "ghomta",
+   "headwearColor": "maroon",
+   "outfit": {
+    "type": "saree",
+    "colors": {
+     "top": "#efe4cf",
+     "accent": "maroon"
+    }
+   },
+   "props": [],
+   "description": "কড়া মেজাজের শাশুড়ি, ছেলের শোকে তিক্ত"
+  },
+  {
+   "id": "kashem",
+   "name": "কাশেম",
+   "gender": "male",
+   "age": "young",
+   "skin": "brown",
+   "hair": {
+    "style": "sidePart"
+   },
+   "face": {
+    "beard": "stubble"
+   },
+   "headwear": "gamchha",
+   "outfit": {
+    "type": "lungi_shirt",
+    "colors": {
+     "top": "skyblue",
+     "bottom": "#4f6475"
+    }
+   },
+   "description": "সালমার মৃত স্বামী, মাঝি (ছবিতে)"
+  },
+  {
+   "id": "nani",
+   "name": "সালমার মা",
+   "gender": "female",
+   "age": "elder",
+   "hair": {
+    "style": "lowbun",
+    "color": "white"
+   },
+   "headwear": "ghomta",
+   "headwearColor": "green",
+   "outfit": {
+    "type": "saree",
+    "colors": {
+     "top": "#e9f0e0",
+     "accent": "green"
+    }
+   },
+   "face": {
+    "glasses": true
+   },
+   "props": [],
+   "description": "স্মৃতিতে সালমার মা, কাঁথা শিল্পী"
+  },
+  {
+   "id": "rokeya",
+   "name": "রোকেয়া (প্রতিবেশী)",
+   "gender": "female",
+   "age": "middle",
+   "build": "heavy",
+   "skin": "tan",
+   "hair": {
+    "style": "lowbun"
+   },
+   "headwear": "ghomta",
+   "headwearColor": "magenta",
+   "outfit": {
+    "type": "saree",
+    "colors": {
+     "top": "magenta",
+     "accent": "yellow"
+    }
+   },
+   "face": {
+    "nosePin": true,
+    "earrings": true
+   },
+   "description": "গল্পবাজ প্রতিবেশী"
+  },
+  {
+   "id": "dokandar",
+   "name": "দোকানদার",
+   "gender": "male",
+   "age": "middle",
+   "build": "heavy",
+   "headShape": "squircle",
+   "skin": "brown",
+   "hair": {
+    "style": "short"
+   },
+   "headwear": "tupi",
+   "face": {
+    "mustache": "handlebar"
+   },
+   "outfit": {
+    "type": "lungi_shirt",
+    "colors": {
+     "top": "olive",
+     "bottom": "#6b4a2c"
+    }
+   },
+   "description": "হাটের রুক্ষ দোকানদার"
+  },
+  {
+   "id": "apa",
+   "name": "শহরের আপা",
+   "gender": "female",
+   "age": "adult",
+   "skin": "fair",
+   "headwear": "hijab",
+   "headwearColor": "navy",
+   "face": {
+    "glasses": true
+   },
+   "outfit": {
+    "type": "salwar_kameez",
+    "colors": {
+     "top": "teal",
+     "scarf": "navy"
+    }
+   },
+   "description": "কারুশিল্প উদ্যোক্তা"
+  },
+  {
+   "id": "nari",
+   "name": "গ্রামের নারী",
+   "gender": "female",
+   "age": "adult",
+   "skin": "brown",
+   "hair": {
+    "style": "braid"
+   },
+   "outfit": {
+    "type": "salwar_kameez",
+    "colors": {
+     "top": "orange",
+     "scarf": "green"
+    }
+   }
+  }
+ ],
+ "locations": [
+  {
+   "id": "uthon",
+   "name": "সালমার উঠান",
+   "type": "courtyard",
+   "time": "day",
+   "extras": [
+    "hens",
+    "goat"
+   ]
+  },
+  {
+   "id": "ghor",
+   "name": "সালমার ঘর",
+   "type": "room",
+   "time": "night"
+  },
+  {
+   "id": "rannaghor",
+   "name": "রান্নাঘর",
+   "type": "kitchen",
+   "time": "day",
+   "extras": [
+    "cat"
+   ]
+  },
+  {
+   "id": "haat",
+   "name": "গ্রামের হাট",
+   "type": "market",
+   "time": "day",
+   "extras": [
+    "dog"
+   ]
+  }
+ ],
+ "scenes": [
+  {
+   "location": "uthon",
+   "time": "dusk",
+   "mood": "sad",
+   "cast": [
+    "salma@center"
+   ],
+   "beats": [
+    {
+     "by": "narrator",
+     "say": "নদীর পাড়ের এক গ্রামে থাকে সালমা।",
+     "shot": "wide",
+     "move": "push"
+    },
+    {
+     "by": "narrator",
+     "say": "এক বছর আগে নৌকাডুবিতে মারা যায় তার স্বামী কাশেম।",
+     "insert": {
+      "type": "photo",
+      "of": "kashem",
+      "deceased": true
+     }
+    },
+    {
+     "by": "narrator",
+     "say": "সেদিন থেকে সালমার জীবনটা যেন থেমে গেছে।",
+     "shot": "close",
+     "on": "salma",
+     "do": [
+      "bow:salma"
+     ],
+     "face": {
+      "salma": "sad"
+     },
+     "pause": 0.8
+    }
+   ]
+  },
+  {
+   "location": "ghor",
+   "time": "night",
+   "mood": "sparse",
+   "cast": [
+    "salma@700",
+    "mim@1080"
+   ],
+   "beats": [
+    {
+     "do": [
+      "floor:salma",
+      "sit:mim"
+     ],
+     "dur": 1.6,
+     "shot": "wide"
+    },
+    {
+     "by": "mim",
+     "say": "আম্মা, আব্বা কবে আসবে?",
+     "emotion": "worried",
+     "shot": "two",
+     "on": [
+      "salma",
+      "mim"
+     ]
+    },
+    {
+     "by": "salma",
+     "say": "আব্বা… অনেক দূরে গেছে মা।",
+     "emotion": "sad",
+     "shot": "medium",
+     "pause": 0.6
+    },
+    {
+     "by": "mim",
+     "say": "তাইলে আমিও যামু আব্বার কাছে।",
+     "emotion": "sad"
+    },
+    {
+     "do": [
+      "stand:mim",
+      "hug:mim,salma"
+     ],
+     "face": {
+      "salma": "crying",
+      "mim": "sad"
+     },
+     "dur": 3.0,
+     "shot": "close",
+     "on": "salma"
+    },
+    {
+     "by": "narrator",
+     "say": "সেই রাতে সালমা এক ফোঁটাও ঘুমাতে পারেনি।",
+     "insert": {
+      "type": "clock",
+      "from": 12,
+      "speed": 2.5,
+      "bg": "#2a2230"
+     }
+    }
+   ]
+  },
+  {
+   "location": "uthon",
+   "time": "morning",
+   "mood": "sparse",
+   "cast": [
+    "salma@left",
+    "shashuri@right",
+    "rokeya@off"
+   ],
+   "beats": [
+    {
+     "by": "shashuri",
+     "say": "এই অপয়া! বেলা হইল, এখনো চুলায় আগুন দেস নাই?",
+     "emotion": "angry",
+     "do": [
+      "point:shashuri>salma"
+     ],
+     "shot": "wide",
+     "sfx": [
+      "rooster@0.4"
+     ]
+    },
+    {
+     "by": "salma",
+     "say": "দিতাছি আম্মা।",
+     "emotion": "sad",
+     "do": [
+      "bow:salma"
+     ]
+    },
+    {
+     "by": "shashuri",
+     "say": "আমার পোলাটারে খাইলি, এখন আমারেও খাবি!",
+     "emotion": "angry",
+     "shot": "medium"
+    },
+    {
+     "by": "rokeya",
+     "say": "হ গো, বিধবা মাইয়া ঘরে থাকলে অলক্ষ্মী লাগে।",
+     "emotion": "smug",
+     "do": [
+      "enter:rokeya:right>1500"
+     ],
+     "shot": "full"
+    },
+    {
+     "do": [
+      "bow:salma"
+     ],
+     "face": {
+      "salma": "crying"
+     },
+     "shot": "close",
+     "on": "salma",
+     "dur": 2.4
+    }
+   ],
+   "ambience": [
+    "birds"
+   ]
+  },
+  {
+   "location": "rannaghor",
+   "mood": "sad",
+   "cast": [
+    "salma@560",
+    "mim@off"
+   ],
+   "beats": [
+    {
+     "by": "narrator",
+     "say": "ঘরে চাল প্রায় শেষ।",
+     "insert": {
+      "type": "object",
+      "prop": "pot",
+      "full": false,
+      "scale": 4
+     }
+    },
+    {
+     "by": "mim",
+     "say": "আম্মা, খিদা লাগছে।",
+     "do": [
+      "cook:salma>right",
+      "enter:mim:right>1100"
+     ],
+     "emotion": "sad",
+     "shot": "full"
+    },
+    {
+     "by": "salma",
+     "say": "এই নে মা, তুই খা।",
+     "do": [
+      "hold:salma:plate",
+      "give:salma>mim:plate"
+     ],
+     "emotion": "happy",
+     "shot": "two",
+     "on": [
+      "salma",
+      "mim"
+     ]
+    },
+    {
+     "by": "mim",
+     "say": "তুমি খাইবা না আম্মা?",
+     "emotion": "worried",
+     "shot": "medium"
+    },
+    {
+     "by": "salma",
+     "say": "আমার খিদা নাই রে।",
+     "face": {
+      "salma": "sad"
+     },
+     "shot": "close",
+     "pause": 0.6
+    }
+   ]
+  },
+  {
+   "location": "ghor",
+   "time": "day",
+   "mood": "theme",
+   "cast": [
+    "salma@center"
+   ],
+   "beats": [
+    {
+     "by": "narrator",
+     "say": "একদিন পুরান ট্রাঙ্ক খুলে সালমা পেল মায়ের হাতে বানানো একটা নকশি কাঁথা।",
+     "do": [
+      "hold:salma:kantha"
+     ],
+     "face": {
+      "salma": "surprised"
+     },
+     "shot": "medium"
+    },
+    {
+     "by": "narrator",
+     "say": "কাঁথাটা ছুঁতেই মনে পড়ল মায়ের কথা…",
+     "insert": {
+      "type": "object",
+      "prop": "kantha",
+      "scale": 5
+     }
+    }
+   ]
+  },
+  {
+   "location": "uthon",
+   "time": "golden",
+   "memory": true,
+   "mood": "memory",
+   "cast": [
+    "nani@760",
+    "salma@1160"
+   ],
+   "beats": [
+    {
+     "do": [
+      "floor:nani",
+      "floor:salma",
+      "sew:nani"
+     ],
+     "dur": 1.8,
+     "shot": "wide"
+    },
+    {
+     "by": "nani",
+     "say": "কাঁথার প্রতিটা ফোঁড়ে মনের কথা বুনতে হয় মা।",
+     "do": [
+      "sew:nani"
+     ],
+     "emotion": "happy",
+     "shot": "two",
+     "on": [
+      "nani",
+      "salma"
+     ]
+    },
+    {
+     "by": "nani",
+     "say": "এই হাতের কাজ তোরে কোনোদিন না খাইয়া রাখবো না।",
+     "do": [
+      "sew:nani"
+     ],
+     "emotion": "happy",
+     "shot": "medium",
+     "on": "nani",
+     "pause": 0.5
+    }
+   ]
+  },
+  {
+   "location": "ghor",
+   "time": "night",
+   "mood": "swell",
+   "cast": [
+    "salma@1180",
+    "mim@560"
+   ],
+   "beats": [
+    {
+     "by": "narrator",
+     "say": "সেই রাত থেকেই সালমা কাঁথা সেলাই শুরু করল।",
+     "do": [
+      "floor:salma",
+      "sew:salma",
+      "sleep:mim"
+     ],
+     "face": {
+      "salma": "neutral"
+     },
+     "shot": "wide"
+    },
+    {
+     "by": "narrator",
+     "say": "দিনের পর দিন… রাতের পর রাত…",
+     "do": [
+      "sew:salma"
+     ],
+     "shot": "close",
+     "on": "salma",
+     "move": "push"
+    },
+    {
+     "insert": {
+      "type": "clock",
+      "from": 21,
+      "speed": 6,
+      "bg": "#2a2230"
+     },
+     "dur": 2.0
+    }
+   ]
+  },
+  {
+   "location": "haat",
+   "mood": "light",
+   "cast": [
+    "salma@off",
+    "dokandar@1420",
+    "apa@off"
+   ],
+   "beats": [
+    {
+     "by": "narrator",
+     "say": "সাত দিন পর কাঁথা নিয়া সালমা গেল হাটে।",
+     "do": [
+      "enter:salma:left>760",
+      "hold:salma:kantha_folded"
+     ],
+     "shot": "wide"
+    },
+    {
+     "by": "dokandar",
+     "say": "বিধবা মানুষ হাটে আইছে বেচাকেনা করতে! যাও যাও, এইসব চলব না।",
+     "emotion": "angry",
+     "do": [
+      "point:dokandar>salma",
+      "shake:dokandar"
+     ],
+     "shot": "medium"
+    },
+    {
+     "do": [
+      "bow:salma"
+     ],
+     "face": {
+      "salma": "sad"
+     },
+     "shot": "close",
+     "on": "salma",
+     "dur": 1.8
+    },
+    {
+     "by": "apa",
+     "say": "দাঁড়ান আপা! এই কাঁথা কি আপনি বানাইছেন?",
+     "emotion": "surprised",
+     "do": [
+      "enter:apa:right>1080"
+     ],
+     "shot": "full",
+     "on": [
+      "salma",
+      "apa"
+     ]
+    },
+    {
+     "by": "salma",
+     "say": "জি… মায়ের কাছে শিখছি।",
+     "emotion": "worried",
+     "shot": "medium"
+    },
+    {
+     "by": "apa",
+     "say": "এত সুন্দর কাজ! আমি শহরে কাঁথা বিক্রি করি। দশটা কাঁথা বানায়া দিবেন? একেকটা দেড় হাজার টাকা।",
+     "emotion": "happy",
+     "shot": "medium"
+    },
+    {
+     "by": "apa",
+     "say": "এই নেন, অগ্রিম রাখেন।",
+     "do": [
+      "hold:apa:money:১৫০০",
+      "give:apa>salma:money:১৫০০"
+     ],
+     "emotion": "happy",
+     "shot": "two",
+     "on": [
+      "salma",
+      "apa"
+     ]
+    },
+    {
+     "insert": {
+      "type": "money",
+      "value": "১৫০০",
+      "color": "#c98ab8"
+     },
+     "dur": 1.8,
+     "sfx": [
+      "coins@0.3"
+     ]
+    },
+    {
+     "by": "salma",
+     "say": "আপনারে কী বইলা যে ধন্যবাদ দিমু…",
+     "face": {
+      "salma": "crying"
+     },
+     "shot": "close",
+     "pause": 0.5
+    }
+   ],
+   "ambience": [
+    "murmur"
+   ]
+  },
+  {
+   "location": "uthon",
+   "time": "golden",
+   "mood": "swell",
+   "cast": [
+    "salma@off",
+    "mim@860",
+    "shashuri@1300"
+   ],
+   "beats": [
+    {
+     "by": "mim",
+     "say": "আম্মা আইছে! আম্মা আইছে!",
+     "emotion": "happy",
+     "do": [
+      "enter:salma:left>620",
+      "hold:salma:sweets",
+      "wave:mim"
+     ],
+     "shot": "wide"
+    },
+    {
+     "by": "salma",
+     "say": "আম্মা, এই নেন মিষ্টি। শহরের আপা আমার কাঁথা কিনছে।",
+     "emotion": "happy",
+     "do": [
+      "walk:salma>shashuri",
+      "give:salma>shashuri:sweets"
+     ],
+     "shot": "full",
+     "on": [
+      "salma",
+      "shashuri"
+     ]
+    },
+    {
+     "by": "shashuri",
+     "say": "বউ… আমারে মাফ কইরা দিস মা। তোরে আমি কত কষ্ট দিছি।",
+     "emotion": "crying",
+     "shot": "close"
+    },
+    {
+     "do": [
+      "hug:shashuri,salma"
+     ],
+     "face": {
+      "salma": "crying",
+      "shashuri": "crying"
+     },
+     "dur": 2.8,
+     "shot": "two",
+     "on": [
+      "salma",
+      "shashuri"
+     ],
+     "move": "push"
+    }
+   ]
+  },
+  {
+   "location": "uthon",
+   "time": "day",
+   "mood": "happy",
+   "transition": "dip",
+   "cast": [
+    "nari@480",
+    "rokeya@820",
+    "salma@1180",
+    "mim@1640"
+   ],
+   "beats": [
+    {
+     "by": "narrator",
+     "say": "আজ সালমার উঠানে বসে গ্রামের মেয়েরা কাঁথা সেলাই করে।",
+     "do": [
+      "floor:nari",
+      "floor:salma",
+      "floor:rokeya",
+      "sew:nari",
+      "sew:salma",
+      "sew:rokeya"
+     ],
+     "face": {
+      "salma": "happy",
+      "rokeya": "happy",
+      "nari": "happy"
+     },
+     "shot": "wide"
+    },
+    {
+     "by": "narrator",
+     "say": "যে হাতকে সবাই অপয়া বলত, সেই হাতেই এখন চলে অনেক সংসার।",
+     "do": [
+      "sew:salma"
+     ],
+     "face": {
+      "salma": "happy"
+     },
+     "shot": "close",
+     "on": "salma"
+    },
+    {
+     "by": "mim",
+     "say": "আম্মা, বড় হইয়া আমিও তোমার মতো কাঁথা বানামু!",
+     "emotion": "happy",
+     "do": [
+      "walk:mim>salma"
+     ],
+     "shot": "two",
+     "on": [
+      "salma",
+      "mim"
+     ]
+    },
+    {
+     "by": "salma",
+     "say": "হ মা, তুই আমার চাইতেও সুন্দর বানাবি।",
+     "emotion": "happy",
+     "do": [
+      "sew:salma"
+     ],
+     "shot": "medium",
+     "pause": 1.2
+    }
+   ],
+   "ambience": [
+    "birds"
+   ]
+  }
+ ],
+ "soundNotes": "Sounds are optional. Only a few, chosen per scene: morning courtyard = birds + one rooster; market = faint murmur; money = coins (on the insert); final courtyard = birds. Night rooms, kitchen, memory and emotional moments = music only."
+}

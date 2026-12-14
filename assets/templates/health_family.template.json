@@ -1,0 +1,89 @@
+{
+  "title": "বাবার ওষুধ ও ছোট্ট সাফল্য",
+  "titleCard": { "text": "বাবার ওষুধ ও ছোট্ট সাফল্য", "sub": "পারিবারিক গল্প" },
+  "endCard": { "text": "সমাপ্ত" },
+  "endMusic": "happy",
+  "autoSound": true,
+  "characters": [
+    {
+      "id": "abbu",
+      "name": "আব্বু",
+      "gender": "male",
+      "age": "elder",
+      "skin": "wheat",
+      "hair": { "style": "bald" },
+      "face": { "beard": "grey", "mustache": "grey", "glasses": true },
+      "outfit": { "type": "panjabi_lungi", "colors": { "top": "cream", "bottom": "navy" } },
+      "props": ["stick"],
+      "description": "অবসরপ্রাপ্ত শিক্ষক"
+    },
+    {
+      "id": "sumon",
+      "name": "সুমন",
+      "gender": "male",
+      "age": "teen",
+      "skin": "wheat",
+      "hair": { "style": "curly" },
+      "outfit": { "type": "school_boy", "colors": { "top": "white", "bottom": "navy" } },
+      "description": "মেধাবী ছাত্র"
+    },
+    {
+      "id": "doctor",
+      "name": "ডাক্তার আপা",
+      "gender": "female",
+      "age": "adult",
+      "skin": "fair",
+      "hair": { "style": "bun" },
+      "outfit": { "type": "doctor", "colors": { "top": "skyblue", "bottom": "navy" } },
+      "face": { "glasses": true },
+      "description": "সহানুভূতিশীল চিকিৎসক"
+    }
+  ],
+  "locations": [
+    { "id": "chamber", "name": "ডাক্তারের চেম্বার", "type": "doctor_chamber", "time": "day" },
+    { "id": "pharmacy", "name": "ফার্মেসি", "type": "modern_pharmacy", "time": "day" },
+    { "id": "school", "name": "ক্লাসরুম", "type": "modern_classroom", "time": "morning" },
+    { "id": "dining", "name": "ডাইনিং রুম", "type": "dining_room", "time": "night" }
+  ],
+  "scenes": [
+    {
+      "location": "chamber",
+      "mood": "sad",
+      "cast": ["doctor@right", "abbu@left", "sumon@farleft"],
+      "beats": [
+        { "do": ["sit:doctor", "sit:abbu"], "dur": 1.4, "shot": "wide" },
+        { "by": "doctor", "say": "চিন্তা করবেন না চাচা, নিয়মিত এই ওষুধ খেলে একদম সুস্থ হয়ে যাবেন।", "emotion": "happy", "shot": "medium", "on": "doctor", "insert": { "type": "object", "prop": "medicine_bottle", "scale": 4 } }
+      ]
+    },
+    {
+      "location": "pharmacy",
+      "mood": "sparse",
+      "transition": "fade",
+      "cast": ["sumon@center"],
+      "beats": [
+        { "do": ["hold:sumon:first_aid_kit"], "dur": 1.3, "shot": "medium", "on": "sumon" },
+        { "by": "sumon", "say": "বাবার সব ওষুধ নিয়ে নিলাম—এবার আমাকে আরও ভালো করতে হবে।", "emotion": "worried", "shot": "close", "on": "sumon", "insert": { "type": "object", "prop": "blister_pack", "scale": 4 } }
+      ]
+    },
+    {
+      "location": "school",
+      "mood": "light",
+      "transition": "fade",
+      "cast": ["sumon@center"],
+      "beats": [
+        { "do": ["hold:sumon:trophy"], "dur": 1.4, "shot": "medium", "on": "sumon" },
+        { "by": "sumon", "say": "আমি বৃত্তি পেয়েছি! আব্বু আজ খুব খুশি হবেন।", "emotion": "happy", "shot": "close", "on": "sumon", "insert": { "type": "object", "prop": "trophy", "scale": 4 } }
+      ]
+    },
+    {
+      "location": "dining",
+      "mood": "happy",
+      "transition": "dip",
+      "cast": ["abbu@left", "sumon@right"],
+      "beats": [
+        { "do": ["sit:abbu", "sit:sumon", "give:sumon>abbu:trophy"], "dur": 2.2, "shot": "two", "on": ["abbu", "sumon"] },
+        { "by": "abbu", "say": "আলহামদুলিল্লাহ! তুই আমার সব কষ্ট ভুলিয়ে দিলি বাবা।", "emotion": "happy", "do": ["hug:sumon,abbu"], "shot": "close", "on": "abbu", "pause": 0.8 }
+      ]
+    }
+  ]
+}

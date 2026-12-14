@@ -1,0 +1,81 @@
+{
+  "title": "অফিসের গোপন ফাইল",
+  "titleCard": { "text": "অফিসের গোপন ফাইল", "sub": "একটি রহস্য গল্প" },
+  "endCard": { "text": "চলবে…" },
+  "endMusic": "tense",
+  "autoSound": true,
+  "characters": [
+    {
+      "id": "tariq",
+      "name": "তারিক",
+      "gender": "male",
+      "age": "adult",
+      "skin": "tan",
+      "hair": { "style": "short" },
+      "face": { "beard": "short", "glasses": true },
+      "outfit": { "type": "shirt_pants", "colors": { "top": "white", "bottom": "black", "accent": "navy" } },
+      "description": "সৎ অডিট অফিসার"
+    },
+    {
+      "id": "boss",
+      "name": "ম্যানেজার সাহেব",
+      "gender": "male",
+      "age": "middle",
+      "build": "heavy",
+      "headShape": "squircle",
+      "skin": "wheat",
+      "hair": { "style": "sidePart" },
+      "face": { "mustache": "handlebar" },
+      "outfit": { "type": "suit", "colors": { "top": "navy", "accent": "maroon" } },
+      "description": "সন্দেহভাজন অফিস বস"
+    },
+    {
+      "id": "hacker",
+      "name": "অজ্ঞাত ব্যক্তি",
+      "gender": "male",
+      "age": "adult",
+      "headwear": "cap",
+      "outfit": { "type": "tshirt_pants", "colors": { "top": "black", "bottom": "black" } },
+      "silhouette": true,
+      "description": "রহস্যময় কলার"
+    }
+  ],
+  "locations": [
+    { "id": "office", "name": "ওপেন অফিস", "type": "open_office", "time": "day" },
+    { "id": "cabin", "name": "বসের কেবিন", "type": "boss_cabin", "time": "dusk" },
+    { "id": "street", "name": "বৃষ্টিভেজা রাস্তা", "type": "rainy_city_street", "time": "night", "weather": "rain" }
+  ],
+  "scenes": [
+    {
+      "location": "office",
+      "mood": "sparse",
+      "cast": ["tariq@1850"],
+      "beats": [
+        { "do": ["sit:tariq", "hold:tariq:invoice"], "dur": 1.5, "shot": "wide" },
+        { "by": "tariq", "say": "হিসাবের কাগজে এত বড় গরমিল এল কোথা থেকে?", "emotion": "worried", "shot": "close", "on": "tariq", "insert": { "type": "object", "prop": "invoice", "scale": 4 } }
+      ]
+    },
+    {
+      "location": "cabin",
+      "mood": "tense",
+      "transition": "fade",
+      "cast": ["boss@right", "tariq@left"],
+      "beats": [
+        { "do": ["sit:boss", "stand:tariq", "hold:tariq:file"], "dur": 1.4, "shot": "two", "on": ["tariq", "boss"] },
+        { "by": "boss", "say": "বেশি প্রশ্ন না করে ফাইলে সই করে দাও তারিক।", "emotion": "smug", "shot": "medium", "on": "boss" },
+        { "by": "tariq", "say": "আমি অন্যায় কোনো কাগজে সই করব না স্যার।", "emotion": "angry", "shot": "close", "on": "tariq", "sfx": ["stinger@0.2"], "pause": 0.8 }
+      ]
+    },
+    {
+      "location": "street",
+      "mood": "tense",
+      "transition": "dip",
+      "cast": ["tariq@1750", "hacker@2250"],
+      "beats": [
+        { "do": ["hold:tariq:umbrella", "phone:tariq"], "dur": 1.6, "shot": "wide" },
+        { "by": "hacker", "say": "সাবধান তারিক… আজ রাতের পর সব হিসাব বদলে যাবে!", "emotion": "smug", "shot": "two", "on": ["tariq", "hacker"], "sfx": ["heartbeat@0.3"] },
+        { "by": "narrator", "say": "বৃষ্টিভেজা শহরের অন্ধকারে দাঁড়িয়ে তারিক বুঝতে পারল লড়াইটা সবে শুরু।", "pause": 1.0 }
+      ]
+    }
+  ]
+}
