@@ -27,10 +27,10 @@ Additional optional spec knobs supported by classic rooms (`room`, `north_room`)
 
 ## 2. Built-in realism, lighting & depth features
 All **165** location types in `engine/envs.js` automatically render multi-layer flat-2D depth while keeping the `#2b211b` outline aesthetic:
-- **Atmospheric Sky & Parallax:** Wide (`3840px`) outdoor scenes apply camera-linked horizon parallax (`0.22×`), sun/moon radial glow, drifting clouds (`morning`/`day`/`golden`/`dusk`), flying birds (`morning`/`golden`), twinkling stars (`night`), and a hazy horizon ridge.
-- **Grounded Shadows & Interior Perspective:** Furniture (`sofa`, `bed`, `table`, `chair`, `plantPot`, `shelf`, `floorLamp`), outdoor props (`tree`, `bench`, `rickshaw`, `bicycle`, `tube_well`, `haystack`), and sitting/standing characters cast soft ground contact shadows. Indoor `roomShell` rooms render wall corner shading, baseboards, and floor perspective lines.
-- **Window Light & Ambient Motion:** `winBox` windows render soft sunbeams with floating dust motes (`morning`/`golden`) and gentle breeze sway on curtains. Outdoor `night` rural/nature/park scenes add glowing drifting fireflies (`জোনাকি`), `rain` adds ground splash ripples, `fog` adds drifting mist bands, and all scenes carry a soft framing vignette.
-- **Foreground Framing (`fg`):** Nature, rural, park, and riverside sets add subtle out-of-frame corner foliage moving at `-0.14×` foreground parallax without blocking faces or subtitles.
+- **Atmospheric Sky & Parallax:** Wide (`3840px`) outdoor scenes apply camera-linked horizon parallax (`0.22×`), sun/moon radial glow, drifting clouds (`morning`/`day`/`golden`/`dusk`), flying birds (`morning`/`golden`), twinkling stars (`night`), hazy horizon ridge, and **`midParallax`** mid-ground depth layers (`village_home`, `river`, `pond`, `city_street` skylines).
+- **Grounded Shadows, Water/Floor Reflections & Rim Light:** Furniture (`sofa`, `bed`, `table`, `chair`, `plantPot`, `shelf`, `floorLamp`), outdoor props (`tree`, `bench`, `rickshaw`, `bicycle`, `car`, `tube_well`, `haystack`), and actors cast time-shifted ground contact shadows (`shadowVec`). Water scenes (`river`, `pond`, `ferry_ghat`, `fish_farming_ghat`, `gher_embankment`, `lakeside_walkway`, `sea_beach`), rain scenes, and glossy indoor floors (`modern_living_room`, `office_lobby`, `modern_cafe`, `fine_dining`, `modern_pharmacy`, `airport_terminal`) render softly clipped `<clipPath>` character reflections below their feet, paired with directional character rim lighting.
+- **Window Light, Particles & Animated Props:** `winBox` windows render soft sunbeams with floating dust motes and gently swaying curtains. Built-in `particles` (`dust`, `leaves`, `petals`, `smoke`, `embers`, `fireflies`, **`snow`**, **`steam`**, or `particles: [...]` / `false`) animate smoothly. Built-in scenes also animate rotating `ceiling_fan`s, swaying `tea_stall` bulbs, passing `car`/`rickshaw` wheels, bubbling `pot_boil`, `tap_drip`, `floating_lotus`, `butterfly_orbit`, `flag_wave`, `traffic_signal`, `street_lamp_moths`, `wall_clock_tick`, and `monitor_code` — plus **42** summonable dynamic props in `engine/anim_props.js`.
+- **Camera Depth, Color Grading & Room Acoustics:** `close`, `extreme`, and `ots` shots apply DoF background/foreground blur (`dof: "off" | "soft" | "strong"`). Scenes support 5 color `grade` presets (`vintage_sepia`, `cool_thriller`, `golden_drama`, `noir_mono`, `vibrant_morning`) and automatic `acoustics` room reverb/EQ (`indoor`, `hall`, `street`, `outdoor`).
 
 ---
 
@@ -125,7 +125,7 @@ All **165** location types in `engine/envs.js` automatically render multi-layer 
 | **ক্যাফে / কোজি আড্ডা** | `golden` / `night` | `clear` / `rain` | `light` | `prop:steam_rise` + `lamp_on` |
 
 - **Time progression across scenes:** To show time passing in the same place, reuse the same `location` ID and override `time` or `weather` on the scene object (`{ "location": "bari", "time": "night", "weather": "rain" }`), paired with `"transition": "dip"`.
-- **Ambience audio (`autoSound`):** Automatically maps place/time to birds, roosters, river flow, market/station chatter, city traffic/horns, night crickets, and rain (`"ambience": false` disables background sound for quiet moments).
+- **Ambience audio (`autoSound`):** Automatically maps place/time to birds, roosters, river flow, market/station chatter, city traffic/horns, night crickets, desert/mountain wind, and rain (`"ambience": false` disables background sound for quiet moments).
 
 ---
 
@@ -182,7 +182,7 @@ All **165** location types in `engine/envs.js` automatically render multi-layer 
 
 ### Supported `extras` quick list
 - **Animals (all 114 species from `engine/animals.js`, plus `hens`/`ducks` pairs):** e.g. `cow`, `goat`, `hens`, `ducks`, `dog`, `cat`, `crow`, `buffalo`, `horse`, `ox`, `sheep`, `lion`, `tiger`, `elephant`, `giraffe`, `zebra`, `deer`, `monkey`, `rabbit`, `magpie`, `kingfisher`, `peacock`, `owl`, `eagle`, `parrot`, `flamingo`, `swan`, `frog`, `cobra`, `turtle`, `hilsa`, `dolphin`, `whale`, `bee`, `butterfly`, `mosquito`, `fly`, `cockroach`, `ant`, `spider` (see `references/character-design.md` §2 for all 114).
-- **Props:** `tube_well`, `clothesline`, `haystack`, `tree`, `banana`, `coconut`, `bicycle`, `rickshaw`, `boat`, `bench`, `lamp_post`
+- **Props (`P.*` in `envs.js`):** `tube_well`, `clothesline`, `haystack`, `tree`, `banana`, `coconut`, `bicycle`, `rickshaw`, `car`, `boat`, `bench`, `lamp_post`, `ceiling_fan`, plus **42 dynamic stage props** from `engine/anim_props.js` (`pot_boil`, `tap_drip`, `tv_flicker`, `wall_clock_tick`, `flag_wave`, `floating_lotus`, `ecg_monitor`, `iv_drip`, `traffic_signal`, `kite_fly`, `lantern_swing`, etc.).
 
 ---
 

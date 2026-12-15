@@ -25,8 +25,10 @@ async function setup(cacheDir, outW = 1920, outH = 1080) {
   const browser = await launch();
   const page = await browser.newPage({ viewport: { width: gw, height: gh } });
   if (!fs.existsSync(GRAIN)) {
+    const tmpG = GRAIN + '.' + process.pid + '.tmp.png';
     await page.setContent(`<html><body style="margin:0;background:transparent"><svg width="${gw}" height="${gh}"><filter id="g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4" stitchTiles="stitch"/><feColorMatrix type="matrix" values="0 0 0 0 .25  0 0 0 0 .18  0 0 0 0 .1  0 0 0 .5 0"/></filter><filter id="p" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".012 .02" numOctaves="3" seed="9"/><feColorMatrix type="matrix" values="0 0 0 0 .45  0 0 0 0 .32  0 0 0 0 .18  0 0 0 .3 0"/></filter><rect width="${gw}" height="${gh}" filter="url(#p)" opacity=".5"/><rect width="${gw}" height="${gh}" filter="url(#g)" opacity=".42"/></svg></body></html>`);
-    await page.screenshot({ path: GRAIN, omitBackground: true });
+    await page.screenshot({ path: tmpG, omitBackground: true });
+    try { fs.renameSync(tmpG, GRAIN); } catch { if (fs.existsSync(tmpG)) fs.unlinkSync(tmpG); }
   }
   await page.setViewportSize({ width: outW, height: outH });
   const fonts = [500, 600, 700].map(w => ff(FD, 'hind-siliguri', `hind-siliguri-bengali-${w}-normal.woff2`, 'Hind Siliguri', w) + ff(FD, 'hind-siliguri', `hind-siliguri-latin-${w}-normal.woff2`, 'Hind Siliguri', w)).join('');
@@ -36,11 +38,29 @@ async function setup(cacheDir, outW = 1920, outH = 1080) {
   ${[500, 600, 700].map(w => `<span style="font-family:'Hind Siliguri';font-weight:${w};position:absolute;left:-999px">অআ abc</span>`).join('')}</body></html>`;
   const f = path.join(cacheDir, `_page_${process.pid}.html`); fs.writeFileSync(f, html);
   await page.goto('file://' + f); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(300);
-  return { browser, page };
+  const cleanup = () => { try { fs.unlinkSync(f); } catch {} };
+  return { browser, page, cleanup };
 }
 async function draw(page, P, T, k) {
   const svg = P.frame(T);
   await page.evaluate(([s, jx, jy]) => { document.getElementById('s').innerHTML = s; document.getElementById('gr').style.transform = `translate(${jx}px,${jy}px)`; }, [svg, -((k * 37) % 200), -((k * 53) % 200)]);
+}
+async function renderClip(page, P, out, f0, f1, label) {
+  const tmp = `${out}.${process.pid}.tmp.mp4`;
+  const enc = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', fastFlag ? 'veryfast' : 'medium', '-crf', fastFlag ? '23' : '18', '-pix_fmt', 'yuv420p', '-r', String(FPS), tmp], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const encDone = new Promise((res, rej) => enc.on('close', c => c === 0 ? res() : rej(new Error(`ffmpeg failed on ${out} (${c})`))));
+  const t0 = Date.now();
+  for (let k = f0; k < f1; k++) {
+    await draw(page, P, k / FPS, k);
+    const buf = await page.screenshot({ type: 'jpeg', quality: fastFlag ? 78 : 93 });
+    if (!enc.stdin.write(buf)) await new Promise(r => enc.stdin.once('drain', r));
+    if ((k - f0) % 150 === 0) console.log(`[${label ?? path.basename(out)}] ${k - f0}/${f1 - f0} frames  ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+  }
+  enc.stdin.end();
+  await encDone;
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.renameSync(tmp, out);
+  console.log('done', label ?? path.basename(out));
 }
 (async () => {
   const a = process.argv.slice(2);
@@ -52,21 +72,33 @@ async function draw(page, P, T, k) {
   if (a[0] === '--stills') {
     const P = require(path.resolve(a[1])); const dir = path.resolve(a[3]); fs.mkdirSync(dir, { recursive: true });
     const [ow, oh] = dims(P);
-    const { browser, page } = await setup(dir, ow, oh);
+    const { browser, page, cleanup } = await setup(dir, ow, oh);
     for (const t of a[2].split(',').map(Number)) { await draw(page, P, t, Math.round(t * FPS)); await page.screenshot({ path: path.join(dir, `still_${t.toFixed(2).padStart(7, '0')}.jpg`), type: 'jpeg', quality: 88 }); }
-    await browser.close(); console.log('stills ->', dir); return;
+    await browser.close(); cleanup(); console.log('stills ->', dir); return;
+  }
+  if (a[0] === '--thumb') {
+    const P = require(path.resolve(a[1])); const t = +a[2]; const outJpg = path.resolve(a[3]); const title = a[4] || '';
+    const [ow, oh] = dims(P);
+    const { browser, page, cleanup } = await setup(path.dirname(outJpg), ow, oh);
+    const svgBase = P.frame(t);
+    const banner = title ? `<defs><linearGradient id="thG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0906" stop-opacity="0"/><stop offset="1" stop-color="#0d0906" stop-opacity=".88"/></linearGradient></defs><rect x="0" y="${oh * 0.56}" width="${ow}" height="${oh * 0.44}" fill="url(#thG)"/><text x="${ow / 2}" y="${oh - (oh > ow ? 130 : 84)}" font-family="'Hind Siliguri'" font-weight="700" font-size="${oh > ow ? 74 : 88}" fill="#ffdf8e" stroke="#24160e" stroke-width="10" paint-order="stroke" text-anchor="middle">${title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>` : '';
+    await page.evaluate(([s]) => { document.getElementById('s').innerHTML = s; }, [svgBase + banner]);
+    await page.screenshot({ path: outJpg, type: 'jpeg', quality: 92 });
+    await browser.close(); cleanup(); console.log('thumb ->', outJpg); return;
+  }
+  if (a[0] === '--batch') {
+    const P = require(path.resolve(a[1]));
+    const jobs = JSON.parse(fs.readFileSync(path.resolve(a[2]), 'utf8'));
+    const [ow, oh] = dims(P);
+    const cacheDir = jobs.length ? path.dirname(jobs[0].out) : os.tmpdir();
+    const { browser, page, cleanup } = await setup(cacheDir, ow, oh);
+    for (const j of jobs) await renderClip(page, P, j.out, +j.f0, +j.f1, j.label);
+    await browser.close(); cleanup();
+    return;
   }
   const P = require(path.resolve(a[0])); const out = path.resolve(a[1]); const f0 = +a[2], f1 = +a[3];
   const [ow, oh] = dims(P);
-  const { browser, page } = await setup(path.dirname(out), ow, oh);
-  const enc = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', fastFlag ? 'veryfast' : 'medium', '-crf', fastFlag ? '23' : '18', '-pix_fmt', 'yuv420p', out], { stdio: ['pipe', 'inherit', 'inherit'] });
-  const t0 = Date.now();
-  for (let k = f0; k < f1; k++) {
-    await draw(page, P, k / FPS, k);
-    const buf = await page.screenshot({ type: 'jpeg', quality: fastFlag ? 78 : 93 });
-    if (!enc.stdin.write(buf)) await new Promise(r => enc.stdin.once('drain', r));
-    if ((k - f0) % 150 === 0) console.log(`[${path.basename(out)}] ${k - f0}/${f1 - f0} frames  ${((Date.now() - t0) / 1000).toFixed(0)}s`);
-  }
-  enc.stdin.end(); await new Promise(r => enc.on('close', r)); await browser.close();
-  console.log('done', out);
+  const { browser, page, cleanup } = await setup(path.dirname(out), ow, oh);
+  await renderClip(page, P, out, f0, f1);
+  await browser.close(); cleanup();
 })().catch(e => { console.error(e); process.exit(1); });

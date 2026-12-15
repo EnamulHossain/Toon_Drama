@@ -1,17 +1,18 @@
 // Animals in the same flat style (side view, feet at 0,0, facing right; flip:-1 faces left).
-// Supports 109 species (9 classic + 100 extended) with expressions, lip-sync mouth, idle & walk motion.
+// Supports 114 species (9 classic + 105 extended) with expressions, lip-sync mouth, idle & walk motion.
 const L = require('./lib');
 const { C, g, path, circ, ell, rect, line } = L;
 
 function eye(x, y, r, o) {
   let s = circ(x, y, r, '#fbf8f1', { sw: 2 });
-  const lid = o.blink ? 0.95 : o.expr === 'sad' ? 0.45 : o.expr === 'angry' ? 0.4 : o.expr === 'sleepy' ? 0.75 : 0.15;
+  const ex = o.expr;
+  const lid = o.blink ? 0.95 : ex === 'sad' || ex === 'crying' ? 0.45 : ex === 'angry' ? 0.4 : ex === 'sleepy' ? 0.75 : ex === 'worried' ? 0.28 : ex === 'scared' ? 0 : 0.15;
   s += circ(x + r * 0.25 + (o.look ?? 0) * r * 0.3, y + r * 0.1, r * 0.45, C.ink, { stroke: 'none' }) + circ(x + r * 0.4, y - r * 0.15, r * 0.14, '#fff', { stroke: 'none' });
   if (lid > 0.1) s += path(`M ${x - r - 1} ${y - r - 1} L ${x + r + 1} ${y - r - 1} L ${x + r + 1} ${y - r + 2 * r * lid} L ${x - r - 1} ${y - r + 2 * r * lid} Z`, o.lidColor ?? o.color ?? '#d8c8a8', { sw: 0, stroke: 'none' }) + line(x - r, y - r + 2 * r * lid, x + r, y - r + 2 * r * lid, { sw: 2 });
-  if (o.expr === 'angry') s += line(x - r, y - r - 4, x + r, y - r + 2, { sw: 3 });
-  if (o.expr === 'sad') s += line(x - r, y - r + 1, x + r, y - r - 5, { sw: 3 });
-  if (o.expr === 'surprised') s = circ(x, y, r * 1.15, '#fbf8f1', { sw: 2 }) + circ(x + r * 0.2, y, r * 0.4, C.ink, { stroke: 'none' });
-  if (o.tears) s += path(`M ${x} ${y + r + 2} q 4 10 0 16 q -4 -6 0 -16 Z`, C.tear, { sw: 1.4, stroke: '#4d86b5' });
+  if (ex === 'angry') s += line(x - r, y - r - 4, x + r, y - r + 2, { sw: 3 });
+  if (ex === 'sad' || ex === 'worried' || ex === 'crying') s += line(x - r, y - r + 1, x + r, y - r - 5, { sw: 3 });
+  if (ex === 'surprised' || ex === 'scared') s = circ(x, y, r * 1.18, '#fbf8f1', { sw: 2 }) + circ(x + r * 0.2, y, r * (ex === 'scared' ? 0.34 : 0.4), C.ink, { stroke: 'none' });
+  if (o.tears || ex === 'crying') s += path(`M ${x} ${y + r + 2} q 4 10 0 16 q -4 -6 0 -16 Z`, C.tear, { sw: 1.4, stroke: '#4d86b5' });
   return s;
 }
 
@@ -318,11 +319,11 @@ function crawler(o, cfg) {
 const SPECIES = {
   // ---- 9 classic species
   cow(o) {
-    const c = o.color ?? '#f2efe6', sp = o.spots ?? '#5a3d2a';
+    const c = o.color ?? '#f2efe6', sp = o.spots ?? '#5a3d2a', tw = Math.sin((o.t ?? 0) * 4 + (o.seed ?? 0)) * 7;
     let s = legs([-52, -36, 34, 50], -46, 0, c, o, 9);
     s += path('M -70 -70 C -72 -118 -40 -126 0 -124 C 40 -126 66 -116 68 -82 C 70 -52 50 -44 0 -44 C -50 -44 -68 -50 -70 -70 Z', c, { sw: 3 });
     s += path('M -30 -120 Q -10 -96 -26 -78 Q -48 -82 -46 -104 Z', sp, { stroke: 'none' }) + path('M 18 -110 Q 40 -100 32 -74 Q 14 -80 12 -96 Z', sp, { stroke: 'none' });
-    s += path('M -70 -96 Q -84 -88 -82 -62 L -78 -58 Q -78 -84 -68 -90', 'none', { sw: 3 }) + ell(-80, -56, 4, 7, sp, { sw: 1.6 }) + ell(-2, -46, 14, 6, '#f0b2b2', { sw: 2 });
+    s += path(`M -70 -96 Q ${(-84 + tw * 0.5).toFixed(1)} -88 ${(-82 + tw).toFixed(1)} -62 L ${(-78 + tw).toFixed(1)} -58 Q ${(-78 + tw * 0.5).toFixed(1)} -84 -68 -90`, 'none', { sw: 3 }) + ell(-80 + tw, -56, 4, 7, sp, { sw: 1.6 }) + ell(-2, -46, 14, 6, '#f0b2b2', { sw: 2 });
     const hy = -132 + (o.headBob ?? 0);
     s += g(path('M -6 -26 C -14 -6 -4 20 16 24 L 36 24 C 50 20 52 0 44 -20 C 36 -34 6 -36 -6 -26 Z', c, { sw: 3 }) + ell(30, 18, 20, 12, '#f2b9b0', { sw: 2.4 }) + circ(24, 18, 2, C.ink, { stroke: 'none' }) + circ(36, 18, 2, C.ink, { stroke: 'none' }) +
       path('M 0 -30 Q -6 -48 4 -50 M 36 -32 Q 44 -48 34 -52', 'none', { stroke: '#e8dcc0', sw: 5 }) + ell(-12, -18, 12, 6, c, { sw: 2.4, tf: 'rotate(-20 -12 -18)' }) + eye(24, -10, 7, { ...o, color: c }) +
@@ -330,9 +331,9 @@ const SPECIES = {
     return s;
   },
   goat(o) {
-    const c = o.color ?? '#f2efe6';
+    const c = o.color ?? '#f2efe6', tw = Math.sin((o.t ?? 0) * 6 + (o.seed ?? 0)) * 4;
     let s = legs([-24, -12, 14, 26], -28, 0, c, o, 4);
-    s += ell(0, -40, 36, 18, c, { sw: 2.6 }) + path('M -34 -44 Q -44 -50 -42 -38', 'none', { sw: 2.4 });
+    s += ell(0, -40, 36, 18, c, { sw: 2.6 }) + path(`M -34 -44 Q -44 ${(-50 + tw).toFixed(1)} -42 ${(-38 + tw).toFixed(1)}`, 'none', { sw: 2.4 });
     s += g(ell(0, 0, 13, 10, c, { sw: 2.4, tf: 'rotate(-20)' }) + path('M -6 -8 Q -8 -20 -14 -22 M 2 -9 Q 4 -20 -2 -24', 'none', { sw: 2.4 }) + eye(4, -2, 3.4, { ...o, color: c }) + (o.mouth ? ell(10, 7, 3, 2.4, C.mouth, { sw: 1.4 }) : '') + path('M 8 8 L 6 16 L 10 14', 'none', { sw: 1.6 }), `translate(38 ${-56 + (o.headBob ?? 0)})`);
     return s;
   },
@@ -351,9 +352,9 @@ const SPECIES = {
   crow(o) { return bird(o, { c: '#26262c', sp: '#16161a', rx: 20, ry: 12, legH: 10, legCol: '#222', beakCol: '#3a3a40' }); },
   buffalo(o) { return SPECIES.cow({ ...o, color: o.color ?? '#3d3a3a', spots: o.spots ?? '#2c2a2a' }); },
   horse(o) {
-    const c = o.color ?? '#8a5a35', m = o.spots ?? '#3a2618';
-    let s = legs([-54, -38, 36, 52], -60, 0, c, o, 8) + path('M -70 -84 C -72 -130 -30 -136 10 -132 C 50 -134 70 -120 70 -90 C 70 -62 50 -56 0 -56 C -50 -56 -68 -62 -70 -84 Z', c, { sw: 3 }) + path('M -70 -110 Q -96 -96 -90 -60', 'none', { stroke: m, sw: 10 });
-    return s + g(path('M -10 10 L 0 -50 Q 10 -70 30 -62 L 56 -20 Q 62 -6 50 0 L 30 -6 L 18 14 Z', c, { sw: 3 }) + path('M -4 -40 Q 2 -66 22 -64 L 10 -20 Z', m, { sw: 2 }) + eye(30, -40, 5, { ...o, color: c }) + circ(52, -8, 2, C.ink, { stroke: 'none' }), `translate(56 -126)`);
+    const c = o.color ?? '#8a5a35', m = o.spots ?? '#3a2618', tw = Math.sin((o.t ?? 0) * 4.5 + (o.seed ?? 0)) * 9;
+    let s = legs([-54, -38, 36, 52], -60, 0, c, o, 8) + path('M -70 -84 C -72 -130 -30 -136 10 -132 C 50 -134 70 -120 70 -90 C 70 -62 50 -56 0 -56 C -50 -56 -68 -62 -70 -84 Z', c, { sw: 3 }) + path(`M -70 -110 Q ${(-96 + tw * 0.5).toFixed(1)} -96 ${(-90 + tw).toFixed(1)} -60`, 'none', { stroke: m, sw: 10 });
+    return s + g(path('M -10 10 L 0 -50 Q 10 -70 30 -62 L 56 -20 Q 62 -6 50 0 L 30 -6 L 18 14 Z', c, { sw: 3 }) + path('M -4 -40 Q 2 -66 22 -64 L 10 -20 Z', m, { sw: 2 }) + eye(30, -40, 5, { ...o, color: c }) + circ(52, -8, 2, C.ink, { stroke: 'none' }) + (o.mouth ? ell(42, -1, 5, 3.5, C.mouth, { sw: 1.6 }) : ''), `translate(56 ${(-126 + (o.headBob ?? 0)).toFixed(1)})`);
   },
 
   // ---- 1. Domestic, Farm & Livestock (10)

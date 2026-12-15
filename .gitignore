@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+_page*.html
+grain*.png
+output/
+node_modules/

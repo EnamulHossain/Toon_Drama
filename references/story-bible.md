@@ -1,7 +1,8 @@
-# Story bible — `story.json`
+# Story bible — `story.json` (`--auto`) vs `screenplay.json` (`--play`)
 
-The bible is written by the agent after reading the script. It is the single source of truth for who looks like
-what, where scenes happen and who is on screen. Sentence numbers come from `engine/tools/inspect.js`.
+The story bible is written by the agent after reading the script. It is the single source of truth for who looks like
+what, where scenes happen, and who is on screen. Sentence numbers come from `engine/tools/inspect.js` (`.json` or `.srt`).
+*(Note: For full shot-by-shot directing, prefer `screenplay.json` via `--play` — see `references/screenplay.md`. `story.json` alone works with `--auto`.)*
 
 ```jsonc
 {
@@ -39,15 +40,14 @@ what, where scenes happen and who is on screen. Sentence numbers come from `engi
 
 ## Fields
 - `characters[].speaker` — speaker id(s) in the transcript (number or array). Non-speaking characters omit it.
-- `characters[]` human fields → see `character-design.md`. `params: {…}` overrides raw drawing params.
-- `onPhone: true` — only heard over the phone → split-screen; `phoneLocation` = a location id or type for their half.
-- `silhouette: true` — always drawn as a black silhouette (mystery people).
-- `scenes[]` — inclusive sentence ranges; cover all sentences in order. `characters` = everyone physically present
-  (stage order = left→right slots). `mood`: `theme sad memory sparse swell light happy tense none`.
-  `memory: true` = flashback look. `time`/`weather` override the location's.
+- `characters[]` human fields → see `character-design.md`. `preset` picks a ready character from `engine/cast_presets.js`; `params: {…}` overrides raw drawing params; `kind: "animal", species` picks from 114 animals.
+- `onPhone: true` — heard over the phone → split-screen (`split` in `screenplay.json` or automatic in `auto.js`); `phoneLocation` = location id or type for their half.
+- `silhouette: true` — always drawn as a black silhouette with warm rim light (mystery callers/villains).
+- `scenes[]` — inclusive sentence ranges (`from`..`to`); cover all sentences in order. `characters` = everyone physically present (stage order = left→right slots). `mood`: `theme sad memory sparse swell light happy tense none`.
+  `memory: true` = flashback look. `time`/`weather`/`grade`/`acoustics`/`particles` override the location's defaults (`grade`: `vintage_sepia|cool_thriller|golden_drama|noir_mono|vibrant_morning`; `acoustics`: `indoor|hall|street|outdoor`).
+- `autoSound: true` / `endMusic` — enables situational ambience + frame-synced footsteps + animal calls (`autoSound`), and music mood under the end card (`endMusic`).
 - `inserts[].type`: `money` (wallet with `value` taka), `phone` (incoming call screen), `text` (paper card with
-  `value` text — letters, signs, SMS), `clock` (racing wall clock). `at` = sentence number; the insert takes the
-  second half of that beat.
+  `value` text — letters, signs, SMS), `clock` (racing wall clock), `object` (`prop`, `scale`). `at` = sentence number; the insert takes the second half of that beat.
 
 ## Checklist before rendering
 - Every speaker id in `inspect.js` maps to a character (or is the narrator).

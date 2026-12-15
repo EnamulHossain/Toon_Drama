@@ -1,24 +1,28 @@
 # Bangla Toon Drama — Skill (যেকোনো গল্প থেকে বাংলা কার্টুন ভিডিও)
 
-**কী করে:** যেকোনো গল্পের script দিলে (voice-over থাকুক বা না থাকুক) AI পুরো ভিডিও বানায়:
-1. গল্প বুঝে **চরিত্র design** (মুরুব্বি, মহিলা, বিধবা, বাচ্চা, শিশু, প্রাণী…) আর **লোকেশন design** (উঠান, রান্নাঘর, হাট, নদী, স্কুল…)
-2. **Character sheet আর environment sheet** তৈরি করে, যাতে চরিত্র পুরো ভিডিওতে একই থাকে
-3. প্রতিটা লাইনের জন্য **visual plan** লেখে (`screenplay.json`): কে বলছে, কী দেখাবে, ক্যামেরা কতটা কাছে, কে কী করছে (হাঁটা, দেওয়া, জড়িয়ে ধরা, সেলাই, রান্না…), কোন জিনিসের close-up
-4. **ভিডিও render** করে: lip-sync, সিনেমার মতো cut, transition, একটানা মিউজিক, আবহ শব্দ; সংলাপ bubble-এ, narration subtitle-এ
+**কী করে:** যেকোনো গল্পের script দিলে (voice-over ও `.json`/`.srt` থাকুক বা না থাকুক) AI পুরো ২ডি ফ্ল্যাট-কার্টুন ভিডিও বানায়:
+1. গল্প বুঝে **চরিত্র design** (৩০টি প্রিসেট অথবা যেকোনো বয়স/পেশার কাস্টম চরিত্র) ও **১১৪টি প্রজাতির প্রাণী** (সাউন্ড ও মুভমেন্টসহ) সেট করে
+2. **১৬৫টি লোকেশন** (গ্রাম, ৯০ দশকের গ্রামীণ বাংলা, আধুনিক শহর, ক্যাফে, অফিস, হাসপাতাল, প্রকৃতি, তুষারপাত…) প্যারালাক্স, আলো-ছায়া ও পার্টিকেলসহ সাজায়
+3. **Character ও Environment sheet** (৫-ভিউ টার্নঅ্যারাউন্ড + সাইড ভিউ + ১২ এক্সপ্রেশন) তৈরি করে, যাতে চরিত্র পুরো ভিডিওতে একই থাকে
+4. প্রতিটা লাইনের জন্য **visual plan** লেখে (`screenplay.json`): `ots` / `dof` ফোকাস ব্লার, `২১`টি এক্সপ্রেশন, হাতের ভঙ্গি (`hand:`), **১৩৮**টি প্রপ (**৫৪**টি অ্যানিমেটেড `o.t`), **৪২**টি ডায়নামিক সিন-প্রপ (`prop:`), ক্যামেরা মোশন (`cam_zoom_in`, `cam_shake`), `autoSound`, ও ট্রানজিশন
+5. **১৬:৯ (YouTube 1920×1080) বা ৯:১৬ (Shorts/Reels `--vertical`)** MP4 render করে: অটো-লিপসিঙ্ক, চোখের পলক, অটো-র‍্যাপ বাংলা/ইংলিশ সাবটাইটেল (`.srt`/`.vtt`), শট-লেভেল ক্যাশিং ও QA রিপোর্টসহ
 
 ## ধাপগুলো
+```bash
+bash setup.sh                                                                # একবার (Node 18+, Python 3, ffmpeg, Chromium)
+node engine/make.js --design --play screenplay.json --out output             # চরিত্র (সাইড ভিউসহ) ও লোকেশন sheet → output/design/
+node engine/make.js --play screenplay.json --out output --stills             # প্রতিটা লাইনের ছবি দেখে ঠিক করুন
+node engine/make.js --editor --play screenplay.json --out output             # ইন্টারঅ্যাক্টিভ স্টোরিবোর্ড এডিটর UI (127.0.0.1:3456)
+node engine/make.js --play screenplay.json --out output --preview --qa --thumb  # ফাইনাল 16:9 ভিডিও (+ --vertical দিয়ে 9:16 Shorts)
 ```
-bash setup.sh                                                    # একবার (Node 18+, Python 3, ffmpeg লাগবে)
-node engine/make.js --design --play screenplay.json --out output  # চরিত্র আর লোকেশনের sheet → output/design/
-node engine/make.js --play screenplay.json --out output --stills  # প্রতিটা লাইনের ছবি দেখে ঠিক করুন
-node engine/make.js --play screenplay.json --out output --preview # ফাইনাল ভিডিও
-```
-Voice-over থাকলে: screenplay-তে `"voice": {"audio": "...mp3", "transcript": "...json"}` দিন, আর প্রতিটা লাইনে `"lines": [শুরু, শেষ]` বাক্য নম্বর (`node engine/tools/inspect.js voice.json` দিয়ে দেখুন)।
-আসল sound effect বা মিউজিক থাকলে `sounds/` ফোল্ডারে রাখুন (যেমন `birds.mp3`, `rain.wav`, `music_sad.mp3`)। তখন সেগুলোই বাজবে।
+
+### ভয়েস-ওভার (`.mp3` + `.json` / `.srt`)
+* screenplay-তে `"voice": { "audio": "voice.mp3", "srt": "voice.srt" }` (অথবা `"transcript": "transcript.json"`) দিন, আর প্রতিটা বিটে `"lines": [শুরু, শেষ]` বাক্য নম্বর বসান (`node engine/tools/inspect.js voice.srt` বা `voice.json` দিয়ে দেখুন)।
+* আসল sound effect বা মিউজিক থাকলে `sounds/` ফোল্ডারে রাখুন (`birds.mp3`, `rain.wav`, `music_sad.mp3`…)—তখন বিল্ট-ইন সাউন্ডের বদলে সেগুলোই বাজবে।
 
 ## অন্য AI-তে ব্যবহার
-- **Claude Code:** ফোল্ডারটা `~/.claude/skills/bangla-toon-drama/`-এ রাখুন, তারপর বলুন "এই script দিয়ে ভিডিও বানাও"।
-- **OpenCode / Codex / Cursor / Gemini CLI:** ফোল্ডারটা প্রজেক্টে রাখুন (`AGENTS.md`/`GEMINI.md` আছে), অথবা বলুন "Read bangla-toon-drama/SKILL.md and follow it"।
-- **ChatGPT/Gemini web:** এরা code চালাতে পারে না; শুধু `screenplay.json` লিখে দেবে, ভিডিও নিজের কম্পিউটারে বানাতে হবে।
+* **Claude Code:** ফোল্ডারটা `~/.claude/skills/bangla-toon-drama/`-এ রাখুন, তারপর বলুন "এই script দিয়ে ভিডিও বানাও"।
+* **OpenCode / Codex / Cursor / Gemini CLI / Antigravity:** ফোল্ডারটা প্রজেক্টে রাখুন (`AGENTS.md`/`GEMINI.md` আছে), অথবা বলুন `"Read bangla-toon-drama/SKILL.md and follow it"`।
+* **ChatGPT/Gemini web:** শুধু `screenplay.json` লিখে দেবে; ভিডিও নিজের কম্পিউটারে বানাতে হবে।
 
-উদাহরণ: `examples/salma/` ("সালমার কাঁথা", voice ছাড়া, সবচেয়ে ভালো নমুনা), `examples/episode1/` (voice সহ, হাতে সাজানো)।
+উদাহরণ: `examples/salma/screenplay.json` ("সালমার কাঁথা", আপডেটেড `--play` নমুনা), `examples/episode1/` (voice সহ `--storyboard`), `assets/templates/voice_srt_drama.template.json` (`.mp3` + `.srt` + `preset` টেমপ্লেট)।

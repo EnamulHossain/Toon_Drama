@@ -51,19 +51,20 @@
       "mood": "sparse",
       "cast": ["tariq@1850"],
       "beats": [
-        { "do": ["sit:tariq", "hold:tariq:invoice"], "dur": 1.5, "shot": "wide" },
-        { "by": "tariq", "say": "হিসাবের কাগজে এত বড় গরমিল এল কোথা থেকে?", "emotion": "worried", "shot": "close", "on": "tariq", "insert": { "type": "object", "prop": "invoice", "scale": 4 } }
+        { "do": ["sit:tariq", "laptop:tariq", "prop:monitor_code"], "dur": 1.5, "shot": "wide" },
+        { "by": "tariq", "say": "হিসাবের কাগজে এত বড় গরমিল এল কোথা থেকে?", "emotion": "shocked", "do": ["hold:tariq:invoice"], "shot": "close", "on": "tariq", "dof": "strong", "insert": { "type": "object", "prop": "invoice", "scale": 4 } }
       ]
     },
     {
       "location": "cabin",
       "mood": "tense",
+      "particles": ["dust"],
       "transition": "fade",
       "cast": ["boss@right", "tariq@left"],
       "beats": [
-        { "do": ["sit:boss", "stand:tariq", "hold:tariq:file"], "dur": 1.4, "shot": "two", "on": ["tariq", "boss"] },
-        { "by": "boss", "say": "বেশি প্রশ্ন না করে ফাইলে সই করে দাও তারিক।", "emotion": "smug", "shot": "medium", "on": "boss" },
-        { "by": "tariq", "say": "আমি অন্যায় কোনো কাগজে সই করব না স্যার।", "emotion": "angry", "shot": "close", "on": "tariq", "sfx": ["stinger@0.2"], "pause": 0.8 }
+        { "do": ["sit:boss", "stand:tariq", "hold:tariq:file", "prop:cctv_pan"], "dur": 1.4, "shot": "two", "on": ["tariq", "boss"] },
+        { "by": "boss", "say": "বেশি প্রশ্ন না করে ফাইলে সই করে দাও তারিক।", "emotion": "annoyed", "do": ["hand:boss:fist"], "shot": "ots", "on": "boss", "ots": "tariq", "dof": "soft" },
+        { "by": "tariq", "say": "আমি অন্যায় কোনো কাগজে সই করব না স্যার।", "emotion": "determined", "bubbleStyle": "shout", "do": ["cam_shake"], "shot": "close", "on": "tariq", "dof": "strong", "sfx": ["stinger@0.2"], "pause": 0.8 }
       ]
     },
     {
@@ -72,9 +73,9 @@
       "transition": "dip",
       "cast": ["tariq@1750", "hacker@2250"],
       "beats": [
-        { "do": ["hold:tariq:umbrella", "phone:tariq"], "dur": 1.6, "shot": "wide" },
-        { "by": "hacker", "say": "সাবধান তারিক… আজ রাতের পর সব হিসাব বদলে যাবে!", "emotion": "smug", "shot": "two", "on": ["tariq", "hacker"], "sfx": ["heartbeat@0.3"] },
-        { "by": "narrator", "say": "বৃষ্টিভেজা শহরের অন্ধকারে দাঁড়িয়ে তারিক বুঝতে পারল লড়াইটা সবে শুরু।", "pause": 1.0 }
+        { "do": ["hold:tariq:umbrella", "scroll_phone:tariq", "hand:tariq:holding_phone", "prop:headlight_sweep"], "dur": 1.6, "shot": "wide", "insert": { "type": "object", "prop": "smartphone_call", "scale": 4 } },
+        { "by": "hacker", "say": "সাবধান তারিক… আজ রাতের পর সব হিসাব বদলে যাবে!", "emotion": "smug", "bubbleStyle": "whisper", "shot": "ots", "on": "hacker", "ots": "tariq", "dof": "strong", "sfx": ["heartbeat@0.3"] },
+        { "by": "narrator", "say": "বৃষ্টিভেজা শহরের অন্ধকারে দাঁড়িয়ে তারিক বুঝতে পারল লড়াইটা সবে শুরু।", "move": "cam_zoom_in", "pause": 1.0 }
       ]
     }
   ]

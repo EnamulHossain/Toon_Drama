@@ -38,7 +38,21 @@ const PROPS = {
   sweets: () => g(rect(-40, -26, 80, 52, '#f4efe3', { sw: 2.6, rx: 4 }) + rect(-40, -26, 80, 14, '#c9352b', { sw: 2.2 }) + text(0, 14, 'মিষ্টি', { size: 18, fill: '#c9352b' })),
   pot: (o = {}) => g(path('M -40 0 Q -44 -50 0 -54 Q 44 -50 40 0 Q 30 20 0 22 Q -30 20 -40 0 Z', '#3a3a3a', { sw: 3 }) + ell(0, -50, 40, 9, o.full === false ? '#2a2a2a' : '#f4f1e6', { sw: 2.4 })),
   plate: (o = {}) => g(ell(0, 0, 46, 12, '#d8dcdf', { sw: 2.4 }) + (o.empty ? '' : ell(0, -4, 26, 7, '#f4f1e6', { sw: 1.6 }))),
-  umbrella: () => g(path('M -60 0 Q 0 -70 60 0 Z', '#2c2c34', { sw: 2.6 }) + line(0, -36, 0, 50, { sw: 3 }) + path('M 0 50 q 0 10 -10 10', 'none', { sw: 3 })),
+  umbrella: (o = {}) => {
+    const t = o.t ?? 0;
+    if (o.open === false) return g(path('M -7 -50 L 7 -50 L 3 40 L -3 40 Z', '#2c2c34', { sw: 2.2 }) + line(0, -60, 0, 50, { sw: 3 }) + path('M 0 50 q 0 10 -10 10', 'none', { sw: 3 }));
+    const tilt = Math.sin(t * 3.1) * 3.5;
+    let drops = '';
+    if (o.rain) {
+      for (let i = 0; i < 4; i++) {
+        const ph = (t * 2.4 + i * 0.25) % 1;
+        const dx = -42 + i * 28, dy = -48 + ph * 34;
+        drops += line(dx, dy, dx - 3, dy + 10, { stroke: '#d8eefc', sw: 1.8, op: +(0.8 * (1 - ph)).toFixed(2) });
+      }
+    }
+    const shaftBottom = o.held ? 105 : 54;
+    return g(path('M -76 0 Q 0 -82 76 0 Z', o.color ?? '#2c2c34', { sw: 2.6 }) + path('M -76 0 Q -38 -10 0 0 Q 38 -10 76 0', 'none', { sw: 2.2 }) + line(0, -40, 0, shaftBottom, { sw: 3 }) + path(`M 0 ${shaftBottom} q 0 10 -10 10`, 'none', { sw: 3 }) + drops, `rotate(${tilt.toFixed(2)} 0 ${shaftBottom})`);
+  },
   flower: () => g(line(0, 0, 0, 40, { stroke: '#3b7a5a', sw: 3 }) + [0, 72, 144, 216, 288].map(a => ell(Math.cos(a * Math.PI / 180) * 9, Math.sin(a * Math.PI / 180) * 9, 7, 5, '#e9708f', { sw: 1.4 })).join('') + circ(0, 0, 5, '#e9c24c', { sw: 1.2 })),
   book: () => g(rect(-30, -22, 60, 44, '#2f6b8a', { sw: 2.4, rx: 2 }) + line(0, -22, 0, 22, { sw: 1.6 })),
   glass: () => g(path('M -12 -24 L 12 -24 L 9 20 L -9 20 Z', '#e9f2f6', { sw: 2.2 }) + rect(-10, -4, 20, 22, '#c98a52', { sw: 0, stroke: 'none', op: 0.8 })),
@@ -89,12 +103,12 @@ const PROPS = {
     return s;
   },
   lantern: (o = {}) => {
-    const lit = o.lit !== false;
+    const lit = o.lit !== false, t = o.t ?? 0, fl = 1 + Math.sin(t * 12.56) * 0.08;
     return g(
-      (lit ? circ(0, -14, 48, '#ffb838', { stroke: 'none', op: 0.28 }) : '') +
+      (lit ? circ(0, -14, 48 * fl, '#ffb838', { stroke: 'none', op: 0.25 + Math.sin(t * 12.56) * 0.05 }) : '') +
       rect(-16, 12, 32, 10, '#4a3525', { sw: 2.2, rx: 3 }) +
       path('M -12 12 L -16 -24 L 16 -24 L 12 12 Z', lit ? '#ffd97a' : '#4a5260', { sw: 2.2, op: lit ? 0.9 : 0.6 }) +
-      (lit ? ell(0, -6, 6, 11, '#fff3b0', { stroke: 'none' }) + ell(0, -4, 3.5, 6, '#ff8811', { stroke: 'none' }) : '') +
+      (lit ? ell(0, -6, 6 * fl, 11 * fl, '#fff3b0', { stroke: 'none' }) + ell(0, -4, 3.5 * fl, 6 * fl, '#ff8811', { stroke: 'none' }) : '') +
       rect(-18, -30, 36, 8, '#4a3525', { sw: 2.2, rx: 2 }) +
       path('M -14 -28 Q 0 -52 14 -28', 'none', { stroke: '#3a2a20', sw: 2.6 })
     );
@@ -125,33 +139,44 @@ const PROPS = {
     ell(0, -18, 24, 6.5, '#c9884c', { sw: 2 }) +
     steamWisps(0, -28, o.t ?? 0.5)
   ),
-  porcelain_cup: (o = {}) => g(
-    ell(0, 22, 44, 10, '#f8f5ec', { sw: 2.4 }) +
-    ell(0, 22, 32, 6, 'none', { stroke: '#4f7fb5', sw: 1.4 }) +
-    path('M 24 -8 Q 42 -10 40 2 Q 38 14 20 14', 'none', { sw: 4 }) +
-    path('M -28 -16 L 28 -16 Q 24 20 0 22 Q -24 20 -28 -16 Z', '#fbf9f2', { sw: 2.6 }) +
-    path('M -26 -6 Q 0 -1 26 -6', 'none', { stroke: '#4f7fb5', sw: 2 }) +
-    ell(0, -16, 28, 7, '#d99640', { sw: 2 }) +
-    line(6, -15, 24, -40, { stroke: '#9aa3a8', sw: 3.4 }) +
-    ell(26, -42, 5, 3, '#c8d0d4', { sw: 1.6 })
-  ),
-  brass_kettle: () => g(
+  porcelain_cup: (o = {}) => {
+    const t = o.t ?? 0.5, stir = Math.sin(t * 6.28) * 5;
+    return g(
+      ell(0, 22, 44, 10, '#f8f5ec', { sw: 2.4 }) +
+      ell(0, 22, 32, 6, 'none', { stroke: '#4f7fb5', sw: 1.4 }) +
+      path('M 24 -8 Q 42 -10 40 2 Q 38 14 20 14', 'none', { sw: 4 }) +
+      path('M -28 -16 L 28 -16 Q 24 20 0 22 Q -24 20 -28 -16 Z', '#fbf9f2', { sw: 2.6 }) +
+      path('M -26 -6 Q 0 -1 26 -6', 'none', { stroke: '#4f7fb5', sw: 2 }) +
+      ell(0, -16, 28, 7, '#d99640', { sw: 2 }) +
+      line(6 + stir * 0.4, -15, 24 + stir, -40, { stroke: '#9aa3a8', sw: 3.4 }) +
+      ell(26 + stir, -42, 5, 3, '#c8d0d4', { sw: 1.6 }) +
+      steamWisps(0, -28, t, 2)
+    );
+  },
+  brass_kettle: (o = {}) => g(
     path('M -32 24 L -36 -10 Q -34 -24 0 -24 Q 34 -24 36 -10 L 32 24 Z', '#d9a43c', { sw: 2.8 }) +
     path('M -32 -4 L 32 -4', 'none', { stroke: '#9e701e', sw: 2 }) +
     path('M 34 0 Q 54 -12 58 -28 L 50 -30 Q 46 -18 32 -12', '#d9a43c', { sw: 2.4 }) +
     path('M -28 -16 Q -30 -44 0 -44 Q 30 -44 28 -16', 'none', { stroke: '#5a3a20', sw: 4.2 }) +
     ell(0, -24, 18, 5, '#e8be5a', { sw: 2 }) +
-    circ(0, -31, 5, '#9e701e', { sw: 1.8 })
+    circ(0, -31, 5, '#9e701e', { sw: 1.8 }) +
+    steamWisps(55, -34, o.t ?? 0.5, 2)
   ),
-  iced_coffee: () => g(
-    line(8, -24, 22, -52, { stroke: '#d0342c', sw: 4 }) +
-    path('M -22 -24 L 22 -24 L 16 32 Q 0 36 -16 32 Z', '#f4efe3', { sw: 2.6 }) +
-    path('M -20 -6 L 20 -6 L 16 30 Q 0 34 -16 30 Z', '#8c5a3c', { sw: 0, stroke: 'none' }) +
-    path('M -20 -6 Q 0 2 20 -6 L 21 -16 Q 0 -10 -21 -16 Z', '#efe5d2', { sw: 0, stroke: 'none' }) +
-    rect(-12, -16, 12, 12, '#dff2f8', { sw: 1.6, rx: 2, tf: 'rotate(-10)' }) +
-    rect(2, -14, 11, 11, '#dff2f8', { sw: 1.6, rx: 2, tf: 'rotate(14)' }) +
-    path('M -22 -24 L 22 -24 L 16 32 Q 0 36 -16 32 Z', 'none', { sw: 2.6 })
-  ),
+  iced_coffee: (o = {}) => {
+    const t = o.t ?? 0, dy1 = Math.sin(t * 6.28) * 1.8, dy2 = Math.cos(t * 6.28) * 1.8;
+    const b1 = (t * 1.3) % 1, b2 = (t * 1.3 + 0.5) % 1;
+    return g(
+      line(8, -24, 22, -52, { stroke: '#d0342c', sw: 4 }) +
+      path('M -22 -24 L 22 -24 L 16 32 Q 0 36 -16 32 Z', '#f4efe3', { sw: 2.6 }) +
+      path('M -20 -6 L 20 -6 L 16 30 Q 0 34 -16 30 Z', '#8c5a3c', { sw: 0, stroke: 'none' }) +
+      path('M -20 -6 Q 0 2 20 -6 L 21 -16 Q 0 -10 -21 -16 Z', '#efe5d2', { sw: 0, stroke: 'none' }) +
+      rect(-12, -16 + dy1, 12, 12, '#dff2f8', { sw: 1.6, rx: 2, tf: `rotate(${(-10 + dy1).toFixed(1)})` }) +
+      rect(2, -14 + dy2, 11, 11, '#dff2f8', { sw: 1.6, rx: 2, tf: `rotate(${(14 - dy2).toFixed(1)})` }) +
+      circ(-6, 20 - b1 * 28, 1.8, '#ffffff', { stroke: 'none', op: 0.7 * (1 - b1) }) +
+      circ(7, 22 - b2 * 28, 1.5, '#ffffff', { stroke: 'none', op: 0.7 * (1 - b2) }) +
+      path('M -22 -24 L 22 -24 L 16 32 Q 0 36 -16 32 Z', 'none', { sw: 2.6 })
+    );
+  },
   green_tea: (o = {}) => g(
     path('M -24 -18 L 24 -18 L 19 24 Q 0 28 -19 24 Z', '#e4f2ee', { sw: 2.4, op: 0.92 }) +
     path('M -21 -8 L 21 -8 L 18 22 Q 0 26 -18 22 Z', '#8cb85c', { sw: 0, stroke: 'none', op: 0.78 }) +
@@ -160,15 +185,21 @@ const PROPS = {
     path('M 6 -16 Q -4 -30 -12 -24 Q -6 -14 6 -16 Z', '#4c945c', { sw: 1.8 }) +
     steamWisps(0, -30, o.t ?? 0.5, 2)
   ),
-  iced_tea: () => g(
-    circ(20, -24, 14, '#f4c842', { sw: 2.2 }) +
-    circ(20, -24, 10, '#fbe68a', { sw: 1.2 }) +
-    path('M -22 -24 L 22 -24 L 17 32 Q 0 36 -17 32 Z', '#e8f4f8', { sw: 2.6 }) +
-    path('M -20 -10 L 20 -10 L 16 30 Q 0 34 -16 30 Z', '#c96828', { sw: 0, stroke: 'none', op: 0.85 }) +
-    rect(-12, -14, 12, 12, '#dff2f8', { sw: 1.6, rx: 2, tf: 'rotate(-8)' }) +
-    rect(2, -10, 11, 11, '#dff2f8', { sw: 1.6, rx: 2, tf: 'rotate(12)' }) +
-    path('M -22 -24 L 22 -24 L 17 32 Q 0 36 -17 32 Z', 'none', { sw: 2.6 })
-  ),
+  iced_tea: (o = {}) => {
+    const t = o.t ?? 0, dy1 = Math.sin(t * 6.28) * 1.6, dy2 = Math.cos(t * 6.28) * 1.6;
+    const b1 = (t * 1.4) % 1, b2 = (t * 1.4 + 0.5) % 1;
+    return g(
+      circ(20, -24, 14, '#f4c842', { sw: 2.2 }) +
+      circ(20, -24, 10, '#fbe68a', { sw: 1.2 }) +
+      path('M -22 -24 L 22 -24 L 17 32 Q 0 36 -17 32 Z', '#e8f4f8', { sw: 2.6 }) +
+      path('M -20 -10 L 20 -10 L 16 30 Q 0 34 -16 30 Z', '#c96828', { sw: 0, stroke: 'none', op: 0.85 }) +
+      rect(-12, -14 + dy1, 12, 12, '#dff2f8', { sw: 1.6, rx: 2, tf: `rotate(${(-8 + dy1).toFixed(1)})` }) +
+      rect(2, -10 + dy2, 11, 11, '#dff2f8', { sw: 1.6, rx: 2, tf: `rotate(${(12 - dy2).toFixed(1)})` }) +
+      circ(-7, 22 - b1 * 28, 1.8, '#fff8dc', { stroke: 'none', op: 0.8 * (1 - b1) }) +
+      circ(8, 24 - b2 * 28, 1.5, '#fff8dc', { stroke: 'none', op: 0.8 * (1 - b2) }) +
+      path('M -22 -24 L 22 -24 L 17 32 Q 0 36 -17 32 Z', 'none', { sw: 2.6 })
+    );
+  },
   breakfast_tea: (o = {}) => g(
     ell(-16, 16, 40, 12, '#f4efe3', { sw: 2.4 }) +
     path('M -38 14 L -32 -12 Q -16 -22 2 -12 L 8 14 Z', '#d49a5a', { sw: 2.2 }) +
@@ -187,48 +218,67 @@ const PROPS = {
   ),
 
   // ---------- 2. Mobile & Smartphones ----------
-  smartphone: (o = {}) => g(
-    (o.lit ? circ(0, 0, 56, '#7fe0d0', { stroke: 'none', op: 0.22 }) : '') +
-    rect(-22, -42, 44, 84, '#242933', { rx: 8, sw: 2.8 }) +
-    rect(-18, -34, 36, 68, o.screen ?? '#9fe0d0', { rx: 4, sw: 1.6 }) +
-    rect(-8, -39, 16, 3, '#11141a', { rx: 1.5, stroke: 'none' }) +
-    rect(-14, -22, 28, 12, '#ffffff', { rx: 3, sw: 1.4 }) +
-    circ(-9, -16, 3, '#d0342c', { stroke: 'none' }) +
-    line(-3, -16, 10, -16, { sw: 1.8 })
-  ),
-  smartphone_charging: () => g(
-    rect(-22, -48, 44, 78, '#242933', { rx: 8, sw: 2.8 }) +
-    rect(-18, -40, 36, 62, '#1e2c3a', { rx: 4, sw: 1.6 }) +
-    rect(-10, -22, 20, 30, 'none', { stroke: '#7ae082', sw: 2.2, rx: 3 }) +
-    rect(-8, -10, 16, 16, '#58c964', { stroke: 'none', rx: 1 }) +
-    path('M 2 -18 L -4 -8 L 1 -8 L -2 2 L 5 -10 L 0 -10 Z', '#ffe066', { stroke: 'none' }) +
-    rect(-5, 30, 10, 9, '#d8dce0', { sw: 2 }) +
-    path('M 0 39 Q 0 50 18 52', 'none', { stroke: '#4a5260', sw: 3 })
-  ),
-  smartphone_call: () => g(
-    rect(-24, -44, 48, 88, '#242933', { rx: 8, sw: 2.8 }) +
-    rect(-20, -36, 40, 72, '#cfe4f2', { rx: 4, sw: 1.6 }) +
-    circ(0, -10, 12, '#f0c38e', { sw: 2 }) +
-    path('M -14 14 Q 0 2 14 14 L 14 20 L -14 20 Z', '#4f7fb5', { sw: 2 }) +
-    circ(-4, -12, 1.8, C.ink, { stroke: 'none' }) + circ(4, -12, 1.8, C.ink, { stroke: 'none' }) +
-    path('M -4 -5 Q 0 -1 4 -5', 'none', { sw: 1.6 }) +
-    circ(0, 28, 5, '#3b9a5a', { sw: 1.4 })
-  ),
-  smartphone_camera: () => g(
-    rect(-24, -44, 48, 88, '#303846', { rx: 8, sw: 2.8 }) +
-    rect(-18, -38, 22, 26, '#1b2028', { rx: 5, sw: 2 }) +
-    circ(-11, -31, 4.5, '#3a6b9a', { sw: 1.6 }) +
-    circ(-11, -19, 4.5, '#5a4a9a', { sw: 1.6 }) +
-    circ(-1, -25, 4.5, '#3a6b9a', { sw: 1.6 }) +
-    circ(-1, -33, 2.2, '#f4e8b0', { stroke: 'none' })
-  ),
-  smartphone_map: () => g(
-    rect(-24, -44, 48, 88, '#242933', { rx: 8, sw: 2.8 }) +
-    rect(-20, -36, 40, 72, '#e8efe2', { rx: 4, sw: 1.6 }) +
-    path('M -18 -10 L 18 -10 M -6 -34 L -6 34 M 10 -34 L 10 34', 'none', { stroke: '#cbd6c4', sw: 4 }) +
-    path('M -10 24 L -10 0 L 10 0 L 10 -20', 'none', { stroke: '#2d82d6', sw: 4.5 }) +
-    circ(10, -22, 5, '#d0342c', { sw: 1.6 })
-  ),
+  smartphone: (o = {}) => {
+    const t = o.t ?? 0, pulse = Math.sin(t * 6.28);
+    return g(
+      (o.lit ? circ(0, 0, 56 + pulse * 3, '#7fe0d0', { stroke: 'none', op: 0.22 + pulse * 0.05 }) : '') +
+      rect(-22, -42, 44, 84, '#242933', { rx: 8, sw: 2.8 }) +
+      rect(-18, -34, 36, 68, o.screen ?? '#9fe0d0', { rx: 4, sw: 1.6 }) +
+      rect(-8, -39, 16, 3, '#11141a', { rx: 1.5, stroke: 'none' }) +
+      rect(-14, -22 + pulse * 1.2, 28, 12, '#ffffff', { rx: 3, sw: 1.4 }) +
+      circ(-9, -16 + pulse * 1.2, 3 + pulse * 0.6, '#d0342c', { stroke: 'none' }) +
+      line(-3, -16 + pulse * 1.2, 10, -16 + pulse * 1.2, { sw: 1.8 })
+    );
+  },
+  smartphone_charging: (o = {}) => {
+    const t = o.t ?? 0, ch = (t * 1.2) % 1, h = 6 + ch * 19;
+    return g(
+      rect(-22, -48, 44, 78, '#242933', { rx: 8, sw: 2.8 }) +
+      rect(-18, -40, 36, 62, '#1e2c3a', { rx: 4, sw: 1.6 }) +
+      rect(-10, -22, 20, 30, 'none', { stroke: '#7ae082', sw: 2.2, rx: 3 }) +
+      rect(-8, 6 - h, 16, h, '#58c964', { stroke: 'none', rx: 1 }) +
+      path('M 2 -18 L -4 -8 L 1 -8 L -2 2 L 5 -10 L 0 -10 Z', '#ffe066', { stroke: 'none', op: 0.65 + 0.35 * Math.abs(Math.sin(t * 9.42)) }) +
+      rect(-5, 30, 10, 9, '#d8dce0', { sw: 2 }) +
+      path('M 0 39 Q 0 50 18 52', 'none', { stroke: '#4a5260', sw: 3 })
+    );
+  },
+  smartphone_call: (o = {}) => {
+    const t = o.t ?? 0, ring = (t * 1.5) % 1, nod = Math.sin(t * 6.28) * 1.2;
+    return g(
+      rect(-24, -44, 48, 88, '#242933', { rx: 8, sw: 2.8 }) +
+      rect(-20, -36, 40, 72, '#cfe4f2', { rx: 4, sw: 1.6 }) +
+      circ(0, -10 + nod, 12, '#f0c38e', { sw: 2 }) +
+      path('M -14 14 Q 0 2 14 14 L 14 20 L -14 20 Z', '#4f7fb5', { sw: 2 }) +
+      circ(-4, -12 + nod, 1.8, C.ink, { stroke: 'none' }) + circ(4, -12 + nod, 1.8, C.ink, { stroke: 'none' }) +
+      path(`M -4 ${(-5 + nod).toFixed(1)} Q 0 ${(-1 + nod).toFixed(1)} 4 ${(-5 + nod).toFixed(1)}`, 'none', { sw: 1.6 }) +
+      circ(0, 28, 5 + ring * 7, 'none', { stroke: '#3b9a5a', sw: 1.4, op: 0.85 * (1 - ring) }) +
+      circ(0, 28, 5, '#3b9a5a', { sw: 1.4 })
+    );
+  },
+  smartphone_camera: (o = {}) => {
+    const t = o.t ?? 0, glint = 0.25 + 0.6 * Math.abs(Math.sin(t * 6.28));
+    return g(
+      rect(-24, -44, 48, 88, '#303846', { rx: 8, sw: 2.8 }) +
+      rect(-18, -38, 22, 26, '#1b2028', { rx: 5, sw: 2 }) +
+      circ(-11, -31, 4.5, '#3a6b9a', { sw: 1.6 }) +
+      circ(-11, -19, 4.5, '#5a4a9a', { sw: 1.6 }) +
+      circ(-1, -25, 4.5, '#3a6b9a', { sw: 1.6 }) +
+      circ(-12, -32, 1.8, '#a6e8ff', { stroke: 'none', op: glint }) +
+      circ(-12, -20, 1.6, '#d8b4ff', { stroke: 'none', op: glint }) +
+      circ(-1, -33, 2.2, '#f4e8b0', { stroke: 'none', op: 0.6 + glint * 0.4 })
+    );
+  },
+  smartphone_map: (o = {}) => {
+    const t = o.t ?? 0, ring = (t * 1.5) % 1;
+    return g(
+      rect(-24, -44, 48, 88, '#242933', { rx: 8, sw: 2.8 }) +
+      rect(-20, -36, 40, 72, '#e8efe2', { rx: 4, sw: 1.6 }) +
+      path('M -18 -10 L 18 -10 M -6 -34 L -6 34 M 10 -34 L 10 34', 'none', { stroke: '#cbd6c4', sw: 4 }) +
+      path('M -10 24 L -10 0 L 10 0 L 10 -20', 'none', { stroke: '#2d82d6', sw: 4.5 }) +
+      circ(10, -22, 5 + ring * 8, 'none', { stroke: '#d0342c', sw: 1.4, op: 0.85 * (1 - ring) }) +
+      circ(10, -22, 5, '#d0342c', { sw: 1.6 })
+    );
+  },
   button_phone: () => g(
     rect(-18, -42, 36, 84, '#363c48', { rx: 7, sw: 2.6 }) +
     rect(-13, -34, 26, 26, '#9cb89c', { rx: 3, sw: 1.8 }) +
@@ -245,34 +295,47 @@ const PROPS = {
   ),
 
   // ---------- 3. Laptops & Workspace ----------
-  laptop: (o = {}) => g(
-    rect(-46, -40, 92, 56, '#3a4250', { rx: 5, sw: 2.8 }) +
-    rect(-40, -34, 80, 44, o.screen ?? '#bfe0ee', { rx: 2, sw: 1.8 }) +
-    path('M -46 16 L 46 16 L 56 32 L -56 32 Z', '#8f98a6', { sw: 2.6 }) +
-    rect(-36, 19, 72, 6, '#4a5260', { sw: 1.2, rx: 1 }) +
-    rect(-10, 27, 20, 4, '#6a7280', { sw: 1, rx: 1 })
-  ),
-  laptop_code: () => g(
-    rect(-46, -40, 92, 56, '#2a303c', { rx: 5, sw: 2.8 }) +
-    rect(-40, -34, 80, 44, '#1b222c', { rx: 2, sw: 1.8 }) +
-    line(-34, -26, -12, -26, { stroke: '#58d4e8', sw: 2.8 }) +
-    line(-30, -18, 8, -18, { stroke: '#e8b658', sw: 2.8 }) +
-    line(-30, -10, -4, -10, { stroke: '#7ae082', sw: 2.8 }) +
-    line(-34, -2, 16, -2, { stroke: '#e86f68', sw: 2.8 }) +
-    rect(16, -28, 18, 30, '#263242', { sw: 1.2, rx: 2 }) +
-    path('M -46 16 L 46 16 L 56 32 L -56 32 Z', '#8f98a6', { sw: 2.6 })
-  ),
+  laptop: (o = {}) => {
+    const t = o.t ?? 0, sx = -32 + ((t * 1.2) % 1) * 58;
+    return g(
+      rect(-46, -40, 92, 56, '#3a4250', { rx: 5, sw: 2.8 }) +
+      rect(-40, -34, 80, 44, o.screen ?? '#bfe0ee', { rx: 2, sw: 1.8 }) +
+      line(sx, -32, sx - 8, 8, { stroke: '#ffffff', sw: 6, op: 0.25 }) +
+      path('M -46 16 L 46 16 L 56 32 L -56 32 Z', '#8f98a6', { sw: 2.6 }) +
+      rect(-36, 19, 72, 6, '#4a5260', { sw: 1.2, rx: 1 }) +
+      rect(-10, 27, 20, 4, '#6a7280', { sw: 1, rx: 1 })
+    );
+  },
+  laptop_code: (o = {}) => {
+    const t = o.t ?? 0, type = Math.sin(t * 9.42) * 8, cur = Math.sin(t * 12.56) >= 0 ? 1 : 0.15;
+    return g(
+      rect(-46, -40, 92, 56, '#2a303c', { rx: 5, sw: 2.8 }) +
+      rect(-40, -34, 80, 44, '#1b222c', { rx: 2, sw: 1.8 }) +
+      line(-34, -26, -12, -26, { stroke: '#58d4e8', sw: 2.8 }) +
+      line(-30, -18, 8, -18, { stroke: '#e8b658', sw: 2.8 }) +
+      line(-30, -10, -4, -10, { stroke: '#7ae082', sw: 2.8 }) +
+      line(-34, -2, 6 + type, -2, { stroke: '#e86f68', sw: 2.8 }) +
+      rect(10 + type, -5, 3, 6, '#ffffff', { stroke: 'none', op: cur }) +
+      rect(16, -28, 18, 30, '#263242', { sw: 1.2, rx: 2 }) +
+      path('M -46 16 L 46 16 L 56 32 L -56 32 Z', '#8f98a6', { sw: 2.6 })
+    );
+  },
   laptop_closed: () => g(
     path('M -48 6 L 48 6 L 56 18 L -56 18 Z', '#b4bcc8', { sw: 2.6 }) +
     rect(-56, 18, 112, 8, '#7a8290', { sw: 2.4, rx: 3 }) +
     line(-14, 22, 14, 22, { stroke: '#3a4250', sw: 2.2 })
   ),
-  monitor: () => g(
-    rect(-52, -42, 104, 62, '#2c323e', { rx: 5, sw: 2.8 }) +
-    rect(-46, -36, 92, 50, '#d8ebf6', { rx: 2, sw: 1.8 }) +
-    rect(-8, 20, 16, 14, '#6a7280', { sw: 2.4 }) +
-    ell(0, 36, 26, 6, '#505864', { sw: 2.4 })
-  ),
+  monitor: (o = {}) => {
+    const t = o.t ?? 0, p = Math.sin(t * 6.28);
+    return g(
+      rect(-52, -42, 104, 62, '#2c323e', { rx: 5, sw: 2.8 }) +
+      rect(-46, -36, 92, 50, '#d8ebf6', { rx: 2, sw: 1.8 }) +
+      rect(-38, -28, 34 + p * 6, 8, '#6fa8d6', { stroke: 'none', rx: 2, op: 0.65 }) +
+      rect(-38, -14, 48 - p * 5, 6, '#8ac49e', { stroke: 'none', rx: 2, op: 0.65 }) +
+      rect(-8, 20, 16, 14, '#6a7280', { sw: 2.4 }) +
+      ell(0, 36, 26, 6, '#505864', { sw: 2.4 })
+    );
+  },
   headphones: () => g(
     path('M -32 8 C -36 -38 36 -38 32 8', 'none', { sw: 7 }) +
     path('M -32 8 C -36 -38 36 -38 32 8', 'none', { stroke: '#4a5260', sw: 3.4 }) +
@@ -281,14 +344,17 @@ const PROPS = {
     ell(-27, 14, 4, 11, '#7b8494', { sw: 1.4 }) +
     ell(27, 14, 4, 11, '#7b8494', { sw: 1.4 })
   ),
-  desk_lamp: (o = {}) => g(
-    (o.lit !== false ? path('M 10 -14 L -26 42 L 48 42 Z', '#ffe699', { stroke: 'none', op: 0.35 }) : '') +
-    ell(-16, 36, 24, 7, '#7b4d2f', { sw: 2.6 }) +
-    path('M -16 34 L -26 -8 L 6 -28', 'none', { sw: 5.5 }) +
-    path('M -16 34 L -26 -8 L 6 -28', 'none', { stroke: '#c9883c', sw: 2.4 }) +
-    path('M -4 -30 L 22 -30 L 32 -12 L -12 -12 Z', '#3b7a5a', { sw: 2.6 }) +
-    circ(10, -11, 5, '#fff3b0', { sw: 1.6 })
-  ),
+  desk_lamp: (o = {}) => {
+    const t = o.t ?? 0, gp = 0.34 + Math.sin(t * 6.28) * 0.06;
+    return g(
+      (o.lit !== false ? path('M 10 -14 L -26 42 L 48 42 Z', '#ffe699', { stroke: 'none', op: gp }) : '') +
+      ell(-16, 36, 24, 7, '#7b4d2f', { sw: 2.6 }) +
+      path('M -16 34 L -26 -8 L 6 -28', 'none', { sw: 5.5 }) +
+      path('M -16 34 L -26 -8 L 6 -28', 'none', { stroke: '#c9883c', sw: 2.4 }) +
+      path('M -4 -30 L 22 -30 L 32 -12 L -12 -12 Z', '#3b7a5a', { sw: 2.6 }) +
+      circ(10, -11, 5, '#fff3b0', { sw: 1.6 })
+    );
+  },
 
   // ---------- 4. Books, Notebooks & Reading ----------
   open_book: () => g(
@@ -358,13 +424,16 @@ const PROPS = {
     circ(11, 0, 5.5, '#3b7a5a', { sw: 1.5 }) +
     circ(33, 0, 5.5, '#4f7fb5', { sw: 1.5 })
   ),
-  dropper_bottle: () => g(
-    rect(-16, -4, 32, 38, '#7a441e', { sw: 2.6, rx: 5 }) +
-    rect(-14, 6, 28, 20, '#f4efe3', { sw: 1.6 }) +
-    rect(-9, -14, 18, 10, '#2c2c34', { sw: 2, rx: 2 }) +
-    path('M -7 -14 Q -7 -32 0 -32 Q 7 -32 7 -14 Z', '#2c2c34', { sw: 2.2 }) +
-    path('M 22 -14 Q 28 -4 22 0 Q 16 -4 22 -14 Z', '#9fe0f0', { sw: 1.8 })
-  ),
+  dropper_bottle: (o = {}) => {
+    const ph = ((o.t ?? 0) * 1.4) % 1, dy = ph * 18, dop = ph < 0.85 ? 1 : (1 - ph) / 0.15;
+    return g(
+      rect(-16, -4, 32, 38, '#7a441e', { sw: 2.6, rx: 5 }) +
+      rect(-14, 6, 28, 20, '#f4efe3', { sw: 1.6 }) +
+      rect(-9, -14, 18, 10, '#2c2c34', { sw: 2, rx: 2 }) +
+      path('M -7 -14 Q -7 -32 0 -32 Q 7 -32 7 -14 Z', '#2c2c34', { sw: 2.2 }) +
+      path(`M 22 ${(-14 + dy).toFixed(1)} Q 28 ${(-4 + dy).toFixed(1)} 22 ${dy.toFixed(1)} Q 16 ${(-4 + dy).toFixed(1)} 22 ${(-14 + dy).toFixed(1)} Z`, '#9fe0f0', { sw: 1.8, op: dop })
+    );
+  },
   syrup_bottle: () => g(
     rect(-28, -14, 36, 50, '#8a4a24', { sw: 2.6, rx: 6 }) +
     rect(-22, -26, 24, 12, '#f4efe3', { sw: 2.2, rx: 2 }) +
@@ -377,11 +446,16 @@ const PROPS = {
     rect(-36, -26, 72, 54, '#f8f6f0', { sw: 2.8, rx: 6 }) +
     path('M 0 -14 L 0 16 M -15 1 L 15 1', 'none', { stroke: '#d0342c', sw: 7 })
   ),
-  inhaler: () => g(
-    path('M -16 -30 L 6 -30 L 6 12 L 26 12 L 26 30 L -16 30 Z', '#4f86c6', { sw: 2.6 }) +
-    rect(-12, -44, 14, 16, '#d8dee4', { sw: 2.2, rx: 2 }) +
-    rect(22, 13, 6, 16, '#2c3e66', { sw: 1.8 })
-  ),
+  inhaler: (o = {}) => {
+    const ph = ((o.t ?? 0) * 1.3) % 1, mx = 32 + ph * 14, mop = 0.75 * (1 - ph);
+    return g(
+      path('M -16 -30 L 6 -30 L 6 12 L 26 12 L 26 30 L -16 30 Z', '#4f86c6', { sw: 2.6 }) +
+      rect(-12, -44, 14, 16, '#d8dee4', { sw: 2.2, rx: 2 }) +
+      rect(22, 13, 6, 16, '#2c3e66', { sw: 1.8 }) +
+      circ(mx, 21 - ph * 5, 3 + ph * 4, '#dff2f8', { stroke: 'none', op: mop }) +
+      circ(mx + 3, 24 + ph * 3, 2.5 + ph * 3, '#dff2f8', { stroke: 'none', op: mop * 0.8 })
+    );
+  },
   blister_pack: () => g(
     rect(-30, -22, 60, 44, '#cfd6dc', { sw: 2.6, rx: 4 }) +
     [-16, 0, 16].map(x => [-9, 9].map(y => circ(x, y, 6, '#f8f6f0', { sw: 1.8 })).join('')).join('')
@@ -469,41 +543,65 @@ const PROPS = {
     line(-12, -6, -4, -2, { stroke: '#f4efe3', sw: 2.2 }) +
     line(-6, -1, 2, 3, { stroke: '#f4efe3', sw: 2.2 })
   ),
-  perfume: () => g(
-    rect(-8, -36, 16, 14, '#d9a448', { sw: 2.2, rx: 2 }) +
-    rect(-5, -22, 10, 6, '#b8862e', { sw: 1.8 }) +
-    rect(-24, -16, 48, 48, '#f6dce4', { sw: 2.6, rx: 8 }) +
-    rect(-16, -4, 32, 24, '#fbf8f0', { sw: 1.6, rx: 2 }) +
-    line(-8, 8, 8, 8, { stroke: '#7b4d2f', sw: 1.8 })
-  ),
+  perfume: (o = {}) => {
+    const ph = ((o.t ?? 0) * 1.4) % 1, sop = 0.7 * (1 - ph);
+    return g(
+      rect(-8, -36, 16, 14, '#d9a448', { sw: 2.2, rx: 2 }) +
+      rect(-5, -22, 10, 6, '#b8862e', { sw: 1.8 }) +
+      rect(-24, -16, 48, 48, '#f6dce4', { sw: 2.6, rx: 8 }) +
+      rect(-16, -4, 32, 24, '#fbf8f0', { sw: 1.6, rx: 2 }) +
+      line(-8, 8, 8, 8, { stroke: '#7b4d2f', sw: 1.8 }) +
+      circ(12 + ph * 16, -32 - ph * 8, 2.5 + ph * 3, '#fff0f6', { stroke: 'none', op: sop }) +
+      circ(14 + ph * 12, -26 - ph * 2, 2 + ph * 2, '#fff0f6', { stroke: 'none', op: sop * 0.8 })
+    );
+  },
 
   // ---------- 7. Nature, Weather & Atmosphere (Inserts) ----------
-  sunrise_card: () => g(
-    circ(0, 0, 38, '#f6dca5', { sw: 2.8 }) +
-    path('M -36 8 A 36 36 0 0 0 36 8 Z', '#6f9fb8', { sw: 2 }) +
-    path('M -18 8 A 18 18 0 0 1 18 8 Z', '#f28c38', { sw: 2 }) +
-    line(-30, 8, 30, 8, { sw: 2 }) +
-    line(-12, 18, 12, 18, { stroke: '#fff3d0', sw: 2 })
-  ),
-  rain_window: () => g(
-    rect(-36, -36, 72, 72, '#6f8ea6', { sw: 2.8, rx: 3 }) +
-    line(0, -36, 0, 36, { stroke: '#7b4d2f', sw: 4 }) +
-    line(-36, 0, 36, 0, { stroke: '#7b4d2f', sw: 4 }) +
-    [[-18, -18], [-12, 14], [16, -14], [20, 18]].map(([x, y]) => line(x, y, x - 4, y + 10, { stroke: '#e8f4fc', sw: 2.4 })).join('')
-  ),
-  dew_leaf: () => g(
-    path('M -32 24 Q -24 -24 32 -28 Q 22 22 -32 24 Z', '#4c8c42', { sw: 2.6 }) +
-    path('M -28 20 Q 0 0 26 -24', 'none', { stroke: '#2c5a24', sw: 2 }) +
-    circ(-4, -2, 6.5, '#d8f2fc', { sw: 1.8 }) +
-    circ(12, -12, 4.5, '#d8f2fc', { sw: 1.6 })
-  ),
-  night_sky: () => g(
-    circ(0, 0, 38, '#1b2444', { sw: 2.8 }) +
-    path('M -6 -20 A 18 18 0 1 0 18 6 A 14 14 0 1 1 -6 -20 Z', '#f6df88', { sw: 2 }) +
-    circ(16, -16, 2.5, '#fff', { stroke: 'none' }) +
-    circ(-20, 14, 2, '#fff', { stroke: 'none' }) +
-    circ(8, 20, 2, '#fff', { stroke: 'none' })
-  ),
+  sunrise_card: (o = {}) => {
+    const t = o.t ?? 0, gp = Math.sin(t * 6.28);
+    return g(
+      circ(0, 0, 38, '#f6dca5', { sw: 2.8 }) +
+      circ(0, 2, 22 + gp * 3, '#ffd27a', { stroke: 'none', op: 0.35 + gp * 0.08 }) +
+      path('M -36 8 A 36 36 0 0 0 36 8 Z', '#6f9fb8', { sw: 2 }) +
+      path('M -18 8 A 18 18 0 0 1 18 8 Z', '#f28c38', { sw: 2 }) +
+      line(-30, 8, 30, 8, { sw: 2 }) +
+      line(-12 + gp * 3, 18, 12 + gp * 3, 18, { stroke: '#fff3d0', sw: 2 })
+    );
+  },
+  rain_window: (o = {}) => {
+    const t = o.t ?? 0;
+    const drops = [[-18, -28, 0], [-12, -28, 0.45], [16, -28, 0.2], [20, -28, 0.65]].map(([x, y0, off]) => {
+      const ph = (t * 1.5 + off) % 1, y = y0 + ph * 44, op = ph < 0.85 ? 0.9 : (1 - ph) / 0.15;
+      return line(x, y, x - 3, y + 9, { stroke: '#e8f4fc', sw: 2.4, op });
+    }).join('');
+    return g(
+      rect(-36, -36, 72, 72, '#6f8ea6', { sw: 2.8, rx: 3 }) +
+      line(0, -36, 0, 36, { stroke: '#7b4d2f', sw: 4 }) +
+      line(-36, 0, 36, 0, { stroke: '#7b4d2f', sw: 4 }) +
+      drops
+    );
+  },
+  dew_leaf: (o = {}) => {
+    const t = o.t ?? 0, gl = 0.55 + 0.45 * Math.sin(t * 6.28);
+    return g(
+      path('M -32 24 Q -24 -24 32 -28 Q 22 22 -32 24 Z', '#4c8c42', { sw: 2.6 }) +
+      path('M -28 20 Q 0 0 26 -24', 'none', { stroke: '#2c5a24', sw: 2 }) +
+      circ(-4, -2, 6.5, '#d8f2fc', { sw: 1.8 }) +
+      circ(-6, -4, 2, '#ffffff', { stroke: 'none', op: gl }) +
+      circ(12, -12, 4.5, '#d8f2fc', { sw: 1.6 }) +
+      circ(11, -13.5, 1.4, '#ffffff', { stroke: 'none', op: gl })
+    );
+  },
+  night_sky: (o = {}) => {
+    const t = o.t ?? 0, s1 = 0.55 + 0.45 * Math.sin(t * 6.28), s2 = 0.55 + 0.45 * Math.sin(t * 6.28 + 2.1), s3 = 0.55 + 0.45 * Math.sin(t * 6.28 + 4.2);
+    return g(
+      circ(0, 0, 38, '#1b2444', { sw: 2.8 }) +
+      path('M -6 -20 A 18 18 0 1 0 18 6 A 14 14 0 1 1 -6 -20 Z', '#f6df88', { sw: 2 }) +
+      circ(16, -16, 2.2 + s1 * 1.1, '#fff', { stroke: 'none', op: s1 }) +
+      circ(-20, 14, 1.8 + s2, '#fff', { stroke: 'none', op: s2 }) +
+      circ(8, 20, 1.8 + s3, '#fff', { stroke: 'none', op: s3 })
+    );
+  },
 
   // ---------- 8. Food, Fruits & Kitchen ----------
   mango: () => g(
@@ -525,13 +623,17 @@ const PROPS = {
     circ(22, 12, 16, '#d99c58', { sw: 2.4 }) +
     circ(18, 8, 2.2, '#5a341c', { stroke: 'none' }) + circ(26, 12, 2.4, '#5a341c', { stroke: 'none' }) + circ(20, 18, 2, '#5a341c', { stroke: 'none' })
   ),
-  roti_tawa: () => g(
-    line(28, 4, 52, 14, { stroke: '#2c2c34', sw: 6 }) +
-    ell(-6, 4, 38, 16, '#3a3a44', { sw: 2.8 }) +
-    ell(-6, 2, 22, 10, '#e8c688', { sw: 2 }) +
-    circ(-12, 0, 2.5, '#9c6228', { stroke: 'none', op: 0.7 }) +
-    circ(0, 4, 2.2, '#9c6228', { stroke: 'none', op: 0.7 })
-  ),
+  roti_tawa: (o = {}) => {
+    const t = o.t ?? 0.5, pf = 1 + Math.sin(t * 6.28) * 0.04;
+    return g(
+      line(28, 4, 52, 14, { stroke: '#2c2c34', sw: 6 }) +
+      ell(-6, 4, 38, 16, '#3a3a44', { sw: 2.8 }) +
+      ell(-6, 2, 22 * pf, 10 * pf, '#e8c688', { sw: 2 }) +
+      circ(-12, 0, 2.5, '#9c6228', { stroke: 'none', op: 0.7 }) +
+      circ(0, 4, 2.2, '#9c6228', { stroke: 'none', op: 0.7 }) +
+      steamWisps(-6, -10, t, 2)
+    );
+  },
   biryani_pot: (o = {}) => g(
     path('M -32 -8 Q -42 22 0 28 Q 42 22 32 -8 Z', '#c96a38', { sw: 2.8 }) +
     ell(0, -10, 32, 8, '#f6e4b4', { sw: 2.2 }) +
@@ -548,20 +650,29 @@ const PROPS = {
     circ(0, -24, 13, '#fff4d8', { sw: 2.4 }) +
     circ(0, -38, 4.5, '#d0342c', { sw: 1.6 })
   ),
-  honey_jar: () => g(
-    rect(-22, -14, 44, 46, '#f4a828', { sw: 2.6, rx: 10 }) +
-    rect(-18, -24, 36, 10, '#8a5228', { sw: 2.4, rx: 3 }) +
-    rect(-16, 0, 32, 20, '#fbf8f0', { sw: 1.6, rx: 2 }) +
-    line(16, 4, 36, -34, { stroke: '#b87a38', sw: 3.5 }) +
-    ell(36, -34, 7, 5, '#d49448', { sw: 2, tf: 'rotate(25 36 -34)' })
-  ),
-  egg_pan: () => g(
-    line(26, 2, 52, 10, { stroke: '#2c2c34', sw: 6 }) +
-    circ(-6, 0, 34, '#3a3a44', { sw: 2.8 }) +
-    circ(-6, 0, 28, '#4e4e58', { sw: 1.6 }) +
-    path('M -22 -4 Q -10 -18 8 -10 Q 18 2 4 14 Q -12 20 -22 -4 Z', '#fbf9f2', { sw: 2 }) +
-    circ(-4, 0, 9, '#f6b828', { sw: 1.8 })
-  ),
+  honey_jar: (o = {}) => {
+    const ph = ((o.t ?? 0) * 1.2) % 1, dy = ph * 20;
+    return g(
+      rect(-22, -14, 44, 46, '#f4a828', { sw: 2.6, rx: 10 }) +
+      rect(-18, -24, 36, 10, '#8a5228', { sw: 2.4, rx: 3 }) +
+      rect(-16, 0, 32, 20, '#fbf8f0', { sw: 1.6, rx: 2 }) +
+      line(16, 4, 36, -34, { stroke: '#b87a38', sw: 3.5 }) +
+      ell(36, -34, 7, 5, '#d49448', { sw: 2, tf: 'rotate(25 36 -34)' }) +
+      circ(36, -26 + dy, 3.2, '#f4a828', { sw: 1.2, op: ph < 0.85 ? 1 : (1 - ph) / 0.15 })
+    );
+  },
+  egg_pan: (o = {}) => {
+    const t = o.t ?? 0.5, b = Math.abs(Math.sin(t * 9.42));
+    return g(
+      line(26, 2, 52, 10, { stroke: '#2c2c34', sw: 6 }) +
+      circ(-6, 0, 34, '#3a3a44', { sw: 2.8 }) +
+      circ(-6, 0, 28, '#4e4e58', { sw: 1.6 }) +
+      path('M -22 -4 Q -10 -18 8 -10 Q 18 2 4 14 Q -12 20 -22 -4 Z', '#fbf9f2', { sw: 2 }) +
+      circ(-4, 0, 9, '#f6b828', { sw: 1.8 }) +
+      circ(-16, 6, 1.6 + b * 1.2, '#fff0c8', { stroke: 'none', op: 0.8 }) +
+      steamWisps(-6, -18, t, 1)
+    );
+  },
   soup_bowl: (o = {}) => g(
     path('M -36 -4 L 36 -4 Q 32 24 0 26 Q -32 24 -36 -4 Z', '#d06a38', { sw: 2.6 }) +
     ell(0, -4, 36, 9, '#f2b840', { sw: 2.2 }) +
@@ -569,13 +680,17 @@ const PROPS = {
     line(14, -4, 34, -26, { stroke: '#9aa3a8', sw: 3.4 }) +
     steamWisps(-4, -18, o.t ?? 0.5, 2)
   ),
-  cake: () => g(
-    ell(0, 26, 42, 10, '#ebe4d2', { sw: 2.4 }) +
-    rect(-30, -8, 60, 32, '#f4b8c8', { sw: 2.6, rx: 4 }) +
-    path('M -30 -8 L 30 -8 L 30 4 Q 20 12 10 4 Q 0 12 -10 4 Q -20 12 -30 4 Z', '#fffaf4', { sw: 2.2 }) +
-    line(0, -8, 0, -24, { stroke: '#f6d24c', sw: 4 }) +
-    ell(0, -28, 3, 5, '#ff8811', { stroke: 'none' })
-  ),
+  cake: (o = {}) => {
+    const fl = 1 + Math.sin((o.t ?? 0) * 14) * 0.12;
+    return g(
+      circ(0, -28, 12 * fl, '#ffe070', { stroke: 'none', op: 0.35 }) +
+      ell(0, 26, 42, 10, '#ebe4d2', { sw: 2.4 }) +
+      rect(-30, -8, 60, 32, '#f4b8c8', { sw: 2.6, rx: 4 }) +
+      path('M -30 -8 L 30 -8 L 30 4 Q 20 12 10 4 Q 0 12 -10 4 Q -20 12 -30 4 Z', '#fffaf4', { sw: 2.2 }) +
+      line(0, -8, 0, -24, { stroke: '#f6d24c', sw: 4 }) +
+      ell(0, -28, 3 * fl, 5.2 * fl, '#ff8811', { stroke: 'none' })
+    );
+  },
   watermelon: () => g(
     path('M -36 -6 A 36 36 0 0 0 36 -6 Z', '#3b7a3a', { sw: 2.8 }) +
     path('M -30 -6 A 30 30 0 0 0 30 -6 Z', '#e44248', { sw: 2 }) +
@@ -595,13 +710,18 @@ const PROPS = {
     path('M -18 -8 Q 0 -14 18 -8 L 14 8 Q 8 2 2 10 L -6 4 Q -14 12 -18 -8 Z', '#a8561c', { sw: 1.6 }) +
     rect(-6, -16, 12, 7, '#f6d84c', { sw: 1.8, rx: 1 })
   ),
-  juice_glass: () => g(
-    circ(18, -22, 12, '#f29828', { sw: 2 }) +
-    line(-8, -22, -16, -46, { stroke: '#3b9a5a', sw: 3.8 }) +
-    path('M -20 -22 L 20 -22 L 15 30 Q 0 34 -15 30 Z', '#e8f4f8', { sw: 2.6 }) +
-    path('M -18 -8 L 18 -8 L 14 28 Q 0 32 -14 28 Z', '#f6a828', { sw: 0, stroke: 'none' }) +
-    path('M -20 -22 L 20 -22 L 15 30 Q 0 34 -15 30 Z', 'none', { sw: 2.6 })
-  ),
+  juice_glass: (o = {}) => {
+    const t = o.t ?? 0, b1 = (t * 1.4) % 1, b2 = (t * 1.4 + 0.5) % 1;
+    return g(
+      circ(18, -22, 12, '#f29828', { sw: 2 }) +
+      line(-8, -22, -16, -46, { stroke: '#3b9a5a', sw: 3.8 }) +
+      path('M -20 -22 L 20 -22 L 15 30 Q 0 34 -15 30 Z', '#e8f4f8', { sw: 2.6 }) +
+      path('M -18 -8 L 18 -8 L 14 28 Q 0 32 -14 28 Z', '#f6a828', { sw: 0, stroke: 'none' }) +
+      circ(-6, 22 - b1 * 26, 2, '#fff4b8', { stroke: 'none', op: 0.8 * (1 - b1) }) +
+      circ(6, 24 - b2 * 26, 1.6, '#fff4b8', { stroke: 'none', op: 0.8 * (1 - b2) }) +
+      path('M -20 -22 L 20 -22 L 15 30 Q 0 34 -15 30 Z', 'none', { sw: 2.6 })
+    );
+  },
   samosa_plate: () => g(
     ell(0, 14, 42, 12, '#d8dcdf', { sw: 2.4 }) +
     path('M -26 12 L -10 -14 L 4 12 Z', '#d9983c', { sw: 2.2 }) +
@@ -708,12 +828,15 @@ const PROPS = {
     path('M -30 -20 L -22 -32 L 22 -32 L 30 -20 Z', '#dfb47e', { sw: 2.4 }) +
     rect(-6, -32, 12, 24, '#e9d8b0', { sw: 1.6 })
   ),
-  smartwatch: () => g(
-    rect(-12, -40, 24, 80, '#2c323e', { sw: 2.4, rx: 4 }) +
-    rect(-18, -20, 36, 40, '#1e242c', { sw: 2.6, rx: 8 }) +
-    rect(-14, -15, 28, 30, '#2c4a66', { sw: 1.4, rx: 4 }) +
-    text(0, 4, '10:30', { size: 11, fill: '#9fe0d0' })
-  ),
+  smartwatch: (o = {}) => {
+    const t = o.t ?? 0, colon = Math.sin(t * 6.28) >= 0 ? ':' : ' ';
+    return g(
+      rect(-12, -40, 24, 80, '#2c323e', { sw: 2.4, rx: 4 }) +
+      rect(-18, -20, 36, 40, '#1e242c', { sw: 2.6, rx: 8 }) +
+      rect(-14, -15, 28, 30, '#2c4a66', { sw: 1.4, rx: 4 }) +
+      text(0, 4, `10${colon}30`, { size: 11, fill: '#9fe0d0' })
+    );
+  },
   keyboard_mouse: () => g(
     rect(-44, -16, 62, 32, '#d8dee4', { sw: 2.4, rx: 4 }) +
     [0, 1, 2].map(r => [0, 1, 2, 3, 4].map(c => rect(-38 + c * 11, -10 + r * 8, 8, 5, '#fbf8f0', { sw: 1, rx: 1 })).join('')).join('') +
@@ -726,12 +849,15 @@ const PROPS = {
     [-8, 2, 12].map(y => line(-16, y, 16, y, { sw: 1.6, op: 0.6 })).join('') +
     path('M -14 24 Q -4 18 4 24 Q 10 28 16 20', 'none', { stroke: '#2c3e66', sw: 2 })
   ),
-  tablet_stylus: () => g(
-    rect(-36, -26, 72, 52, '#2c323e', { sw: 2.6, rx: 6 }) +
-    rect(-30, -20, 60, 40, '#e8f2f8', { sw: 1.6, rx: 2 }) +
-    path('M -18 8 Q -2 -14 14 4', 'none', { stroke: '#e0703a', sw: 3 }) +
-    line(10, 18, 36, -18, { stroke: '#f4f6f8', sw: 4.5 })
-  ),
+  tablet_stylus: (o = {}) => {
+    const t = o.t ?? 0, dx = Math.sin(t * 6.28) * 4, dy = Math.cos(t * 6.28) * 3;
+    return g(
+      rect(-36, -26, 72, 52, '#2c323e', { sw: 2.6, rx: 6 }) +
+      rect(-30, -20, 60, 40, '#e8f2f8', { sw: 1.6, rx: 2 }) +
+      path('M -18 8 Q -2 -14 14 4', 'none', { stroke: '#e0703a', sw: 3 }) +
+      line(10 + dx, 18 + dy, 36 + dx, -18 + dy, { stroke: '#f4f6f8', sw: 4.5 })
+    );
+  },
   shopping_bag: () => g(
     path('M -10 -22 Q 0 -38 10 -22', 'none', { sw: 3 }) +
     path('M -24 -22 L 24 -22 L 28 28 L -28 28 Z', '#c89a64', { sw: 2.6 }) +
@@ -767,88 +893,143 @@ const PROPS = {
     path('M -24 18 Q -12 30 4 28', 'none', { stroke: '#2c323e', sw: 3 }) +
     circ(6, 28, 4, '#4a5260', { sw: 1.6 })
   ),
-  coffee_maker: () => g(
-    rect(-28, -32, 56, 66, '#3a4250', { sw: 2.6, rx: 6 }) +
-    rect(-20, -14, 40, 34, '#202630', { sw: 1.8 }) +
-    path('M -10 -4 L 10 -4 L 8 18 L -8 18 Z', '#f4efe3', { sw: 2 }) +
-    line(0, -14, 0, -4, { stroke: '#6b3e24', sw: 3 })
-  ),
+  coffee_maker: (o = {}) => {
+    const t = o.t ?? 0.5, ph = (t * 1.5) % 1;
+    return g(
+      rect(-28, -32, 56, 66, '#3a4250', { sw: 2.6, rx: 6 }) +
+      rect(-20, -14, 40, 34, '#202630', { sw: 1.8 }) +
+      path('M -10 -4 L 10 -4 L 8 18 L -8 18 Z', '#f4efe3', { sw: 2 }) +
+      line(0, -14, 0, -4, { stroke: '#6b3e24', sw: 3 }) +
+      circ(0, -12 + ph * 9, 2, '#6b3e24', { stroke: 'none' }) +
+      steamWisps(0, -8, t, 1)
+    );
+  },
   coins: () => g(
     [16, 8, 0].map(y => ell(-10, y, 16, 6, '#e9b838', { sw: 2 })).join('') +
     [18, 10].map(y => ell(14, y, 16, 6, '#f6cc4c', { sw: 2 })).join('')
   ),
 
   // ---------- 11. Nature, Fantasy, Sci-Fi & 3D ----------
-  butterfly: () => g(
-    path('M 0 -4 C -36 -36 -42 4 -12 10 C -34 20 -20 36 0 12 Z', '#f28c38', { sw: 2.4 }) +
-    path('M 0 -4 C 36 -36 42 4 12 10 C 34 20 20 36 0 12 Z', '#f28c38', { sw: 2.4 }) +
-    ell(0, 4, 3.5, 16, '#2b211b', { sw: 1.6 }) +
-    path('M -2 -12 Q -10 -24 -16 -24 M 2 -12 Q 10 -24 16 -24', 'none', { sw: 1.8 })
-  ),
-  water_lily: () => g(
-    ell(0, 14, 36, 12, '#4c8c42', { sw: 2.4 }) +
-    path('M -20 8 Q -24 -12 -6 -10 Q 0 -26 6 -10 Q 24 -12 20 8 Z', '#f49ab8', { sw: 2.4 }) +
-    path('M -10 8 Q 0 -18 10 8 Z', '#f8c4d4', { sw: 1.8 })
-  ),
-  planet: () => g(
-    circ(0, 0, 24, '#4f86c6', { sw: 2.6 }) +
-    ell(0, 0, 44, 10, 'none', { stroke: '#e9c24c', sw: 4.5, tf: 'rotate(-20)' })
-  ),
-  prism: () => g(
-    line(-42, 4, -8, -4, { stroke: '#fff8d8', sw: 3.5 }) +
-    path('M -26 24 L 0 -26 L 26 24 Z', '#d8f0f8', { sw: 2.6, op: 0.9 }) +
-    line(12, -2, 42, -10, { stroke: '#e0423a', sw: 3 }) +
-    line(14, 2, 42, 0, { stroke: '#f6d24c', sw: 3 }) +
-    line(16, 6, 42, 10, { stroke: '#4f86c6', sw: 3 })
-  ),
-  crystal: () => g(
-    path('M -16 24 L -20 -6 L 0 -32 L 20 -6 L 16 24 Z', '#9be2f8', { sw: 2.6 }) +
-    line(0, -32, 0, 24, { stroke: '#ffffff', sw: 2 }) +
-    line(-20, -6, 20, -6, { stroke: '#62b8d8', sw: 1.8 })
-  ),
+  butterfly: (o = {}) => {
+    const t = o.t ?? 0, flap = (0.68 + 0.32 * Math.cos(t * 12.56)).toFixed(2), dy = (Math.sin(t * 6.28) * 3).toFixed(2);
+    return g(
+      g(
+        path('M 0 -4 C -36 -36 -42 4 -12 10 C -34 20 -20 36 0 12 Z', '#f28c38', { sw: 2.4 }) +
+        path('M 0 -4 C 36 -36 42 4 12 10 C 34 20 20 36 0 12 Z', '#f28c38', { sw: 2.4 }),
+        `scale(${flap} 1)`
+      ) +
+      ell(0, 4, 3.5, 16, '#2b211b', { sw: 1.6 }) +
+      path('M -2 -12 Q -10 -24 -16 -24 M 2 -12 Q 10 -24 16 -24', 'none', { sw: 1.8 }),
+      `translate(0 ${dy})`
+    );
+  },
+  water_lily: (o = {}) => {
+    const t = o.t ?? 0, dy = Math.sin(t * 6.28) * 1.6, rip = (t * 1.2) % 1;
+    return g(
+      ell(0, 14, 36 + rip * 14, 12 + rip * 4, 'none', { stroke: '#a8d8f0', sw: 1.6, op: 0.7 * (1 - rip) }) +
+      g(
+        ell(0, 14, 36, 12, '#4c8c42', { sw: 2.4 }) +
+        path('M -20 8 Q -24 -12 -6 -10 Q 0 -26 6 -10 Q 24 -12 20 8 Z', '#f49ab8', { sw: 2.4 }) +
+        path('M -10 8 Q 0 -18 10 8 Z', '#f8c4d4', { sw: 1.8 }),
+        `translate(0 ${dy.toFixed(2)})`
+      )
+    );
+  },
+  planet: (o = {}) => {
+    const t = o.t ?? 0, mx = Math.cos(t * 6.28) * 38, my = Math.sin(t * 6.28) * 9, front = my >= 0;
+    const moon = circ(mx, my - 4, 4.5, '#f4efe3', { sw: 1.4 });
+    return g(
+      (!front ? moon : '') +
+      circ(0, 0, 24, '#4f86c6', { sw: 2.6 }) +
+      ell(0, 0, 44, 10, 'none', { stroke: '#e9c24c', sw: 4.5, tf: 'rotate(-20)' }) +
+      (front ? moon : '')
+    );
+  },
+  prism: (o = {}) => {
+    const t = o.t ?? 0, bp = 0.72 + 0.28 * Math.sin(t * 6.28);
+    return g(
+      line(-42, 4, -8, -4, { stroke: '#fff8d8', sw: 3.5, op: bp }) +
+      path('M -26 24 L 0 -26 L 26 24 Z', '#d8f0f8', { sw: 2.6, op: 0.9 }) +
+      line(12, -2, 42, -10 + Math.sin(t * 6.28) * 2, { stroke: '#e0423a', sw: 3, op: bp }) +
+      line(14, 2, 42, Math.cos(t * 6.28) * 1.5, { stroke: '#f6d24c', sw: 3, op: bp }) +
+      line(16, 6, 42, 10 - Math.sin(t * 6.28) * 2, { stroke: '#4f86c6', sw: 3, op: bp })
+    );
+  },
+  crystal: (o = {}) => {
+    const t = o.t ?? 0, dy = Math.sin(t * 6.28) * 2.5, gl = 0.5 + 0.5 * Math.sin(t * 9.42);
+    return g(
+      path('M -16 24 L -20 -6 L 0 -32 L 20 -6 L 16 24 Z', '#9be2f8', { sw: 2.6 }) +
+      line(0, -32, 0, 24, { stroke: '#ffffff', sw: 2 }) +
+      line(-20, -6, 20, -6, { stroke: '#62b8d8', sw: 1.8 }) +
+      circ(-6, -14, 2.2, '#ffffff', { stroke: 'none', op: gl }),
+      `translate(0 ${dy.toFixed(2)})`
+    );
+  },
   robot_hand: () => g(
     rect(-14, 4, 28, 28, '#9aa3a8', { sw: 2.4, rx: 4 }) +
     [-10, -2, 6, 14].map((x, i) => rect(x - 3, -24 + (i === 3 ? 8 : 0), 6, 28 - (i === 3 ? 8 : 0), '#cfd6dc', { sw: 2, rx: 2 })).join('')
   ),
-  magic_lantern: () => g(
-    circ(0, 0, 34, '#ffcf66', { stroke: 'none', op: 0.35 }) +
-    path('M -18 -14 L 18 -14 L 14 20 L -14 20 Z', '#f6b838', { sw: 2.4 }) +
-    path('M -22 -14 L 0 -32 L 22 -14 Z', '#3a2a20', { sw: 2.4 }) +
-    rect(-16, 20, 32, 8, '#3a2a20', { sw: 2.2 })
-  ),
-  hologram: () => g(
-    ell(0, 26, 28, 8, '#3a4250', { sw: 2.4 }) +
-    path('M -22 24 L -16 -24 L 16 -24 L 22 24 Z', '#7ae8f8', { stroke: 'none', op: 0.28 }) +
-    path('M 0 -32 L 16 -20 L 16 0 L 0 12 L -16 0 L -16 -20 Z', '#9ef4ff', { sw: 2, op: 0.85 })
-  ),
-  magic_book: () => g(
-    circ(0, -10, 36, '#ffe070', { stroke: 'none', op: 0.35 }) +
-    path('M -40 -14 L 0 -8 L 40 -14 L 44 24 L 0 30 L -44 24 Z', '#5a2e6a', { sw: 2.6 }) +
-    path('M -36 -16 Q -18 -20 0 -10 L 0 24 Q -18 16 -40 20 Z', '#fff8e0', { sw: 2 }) +
-    path('M 36 -16 Q 18 -20 0 -10 L 0 24 Q 18 16 40 20 Z', '#fff8e0', { sw: 2 }) +
-    circ(0, -24, 5, '#ffd24c', { sw: 1.6 })
-  ),
+  magic_lantern: (o = {}) => {
+    const t = o.t ?? 0, fl = 1 + Math.sin(t * 9.42) * 0.1, dy = Math.sin(t * 6.28) * 4;
+    return g(
+      circ(0, 0, 34 * fl, '#ffcf66', { stroke: 'none', op: 0.32 + Math.sin(t * 9.42) * 0.08 }) +
+      path('M -18 -14 L 18 -14 L 14 20 L -14 20 Z', '#f6b838', { sw: 2.4 }) +
+      path('M -22 -14 L 0 -32 L 22 -14 Z', '#3a2a20', { sw: 2.4 }) +
+      rect(-16, 20, 32, 8, '#3a2a20', { sw: 2.2 }) +
+      circ(-26, -6 + dy, 2.2, '#fff4a8', { stroke: 'none', op: 0.85 }) +
+      circ(26, 2 - dy, 2, '#fff4a8', { stroke: 'none', op: 0.85 })
+    );
+  },
+  hologram: (o = {}) => {
+    const t = o.t ?? 0, dy = Math.sin(t * 6.28) * 2.5, scan = 0.72 + 0.28 * Math.sin(t * 12.56);
+    return g(
+      ell(0, 26, 28, 8, '#3a4250', { sw: 2.4 }) +
+      path('M -22 24 L -16 -24 L 16 -24 L 22 24 Z', '#7ae8f8', { stroke: 'none', op: 0.28 * scan }) +
+      path(`M 0 ${(-32 + dy).toFixed(1)} L 16 ${(-20 + dy).toFixed(1)} L 16 ${dy.toFixed(1)} L 0 ${(12 + dy).toFixed(1)} L -16 ${dy.toFixed(1)} L -16 ${(-20 + dy).toFixed(1)} Z`, '#9ef4ff', { sw: 2, op: 0.85 * scan })
+    );
+  },
+  magic_book: (o = {}) => {
+    const t = o.t ?? 0, fl = 1 + Math.sin(t * 6.28) * 0.1, dy = Math.sin(t * 6.28) * 3;
+    return g(
+      circ(0, -10, 36 * fl, '#ffe070', { stroke: 'none', op: 0.34 }) +
+      path('M -40 -14 L 0 -8 L 40 -14 L 44 24 L 0 30 L -44 24 Z', '#5a2e6a', { sw: 2.6 }) +
+      path('M -36 -16 Q -18 -20 0 -10 L 0 24 Q -18 16 -40 20 Z', '#fff8e0', { sw: 2 }) +
+      path('M 36 -16 Q 18 -20 0 -10 L 0 24 Q 18 16 40 20 Z', '#fff8e0', { sw: 2 }) +
+      circ(0, -24 + dy, 5, '#ffd24c', { sw: 1.6 }) +
+      circ(-16, -28 - dy * 0.8, 2, '#fff4a8', { stroke: 'none', op: 0.9 }) +
+      circ(16, -22 + dy * 0.8, 2.2, '#fff4a8', { stroke: 'none', op: 0.9 })
+    );
+  },
 
   // ---------- 12. Education, Health, Home & Special ----------
-  globe: () => g(
-    circ(0, -6, 24, '#4f86c6', { sw: 2.6 }) +
-    path('M -14 -14 Q -4 -22 8 -10 Q 4 2 -10 0 Z', '#5f9a4a', { sw: 1.6 }) +
-    path('M 6 2 Q 18 0 14 12 Q 4 14 6 2 Z', '#5f9a4a', { sw: 1.6 }) +
-    path('M -28 -6 A 28 28 0 0 0 28 -6', 'none', { stroke: '#c99438', sw: 3.5 }) +
-    line(0, 22, 0, 34, { stroke: '#c99438', sw: 4 }) +
-    ell(0, 34, 18, 5, '#7b4d2f', { sw: 2.2 })
-  ),
+  globe: (o = {}) => {
+    const t = o.t ?? 0, dx = Math.sin(t * 6.28) * 5;
+    return g(
+      circ(0, -6, 24, '#4f86c6', { sw: 2.6 }) +
+      path(`M ${(-14 + dx).toFixed(1)} -14 Q ${(-4 + dx).toFixed(1)} -22 ${(8 + dx).toFixed(1)} -10 Q ${(4 + dx).toFixed(1)} 2 ${(-10 + dx).toFixed(1)} 0 Z`, '#5f9a4a', { sw: 1.6 }) +
+      path(`M ${(6 + dx * 0.6).toFixed(1)} 2 Q ${(18 + dx * 0.6).toFixed(1)} 0 ${(14 + dx * 0.6).toFixed(1)} 12 Q ${(4 + dx * 0.6).toFixed(1)} 14 ${(6 + dx * 0.6).toFixed(1)} 2 Z`, '#5f9a4a', { sw: 1.6 }) +
+      path('M -28 -6 A 28 28 0 0 0 28 -6', 'none', { stroke: '#c99438', sw: 3.5 }) +
+      line(0, 22, 0, 34, { stroke: '#c99438', sw: 4 }) +
+      ell(0, 34, 18, 5, '#7b4d2f', { sw: 2.2 })
+    );
+  },
   microscope: () => g(
     rect(-22, 26, 44, 10, '#3a4250', { sw: 2.4, rx: 3 }) +
     path('M 12 26 Q 28 0 8 -22', 'none', { stroke: '#4a5260', sw: 6 }) +
     rect(-12, -32, 14, 34, '#d8dee4', { sw: 2.4, tf: 'rotate(20)' }) +
     rect(-20, 8, 26, 5, '#2c323e', { sw: 1.8 })
   ),
-  lab_flask: () => g(
-    path('M -8 -32 L 8 -32 L 8 -14 L 26 24 Q 28 32 18 32 L -18 32 Q -28 32 -26 24 L -8 -14 Z', '#e4f2f8', { sw: 2.6 }) +
-    path('M -22 14 L 22 14 L 24 26 Q 24 30 16 30 L -16 30 Q -24 30 -22 14 Z', '#4cc49c', { sw: 0, stroke: 'none' }) +
-    path('M -8 -32 L 8 -32 L 8 -14 L 26 24 Q 28 32 18 32 L -18 32 Q -28 32 -26 24 L -8 -14 Z', 'none', { sw: 2.6 })
-  ),
+  lab_flask: (o = {}) => {
+    const t = o.t ?? 0, b1 = (t * 1.4) % 1, b2 = (t * 1.4 + 0.5) % 1;
+    return g(
+      path('M -8 -32 L 8 -32 L 8 -14 L 26 24 Q 28 32 18 32 L -18 32 Q -28 32 -26 24 L -8 -14 Z', '#e4f2f8', { sw: 2.6 }) +
+      path('M -22 14 L 22 14 L 24 26 Q 24 30 16 30 L -16 30 Q -24 30 -22 14 Z', '#4cc49c', { sw: 0, stroke: 'none' }) +
+      circ(-6, 26 - b1 * 20, 2.4, '#b8f4e0', { stroke: 'none', op: 0.85 * (1 - b1) }) +
+      circ(7, 26 - b2 * 20, 2, '#b8f4e0', { stroke: 'none', op: 0.85 * (1 - b2) }) +
+      circ(0, -14 - b1 * 22, 2.5, '#9fe8d4', { stroke: 'none', op: 0.7 * (1 - b1) }) +
+      path('M -8 -32 L 8 -32 L 8 -14 L 26 24 Q 28 32 18 32 L -18 32 Q -28 32 -26 24 L -8 -14 Z', 'none', { sw: 2.6 })
+    );
+  },
   cleaning_spray: () => g(
     path('M -18 -6 L 18 -6 L 22 34 L -22 34 Z', '#58b4e0', { sw: 2.6 }) +
     path('M -10 -6 L -10 -24 L 18 -24 L 18 -16 L 4 -16 L 4 -6', '#f4f6f8', { sw: 2.2 }) +
@@ -886,13 +1067,18 @@ const PROPS = {
     path('M -25 0 L 10 0 L 11 26 L -23 26 Z', '#8fd0ee', { sw: 0, stroke: 'none' }) +
     path('M 20 0 L 38 0 L 35 28 L 23 28 Z', '#d8f0f8', { sw: 2.2 })
   ),
-  alarm_clock: () => g(
-    circ(-18, -22, 9, '#d9a448', { sw: 2.2 }) +
-    circ(18, -22, 9, '#d9a448', { sw: 2.2 }) +
-    circ(0, 2, 24, '#d0342c', { sw: 2.6 }) +
-    circ(0, 2, 18, '#fbf8f0', { sw: 1.8 }) +
-    line(0, 2, 0, -10, { sw: 2.4 }) + line(0, 2, 10, 4, { sw: 2 })
-  ),
+  alarm_clock: (o = {}) => {
+    const t = o.t ?? 0, a = t * Math.PI * 2, shake = o.ring ? Math.sin(t * 36) * 4 : 0;
+    return g(
+      circ(-18, -22, 9, '#d9a448', { sw: 2.2 }) +
+      circ(18, -22, 9, '#d9a448', { sw: 2.2 }) +
+      circ(0, 2, 24, '#d0342c', { sw: 2.6 }) +
+      circ(0, 2, 18, '#fbf8f0', { sw: 1.8 }) +
+      line(0, 2, 0, -10, { sw: 2.4 }) + line(0, 2, 10, 4, { sw: 2 }) +
+      line(0, 2, Math.sin(a) * 13, 2 - Math.cos(a) * 13, { stroke: '#d0342c', sw: 1.4 }),
+      shake ? `rotate(${shake.toFixed(1)} 0 2)` : null
+    );
+  },
   trophy: () => g(
     path('M -20 -26 L 20 -26 L 14 2 Q 0 12 -14 2 Z', '#f2b828', { sw: 2.6 }) +
     path('M -20 -20 Q -32 -20 -30 -8 Q -28 2 -16 0 M 20 -20 Q 32 -20 30 -8 Q 28 2 16 0', 'none', { stroke: '#d99a18', sw: 3 }) +

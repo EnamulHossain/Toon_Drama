@@ -79,8 +79,42 @@ Use warm gold flash transitions + `memory` music bed:
 ```
 
 ### A8. YouTube (`16:9`) vs Shorts / Reels (`9:16` `--vertical`) pacing
-- **`16:9`:** Longer meditative pauses (`0.6–1.2s`), rich `wide` establishers, split `two` shots (`~350–500px` apart).
+- **`16:9`:** Longer meditative pauses (`0.6–1.2s`), rich `wide` establishers, split `two` shots (`~350–500px` apart). Use `--thumb` to auto-generate a `1920×1080` YouTube thumbnail JPG and auto-exported `.srt`, `.vtt`, and `_chapters.txt`.
 - **`9:16` Shorts/Reels (`--vertical`):** Faster cut rhythm (`1.5–3.5s` beats), keep dialogue partners close (`~280–420px`), favor `medium`, `ots`, and `close` shots, and use `"shot": "wide"` sparingly for quick location context.
+
+### A9. Fast Action Chase (`run`, `facing: "back"`, custom `ease`)
+```jsonc
+{
+  "location": "village_paddy_path",
+  "time": "golden",
+  "grade": "golden_drama",
+  "cast": ["rafi@360", "salma@1160", "extra@1480@back"],
+  "beats": [
+    { "by": "rafi", "say": "দাঁড়াও সালমা, আমি আসছি!", "do": ["run:rafi>940"], "facing": { "salma": "back" }, "ease": "snappish", "shot": "wide" },
+    { "by": "salma", "say": "তাড়াতাড়ি এসো!", "do": ["turn:salma>rafi"], "facing": { "salma": "3/4L" }, "ease": "overshoot", "shot": "two" }
+  ]
+}
+```
+*(Notice `"extra@1480@back"` places background bystanders in 2.5D perspective at `0.84x` scale behind the main actors; use `@front` for closer foreground staging.)*
+
+### A10. Split-screen phone call (`split` + `splitLoc`)
+```jsonc
+{
+  "location": "city_street",
+  "time": "night",
+  "grade": "cool_thriller",
+  "cast": ["rafi@600", "salma@1300"],
+  "beats": [
+    { "by": "salma", "say": "হ্যালো রাফি, তুমি কি রাস্তায় আছো?", "split": ["rafi", "salma"], "splitLoc": ["city_street", "modern_living_room"], "emotion": "worried" }
+  ]
+}
+```
+*(Automatically splits 16:9 side-by-side or 9:16 top-and-bottom, dims the quiet caller, and anchors the speech bubble over the speaking caller.)*
+
+### A11. Atmospheric Particles, Color Grades & Dynamic Props (`--editor`)
+- **Weather/Atmosphere:** Override scene/beat `particles` (`["snow"]`, `["steam"]`, `["fireflies", "dust"]`, or `false`).
+- **Animated Stage Props (`42` built-in):** Add `"do": ["prop:ecg_monitor", "prop:iv_drip"]` (hospital), `"prop:pot_boil"` (kitchen), `"prop:kite_fly"` / `"prop:rainbow_arc"` (outdoors), `"prop:lightning_flash"` (storm), or `"hold:id:umbrella"` in `weather: "rain"`.
+- **Interactive Tuning:** Run `node <SKILL>/engine/make.js --editor --play screenplay.json --out output` to drag character positions on canvas, scrub the audio waveform, tweak `grade`/`shot`/`emotion`, and re-render only edited shots via the shot-level cache.
 
 ---
 

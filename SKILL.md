@@ -7,7 +7,7 @@ description: Turn ANY Bangla story script into a finished animated video in a Ba
 
 Everything is drawn by code (SVG → headless Chromium → ffmpeg): the look is identical every time and
 characters never drift. Works with any coding agent (Claude Code, OpenCode, Gemini CLI, Codex, Cursor…).
-`<SKILL>` = this folder. Reference images: `assets/style_frames.jpg`, `assets/style_frames_extended.jpg`, `assets/design_examples/`, `assets/environments_overview.jpg`, `assets/environments_overview_modern.jpg`, `assets/environments_overview_nature.jpg`, `assets/environments_overview_rural90s.jpg`, `assets/environments_overview_rural90s_2.jpg`, `assets/characters_animals_overview.jpg`, `assets/characters_animals_overview_extended.jpg`, `assets/animals_100_overview.jpg`, `assets/props_overview_1..5.jpg`.
+`<SKILL>` = this folder. Reference images: `assets/style_frames.jpg`, `assets/style_frames_extended.jpg`, `assets/design_examples/`, `assets/environments_overview.jpg`, `assets/environments_overview_modern.jpg`, `assets/environments_overview_work_transit.jpg`, `assets/environments_overview_nature.jpg`, `assets/environments_overview_rural90s.jpg`, `assets/environments_overview_rural90s_2.jpg`, `assets/environments_overview_rural90s_extra.jpg`, `assets/characters_animals_overview.jpg`, `assets/characters_animals_overview_extended.jpg`, `assets/animals_100_overview.jpg`, `assets/expressions_overview.jpg`, `assets/props_overview_1..5.jpg`, `assets/anim_props_overview.jpg`.
 
 ## 0. Output
 1920×1080 (16:9 YouTube) or 1080×1920 (9:16 Shorts/Reels with `--vertical` / `--aspect 9:16`) / 30 fps MP4. Flat 2D characters, Bangladeshi locations (courtyard, room, kitchen, market, tea stall,
@@ -50,17 +50,18 @@ node <SKILL>/engine/make.js --design --play screenplay.json --out output     # o
 who says it, what we see (stage, action, insert), framing (`wide/two/ots/medium/close`), emotion/bubble style, pause.
 *The visual must show what the line says.*
 
-**Step 5 — Review stills** (one per beat) and fix the screenplay:
+**Step 5 — Review stills or open Interactive Storyboard Editor UI:**
 ```bash
 node <SKILL>/engine/make.js --play screenplay.json --out output --stills       # output/stills/*.jpg
+node <SKILL>/engine/make.js --editor --play screenplay.json --out output      # http://127.0.0.1:3456 live editor UI
 ```
 Check: bubble over the right speaker, nobody cut off or overlapping, actions read clearly, right people in each place.
 
 **Step 6 — Render & QA**
 ```bash
-node <SKILL>/engine/make.js --play screenplay.json --out output --preview --qa  # + --vertical (9:16), --fast / --fps 24 (quick draft), --voice v.mp3 --json v.json (or --srt v.srt)
+node <SKILL>/engine/make.js --play screenplay.json --out output --preview --qa --thumb  # + --vertical (9:16), --fast / --fps 24, --no-cache, --voice v.mp3 --json v.json (or --srt v.srt)
 ```
-Inspect the generated `<name>_qa.jpg` grid (auto-built by `--qa`, or run `ffmpeg -i output/screenplay.mp4 -vf fps=1/4,scale=480:-1,tile=6x6 qa.jpg`) before delivering. Deliver only after the encode has finished.
+Auto-outputs alongside `<name>.mp4`: `<name>.srt`, `<name>.vtt`, `<name>_chapters.txt`, `<out>/review.html` (plus `<name>_thumb.jpg` with `--thumb`). Unchanged shots reuse `<out>/cache/shots/*.mp4` automatically. Inspect `<name>_qa.jpg` before delivering.
 
 Other modes: `--auto --story story.json --voice --json` (fast, keyword-based, lower quality) and
 `--storyboard file.js` (hand-coded shots, see `examples/episode1/storyboard.js`, `references/api.md`).
@@ -85,15 +86,15 @@ Other modes: `--auto --story story.json --voice --json` (fast, keyword-based, lo
 ## 5. Files
 ```
 SKILL.md · README.md (Bangla) · AGENTS.md / GEMINI.md · setup.sh
-engine/make.js        --design | --play | --auto | --storyboard  [--stills] [--preview] [--qa] [--fast] [--fps N] [--vertical|--aspect 9:16] [--audio-only] [--voice --json|--srt] [--sounds dir]
+engine/make.js        --design | --play | --auto | --storyboard | --editor  [--stills] [--preview] [--qa] [--thumb] [--fast] [--fps N] [--no-cache] [--vertical|--aspect 9:16] [--audio-only] [--voice --json|--srt] [--sounds dir]
 engine/play.js        screenplay director (staging, actions, camera grammar, bubbles, inserts, sound cues)
 engine/designer.js    character spec -> drawing     engine/envs.js  locations (165)  engine/animals.js  animals (114 + motion/calls)
 engine/props.js       props (138) + portraits      engine/story.js  bible loader   engine/auto.js     keyword auto-director
-engine/framework.js · lib.js · scenes.js · render.js · audio.py · cast_presets.js · tools/{inspect,design,sheet}.js
+engine/framework.js · lib.js · scenes.js · render.js · audio.py · cast_presets.js · tools/{inspect,design,sheet,editor,analyze_voice}.js
 references/screenplay.md  character-design.md  environment-design.md  story-bible.md  api.md  directing-playbook.md  style-guide.md
 examples/salma/       widow story — screenplay mode, no voice (recommended reference)
 examples/episode1/    hand-coded storyboard with a voice-over       examples/mitu/  auto mode with a story bible
-assets/               style frames, design sheets, overviews (envs/chars/animals/props), templates (screenplay/modern/thriller/health)
+assets/               style frames, design sheets, overviews (envs/chars/114 animals/138 props/42 anim_props), templates (screenplay/voice_srt/modern/thriller/health)
 ```
 
 ## 6. Troubleshooting

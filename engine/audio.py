@@ -175,7 +175,11 @@ def A_crickets(e):
     while t < e['t1']:
         for k in range(rng.integers(3, 6)): chirp(amb, t + k * 0.045, 4300, 4500, 0.03, e.get('vol', 1) * 0.6)
         t += rng.uniform(0.4, 1.0)
-AMB = {'birds': A_birds, 'murmur': A_murmur, 'crowd': A_murmur, 'traffic': A_traffic, 'water': A_water, 'rain': A_rain, 'crickets': A_crickets}
+def A_wind(e):
+    n = at(e['t1'] - e['t0']); tt = np.arange(n) / SR
+    s = band(rng.standard_normal(n), 140, 720) * (0.45 + 0.55 * (0.5 + 0.5 * np.sin(2 * np.pi * 0.14 * tt)))
+    add(amb, s * env(n, 1.2, 1.2) * e.get('vol', 1), e['t0'])
+AMB = {'birds': A_birds, 'murmur': A_murmur, 'crowd': A_murmur, 'traffic': A_traffic, 'water': A_water, 'rain': A_rain, 'crickets': A_crickets, 'wind': A_wind}
 
 # ================================================================== EFFECTS (one-shots tied to visible things, stereo panned)
 fxL, fxR = np.zeros(N), np.zeros(N)
@@ -222,6 +226,10 @@ def F_bell(e):   # rickshaw bell: tring-tring
         d = 0.6; n = int(d * SR); tt = np.arange(n) / SR
         s = (np.sin(2 * np.pi * 2450 * tt) + 0.6 * np.sin(2 * np.pi * 3420 * tt) + 0.3 * np.sin(2 * np.pi * 5100 * tt)) * np.exp(-tt * 9)
         add(fx, s * e.get('vol', 1) * 0.5, t); t += 0.13
+def F_step_hit(e):
+    d = 0.065; n = int(d * SR); tt = np.arange(n) / SR
+    s = (lowp(rng.standard_normal(n), 1350) + 0.35 * np.sin(2 * np.pi * 95 * tt)) * env(n, 0.002, 0.05)
+    add(fx, s * e.get('vol', 0.8), e['t0'])
 def F_steps(e):
     t = e['t0']; k = 0
     while t < e['t1']:
@@ -373,7 +381,7 @@ FX = {'moo': F_moo, 'bleat': F_bleat, 'rooster': F_rooster, 'cluck': F_cluck, 'b
       'peacock_call': F_peacock_call, 'honk': F_honk, 'gobble': F_gobble, 'peep': F_peep, 'croak': F_croak, 'hiss': F_hiss,
       'buzz': F_buzz, 'mosquito_buzz': F_mosquito_buzz, 'scuttle': F_scuttle, 'flutter': F_flutter, 'chatter': F_chatter, 'squeak': F_squeak,
       'sonar_squeak': F_sonar_squeak, 'dolphin_click': F_dolphin_click, 'whale_song': F_whale_song, 'seal_bark': F_seal_bark, 'splash': F_splash,
-      'horn': F_horn, 'bell': F_bell, 'rickshaw_bell': F_bell, 'steps': F_steps, 'coins': F_coins, 'knock': F_knock, 'phone': F_phone,
+      'horn': F_horn, 'bell': F_bell, 'rickshaw_bell': F_bell, 'steps': F_steps, 'step_hit': F_step_hit, 'coins': F_coins, 'knock': F_knock, 'phone': F_phone,
       'heartbeat': F_heartbeat, 'click': F_click, 'pop': F_pop, 'stamp': F_stamp, 'stinger': F_stinger, 'slip': F_slip, 'whoosh': F_whoosh}
 
 for e in cue.get('sfx', []):
@@ -424,9 +432,44 @@ else:
     fxL, fxR = scale_fx(L.get('effects', -41))
 scoreL, scoreR = stereo_widen(score, 12, 0.16)
 ambL, ambR = stereo_widen(amb, 19, 0.28)
+# Scene-level acoustic room reflections & natural EQ on voice & spatial FX
+voiceL, voiceR = voice.copy(), voice.copy()
+ROOM_TAPS = {
+    'indoor': ([(0.011, 0.18), (0.019, 0.12), (0.031, 0.08), (0.047, 0.05)], 0.16, 3600),
+    'hall':   ([(0.022, 0.24), (0.043, 0.19), (0.071, 0.14), (0.108, 0.09), (0.156, 0.05)], 0.26, 4400),
+    'street': ([(0.038, 0.14), (0.078, 0.07)], 0.10, 2600),
+}
+for ac in cue.get('acoustics', []):
+    spec = ROOM_TAPS.get(ac.get('room'))
+    if not spec:
+        continue
+    taps, wet, fc = spec
+    i0, i1 = max(0, at(ac['t0'])), min(N, at(ac['t1']))
+    if i1 <= i0 + 16:
+        continue
+    tail = min(N, i1 + int(0.2 * SR))
+    if HAS_VOICE:
+        dry = voice[i0:tail]
+        refL, refR = np.zeros_like(dry), np.zeros_like(dry)
+        for idx, (dt_s, g_tap) in enumerate(taps):
+            sh = int(dt_s * SR)
+            if sh < len(dry):
+                (refL if idx % 2 == 0 else refR)[sh:] += dry[:len(dry) - sh] * g_tap
+        if len(dry) > 64:
+            refL = lowp(refL, fc); refR = lowp(refR, fc)
+        voiceL[i0:tail] += refL * wet; voiceR[i0:tail] += refR * wet
+    # Light tail on localized SFX too
+    for fxBuf in (fxL, fxR):
+        fdry = fxBuf[i0:tail].copy()
+        fref = np.zeros_like(fdry)
+        for dt_s, g_tap in taps[:3]:
+            sh = int(dt_s * SR)
+            if sh < len(fdry): fref[sh:] += fdry[:len(fdry) - sh] * g_tap
+        fxBuf[i0:tail] += (lowp(fref, fc) if len(fref) > 64 else fref) * (wet * 0.7)
+
 k = int(0.3 * SR); venv = movavg(np.abs(voice), k); venv = np.clip(venv / (venv.max() * 0.25 + 1e-9), 0, 1)
-mixL = voice + scoreL * (1 - 0.45 * venv) + ambL * (1 - 0.5 * venv) + fxL * (1 - 0.3 * venv)
-mixR = voice + scoreR * (1 - 0.45 * venv) + ambR * (1 - 0.5 * venv) + fxR * (1 - 0.3 * venv)
+mixL = voiceL + scoreL * (1 - 0.45 * venv) + ambL * (1 - 0.5 * venv) + fxL * (1 - 0.3 * venv)
+mixR = voiceR + scoreR * (1 - 0.45 * venv) + ambR * (1 - 0.5 * venv) + fxR * (1 - 0.3 * venv)
 pk = max(np.max(np.abs(mixL)), np.max(np.abs(mixR)))
 if pk > 0.9: mixL = np.tanh(mixL / 0.9) * 0.9; mixR = np.tanh(mixR / 0.9) * 0.9
 sf.write(OUT, np.stack([mixL, mixR], 1), SR, subtype='PCM_16')

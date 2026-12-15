@@ -15,6 +15,7 @@ const E = require('./envs');
 const { animal } = require('./animals');
 const { loadStory } = require('./story');
 const { PROPS, portrait } = require('./props');
+const { DYN } = require('./anim_props');
 const W = 1920, H = 1080;
 
 const REACT = {
@@ -108,9 +109,18 @@ function build(cfg) {
   const parseCast = (sc, k) => {
     const st = {};
     (sc.cast || []).forEach((c, i) => {
-      const [id, p] = c.split('@'); if (!chars[id]) err(`scene ${sc.location}: unknown cast "${id}"`);
+      const toks = c.split('@'), id = toks[0];
+      if (!chars[id]) err(`scene ${sc.location}: unknown cast "${id}"`);
+      let p, depth = 1, zScale = 1, yOff = 0;
+      for (const tk of toks.slice(1)) {
+        if (tk === 'back') { depth = 0; zScale = 0.84; yOff = -48; }
+        else if (tk === 'front') { depth = 2; zScale = 1.08; yOff = 22; }
+        else if (tk === 'mid') { depth = 1; zScale = 1; yOff = 0; }
+        else if (/^d\d/.test(tk)) { zScale = clamp(+tk.slice(1), 0.5, 1.5); yOff = (zScale - 1) * 160; depth = zScale < 0.95 ? 0 : zScale > 1.04 ? 2 : 1; }
+        else p = tk;
+      }
       const pos = p === undefined ? undefined : isNaN(+p) ? p : +p;
-      st[id] = { x: pos === 'off' ? -400 : posX(k, pos, i), vis: pos !== 'off', sit: false, floor: false, lie: false, prop: null, look: null, home: posX(k, pos === 'off' ? undefined : pos, i) };
+      st[id] = { x: pos === 'off' ? -400 : posX(k, pos, i), vis: pos !== 'off', sit: false, floor: false, lie: false, prop: null, look: null, depth, zScale, yOff, home: posX(k, pos === 'off' ? undefined : pos, i) };
     });
     return st;
   };
@@ -143,6 +153,13 @@ function build(cfg) {
           anim.push({ type: 'move', id, hideAfter: true }); break;
         }
         case 'walk': { const st = need(id); st.x = target(rhs, id); anim.push({ type: 'move', id }); break; }
+        case 'run': case 'run_left': case 'run_right': {
+          const st = need(id);
+          if (verb === 'run_left') st.x = -240;
+          else if (verb === 'run_right') st.x = k.bw + 240;
+          else st.x = target(rhs, id);
+          anim.push({ type: 'move', id, run: true, hideAfter: verb !== 'run' }); break;
+        }
         case 'sit': case 'sit_down': need(id).sit = true; need(id).floor = false; break;
         case 'floor': need(id).floor = true; need(id).sit = false; break;
         case 'stand': case 'stand_up': Object.assign(need(id), { sit: false, floor: false, lie: false }); break;
@@ -169,26 +186,40 @@ function build(cfg) {
 
   // ---------------------------------------------------------------- per-frame character state
   const D = (b) => b.T1 - b.T0;
-  const moveDur = (b, id) => clamp(Math.abs(b.s1[id].x - b.s0[id].x) / (230 * b.kit.sc), 0.6, Math.min(3.2, D(b) * 0.85));
-  function stateAt(b, lt) {
+  const moveDur = (b, id) => {
+    const mv = b.anim.find(x => x.type === 'move' && x.id === id);
+    const spd = mv?.run ? 440 : 230;
+    return clamp(Math.abs(b.s1[id].x - b.s0[id].x) / (spd * b.kit.sc), mv?.run ? 0.35 : 0.6, Math.min(3.2, D(b) * 0.85));
+  };
+  const stateAt = (b, lt) => {
     const out = {};
+    const easeFn = b.ease ? F.easeBy(b.ease) : eio;
     for (const id of Object.keys(b.s1)) {
       const a0 = b.s0[id] ?? b.s1[id], a1 = b.s1[id];
-      const moving = b.anim.some(x => x.type === 'move' && x.id === id);
+      const mv = b.anim.find(x => x.type === 'move' && x.id === id);
+      const moving = !!mv;
+      const isRun = !!mv?.run;
       const md = moving ? moveDur(b, id) : 0;
       const u = moving ? clamp(lt / md) : 1;
-      const x = a0.x + (a1.x - a0.x) * sm(u);
+      const x = a0.x + (a1.x - a0.x) * easeFn(u);
+      const settleDt = moving ? (lt - md) : -1;
+      const stopSpring = (moving && u >= 1 && settleDt >= 0 && settleDt < 0.55)
+        ? Math.sign(a1.x - a0.x) * (isRun ? 0.72 : 0.48) * Math.exp(-settleDt * 7.5) * Math.sin(settleDt * 18)
+        : 0;
+      const vel = (moving && u < 1)
+        ? clamp((a1.x - a0.x) / Math.max(220, Math.abs(a1.x - a0.x) + 120) * Math.sin(Math.PI * u) * (isRun ? 1.45 : 1), -1.4, 1.4)
+        : stopSpring;
       const paceAnim = b.anim.find(x => x.type === 'pace' && x.id === id);
       if (paceAnim) {
         const span = 90 * b.kit.sc, ph = lt * 2.1;
-        out[id] = { ...a1, x: a1.x + Math.sin(ph) * span, walking: true, dir: Math.cos(ph) >= 0 ? 1 : -1, vis: true };
+        out[id] = { ...a1, x: a1.x + Math.sin(ph) * span, walking: true, running: false, dir: Math.cos(ph) >= 0 ? 1 : -1, vel: Math.cos(ph) * 0.85, vis: true };
       } else {
-        out[id] = { ...a1, x, walking: moving && u < 1, dir: Math.sign(a1.x - a0.x), vis: a1.vis || (moving && u < 1) || (a0.vis && moving) };
+        out[id] = { ...a1, x, walking: moving && u < 1, running: moving && u < 1 && isRun, dir: Math.sign(a1.x - a0.x), vel, vis: a1.vis || (moving && u < 1) || (a0.vis && moving) };
       }
-      if (moving && b.anim.find(m => m.id === id && m.hideAfter) && u >= 1) out[id].vis = false;
+      if (moving && mv.hideAfter && u >= 1) out[id].vis = false;
     }
     return out;
-  }
+  };
   // ---------------------------------------------------------------- framing
   const headY = (k, id, st) => { const o = chars[id]; const s = k.sc * (o.__scale ?? 1); if (o.__animal) return k.floor - s * 0.8 * 90; return st.floor ? k.floor - 116 * s : st.sit ? k.floor - 180 * s : k.floor - 238 * s; };
   const frame = (b, st, shot, on) => {
@@ -254,21 +285,23 @@ function build(cfg) {
       const zEnd = b.move === 'still' ? b.camStart.z : b.move === 'pull' ? Math.max(1, b.camStart.z / 1.06) : b.camStart.z * 1.06;
       b.camEnd = { ...b.camStart, z: zEnd };
     }
+    b.prevBeat = prev;
     if (b.move === 'cam_shake') b.shake = true;
     prev = b;
   });
   const camAt = (b, lt, st) => {
     const d = D(b);
+    const camEase = b.ease ? F.easeBy(b.ease) : eio;
     let target = b.camStart;
     const follow = Object.keys(st).filter(i => st[i].walking && [].concat(b.on ?? []).includes(i));
     if (follow.length || b.move === 'follow') { const f = frame(b, st, b.shot, b.on); target = { ...f, z: b.camStart.z }; }
-    const u = eio(lt / Math.max(1, d));
+    const u = camEase(lt / Math.max(1, d));
     let c = {
       x: target.x + (b.camEnd.x - b.camStart.x) * u,
       y: target.y + (b.camEnd.y - b.camStart.y) * u,
       z: target.z + (b.camEnd.z - b.camStart.z) * u,
     };
-    if (b.panFrom) { const u = eio(lt / Math.min(1.6, d * 0.6)); c = { x: b.panFrom.x + (c.x - b.panFrom.x) * u, y: b.panFrom.y + (c.y - b.panFrom.y) * u, z: b.panFrom.z + (c.z - b.panFrom.z) * u }; }
+    if (b.panFrom) { const up = camEase(lt / Math.min(1.6, d * 0.6)); c = { x: b.panFrom.x + (c.x - b.panFrom.x) * up, y: b.panFrom.y + (c.y - b.panFrom.y) * up, z: b.panFrom.z + (c.z - b.panFrom.z) * up }; }
     const k = b.kit;
     const hw = OUT_W / 2, hh = OUT_H / 2;
     c.z = Math.max(1, c.z);
@@ -281,32 +314,52 @@ function build(cfg) {
   };
 
   // ---------------------------------------------------------------- drawing one beat
-  function drawChar(b, id, st, c, lt) {
-    const o = chars[id], k = b.kit, s = st[id];
-    if (!s.vis) return '';
-    const a = b.anim, d = D(b);
-    const isSp = id === b.speaker;
-    // expression
+  const angOf = (p) => Array.isArray(p) ? p : (L.POSES[p ?? 'down'] ?? L.POSES.down);
+  function computePose(b, id, st, c, lt) {
+    const o = chars[id], s = st[id], a = b.anim, d = D(b), isSp = id === b.speaker;
     let expr = (b.face && b.face[id]) ?? (a.find(x => x.id === id && EXPRS.includes(x.type === 'cry' ? 'crying' : x.type === 'smile' ? 'happy' : x.type))?.type) ?? null;
     if (expr === 'cry') expr = 'crying'; if (expr === 'smile') expr = 'happy';
     if (!expr) expr = isSp ? (b.emotion ?? 'neutral') : (b.sc.mood === 'sad' && !b.emotion ? 'sad' : REACT[b.emotion ?? 'neutral'] ?? 'neutral');
     const ov = { expr };
-    // looking
     const lookTo = s.look ?? (b.speaker && !isSp && st[b.speaker]?.vis ? b.speaker : isSp && b.listener ? b.listener : null);
     ov.look = typeof lookTo === 'number' ? lookTo : lookTo && st[lookTo] ? Math.sign(st[lookTo].x - s.x) * 0.9 : (s.walking ? s.dir : 0);
+    if (b.facing && b.facing[id]) ov.facing = b.facing[id];
+    else ov.faceTurn = s.walking ? clamp(s.dir * 0.52, -0.55, 0.55) : clamp(ov.look * 0.42, -0.5, 0.5);
+    const tm = b.sc.time ?? locs[b.sc.location].time ?? 'day';
+    const fxS = b.stageFx ?? [];
+    if (fxS.includes('lamp_on')) ov.rim = { col: '#ffcf7a', op: 0.68, dir: 1 };
+    else if (tm === 'golden') ov.rim = { col: '#ffd27a', op: 0.62, dir: -1 };
+    else if (tm === 'dusk') ov.rim = { col: '#f2a47a', op: 0.45, dir: -1 };
+    else if (tm === 'night' && !b.kit.indoor) ov.rim = { col: '#8eaee6', op: 0.48, dir: 1 };
+    else if (tm === 'morning') ov.rim = { col: '#fff1b8', op: 0.35, dir: -1 };
     if (expr === 'sad' || expr === 'crying') { ov.lookY = 0.5; ov.lidAdd = 0.15; }
     if (expr === 'annoyed') { ov.look = ov.look || 0.7; }
     if (expr === 'shy') { ov.headTilt = -5; ov.lookY = 0.35; }
     if (expr === 'smug') { ov.headTilt = 4; }
-    if (expr === 'excited') { ov.headDy = -Math.abs(Math.sin(c.T * 8)) * 5; }
-    if (expr === 'shocked') { ov.headDx = -4; ov.headDy = -3; }
+    if (expr === 'excited') { ov.headDy = -Math.abs(Math.sin(c.T * 8)) * 5; ov.sqX = 1 + Math.sin(c.T * 12) * 0.025; }
+    if (expr === 'shocked' || expr === 'scared') { ov.headDx = -4; ov.headDy = -3; if (lt < 0.35) { ov.lean = -4; ov.sqX = 0.96; ov.sqY = 1.05; } }
     if (s.sleep) ov.exprOverride = { lid: 0.95, mouth: 'line' };
     if (b.fx && b.fx[id]) ov.fx = [...(ov.fx ?? []), ...[].concat(b.fx[id])];
-    // pose
-    if (s.walking) { const ph = c.T * 7; Object.assign(ov, { walk: ph, poseL: [8 + 12 * Math.sin(ph), 4], poseR: [8 - 12 * Math.sin(ph), 4] }); }
+    if (s.running) {
+      const ph = c.T * 13.5;
+      Object.assign(ov, { walk: ph, poseL: [32 + 34 * Math.sin(ph), -78 + 22 * Math.sin(ph)], poseR: [32 - 34 * Math.sin(ph), -78 - 22 * Math.sin(ph)], lean: (s.dir || 1) * 10, sqX: 1 + Math.sin(ph * 2) * 0.035 });
+    } else if (s.walking) {
+      const ph = c.T * 7.2;
+      Object.assign(ov, { walk: ph, poseL: [6 + 18 * Math.sin(ph), 8 + 24 * Math.sin(ph)], poseR: [6 - 18 * Math.sin(ph), 8 - 24 * Math.sin(ph)] });
+    }
+    if (s.vel) ov.vel = s.vel;
     if (s.sit || s.floor) ov.sit = true;
-    const propOpts = (name, val) => ({ value: val, skin: o.skin, t: c.T, lit: true });
-    if (s.prop) { ov.poseL = 'hold'; ov.poseR = 'hold'; ov.propHand = 'C'; ov.propSvg = (PROPS[s.prop.name] ?? PROPS.money)(propOpts(s.prop.name, s.prop.value)); }
+    const wth = b.sc.weather ?? locs[b.sc.location].weather;
+    const propOpts = (name, val) => ({ value: val, skin: o.skin, t: c.T, lit: true, rain: wth === 'rain', held: name === 'umbrella' });
+    if (s.prop) {
+      if (s.prop.name === 'umbrella') {
+        ov.poseR = [24, 152]; ov.poseL = 'down'; ov.propHand = 'R';
+        ov.propSvg = g((PROPS.umbrella)(propOpts('umbrella', s.prop.value)), 'translate(4 -152) scale(1.22)');
+      } else {
+        ov.poseL = 'hold'; ov.poseR = 'hold'; ov.propHand = 'C';
+        ov.propSvg = (PROPS[s.prop.name] ?? PROPS.money)(propOpts(s.prop.name, s.prop.value));
+      }
+    }
     for (const x of a) {
       if (x.id !== id && x.a !== id && x.b !== id) continue;
       const toward = x.to && st[x.to] ? Math.sign(st[x.to].x - s.x) : 1;
@@ -322,7 +375,7 @@ function build(cfg) {
       if (x.type === 'sip') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'tea_cup'; ov.poseR = [18, -148 + 10 * Math.sin(c.T * 3.5)]; ov.propHand = 'R'; ov.propSvg = PROPS[pr](propOpts(pr)); ov.headTilt = -4; }
       if (x.type === 'pour') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'brass_kettle'; ov.poseR = [44, -40 + 14 * Math.sin(c.T * 4)]; ov.propHand = 'R'; ov.propSvg = g(PROPS[pr](propOpts(pr)), 'rotate(-24)'); }
       if (x.type === 'stir') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'porcelain_cup'; ov.poseL = 'hold'; ov.poseR = [18 + 8 * Math.sin(c.T * 7), -78 + 8 * Math.cos(c.T * 7)]; ov.propHand = 'C'; ov.propSvg = PROPS[pr](propOpts(pr)); ov.lookY = 0.5; }
-      if (x.type === 'laptop') { ov.poseL = ['laptop'][0]; ov.poseR = [18, -78 + 6 * Math.sin(c.T * 11)]; ov.poseL = [18, -78 - 6 * Math.sin(c.T * 11)]; ov.propHand = 'C'; ov.propSvg = PROPS.laptop_code(); ov.lookY = 0.45; }
+      if (x.type === 'laptop') { ov.poseR = [18, -78 + 6 * Math.sin(c.T * 11)]; ov.poseL = [18, -78 - 6 * Math.sin(c.T * 11)]; ov.propHand = 'C'; ov.propSvg = PROPS.laptop_code(); ov.lookY = 0.45; }
       if (x.type === 'write') { ov.poseL = 'hold'; ov.poseR = [24 + 5 * Math.sin(c.T * 9), -68]; ov.propHand = 'C'; ov.propSvg = PROPS.notebook(); ov.lookY = 0.55; }
       if (x.type === 'present') { ov[arm] = 'present'; ov[arm === 'poseL' ? 'handL' : 'handR'] = 'open_palm'; }
       if (x.type === 'think') { ov.poseR = 'chin'; ov.headTilt = -5; ov.lookY = -0.35; }
@@ -353,27 +406,74 @@ function build(cfg) {
       }
     }
     if (o.prop === 'stick' && !ov.poseR && !s.walking) ov.poseR = [14, 4];
+    if (!isSp && b.speaker && st[b.speaker]?.vis && !s.sleep && !s.walking && !['angry', 'shocked', 'sad', 'crying'].includes(expr) && ov.headDy == null) {
+      const phN = (c.T + id.length * 0.7) % 3.4;
+      if (phN < 0.65) ov.headDy = Math.sin(phN * Math.PI / 0.65) * 3.0;
+    }
+    return ov;
+  }
+  function drawChar(b, id, st, c, lt) {
+    const o = chars[id], k = b.kit, s = st[id];
+    if (!s.vis) return '';
+    const a = b.anim, isSp = id === b.speaker;
+    const ov = computePose(b, id, st, c, lt);
+    const expr = ov.expr;
+    const lookTo = s.look ?? (b.speaker && !isSp && st[b.speaker]?.vis ? b.speaker : isSp && b.listener ? b.listener : null);
+    if (!b.newScene && !s.walking && b.prevBeat && lt < 0.28) {
+      const prevLt = Math.max(0, D(b.prevBeat) - 0.02);
+      const prevSt = stateAt(b.prevBeat, prevLt);
+      if (prevSt[id]?.vis && !prevSt[id]?.lie) {
+        const pOv = computePose(b.prevBeat, id, prevSt, { ...c, T: b.prevBeat.T1 - 0.02 }, prevLt);
+        const tB = sm(lt / 0.28);
+        const l0 = angOf(pOv.poseL), l1 = angOf(ov.poseL);
+        const r0 = angOf(pOv.poseR), r1 = angOf(ov.poseR);
+        ov.poseL = [l0[0] + (l1[0] - l0[0]) * tB, l0[1] + (l1[1] - l0[1]) * tB];
+        ov.poseR = [r0[0] + (r1[0] - r0[0]) * tB, r0[1] + (r1[1] - r0[1]) * tB];
+        ov.headTilt = (pOv.headTilt ?? 0) + ((ov.headTilt ?? 0) - (pOv.headTilt ?? 0)) * tB;
+      }
+    }
     // draw
-    const sc = k.sc;
+    const sc = k.sc * (s.zScale ?? 1);
+    const baseFloor = k.floor + (s.yOff ?? 0) * k.sc;
     if (o.__animal) {
       const mouth = isSp && P.mouthOf(spkOf(id), c.ta, c.gap); const fl = s.walking ? s.dir : (lookTo && st[lookTo] ? Math.sign(st[lookTo].x - s.x) : (s.x < k.bw / 2 ? 1 : -1));
-      return g(animal({ species: o.species, color: o.color, spots: o.spots, t: c.T, seed: id.length, flip: fl || 1, expr: ['happy', 'sad', 'angry', 'surprised'].includes(expr) ? expr : 'neutral', mouth: !!mouth && mouth !== 'line', walk: s.walking ? c.T * 7 : undefined }), `translate(${s.x} ${k.floor + 6}) scale(${sc * 0.8 * (o.__scale ?? 1)})`);
+      return g(animal({ species: o.species, color: o.color, spots: o.spots, t: c.T, seed: id.length, flip: fl || 1, expr: ['happy', 'sad', 'angry', 'surprised', 'sleepy', 'worried', 'scared', 'crying'].includes(expr) ? expr : 'neutral', mouth: !!mouth && mouth !== 'line', walk: s.walking ? c.T * (s.running ? 13.5 : 7) : undefined }), `translate(${s.x} ${baseFloor + 6}) scale(${sc * 0.8 * (o.__scale ?? 1)})`);
     }
     if (isSp) ov.spk = spkOf(id);
     if (s.lie) { // lying on the bed (room) or mat
-      const bedY = k.floor - 300;
+      const bedY = baseFloor - 300;
       return g(F.character({ ...F.K.clean(o), ...ov, noShadow: true, exprOverride: s.sleep ? { lid: 0.95 } : ov.exprOverride }), `translate(${s.x + 150 * sc * (o.__scale ?? 1)} ${bedY}) rotate(-90) scale(${sc * (o.__scale ?? 1)})`);
     }
-    let y = k.floor;
-    if (s.floor) y = k.floor + 64 * sc * (o.__scale ?? 1);
+    let y = baseFloor;
+    if (s.floor) y = baseFloor + 64 * sc * (o.__scale ?? 1);
+    if (ov.facing === 'back') {
+      const bSvg = L.characterBack({ ...F.K.clean(o), ...ov, noShadow: s.floor || s.sit });
+      return g(bSvg, `translate(${s.x} ${y}) scale(${sc * (o.__scale ?? 1)})`);
+    }
     let svg = '';
-    if (s.floor) svg += g(ell(0, 14, 134, 16, '#2b211b', { stroke: 'none', op: 0.16 }) + rect(-120, -24, 240, 40, '#d9c38e', { sw: 2.6, rx: 4 }) + [...Array(10)].map((_, i) => line(-110 + i * 24, -22, -110 + i * 24, 14, { stroke: '#a88f58', sw: 1.4 })).join(''), `translate(${s.x} ${k.floor + 4}) scale(${sc * (o.__scale ?? 1)})`);
-    if (s.sit && !s.floor) svg += g(ell(0, 2, 62, 12, '#2b211b', { stroke: 'none', op: 0.18 }) + rect(-48, -78, 96, 14, '#8a5634', { rx: 3 }) + line(-40, -64, -40, -4, { stroke: '#5e3820', sw: 6 }) + line(40, -64, 40, -4, { stroke: '#5e3820', sw: 6 }), `translate(${s.x} ${k.floor}) scale(${sc * (o.__scale ?? 1)})`);
-    svg += P.actor(o, { ...ov, noShadow: s.floor || s.sit }, c, s.x, y, sc, (id.length * 7) % 11);
+    if (k.reflect && !s.floor) {
+      const shx = k.reflect.water ? ` skewX(${(Math.sin(c.T * 4.2 + s.x * 0.04) * 2.4).toFixed(2)})` : '';
+      const rcId = L.uid('rc');
+      svg += `<clipPath id="${rcId}"><rect x="-300" y="${y - 2}" width="${k.bw + 600}" height="${H - y + 40}"/></clipPath>`;
+      if (k.reflect.water) svg += ell(s.x, y + 8, 62 * sc, 10 * sc, '#dff0f8', { stroke: 'none', op: 0.15 });
+      svg += g(g(F.character({ ...F.K.clean(o), ...ov, noShadow: true, exprOverride: ov.exprOverride }), `translate(${s.x} ${y + 2}) scale(${sc * (o.__scale ?? 1)} ${(-sc * 0.42 * (o.__scale ?? 1)).toFixed(3)})${shx}`, { op: k.reflect.op }), null, { clip: `url(#${rcId})` });
+    }
+    if (s.walking && !k.indoor) {
+      const stepPh = (c.T * (s.running ? 13.5 : 7.2)) % Math.PI;
+      if (stepPh < 0.55) {
+        const dp = stepPh / 0.55;
+        const dx = s.x - (s.dir || 1) * (14 + dp * 16) * sc;
+        svg += ell(dx, baseFloor - 4 - dp * 9, (6 + dp * 7) * sc, (3.2 + dp * 3) * sc, '#d8c5a0', { stroke: 'none', op: +(0.32 * (1 - dp)).toFixed(2) });
+      }
+    }
+    if (s.floor) svg += g(ell(0, 14, 134, 16, '#2b211b', { stroke: 'none', op: 0.16 }) + rect(-120, -24, 240, 40, '#d9c38e', { sw: 2.6, rx: 4 }) + [...Array(10)].map((_, i) => line(-110 + i * 24, -22, -110 + i * 24, 14, { stroke: '#a88f58', sw: 1.4 })).join(''), `translate(${s.x} ${baseFloor + 4}) scale(${sc * (o.__scale ?? 1)})`);
+    if (s.sit && !s.floor) svg += g(ell(0, 2, 62, 12, '#2b211b', { stroke: 'none', op: 0.18 }) + rect(-48, -78, 96, 14, '#8a5634', { rx: 3 }) + line(-40, -64, -40, -4, { stroke: '#5e3820', sw: 6 }) + line(40, -64, 40, -4, { stroke: '#5e3820', sw: 6 }), `translate(${s.x} ${baseFloor}) scale(${sc * (o.__scale ?? 1)})`);
+    const shV = E.shadowVec(b.sc.time ?? locs[b.sc.location].time ?? 'day');
+    svg += P.actor(o, { ...ov, shDx: shV.dx, shSc: shV.sc, shOp: shV.op, noShadow: s.floor || s.sit }, c, s.x, y, sc, (id.length * 7) % 11);
     if (s.floor) { // lap cloth hides crossed legs (kantha if sewing)
       const sewing = a.some(x => x.type === 'sew' && x.id === id);
       const cloth = o.lungi ? o.lungi : (o.skirt ?? o.pajama ?? o.top ?? '#c9352b'); const lap = F.path('M -78 6 Q -84 -30 -40 -34 L 40 -34 Q 84 -30 78 6 Q 60 18 0 16 Q -60 18 -78 6 Z', String(cloth).startsWith('#') ? cloth : '#c9352b', { sw: 2.6 }) + (o.border ? F.path('M -76 2 Q 0 14 76 2', 'none', { stroke: o.border, sw: 5 }) : '') + ell(-62, 10, 13, 7, o.skin, { sw: 2 }) + ell(62, 10, 13, 7, o.skin, { sw: 2 });
-      svg += g(lap + (sewing ? g(PROPS.kantha({ w: 150, h: 46 }), 'translate(0 -22)') : ''), `translate(${s.x} ${k.floor - 4}) scale(${sc * (o.__scale ?? 1)})`);
+      svg += g(lap + (sewing ? g(PROPS.kantha({ w: 150, h: 46 }), 'translate(0 -22)') : ''), `translate(${s.x} ${baseFloor - 4}) scale(${sc * (o.__scale ?? 1)})`);
     }
     return svg;
   }
@@ -424,6 +524,33 @@ function build(cfg) {
       return s + (b.sc.memory ? memoryFX(1, OUT_W, OUT_H) : '');
     }
     const st = stateAt(b, lt), k = b.kit;
+    if (Array.isArray(b.split) && b.split.length >= 2) {
+      const [idA, idB] = b.split;
+      const drawHalf = (id, locName, sideIdx) => {
+        const lk = locName && locs[locName] ? kitFor({ location: locName, time: b.sc.time }) : k;
+        const charObj = { ...(st[id] || {}), x: lk.bw / 2, vis: true };
+        const fakeSt = { [id]: charObj };
+        const cmH = { x: lk.bw / 2, y: headY(lk, id, charObj) + 120, z: (VERT ? 1.55 : 1.75) * (1.5 / lk.sc) };
+        const halfSvg = lk.draw({ ...c, cx: cmH.x, cz: cmH.z }) + drawChar({ ...b, kit: lk, speaker: id, listener: null }, id, fakeSt, c, lt);
+        const pw = VERT ? OUT_W : OUT_W / 2, ph = VERT ? OUT_H / 2 : OUT_H;
+        const x0 = VERT ? 0 : sideIdx * pw, y0 = VERT ? sideIdx * ph : 0;
+        const active = b.speaker === id;
+        const dim = b.speaker && !active ? `<rect x="${x0}" y="${y0}" width="${pw}" height="${ph}" fill="#0a0e16" opacity=".28"/>` : '';
+        return { svg: F.panel(halfSvg, cmH, x0, pw, y0, ph) + dim, lk, charObj, cmH, x0, y0, pw, ph };
+      };
+      const locA = chars[idA]?.__phoneLocation ?? (b.splitLoc && b.splitLoc[0]);
+      const locB = chars[idB]?.__phoneLocation ?? (b.splitLoc && b.splitLoc[1]);
+      const hA = drawHalf(idA, locA, 0), hB = drawHalf(idB, locB, 1);
+      let spOut = hA.svg + hB.svg;
+      spOut += VERT ? line(0, OUT_H / 2, OUT_W, OUT_H / 2, { stroke: '#2b211b', sw: 12 }) : line(OUT_W / 2, 0, OUT_W / 2, OUT_H, { stroke: '#2b211b', sw: 12 });
+      if (b.speaker) {
+        const ah = b.speaker === idB ? hB : hA;
+        const cmBub = { x: ah.cmH.x - ((ah.x0 + ah.pw / 2) - OUT_W / 2) / ah.cmH.z, y: ah.cmH.y - ((ah.y0 + ah.ph / 2) - OUT_H / 2) / ah.cmH.z, z: ah.cmH.z };
+        spOut += bubbleScreen({ ...b, kit: ah.lk }, { [b.speaker]: ah.charObj }, cmBub, c);
+      }
+      const gr = F.gradeFX(b.sc.grade ?? SPraw.grade, OUT_W, OUT_H);
+      return spOut + (gr || '');
+    }
     const cm = camAt(b, lt, st);
     let scene = '';
     if (VERT) {
@@ -432,18 +559,24 @@ function build(cfg) {
       const botC = k.indoor ? (tm === 'night' ? '#1e1814' : '#785a3e') : (tm === 'night' ? '#242228' : '#a88a5e');
       scene += rect(-400, -1200, k.bw + 800, 1210, topC, { stroke: 'none' }) + rect(-400, 1074, k.bw + 800, 1200, botC, { stroke: 'none' });
     }
-    scene += k.draw({ ...c, cx: cm.x, cz: cm.z });
+    const dofOpt = b.dof ?? b.sc.dof;
+    const dofId = dofOpt === false || dofOpt === 'off' ? null : dofOpt === 1 || dofOpt === 'soft' ? 'dof1' : dofOpt === 2 || dofOpt === 'strong' ? 'dof2' : (['close', 'extreme', 'ots'].includes(b.shot) ? 'dof2' : b.shot === 'medium' ? 'dof1' : null);
+    const bgSvg = k.draw({ ...c, cx: cm.x, cz: cm.z, particles: b.particles ?? b.sc.particles });
+    scene += dofId ? g(bgSvg, null, { filter: `url(#${dofId})` }) : bgSvg;
     const otsId = (b.shot === 'ots' || b.ots) ? (b.ots ?? b.listener) : null;
-    const order = Object.keys(st).sort((p, q) => (chars[p].__animal ? 0 : 1) - (chars[q].__animal ? 0 : 1) || (st[p].lie ? -1 : 0));
+    const order = Object.keys(st).sort((p, q) => (st[p].depth ?? 1) - (st[q].depth ?? 1) || (chars[p].__animal ? 0 : 1) - (chars[q].__animal ? 0 : 1) || (st[p].lie ? -1 : 0));
     for (const id of order) if (id !== otsId || id === b.speaker) scene += drawChar(b, id, st, c, lt);
-    if (k.fg) scene += k.fg({ ...c, cx: cm.x, cz: cm.z, st });
+    if (k.fg) {
+      const fgSvg = k.fg({ ...c, cx: cm.x, cz: cm.z, st });
+      scene += (dofId === 'dof2' && !k.indoor && fgSvg) ? g(fgSvg, null, { filter: 'url(#fgSoft)' }) : fgSvg;
+    }
     if (otsId && otsId !== b.speaker && st[otsId]?.vis && !chars[otsId].__animal) {
       const spX = st[b.speaker]?.x ?? cm.x;
       const side = st[otsId].x >= spX ? 1 : -1;
       const ox = cm.x + side * (OUT_W / (2 * cm.z)) * 0.68;
       const oy = cm.y + (OUT_H / (2 * cm.z)) * 1.15;
       const osc = (k.sc * 1.85 * (chars[otsId].__scale ?? 1)) / cm.z;
-      scene += g(L.characterBack({ ...F.K.clean(chars[otsId]), sit: st[otsId].sit }), `translate(${ox.toFixed(1)} ${oy.toFixed(1)}) scale(${osc.toFixed(3)})`, { op: 0.96 });
+      scene += g(L.characterBack({ ...F.K.clean(chars[otsId]), sit: st[otsId].sit, t: c.T }), `translate(${ox.toFixed(1)} ${oy.toFixed(1)}) scale(${osc.toFixed(3)})`, { op: 0.96, filter: 'url(#fgSoft)' });
     }
     // stage & prop micro-animations (steam_rise, screen_glow, page_flip, door_open, curtain_sway)
     const fx = b.stageFx ?? [];
@@ -463,6 +596,17 @@ function build(cfg) {
       const sw = Math.sin(c.T * 3) * 14;
       scene += F.path(`M 140 140 Q ${160 + sw} 300 ${150 + sw * 1.4} 460 L 200 460 Q ${195 + sw} 300 200 140 Z`, '#e8dcc8', { sw: 2, op: 0.6 });
     }
+    // 42 dynamic scene-prop micro-animations (usable via do: ["prop:<name>"] or stageFx)
+    const TOP_PROPS = new Set(['ac_breeze', 'cctv_pan', 'wall_clock_tick', 'elevator_arrow', 'neon_open', 'neon_billboard', 'street_lamp_moths', 'kite_fly', 'falling_star', 'lightning_flash', 'rainbow_arc', 'lantern_swing', 'wind_chime']);
+    const LOW_PROPS = new Set(['paper_boat', 'floating_lotus', 'water_wheel', 'dhiki_pound', 'fountain_spray', 'scarecrow_sway', 'well_pulley', 'fire_crackers', 'washing_spin', 'fridge_hum', 'train_pass', 'traffic_signal', 'train_signal', 'headlight_sweep', 'iv_drip', 'flag_wave']);
+    let dynIdx = 0;
+    for (const fxName of fx) {
+      if (!DYN[fxName]) continue;
+      const px = (k.bw * (0.28 + ((dynIdx * 0.23) % 0.56)));
+      const py = TOP_PROPS.has(fxName) ? 210 : LOW_PROPS.has(fxName) ? (k.floor - 40) : (k.floor - 135 * k.sc);
+      scene += DYN[fxName](px, py, k.sc * 0.72, c.T, k.bw);
+      dynIdx++;
+    }
     // moving give-prop
     for (const x of b.anim.filter(x => x.type === 'give')) {
       const d = D(b), u = sm((lt - d * 0.3) / (d * 0.3));
@@ -475,6 +619,8 @@ function build(cfg) {
     if (fx.includes('day_to_night')) { const u = sm(lt / Math.max(0.5, D(b))); s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#141c3a" opacity="${(0.62 * u).toFixed(2)}" style="mix-blend-mode:multiply"/>`; }
     if (b.sc.memory) s += memoryFX(1, OUT_W, OUT_H);
     if (b.sc.tint) s += F.tintFX(b.sc.tint, 0.25, OUT_W, OUT_H);
+    const gradeName = b.grade ?? b.sc.grade ?? SPraw.grade;
+    if (gradeName) s += F.gradeFX(gradeName, OUT_W, OUT_H);
     return s;
   }
 
@@ -504,9 +650,12 @@ function build(cfg) {
   //  river/pond: water;  outdoor night: crickets;  rain: rain;  indoor & memories: nothing;  tense scenes: heartbeat
   //  scene.ambience = false (silence) or ["birds","moo",...] (explicit list) overrides the automatic choice
   const RURAL = ['village_home', 'courtyard', 'field', 'pond', 'bamboo_grove', 'school', 'tin_house', 'mosque', 'village_yard', 'garden_villa', 'university_campus', 'mosque_courtyard', 'city_park', 'tea_garden', 'village_paddy_path', 'deep_forest', 'camping_site', 'foggy_morning', 'flower_nursery', 'old_zamindar_ruin', 'playground', 'magic_forest', 'banyan_square', 'veranda_90s', 'rice_mill_husking', 'cattle_shed', 'rail_crossing_village', 'union_office_90s', 'mango_orchard', 'khejur_ras_dawn', 'potter_yard', 'blacksmith_forge', 'brick_kiln_rural', 'country_fair_bioscope', 'palm_tree_path', 'tulsi_courtyard', 'tubewell_bathing', 'paddy_harvest_field', 'winter_pitha_hearth', 'cycle_repair_stall', 'primary_school_field', 'jute_drying_yard', 'village_graveyard_edge', 'open_field_football', 'eid_gah_field', 'mud_stove_veranda', 'mustard_field', 'metho_path', 'kids_play_afternoon'];
-  const CITY = ['city_street', 'road', 'main_city_road', 'bus_stop', 'foot_overbridge', 'under_flyover', 'petrol_pump', 'old_town_street', 'rainy_city_street', 'apartment_gate', 'mountain_road', 'scifi_city'];
-  const MARKET = ['market', 'tea_stall', 'roadside_tea_stall', 'food_cart', 'juice_bar', 'vegetable_market', 'sidewalk_cafe', 'night_market', 'village_haat', 'train_platform', 'stadium', 'mela_fair_90s', 'jatra_pandal', 'cassette_tape_shop', 'village_mela_day'];
+  const CITY = ['city_street', 'road', 'main_city_road', 'bus_stop', 'foot_overbridge', 'under_flyover', 'petrol_pump', 'old_town_street', 'rainy_city_street', 'apartment_gate', 'mountain_road', 'scifi_city', 'alley', 'narrow_alley', 'balcony', 'rooftop_terrace'];
+  const MARKET = ['market', 'tea_stall', 'roadside_tea_stall', 'food_cart', 'juice_bar', 'vegetable_market', 'sidewalk_cafe', 'night_market', 'village_haat', 'train_platform', 'stadium', 'mela_fair_90s', 'jatra_pandal', 'cassette_tape_shop', 'village_mela_day', 'rooftop_restaurant'];
   const WATER = ['river', 'pond', 'launch_ghat', 'lakeside_walkway', 'sea_beach', 'kashful_riverbank', 'pond_ghat', 'waterfall', 'bamboo_bridge', 'ferry_ghat', 'rainy_pond_lotus', 'boat_race_river', 'launch_pontoon_rural', 'fish_farming_ghat', 'gher_embankment'];
+  const WIND_ENVS = ['desert', 'desert_dunes', 'snow_cabin', 'mountain_road'];
+  const HALL_TYPES = new Set(['mosque', 'hospital', 'airport_terminal', 'train_platform', 'classroom', 'exam_hall', 'office_lobby', 'public_library', 'auditorium', 'courtroom']);
+  P.audio.acoustics = [];
   const CALL = {
     cow: 'moo', buffalo: 'moo', ox: 'moo', calf: 'moo',
     goat: 'bleat', sheep: 'bleat', lamb: 'bleat', deer: 'bleat', stag: 'bleat', fawn: 'bleat', antelope: 'bleat', giraffe: 'bleat', camel: 'bray',
@@ -542,9 +691,11 @@ function build(cfg) {
     if (b.newScene) {
       const end = beats.slice(k + 1).find(x => x.newScene)?.T0 ?? lastEnd; const loc = locs[b.sc.location]; const time = b.sc.time ?? loc.time;
       const weather = b.sc.weather ?? loc.weather, indoor = b.kit.indoor, type = loc.type;
+      const roomType = b.sc.acoustics ?? (HALL_TYPES.has(type) ? 'hall' : indoor ? 'indoor' : CITY.includes(type) || MARKET.includes(type) ? 'street' : 'outdoor');
+      if (roomType !== 'outdoor') P.audio.acoustics.push({ t0: b.T0, t1: end, room: roomType });
       const explicit = b.sc.ambience;
       if (explicit === false || b.sc.memory || (!Array.isArray(explicit) && !AUTO)) { /* no ambience: music only (default unless the screenplay asks) */ }
-      else if (Array.isArray(explicit)) { for (const nm of explicit) { if (['birds', 'murmur', 'traffic', 'water', 'rain', 'crickets'].includes(nm)) P.sfx(nm, b.T0, end, { vol: 1 }); else periodic(nm, b.T0, end, 9); } }
+      else if (Array.isArray(explicit)) { for (const nm of explicit) { if (['birds', 'murmur', 'traffic', 'water', 'rain', 'crickets', 'wind'].includes(nm)) P.sfx(nm, b.T0, end, { vol: 1 }); else periodic(nm, b.T0, end, 9); } }
       else {
         if (time === 'night') { if (!indoor) P.sfx('crickets', b.T0, end, { vol: 1 }); }
         else if (RURAL.includes(type) && !indoor) {
@@ -554,6 +705,7 @@ function build(cfg) {
         else if (CITY.includes(type)) { P.sfx('traffic', b.T0, end, { vol: 1 }); periodic('horn', b.T0, end, 9, { vol: 0.5 }); periodic('bell', b.T0 + 4, end, 13, { vol: 0.5 }); }
         else if (MARKET.includes(type)) { P.sfx('murmur', b.T0, end, { vol: 1 }); periodic('bell', b.T0 + 3, end, 14, { vol: 0.4 }); }
         else if (WATER.includes(type)) { P.sfx('water', b.T0, end, { vol: 1 }); P.sfx('birds', b.T0, end, { density: 0.25, vol: 0.7 }); }
+        if (!indoor && WIND_ENVS.includes(type)) P.sfx('wind', b.T0, end, { vol: 0.75 });
         if (!indoor) {
           const animalsHere = [...(loc.extras || []), ...(b.sc.cast || []).map(c => chars[c.split('@')[0]]).filter(o => o && o.__animal).map(o => o.species)];
           const calls = [...new Set(animalsHere.map(a => CALL[a]).filter(Boolean))];
@@ -563,8 +715,27 @@ function build(cfg) {
       }
       if (AUTO && (b.sc.mood ?? b.sc.music) === 'tense') P.sfx('heartbeat', b.T0 + (end - b.T0) * 0.5, end, { vol: 0.8 });
     }
-    // footsteps only when someone visibly walks in/out/across (not for every tiny move)
-    if (AUTO) for (const x of b.anim) if (x.type === 'move') { const md = moveDur(b, x.id); if (md > 0.9) P.sfx('steps', b.T0 + 0.1, b.T0 + md, { vol: 0.6 }); }
+    // frame-synced footsteps at exact leg walk/run phase (k * PI / freq) with stereo pan
+    if (AUTO) for (const x of b.anim) if (x.type === 'move' || x.type === 'pace') {
+      const md = x.type === 'pace' ? D(b) : moveDur(b, x.id);
+      const freq = x.run ? 13.5 : 7.2;
+      if (md > (x.run ? 0.45 : 0.7)) {
+        const stepPeriod = Math.PI / freq;
+        const k0 = Math.ceil((b.T0 * freq) / Math.PI);
+        let si = 0;
+        while (true) {
+          const ts = (k0 + si) * stepPeriod;
+          if (ts >= b.T0 + md - 0.08) break;
+          if (ts >= b.T0 + 0.05) {
+            const stAt = stateAt(b, ts - b.T0)[x.id];
+            const spanX = stAt ? stAt.x : b.kit.bw / 2;
+            const stPan = clamp((spanX - b.kit.bw / 2) / (b.kit.bw * 0.45), -0.7, 0.7);
+            P.sfx('step_hit', ts, ts + 0.1, { vol: (x.run ? 0.65 : 0.5) + 0.15 * (si % 2), pan: +stPan.toFixed(2) });
+          }
+          si++;
+        }
+      }
+    }
     const sfxSt = stateAt(b, 0);
     const spX = b.speaker && sfxSt[b.speaker] ? sfxSt[b.speaker].x : (b.kit.bw / 2);
     const pan = Math.max(-0.7, Math.min(0.7, (spX - b.kit.bw / 2) / (b.kit.bw * 0.45)));
@@ -572,6 +743,20 @@ function build(cfg) {
   });
   P.audio.noWhoosh = true; P.audio.endStinger = SPraw.endStinger ?? false; P.audio.lufs = voice ? -16 : -18;
   P.beats = beats; P.story = ST;
+  P.captions = P.SENTS.filter(s => !s.tag && s.t).map(s => ({ s: +A(s.s).toFixed(3), e: +A(s.e).toFixed(3), text: s.t }));
+  P.chapters = beats.filter(b => b.newScene).map((b, i) => ({ t: +b.T0.toFixed(2), title: b.sc.title || `${b.sc.location} (${locs[b.sc.location]?.type ?? ''})` }));
+  P.actorPosAt = (T) => {
+    const b = beats.find(x => T >= x.T0 && T < x.T1) || beats[beats.length - 1];
+    if (!b) return [];
+    const lt = T - b.T0, st = stateAt(b, lt), cm = camAt(b, lt, st);
+    return Object.keys(st).filter(id => st[id].vis).map(id => {
+      const s = st[id];
+      const footY = b.kit.floor + (s.yOff ?? 0) * b.kit.sc;
+      const sx = (s.x - cm.x) * cm.z + OUT_W / 2;
+      const sy = (footY - cm.y) * cm.z + OUT_H / 2;
+      return { id, worldX: Math.round(s.x), sx: +sx.toFixed(1), sy: +sy.toFixed(1), h: +(290 * b.kit.sc * (s.zScale ?? 1) * cm.z).toFixed(1) };
+    });
+  };
   return P;
 }
 module.exports = { build };

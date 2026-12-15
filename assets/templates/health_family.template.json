@@ -49,10 +49,11 @@
     {
       "location": "chamber",
       "mood": "sad",
+      "particles": ["dust"],
       "cast": ["doctor@right", "abbu@left", "sumon@farleft"],
       "beats": [
-        { "do": ["sit:doctor", "sit:abbu"], "dur": 1.4, "shot": "wide" },
-        { "by": "doctor", "say": "চিন্তা করবেন না চাচা, নিয়মিত এই ওষুধ খেলে একদম সুস্থ হয়ে যাবেন।", "emotion": "happy", "shot": "medium", "on": "doctor", "insert": { "type": "object", "prop": "medicine_bottle", "scale": 4 } }
+        { "do": ["sit:doctor", "sit:abbu", "prop:iv_drip"], "dur": 1.4, "shot": "wide" },
+        { "by": "doctor", "say": "চিন্তা করবেন না চাচা, নিয়মিত এই ওষুধ খেলে একদম সুস্থ হয়ে যাবেন।", "emotion": "relieved", "do": ["hand:doctor:open_palm"], "shot": "ots", "on": "doctor", "ots": "abbu", "dof": "soft", "insert": { "type": "object", "prop": "dropper_bottle", "scale": 4 } }
       ]
     },
     {
@@ -61,18 +62,19 @@
       "transition": "fade",
       "cast": ["sumon@center"],
       "beats": [
-        { "do": ["hold:sumon:first_aid_kit"], "dur": 1.3, "shot": "medium", "on": "sumon" },
-        { "by": "sumon", "say": "বাবার সব ওষুধ নিয়ে নিলাম—এবার আমাকে আরও ভালো করতে হবে।", "emotion": "worried", "shot": "close", "on": "sumon", "insert": { "type": "object", "prop": "blister_pack", "scale": 4 } }
+        { "do": ["hold:sumon:first_aid_kit", "think:sumon"], "dur": 1.3, "shot": "medium", "on": "sumon", "dof": "soft" },
+        { "by": "sumon", "say": "বাবার সব ওষুধ নিয়ে নিলাম—এবার আমাকে আরও ভালো করতে হবে।", "emotion": "determined", "bubbleStyle": "whisper", "shot": "close", "on": "sumon", "dof": "strong", "insert": { "type": "object", "prop": "blister_pack", "scale": 4 } }
       ]
     },
     {
       "location": "school",
       "mood": "light",
+      "particles": ["dust"],
       "transition": "fade",
       "cast": ["sumon@center"],
       "beats": [
-        { "do": ["hold:sumon:trophy"], "dur": 1.4, "shot": "medium", "on": "sumon" },
-        { "by": "sumon", "say": "আমি বৃত্তি পেয়েছি! আব্বু আজ খুব খুশি হবেন।", "emotion": "happy", "shot": "close", "on": "sumon", "insert": { "type": "object", "prop": "trophy", "scale": 4 } }
+        { "do": ["hold:sumon:trophy", "hand:sumon:open_palm"], "dur": 1.4, "shot": "medium", "on": "sumon", "move": "cam_zoom_in" },
+        { "by": "sumon", "say": "আমি বৃত্তি পেয়েছি! আব্বু আজ খুব খুশি হবেন।", "emotion": "excited", "shot": "close", "on": "sumon", "dof": "strong", "insert": { "type": "object", "prop": "trophy", "scale": 4 } }
       ]
     },
     {
@@ -81,8 +83,8 @@
       "transition": "dip",
       "cast": ["abbu@left", "sumon@right"],
       "beats": [
-        { "do": ["sit:abbu", "sit:sumon", "give:sumon>abbu:trophy"], "dur": 2.2, "shot": "two", "on": ["abbu", "sumon"] },
-        { "by": "abbu", "say": "আলহামদুলিল্লাহ! তুই আমার সব কষ্ট ভুলিয়ে দিলি বাবা।", "emotion": "happy", "do": ["hug:sumon,abbu"], "shot": "close", "on": "abbu", "pause": 0.8 }
+        { "do": ["sit:abbu", "sit:sumon", "give:sumon>abbu:trophy", "nod:abbu"], "dur": 2.2, "shot": "two", "on": ["abbu", "sumon"] },
+        { "by": "abbu", "say": "আলহামদুলিল্লাহ! তুই আমার সব কষ্ট ভুলিয়ে দিলি বাবা।", "emotion": "love", "do": ["hug:sumon,abbu"], "shot": "close", "on": "abbu", "dof": "strong", "move": "cam_zoom_in", "pause": 0.8 }
       ]
     }
   ]

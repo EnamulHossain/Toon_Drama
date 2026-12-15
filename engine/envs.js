@@ -8,6 +8,7 @@
 // =====================================================================================
 const L = require('./lib');
 const S = require('./scenes');
+const { DYN, DYN_NAMES } = require('./anim_props');
 const { animal, SPECIES: ALL_SPECIES } = require('./animals');
 const { C, g, rect, text, line, path, ell, circ, shade, uid } = L;
 const W = 1920, H = 1080;
@@ -15,14 +16,26 @@ let _drawCtx = null;
 const ctxNow = (c) => c ?? _drawCtx ?? { T: 0 };
 const rng = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const lg = (id, a, b) => `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`;
-const shadowEll = (x, y, rx = 80, ry = 14, op = 0.16) => ell(x, y, rx, ry, C.ink, { stroke: 'none', op });
+const shadowVec = (time) => {
+  switch (time ?? 'day') {
+    case 'morning': return { dx: -16, sc: 1.28, op: 0.19 };
+    case 'golden': return { dx: 20, sc: 1.4, op: 0.21 };
+    case 'dusk': return { dx: 14, sc: 1.22, op: 0.14 };
+    case 'night': return { dx: 0, sc: 1.05, op: 0.24 };
+    default: return { dx: 2, sc: 0.96, op: 0.2 };
+  }
+};
+const shadowEll = (x, y, rx = 80, ry = 14, op = 0.16) => {
+  const v = shadowVec(ctxNow().time);
+  return ell(x + v.dx * 0.45, y, rx * (0.65 + v.sc * 0.35), ry, C.ink, { stroke: 'none', op: Math.min(0.28, op * (v.op / 0.19)) });
+};
 const SKY = { morning: ['#b9cbd2', '#efe3c4'], day: ['#aebbbd', '#d8d9cc'], golden: ['#e9b76f', '#f6dca5'], dusk: ['#6f7090', '#c99a7a'], night: ['#141a30', '#2a3150'] };
 const cloud = (x, y, s, col, op = 0.65) => g(ell(0, 0, 56, 22, col, { stroke: 'none', op }) + ell(-36, 6, 38, 16, col, { stroke: 'none', op }) + ell(38, 6, 42, 16, col, { stroke: 'none', op }) + ell(6, -12, 34, 18, col, { stroke: 'none', op }), `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s})`);
 const sky = (time, w = W, h = 700, c = null) => {
   const ctx = ctxNow(c), T = ctx.T ?? 0, tm = time ?? 'day';
   const [a, b] = SKY[tm] ?? SKY.day;
   const id = uid('sk'), hz = uid('hz'), sg = uid('sg');
-  const px = (w > W && ctx.cx != null) ? Math.max(-220, Math.min(220, (ctx.cx - w / 2) * 0.22)) : 0;
+  const px = (ctx.cx != null) ? Math.max(-220, Math.min(220, (ctx.cx - w / 2) * (w > W ? 0.22 : 0.14))) : 0;
   let out = `<defs>
     <linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>
     <linearGradient id="${hz}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b}" stop-opacity="0"/><stop offset="1" stop-color="${tm === 'night' ? '#3a4670' : '#fff5df'}" stop-opacity="${tm === 'night' ? '.22' : '.36'}"/></linearGradient>
@@ -94,12 +107,30 @@ const P = {
   },
   banana: (x, y, s = 1) => L.banana(x, y, 300 * s, s, 1),
   coconut: (x, y, s = 1) => L.coconut(x, y, 340 * s, s, 10),
-  bicycle: (x, y, s = 1) => g(shadowEll(0, 4, 78, 10) + circ(-46, -30, 30, 'none', { sw: 4 }) + circ(46, -30, 30, 'none', { sw: 4 }) + path('M -46 -30 L -10 -30 L 20 -70 L -24 -70 Z M -10 -30 L 46 -30 M 20 -70 L 46 -30 M 20 -70 L 16 -84 L 30 -86', 'none', { stroke: '#c0392b', sw: 4 }) + rect(-34, -78, 24, 7, '#222', { rx: 3, sw: 1.6 }), `translate(${x} ${y}) scale(${s})`),
-  rickshaw: (x, y, s = 1) => g(shadowEll(-45, 4, 150, 14) + circ(-80, -36, 34, 'none', { sw: 4 }) + circ(60, -36, 34, 'none', { sw: 4 }) + circ(-160, -24, 24, 'none', { sw: 4 }) + path('M 0 -150 Q 30 -170 90 -150 L 100 -60 L -10 -60 Z', '#2f6b8a', { sw: 3 }) + rect(-10, -80, 110, 26, '#c0392b', { sw: 2.6 }) + path('M -10 -66 L -160 -40 M -120 -40 L -120 -90 L -100 -92', 'none', { sw: 4 }) + path('M 5 -146 L 85 -146 L 92 -110 L 0 -110 Z', '#e9c24c', { sw: 2, op: 0.9 }), `translate(${x} ${y}) scale(${s})`),
+  bicycle: (x, y, s = 1, roll = 0) => {
+    const sp = (cx, r0) => [0, 60, 120].map(a => { const th = (a * Math.PI / 180) + roll; return line(cx - Math.cos(th) * r0, -30 - Math.sin(th) * r0, cx + Math.cos(th) * r0, -30 + Math.sin(th) * r0, { stroke: '#4a4a4a', sw: 1.5, op: 0.55 }); }).join('');
+    return g(shadowEll(0, 4, 78, 10) + circ(-46, -30, 30, 'none', { sw: 4 }) + circ(46, -30, 30, 'none', { sw: 4 }) + sp(-46, 28) + sp(46, 28) + path('M -46 -30 L -10 -30 L 20 -70 L -24 -70 Z M -10 -30 L 46 -30 M 20 -70 L 46 -30 M 20 -70 L 16 -84 L 30 -86', 'none', { stroke: '#c0392b', sw: 4 }) + rect(-34, -78, 24, 7, '#222', { rx: 3, sw: 1.6 }), `translate(${x} ${y}) scale(${s})`);
+  },
+  rickshaw: (x, y, s = 1) => {
+    const roll = (ctxNow().T ?? 0) * 2.2;
+    const sp = (cx, cy, r0) => [0, 60, 120].map(a => { const th = (a * Math.PI / 180) + roll; return line(cx - Math.cos(th) * r0, cy - Math.sin(th) * r0, cx + Math.cos(th) * r0, cy + Math.sin(th) * r0, { stroke: '#555', sw: 1.6, op: 0.6 }); }).join('');
+    return g(shadowEll(-45, 4, 150, 14) + circ(-80, -36, 34, 'none', { sw: 4 }) + circ(60, -36, 34, 'none', { sw: 4 }) + circ(-160, -24, 24, 'none', { sw: 4 }) + sp(-80, -36, 32) + sp(60, -36, 32) + sp(-160, -24, 22) + path('M 0 -150 Q 30 -170 90 -150 L 100 -60 L -10 -60 Z', '#2f6b8a', { sw: 3 }) + rect(-10, -80, 110, 26, '#c0392b', { sw: 2.6 }) + path('M -10 -66 L -160 -40 M -120 -40 L -120 -90 L -100 -92', 'none', { sw: 4 }) + path('M 5 -146 L 85 -146 L 92 -110 L 0 -110 Z', '#e9c24c', { sw: 2, op: 0.9 }), `translate(${x} ${y}) scale(${s})`);
+  },
   boat: (x, y, s = 1) => g(ell(0, 6, 195, 16, '#1a3848', { stroke: 'none', op: 0.22 }) + path('M -200 -20 Q 0 40 200 -20 L 170 -50 L -170 -50 Z', '#7b4d2f', { sw: 3 }) + path('M -100 -50 Q 0 -120 100 -50 Z', '#a8875a', { sw: 3 }) + line(-60, -95, 60, -95, { sw: 1.6, op: 0.5 }), `translate(${x} ${y}) scale(${s})`),
   bench: (x, y, s = 1) => g(shadowEll(0, 4, 146, 12) + rect(-140, -60, 280, 16, '#8a5a3a', { sw: 2.6 }) + rect(-120, -44, 14, 44, '#6a4428', { sw: 2 }) + rect(106, -44, 14, 44, '#6a4428', { sw: 2 }), `translate(${x} ${y}) scale(${s})`),
   lamp_post: (x, y, s = 1) => g(shadowEll(0, 4, 34, 8) + rect(-6, -420, 12, 420, '#3b4052', { sw: 2 }) + rect(-40, -432, 80, 18, '#3b4052', { sw: 2, rx: 4 }), `translate(${x} ${y}) scale(${s})`),
+  ceiling_fan: (x, y, s = 1, speed = 460) => {
+    const T = ctxNow().T ?? 0;
+    const blades = [0, 120, 240].map(a => path('M 0 0 L 116 -10 L 116 10 Z', '#d8d2c0', { sw: 2.2, tf: `rotate(${(a + T * speed).toFixed(1)})` })).join('');
+    return g(line(0, -y, 0, 0, { sw: 4 }) + g(blades + circ(0, 0, 15, '#8a8a8a', { sw: 2.2 }), 'scale(1 0.30)'), `translate(${x} ${y}) scale(${s})`);
+  },
+  car: (x, y, s = 1, col = '#3f6a9e', roll = 0, night = false) => {
+    const sp = (cx, r0) => [0, 60, 120].map(a => { const th = (a * Math.PI / 180) + roll; return line(cx - Math.cos(th) * r0, -18 - Math.sin(th) * r0, cx + Math.cos(th) * r0, -18 + Math.sin(th) * r0, { stroke: '#666', sw: 1.5 }); }).join('');
+    const beam = night ? path('M 118 -34 L 280 -75 L 280 5 Z', '#ffe896', { stroke: 'none', op: 0.24 }) : '';
+    return g(shadowEll(0, 2, 130, 12) + beam + path('M -120 -20 L -110 -58 L -64 -92 L 32 -92 L 76 -58 L 118 -46 L 122 -20 Z', col, { sw: 2.8 }) + rect(-58, -84, 42, 26, '#c2dce8', { sw: 2 }) + rect(-6, -84, 44, 26, '#c2dce8', { sw: 2 }) + circ(-68, -18, 22, '#222', { sw: 2.4 }) + circ(68, -18, 22, '#222', { sw: 2.4 }) + circ(-68, -18, 12, '#ccc', { sw: 1.8 }) + circ(68, -18, 12, '#ccc', { sw: 1.8 }) + sp(-68, 11) + sp(68, 11), `translate(${x} ${y}) scale(${s})`);
+  },
 };
+for (const [k, fn] of Object.entries(DYN)) P[k] = (x, y, s = 1) => fn(x, y, s, ctxNow().T ?? 0, W);
 const SCALE_MAP = {
   cow: 1.2, buffalo: 1.2, ox: 1.2, elephant: 1.3, giraffe: 1.25, whale: 1.25, rhino: 1.2, hippo: 1.15, horse: 1.1, camel: 1.15, ostrich: 1.15,
   bee: 0.85, butterfly: 0.9, dragonfly: 0.9, hummingbird: 0.85, mouse: 0.85, sparrow: 0.9, chick: 0.85, frog: 0.9,
@@ -121,6 +152,115 @@ function extras(list, c, zone) { // zone = {y, xs:[...]} background band behind 
 
 const FIREFLY_TYPES = new Set(['village_home', 'tin_house', 'courtyard', 'river', 'pond', 'field', 'bamboo_grove', 'rooftop_terrace', 'village_yard', 'garden_villa', 'tea_garden', 'village_paddy_path', 'kashful_riverbank', 'deep_forest', 'city_park', 'lakeside_walkway', 'pond_ghat', 'waterfall', 'camping_site', 'flower_nursery', 'bamboo_bridge', 'banyan_square', 'veranda_90s', 'ferry_ghat', 'cattle_shed', 'rail_crossing_village', 'mango_orchard', 'khejur_ras_dawn', 'potter_yard', 'palm_tree_path', 'tulsi_courtyard', 'rainy_pond_lotus', 'paddy_harvest_field', 'village_graveyard_edge', 'jute_drying_yard', 'mustard_field', 'metho_path', 'fish_farming_ghat', 'gher_embankment', 'kids_play_afternoon']);
 
+const LEAF_TYPES = new Set(['bamboo_grove', 'mango_orchard', 'deep_forest', 'city_park', 'banyan_square', 'metho_path', 'palm_tree_path', 'village_paddy_path', 'village_home', 'kashful_riverbank', 'lakeside_walkway']);
+const PETAL_TYPES = new Set(['flower_nursery', 'university_campus', 'garden_villa', 'eid_gah_field']);
+const SMOKE_TYPES = new Set(['kitchen', 'cattle_shed', 'blacksmith_forge', 'winter_pitha_hearth', 'mud_stove_veranda', 'brick_kiln_rural']);
+const SNOW_TYPES = new Set(['snow_cabin']);
+
+function drawParticles(spec, c, w) {
+  const override = c?.particles ?? spec.particles;
+  if (override === false) return '';
+  const T = c?.T ?? 0, t = spec.time ?? 'day', tp = spec.type ?? '';
+  let list = Array.isArray(override) ? override : null;
+  if (!list) {
+    list = [];
+    if ((t === 'morning' || t === 'golden') && spec.weather !== 'rain') list.push('dust');
+    if (!spec.indoor && LEAF_TYPES.has(tp) && (t === 'golden' || t === 'dusk' || t === 'day')) list.push('leaves');
+    if (!spec.indoor && PETAL_TYPES.has(tp)) list.push('petals');
+    if (SMOKE_TYPES.has(tp)) list.push('smoke');
+    if (!spec.indoor && SNOW_TYPES.has(tp)) list.push('snow');
+    if ((tp === 'blacksmith_forge' || tp === 'winter_pitha_hearth' || tp === 'cattle_shed') && (t === 'night' || t === 'dusk')) list.push('embers');
+    if (t === 'night' && !spec.indoor && FIREFLY_TYPES.has(tp)) list.push('fireflies');
+  }
+  let s = '';
+  if (list.includes('dust')) {
+    const cnt = w > W ? 22 : 13;
+    for (let i = 0; i < cnt; i++) {
+      const dx = ((i * 223 + T * (14 + (i % 4) * 5)) % (w + 100)) - 50;
+      const dy = 180 + (i * 79) % 720 + Math.sin(T * 1.4 + i) * 22;
+      s += `<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="${2 + (i % 3) * 0.9}" fill="#fff6d0" opacity="${(0.25 + 0.28 * Math.abs(Math.sin(T + i))).toFixed(2)}"/>`;
+    }
+  }
+  if (list.includes('leaves')) {
+    const cnt = w > W ? 12 : 7;
+    const cols = t === 'golden' ? ['#d89c3a', '#7da442', '#c86e34'] : ['#5d8e3c', '#74a84c', '#4a7a30'];
+    for (let i = 0; i < cnt; i++) {
+      const lx = ((i * 317 + T * (38 + (i % 3) * 14)) % (w + 120)) - 60;
+      const ly = ((90 + i * 110 + T * (24 + (i % 2) * 10) + Math.sin(T * 2.2 + i) * 26) % 940);
+      const rot = (T * 65 + i * 47) % 360;
+      s += `<ellipse cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" rx="7" ry="3.2" fill="${cols[i % cols.length]}" opacity="0.72" transform="rotate(${rot.toFixed(0)} ${lx.toFixed(1)} ${ly.toFixed(1)})"/>`;
+    }
+  }
+  if (list.includes('petals')) {
+    const cnt = w > W ? 14 : 8;
+    for (let i = 0; i < cnt; i++) {
+      const px = ((i * 271 + T * (28 + (i % 3) * 10)) % (w + 100)) - 50;
+      const py = ((60 + i * 95 + T * 22 + Math.cos(T * 2 + i) * 20) % 960);
+      s += `<ellipse cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" rx="6" ry="3.5" fill="${i % 2 ? '#f48fa8' : '#ffa65c'}" opacity="0.78" transform="rotate(${((T * 50 + i * 33) % 360).toFixed(0)} ${px.toFixed(1)} ${py.toFixed(1)})"/>`;
+    }
+  }
+  if (list.includes('smoke')) {
+    for (let i = 0; i < 6; i++) {
+      const ph = (T * 0.35 + i * 0.17) % 1;
+      const sx = w * 0.45 + Math.sin(T * 1.3 + i) * 26 + ph * 45;
+      const sy = 620 - ph * 340;
+      s += `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${(14 + ph * 28).toFixed(1)}" fill="#e6e4de" opacity="${(0.28 * (1 - ph)).toFixed(2)}"/>`;
+    }
+  }
+  if (list.includes('embers')) {
+    for (let i = 0; i < 10; i++) {
+      const ph = (T * 0.65 + i * 0.19) % 1;
+      const ex = (w > W ? w * 0.48 : 880) + (i - 5) * 42 + Math.sin(T * 4 + i) * 16;
+      const ey = 760 - ph * 380;
+      s += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="2.8" fill="${i % 2 ? '#ffaa38' : '#ffe878'}" opacity="${(0.85 * (1 - ph)).toFixed(2)}"/>`;
+    }
+  }
+  if (list.includes('fireflies')) {
+    for (let i = 0; i < (w > W ? 18 : 11); i++) {
+      const fx = ((i * 217 + 90) % (w - 160)) + 80 + Math.sin(T * 1.4 + i * 2.1) * 28;
+      const fy = 520 + (i * 47) % 340 + Math.cos(T * 1.8 + i * 1.3) * 18;
+      const glow = 0.35 + 0.65 * Math.max(0, Math.sin(T * 2.6 + i * 1.9));
+      s += `<circle cx="${fx.toFixed(1)}" cy="${fy.toFixed(1)}" r="12" fill="#ffe985" opacity="${(0.28 * glow).toFixed(2)}" style="mix-blend-mode:screen"/>` +
+           `<circle cx="${fx.toFixed(1)}" cy="${fy.toFixed(1)}" r="3.2" fill="#fff8c8" opacity="${(0.88 * glow).toFixed(2)}"/>`;
+    }
+  }
+  if (list.includes('snow')) {
+    const cnt = w > W ? 36 : 22;
+    for (let i = 0; i < cnt; i++) {
+      const sx = ((i * 263 + T * (18 + (i % 4) * 7) + Math.sin(T * 1.8 + i) * 24) % (w + 100)) - 50;
+      const sy = ((i * 89 + T * (62 + (i % 3) * 18)) % (H + 60)) - 30;
+      s += `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${(2.2 + (i % 3) * 1.4).toFixed(1)}" fill="#ffffff" opacity="${(0.55 + (i % 3) * 0.14).toFixed(2)}"/>`;
+    }
+  }
+  if (list.includes('steam') || ['tea_stall', 'roadside_tea_stall', 'modern_cafe', 'winter_pitha_hearth', 'mud_stove_veranda'].includes(tp)) {
+    const anchors = Array.isArray(c?.steamPos) && c.steamPos.length ? c.steamPos : [[w * 0.5, 620]];
+    for (const [ax, ay] of anchors) {
+      for (let i = 0; i < 4; i++) {
+        const ph = (T * 0.55 + i * 0.25) % 1;
+        const sx = ax + Math.sin(T * 3 + i * 1.7) * 9;
+        const sy = ay - ph * 82;
+        s += `<path d="M ${sx.toFixed(1)} ${sy.toFixed(1)} q 7 -14 0 -28" stroke="#fbf9f4" stroke-width="${(3.2 - ph * 1.4).toFixed(1)}" fill="none" stroke-linecap="round" opacity="${(0.45 * (1 - ph)).toFixed(2)}"/>`;
+      }
+    }
+  }
+  return s;
+}
+function midParallax(svg, k, c, depth = 0.22) {
+  if (!c || c.cx == null) return svg;
+  const bw = k?.bw ?? W;
+  const dx = Math.max(-240, Math.min(240, -(c.cx - bw / 2) * depth));
+  return g(svg, `translate(${dx.toFixed(1)} 0)`);
+}
+const REFLECT_TYPES = {
+  river: { op: 0.22, water: true }, pond: { op: 0.22, water: true }, ferry_ghat: { op: 0.2, water: true },
+  rainy_pond_lotus: { op: 0.24, water: true }, fish_farming_ghat: { op: 0.22, water: true }, gher_embankment: { op: 0.2, water: true },
+  pond_ghat: { op: 0.22, water: true }, lakeside_walkway: { op: 0.2, water: true }, sea_beach: { op: 0.24, water: true },
+  rainy_city_street: { op: 0.18, water: true },
+  modern_living_room: { op: 0.12, water: false }, office_lobby: { op: 0.14, water: false },
+  modern_cafe: { op: 0.11, water: false }, fine_dining: { op: 0.13, water: false },
+  modern_pharmacy: { op: 0.12, water: false }, airport_terminal: { op: 0.15, water: false },
+};
+
 // ---------------------------------------------------------------- weather / time overlays (inside camera)
 function overlay(spec, c, w = W) {
   const ctx = ctxNow(c), T = ctx.T ?? 0;
@@ -129,15 +269,7 @@ function overlay(spec, c, w = W) {
   if (t === 'dusk') s += `<rect width="${w}" height="${H}" fill="#3a3560" opacity=".25" style="mix-blend-mode:multiply"/>`;
   if (t === 'night' && !spec.indoor) s += `<rect width="${w}" height="${H}" fill="#1b2140" opacity=".52" style="mix-blend-mode:multiply"/>`;
   if (t === 'golden') s += `<rect width="${w}" height="${H}" fill="#f0b060" opacity=".18" style="mix-blend-mode:multiply"/>`;
-  if (t === 'night' && !spec.indoor && FIREFLY_TYPES.has(spec.type)) {
-    for (let i = 0; i < (w > W ? 18 : 11); i++) {
-      const fx = ((i * 217 + 90) % (w - 160)) + 80 + Math.sin(T * 1.4 + i * 2.1) * 28;
-      const fy = 520 + (i * 47) % 340 + Math.cos(T * 1.8 + i * 1.3) * 18;
-      const glow = 0.35 + 0.65 * Math.max(0, Math.sin(T * 2.6 + i * 1.9));
-      s += `<circle cx="${fx.toFixed(1)}" cy="${fy.toFixed(1)}" r="12" fill="#ffe985" opacity="${(0.28 * glow).toFixed(2)}" style="mix-blend-mode:screen"/>` +
-           `<circle cx="${fx.toFixed(1)}" cy="${fy.toFixed(1)}" r="3.2" fill="#fff8c8" opacity="${(0.85 * glow).toFixed(2)}"/>`;
-    }
-  }
+  s += drawParticles(spec, ctx, w);
   if (spec.weather === 'rain') {
     s += `<rect width="${w}" height="${H}" fill="#3b4a5a" opacity=".28" style="mix-blend-mode:multiply"/>`;
     const r = rng(5); let d = '';
@@ -168,7 +300,12 @@ function overlay(spec, c, w = W) {
 
 // ---------------------------------------------------------------- location builders
 const B = {};
-B.village_home = (sp) => ({ draw: (c) => L.sceneVillage({ sky: { sky1: SKY[sp.time === 'night' ? 'night' : sp.time ?? 'day'][0], sky2: SKY[sp.time === 'night' ? 'night' : sp.time ?? 'day'][1] } }) + extras(sp.extras, c, { y: 760, xs: [1300, 260, 1600, 480], s: 0.9 }), floor: 965, sc: 1.5, slots: [820, 1080, 600, 1300] });
+B.village_home = (sp) => ({ draw: (c) => {
+  const skyCol = SKY[sp.time === 'night' ? 'night' : sp.time ?? 'day'];
+  let s = L.sceneVillage({ sky: { sky1: skyCol[0], sky2: skyCol[1] } });
+  const canopy = P.tree(-120, 720, 0.72, '#517a36') + P.tree(2040, 720, 0.74, '#517a36');
+  return s + midParallax(canopy, { bw: W }, c, 0.14) + extras(sp.extras, c, { y: 760, xs: [1300, 260, 1600, 480], s: 0.9 });
+}, floor: 965, sc: 1.5, slots: [820, 1080, 600, 1300] });
 B.tin_house = (sp) => ({ draw: (c) => L.sceneMember().replace('মেম্বার কামাল', sp.sign ?? '') + extras(sp.extras, c, { y: 760, xs: [1500, 300, 1700, 520], s: 0.9 }), floor: 965, sc: 1.5, slots: [820, 1080, 600, 1300] });
 B.courtyard = (sp) => ({ draw: (c) => { let s = sky(sp.time) + rect(-5, 160, W + 10, 480, sp.wall ?? '#c98a52', { sw: 3 }); const r = rng(3); for (let i = 0; i < 22; i++) s += ell(r() * W, 200 + r() * 400, 30, 8, '#b37143', { stroke: 'none', op: 0.5 });
   s += door(860, 260, 200, 380, '#3f8ea2') + rect(-5, 130, W + 10, 40, '#d9b35c', { sw: 3 }) + ground(640) + P.tube_well(1500, 860, 1) + P.clothesline(420, 720, 1) + extras(sp.extras, c, { y: 790, xs: [1250, 300, 1650, 650], s: 0.9 }); return s; }, floor: 970, sc: 1.55, slots: [800, 1100, 560, 1340] });
@@ -231,7 +368,7 @@ B.kitchen = (sp) => ({ draw: (c) => { let s = rect(-5, -5, W + 10, 820, sp.wall 
   return s; }, floor: 1010, sc: 1.6, slots: [480, 1300, 1600, 250], indoor: true });
 B.classroom = (sp) => ({ draw: (c) => { let s = S.examHall(c.T).replace('নিয়োগ পরীক্ষা', sp.board ?? 'বাংলা').replace('সময়: ২ ঘণ্টা  ·  পূর্ণমান: ১০০', sp.board2 ?? 'আজকের পড়া'); return s; }, floor: 1060, sc: 1.3, slots: [960, 1300, 620, 1560], indoor: true, classroom: true });
 B.exam_hall = (sp) => ({ draw: (c) => S.examHall(c.T), floor: 1060, sc: 1.12, slots: [960, 560, 1360], indoor: true, classroom: true });
-B.office = (sp) => ({ draw: () => S.office(), floor: 1000, sc: 1.6, slots: [700, 1150, 1450], indoor: true, desk: true });
+B.office = (sp) => ({ draw: (c) => S.office() + P.ceiling_fan(960, 62, 1.05) + P.wall_clock_tick(960, 220, 0.85) + P.monitor_code(1320, 650, 0.82), floor: 1000, sc: 1.6, slots: [700, 1150, 1450], indoor: true, desk: true });
 B.corridor = (sp) => ({ draw: () => S.corridor({ clock: [11, 0] }).replace('ইন্টারভিউ কক্ষ', sp.sign ?? 'অফিস'), floor: 960, sc: 1.4, slots: [700, 1050, 400, 1300], indoor: true });
 B.hospital = (sp) => ({ draw: () => L.sceneHospital().replace('প্রসূতি বিভাগ', sp.sign ?? 'হাসপাতাল'), floor: 960, sc: 1.4, slots: [820, 1100, 560, 1350], indoor: true });
 B.field = (sp) => ({ draw: (c) => L.sceneField() + extras(sp.extras, c, { y: 820, xs: [1400, 300, 1650], s: 0.9 }), floor: 960, sc: 1.4, slots: [820, 1100, 560, 1350] });
@@ -250,22 +387,31 @@ B.tea_stall = (sp) => ({ draw: (c) => { let s = sky(sp.time) + ground(680) + P.t
   s += rect(800, 254, 320, 44, '#f4efe3', { sw: 2.4, rx: 4 }) + text(960, 288, sp.sign ?? 'চায়ের দোকান', { size: 30 });
   for (let k = 0; k < 6; k++) s += rect(640 + k * 46, 470, 36, 52, '#f4e2b0', { sw: 2, rx: 6, op: 0.95 }) + circ(658 + k * 46, 500, 10, ['#d0342c', '#e9c24c', '#3b7a5a'][k % 3], { stroke: 'none' });
   s += path('M 1110 560 L 1120 500 Q 1160 480 1200 500 L 1210 560 Z', '#9aa3a8', { sw: 2.6 }) + path('M 1200 510 L 1240 490', 'none', { sw: 4 }) + [0, 1].map(k => path(`M ${1150 + k * 20} 470 q 10 -20 0 -40`, 'none', { stroke: '#f4f4f4', sw: 3, op: 0.6 })).join('');
-  s += P.bench(960, 860, 1.4) + extras(sp.extras, c, { y: 780, xs: [1600, 300], s: 0.9 }); return s; }, floor: 990, sc: 1.45, slots: [700, 1220, 960, 450] });
-B.river = (sp) => ({ draw: (c) => { let s = sky(sp.time, W, 560); s += path('M 0 520 Q 300 480 600 510 Q 1000 470 1400 505 Q 1700 480 1920 500 L 1920 560 L 0 560 Z', '#5f8a3e', { sw: 2.6 });
-  for (let i = 0; i < 7; i++) s += L.coconut(150 + i * 280, 520, 160, 0.55, i % 2 ? 8 : -8);
+  s += P.bench(960, 860, 1.4) + g(line(0, -140, 0, -90, { sw: 2 }) + circ(0, -84, 11, isNight(sp) || sp.time === 'dusk' ? '#ffe280' : '#f4efe3', { sw: 2 }), `translate(960 440) rotate(${(Math.sin(c.T * 2.1) * 4).toFixed(2)} 0 -140)`) + extras(sp.extras, c, { y: 780, xs: [1600, 300], s: 0.9 }); return s; }, floor: 990, sc: 1.45, slots: [700, 1220, 960, 450] });
+B.river = (sp) => ({ draw: (c) => { let s = sky(sp.time, W, 560);
+  let bank = path('M -220 520 Q 300 480 600 510 Q 1000 470 1400 505 Q 1700 480 2140 500 L 2140 560 L -220 560 Z', '#5f8a3e', { sw: 2.6 });
+  for (let i = 0; i < 7; i++) bank += L.coconut(150 + i * 280, 520, 160, 0.55, i % 2 ? 8 : -8);
+  s += midParallax(bank, { bw: W }, c, 0.16);
   s += rect(-5, 556, W + 10, 230, sp.time === 'night' ? '#1e2c44' : '#6f9fb8', { sw: 2.6 });
   for (let i = 0; i < 26; i++) { const x = (i * 157 + c.T * 30) % (W + 100) - 50, y = 590 + (i * 37) % 180; s += path(`M ${x} ${y} q 20 -6 40 0`, 'none', { stroke: '#d9eef6', sw: 2.4, op: 0.7 }); }
-  s += g(P.boat(0, 0, 1), `translate(${1300 + Math.sin(c.T * 0.5) * 20} ${700 + Math.sin(c.T * 1.6) * 4})`);
+  s += g(P.boat(0, 0, 1), `translate(${1300 + Math.sin(c.T * 0.5) * 20} ${700 + Math.sin(c.T * 1.6) * 4}) rotate(${(Math.sin(c.T * 1.4) * 1.5).toFixed(2)})`);
   s += path('M -5 780 L 1925 760 L 1925 1085 L -5 1085 Z', '#c9b08a', { sw: 3 }) + [0, 1, 2].map(k => rect(300 + k * 30, 760 + k * 22, 360 - k * 60, 22, '#a8a090', { sw: 2 })).join('');
   return s + extras(sp.extras, c, { y: 860, xs: [1650, 150], s: 0.85 }); }, floor: 1000, sc: 1.45, slots: [820, 1100, 560, 1360] });
-B.pond = (sp) => ({ draw: (c) => { let s = sky(sp.time) + ground(600, '#6f9a4d', '#7faa5a'); for (let i = 0; i < 6; i++) s += L.coconut(120 + i * 340, 610, 230, 0.7, i % 2 ? 10 : -10);
+B.pond = (sp) => ({ draw: (c) => { let s = sky(sp.time) + ground(600, '#6f9a4d', '#7faa5a');
+  let palms = ''; for (let i = 0; i < 6; i++) palms += L.coconut(120 + i * 340, 610, 230, 0.7, i % 2 ? 10 : -10);
+  s += midParallax(palms, { bw: W }, c, 0.18);
   s += ell(960, 760, 700, 140, sp.time === 'night' ? '#1e2c44' : '#5f93ad', { sw: 3 }); for (let i = 0; i < 14; i++) s += path(`M ${500 + (i * 71) % 900} ${700 + (i * 23) % 110} q 18 -5 36 0`, 'none', { stroke: '#d9eef6', sw: 2.2, op: 0.7 });
+  s += P.floating_lotus(720, 745, 1.0) + P.floating_lotus(1180, 785, 0.88) + P.butterfly_orbit(420, 620, 0.95);
   s += [0, 1, 2].map(k => rect(860 + k * 10, 880 - k * 20, 200 - k * 20, 22, '#a8a090', { sw: 2 })).join('') + rect(-5, 900, W + 10, 190, '#6f9a4d', { sw: 3 });
   return s + extras(sp.extras, c, { y: 760, xs: [700, 1200], s: 0.8 }); }, floor: 1010, sc: 1.45, slots: [560, 1360, 820, 1100] });
-B.city_street = (sp) => ({ draw: (c) => { const w = 3840; let s = sky(sp.time, w) + ground(760, '#8a8a86', '#9a9a94', w);
+B.city_street = (sp) => ({ draw: (c) => { const w = 3840; let s = sky(sp.time, w);
+  let skyline = ''; for (let x = -120; x < w + 200; x += 210) { const bh = 300 + ((x * 17) % 240); skyline += rect(x, 760 - bh, 180, bh, sp.time === 'night' ? '#242b3d' : '#8a99a8', { sw: 0, stroke: 'none', op: 0.48 }); }
+  s += midParallax(skyline, { bw: w }, c, 0.28) + ground(760, '#8a8a86', '#9a9a94', w);
   const r = rng(12); for (let i = 0; i < 14; i++) { const x = i * 280, h = 360 + r() * 260, col = ['#c9b79c', '#b8a48a', '#a7b4bf', '#cfa98a', '#9aa98a'][i % 5]; s += rect(x, 760 - h, 260, h, col, { sw: 3 }); for (let yy = 760 - h + 30; yy < 700; yy += 70) for (let xx = x + 24; xx < x + 230; xx += 60) s += rect(xx, yy, 34, 40, sp.time === 'night' ? (r() > 0.5 ? '#f3d27a' : '#2a3040') : '#5f7f99', { sw: 2 }); s += rect(x + 30, 700, 200, 40, ['#c0392b', '#2f6b8a', '#3b7a5a', '#e0703a'][i % 4], { sw: 2 }); }
   s += rect(-5, 820, w + 10, 140, '#5a5a5a', { sw: 2.6 }); for (let x = 0; x < w; x += 220) s += rect(x + 40, 884, 120, 8, '#f4efe3', { sw: 0, stroke: 'none' });
-  s += P.rickshaw(900 + (c.T * 40) % 800, 900, 1) + P.lamp_post(1500, 820) + P.lamp_post(2700, 820);
+  const carX = ((c.T * 240 + 400) % (w + 600)) - 300;
+  const mothFX = (sp.time === 'night' || sp.time === 'dusk') ? P.street_lamp_moths(1500, 390, 1) + P.street_lamp_moths(2700, 390, 1) : '';
+  s += P.car(carX, 865, 0.95, '#3b7a5a', c.T * 5, sp.time === 'night' || sp.time === 'dusk') + P.rickshaw(900 + (c.T * 40) % 800, 905, 1) + P.traffic_signal(1340, 680, 0.9) + P.lamp_post(1500, 820) + P.lamp_post(2700, 820) + mothFX;
   return s; }, floor: 1040, sc: 1.4, slots: [1900, 2150, 1650, 2400], bw: 3840, walk: true });
 B.mosque = (sp) => ({ draw: (c) => { let s = sky(sp.time) + ground(680) + rect(-5, 560, W + 10, 120, '#6f9a4d', { sw: 3 });
   s += rect(560, 330, 800, 350, '#f1f0ea', { sw: 3 }) + path('M 760 330 Q 760 160 960 140 Q 1160 160 1160 330 Z', '#f6f6f2', { sw: 3 }) + circ(960, 130, 10, '#e3b23c', { sw: 2 }) + path('M 600 330 Q 600 250 680 240 Q 760 250 760 330 Z M 1160 330 Q 1160 250 1240 240 Q 1320 250 1320 330 Z', '#f6f6f2', { sw: 3 });
@@ -275,7 +421,7 @@ B.mosque = (sp) => ({ draw: (c) => { let s = sky(sp.time) + ground(680) + rect(-
 B.school = (sp) => ({ draw: (c) => { let s = sky(sp.time) + ground(700, '#7faa5a', '#8cb866'); s += rect(360, 280, 1200, 420, '#b5543c', { sw: 3 }) + rect(340, 250, 1240, 40, '#8a3a2a', { sw: 3 });
   for (let i = 0; i < 6; i++) s += rect(420 + i * 190, 360, 110, 130, '#3a4a5a', { sw: 2.6 }) + rect(420 + i * 190, 540, 110, 160, i === 3 ? '#3f8ea2' : '#3a4a5a', { sw: 2.6 });
   s += rect(760, 290, 400, 54, '#f4efe3', { sw: 2.4, rx: 4 }) + text(960, 328, sp.sign ?? 'সরকারি প্রাথমিক বিদ্যালয়', { size: 28 });
-  s += line(1720, 700, 1720, 300, { sw: 5 }) + rect(1722, 300, 120, 76, '#006a4e', { sw: 2 }) + circ(1774, 338, 22, '#f42a41', { stroke: 'none' });
+  s += P.flag_wave(1720, 700, 1.0);
   return s + extras(sp.extras, c, { y: 800, xs: [200, 1800], s: 0.9 }); }, floor: 990, sc: 1.45, slots: [820, 1100, 560, 1360] });
 B.bamboo_grove = (sp) => ({ draw: (c) => { let s = sky(sp.time) + ground(720, '#7a8a4a', '#8a9a55'); const r = rng(4);
   for (let i = 0; i < 26; i++) { const x = r() * W, sw = 14 + r() * 8, cl = ['#7a9a45', '#6a8a3a', '#8aaa55'][i % 3]; s += rect(x, -10, sw, 740, cl, { sw: 2 }); for (let y = 60; y < 720; y += 90) s += line(x, y, x + sw, y, { sw: 2 }); }
@@ -450,18 +596,18 @@ function fairyLights(x1, x2, y, dip = 36, lit = true, step = 46) {
 
 function skyline(w, yBase, nt, seed = 7) {
   let s = '';
-  for (let x = 0; x < w; x += 150) {
-    const h = 180 + ((x * seed + 97) % 240);
-    const col = nt ? '#1e2640' : ['#9aa8b8', '#b0b8c2', '#8e9eb0'][((x / 150) | 0) % 3];
+  for (let x = -300; x < w + 300; x += 150) {
+    const h = 180 + (Math.abs(x * seed + 97) % 240);
+    const col = nt ? '#1e2640' : ['#9aa8b8', '#b0b8c2', '#8e9eb0'][Math.abs(Math.floor(x / 150)) % 3];
     s += rect(x, yBase - h, 142, h, col, { sw: 2.4 });
     for (let yy = yBase - h + 24; yy < yBase - 24; yy += 44) {
       for (let xx = x + 18; xx < x + 120; xx += 34) {
-        const lit = nt && ((xx + yy) % 3 !== 0);
+        const lit = nt && ((Math.abs(xx + yy)) % 3 !== 0);
         s += rect(xx, yy, 20, 26, lit ? '#ffd97a' : nt ? '#2b3450' : '#bfd4e4', { sw: 1.4 });
       }
     }
   }
-  return s;
+  return midParallax(s, { bw: w }, ctxNow(), 0.20);
 }
 
 function neonSign(x, y, label, col = '#ff4d88', nt = false) {
@@ -492,7 +638,7 @@ B.modern_living_room = inScene(W, 990, 1.55, [760, 1120, 480, 1440], (sp) => {
   s += rect(1260, 260, 440, 240, '#222834', { sw: 3, rx: 8 }) + rect(1278, 278, 404, 204, nt ? '#3a6a9a' : '#4a5260', { sw: 1.8 });
   s += rect(1220, 620, 520, 170, '#7b4d2f', { sw: 2.8, rx: 6 }) + plantPot(1800, 800, 1.1);
   s += ell(920, 930, 340, 66, '#b8946e', { sw: 2.4 });
-  s += sofa(560, 810, 520, '#4f7a8a') + table(680, 870, 260, 68, '#6a4428') + floorLamp(1140, 800, nt);
+  s += sofa(560, 810, 520, '#4f7a8a') + table(680, 870, 260, 68, '#6a4428') + floorLamp(1140, 800, nt) + P.ceiling_fan(920, 56, 1.05);
   return s;
 }, () => [[1140, 510, 460, '#ffd478', 0.72], [1480, 380, 340, '#7ab8ff', 0.42]]);
 
@@ -503,7 +649,7 @@ B.minimal_bedroom = inScene(W, 995, 1.55, [740, 1140, 460, 1450], (sp) => {
   s += rect(1380, 240, 360, 555, '#7b5234', { sw: 3, rx: 6 }) + line(1560, 240, 1560, 795, { sw: 2.6 });
   s += bed(260, 825, 520, '#6a82a6') + table(800, 820, 110, 110, '#7b4d2f');
   s += rect(835, 670, 40, 40, nt ? '#ffe294' : '#e6d8be', { sw: 2.2, rx: 4 });
-  s += table(1020, 810, 280, 140, '#8a5a3a') + chair(1160, 820, '#6a4428');
+  s += table(1020, 810, 280, 140, '#8a5a3a') + chair(1160, 820, '#6a4428') + P.ceiling_fan(960, 56, 1.05, 410);
   return s;
 }, () => [[855, 675, 420, '#ffcb6b', 0.75]]);
 
@@ -514,7 +660,7 @@ B.modern_kitchen = inScene(W, 1000, 1.55, [700, 1120, 420, 1460], (sp) => {
   s += rect(120, 140, 560, 150, '#d8ccb8', { sw: 2.6, rx: 4 }) + rect(1220, 140, 520, 150, '#d8ccb8', { sw: 2.6, rx: 4 });
   if (nt) s += rect(130, 292, 540, 8, '#fff2b0', { stroke: 'none' }) + rect(1230, 292, 500, 8, '#fff2b0', { stroke: 'none' });
   s += rect(120, 550, 1340, 245, '#8a6242', { sw: 2.8 }) + rect(110, 535, 1360, 24, '#e8e2d8', { sw: 2.4 });
-  s += rect(300, 515, 220, 20, '#3a3e46', { sw: 2.2 }) + rect(840, 515, 200, 20, '#b8c4cc', { sw: 2.2 }) + path('M 940 515 L 940 460 Q 940 440 960 448', 'none', { stroke: '#7a8490', sw: 5 });
+  s += rect(300, 515, 220, 20, '#3a3e46', { sw: 2.2 }) + P.pot_boil(410, 515, 0.95) + rect(840, 515, 200, 20, '#b8c4cc', { sw: 2.2 }) + P.tap_drip(922, 468, 0.88);
   s += rect(1500, 240, 240, 555, '#e2e8ec', { sw: 3, rx: 8 }) + line(1500, 440, 1740, 440, { sw: 2.6 });
   return s;
 }, () => [[400, 340, 420, '#fff2b0', 0.65], [1480, 340, 420, '#fff2b0', 0.65]]);
@@ -1199,24 +1345,25 @@ B.sea_beach = outScene(3840, 990, 1.48, [1900, 2240, 1560, 2580], (sp) => {
   return s;
 });
 
-B.mountain_road = outScene(3840, 1000, 1.46, [1900, 2240, 1560, 2580], (sp) => {
+B.mountain_road = outScene(3840, 1000, 1.46, [1900, 2240, 1560, 2580], (sp, c) => {
   let s = sky(sp.time, 3840, 680);
-  s += path('M 0 680 Q 640 300 1280 560 Q 1920 260 2560 540 Q 3200 280 3840 680 Z', '#527c4e', { sw: 3 });
+  const hills = path('M -300 680 Q 640 300 1280 560 Q 1920 260 2560 540 Q 3200 280 4140 680 Z', '#527c4e', { sw: 3 });
+  s += midParallax(hills, { bw: 3840 }, c, 0.22);
   s += ground(720, '#6a7078', '#565c64', 3840) + rect(-5, 700, 3850, 22, '#cfd6dc', { sw: 2 });
   return s;
 });
 
-B.tea_garden = outScene(3840, 990, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+B.tea_garden = outScene(3840, 990, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
   let s = sky(sp.time, 3840, 640) + ground(640, '#5a943c', '#4a8030', 3840);
   for (let y = 660; y < 860; y += 70) s += path(`M 0 ${y} Q 960 ${y - 50} 1920 ${y} Q 2880 ${y - 50} 3840 ${y}`, 'none', { stroke: '#3c6a24', sw: 14 });
-  for (const tx of [600, 1920, 3200]) s += P.tree(tx, 660, 1.2);
-  return s;
+  let trees = ''; for (const tx of [600, 1920, 3200]) trees += P.tree(tx, 660, 1.2);
+  return s + midParallax(trees, { bw: 3840 }, c, 0.16);
 });
 
-B.village_paddy_path = outScene(3840, 990, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+B.village_paddy_path = outScene(3840, 990, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
   let s = sky(sp.time, 3840, 640) + ground(640, '#88b448', '#74a038', 3840) + rect(-5, 800, 3850, 160, '#c8aa78', { sw: 2.6 });
-  for (const tx of [360, 1480, 2760, 3480]) s += L.coconut(tx, 660, 260, 0.9, 10);
-  return s;
+  let trees = ''; for (const tx of [360, 1480, 2760, 3480]) trees += L.coconut(tx, 660, 260, 0.9, 10);
+  return s + midParallax(trees, { bw: 3840 }, c, 0.16);
 });
 
 B.kashful_riverbank = outScene(3840, 990, 1.48, [1900, 2240, 1560, 2580], (sp) => {
@@ -1225,10 +1372,10 @@ B.kashful_riverbank = outScene(3840, 990, 1.48, [1900, 2240, 1560, 2580], (sp) =
   return s;
 });
 
-B.deep_forest = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp) => {
+B.deep_forest = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
   let s = sky(sp.time, 3840, 680) + ground(680, '#3e5c2c', '#2e4620', 3840);
-  for (let x = 160; x < 3700; x += 380) s += rect(x, 40, 68, 660, '#4a3220', { sw: 3 }) + circ(x + 34, 160, 180, '#2e5828', { sw: 3 });
-  return s;
+  let trunks = ''; for (let x = 160; x < 3700; x += 380) trunks += rect(x, 40, 68, 660, '#4a3220', { sw: 3 }) + circ(x + 34, 160, 180, '#2e5828', { sw: 3 });
+  return s + midParallax(trunks, { bw: 3840 }, c, 0.18);
 });
 
 B.pond_ghat = outScene(W, 1000, 1.5, [760, 1160, 500, 1420], (sp) => {
@@ -1277,8 +1424,10 @@ B.foggy_morning = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp) => {
   return s;
 });
 
-B.desert_dunes = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp) => {
-  let s = sky(sp.time, 3840, 680) + path('M 0 680 Q 960 480 1920 660 Q 2880 460 3840 680 L 3840 1080 L 0 1080 Z', '#e2b878', { sw: 3 });
+B.desert_dunes = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
+  let s = sky(sp.time, 3840, 680);
+  const backDune = path('M -300 680 Q 960 480 1920 660 Q 2880 460 4140 680 L 4140 1080 L -300 1080 Z', '#e2b878', { sw: 3 });
+  s += midParallax(backDune, { bw: 3840 }, c, 0.18);
   for (const cx of [700, 2900]) s += rect(cx, 540, 26, 140, '#3b7a4a', { sw: 2.6, rx: 12 });
   return s;
 });
@@ -1828,8 +1977,8 @@ B.mustard_field = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) =>
     s += circ(x + sw, 645 - (x % 3) * 14, 12, '#f6de48', { sw: 1.8 });
   }
   s += path('M 0 850 Q 1920 770 3840 850 L 3840 1080 L 0 1080 Z', '#c4a672', { sw: 2.8 });
-  for (const tx of [480, 1920, 3360]) s += P.tree(tx, 665, 1.05);
-  return s + extras(sp.extras, c, { y: 790, xs: [1100, 2740], s: 0.9 });
+  let trees = ''; for (const tx of [480, 1920, 3360]) trees += P.tree(tx, 665, 1.05);
+  return s + midParallax(trees, { bw: 3840 }, c, 0.16) + extras(sp.extras, c, { y: 790, xs: [1100, 2740], s: 0.9 });
 });
 
 B.launch_pontoon_rural = outScene(3840, 985, 1.45, [1900, 2240, 1560, 2580], (sp, c) => {
@@ -1873,14 +2022,14 @@ B.metho_path = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
   let s = sky(sp.time, 3840, 640) + ground(640, '#749f46', '#5e8836', 3840);
   // winding earthy village trail (মেঠো পথ) narrowing slightly into distance
   s += path('M 0 880 Q 960 760 1920 800 Q 2880 840 3840 770 L 3840 1080 L 0 1080 Z', '#cfb07a', { sw: 3 });
+  let bg = '';
   for (let x = 220; x < 3600; x += 480) {
-    s += (x % 960 === 220 ? L.coconut(x, 650, 360, 0.85, 7) : P.tree(x, 660, 1.15));
-    s += ell(x + 140, 740, 26, 8, '#4a7a32', { sw: 1.6 }) + circ(x + 132, 725, 5, '#f6de48', { sw: 1 }) + circ(x + 148, 728, 5, '#fff', { sw: 1 });
+    bg += (x % 960 === 220 ? L.coconut(x, 650, 360, 0.85, 7) : P.tree(x, 660, 1.15));
+    bg += ell(x + 140, 740, 26, 8, '#4a7a32', { sw: 1.6 }) + circ(x + 132, 725, 5, '#f6de48', { sw: 1 }) + circ(x + 148, 728, 5, '#fff', { sw: 1 });
   }
-  // small distant thatched hut + banana grove
-  s += rect(2760, 510, 280, 140, '#c8925a', { sw: 2.6 }) + path('M 2720 515 L 2900 430 L 3080 515 Z', '#d9b35c', { sw: 2.8 });
-  s += P.banana(3140, 660, 0.8);
-  return s + extras(sp.extras, c, { y: 790, xs: [1050, 2450], s: 0.9 });
+  bg += rect(2760, 510, 280, 140, '#c8925a', { sw: 2.6 }) + path('M 2720 515 L 2900 430 L 3080 515 Z', '#d9b35c', { sw: 2.8 });
+  bg += P.banana(3140, 660, 0.8);
+  return s + midParallax(bg, { bw: 3840 }, c, 0.15) + extras(sp.extras, c, { y: 790, xs: [1050, 2450], s: 0.9 });
 });
 
 B.fish_farming_ghat = outScene(3840, 985, 1.45, [1900, 2240, 1560, 2580], (sp, c) => {
@@ -1989,14 +2138,15 @@ function fgFrame(spec, k, c) {
 /** kit(spec) -> {draw(c) (scene incl. weather/time overlay), fg(c), floor, sc, slots, bw, indoor, walk, desk} */
 function kit(spec) {
   const b = (B[spec.type] ?? B.village_home)(spec);
-  const k = { ...b, bw: b.bw ?? W, spec };
+  const refl = spec.weather === 'rain' && !b.indoor ? { op: 0.18, water: true } : (REFLECT_TYPES[spec.type] ?? null);
+  const k = { ...b, bw: b.bw ?? W, spec, reflect: refl };
   const post = b.post ?? (() => '');
   k.draw = (c) => {
-    _drawCtx = c;
-    try { return b.draw(c) + post(c) + overlay({ ...spec, indoor: b.indoor }, c, k.bw); }
+    _drawCtx = { ...(c || {}), time: spec.time ?? 'day' };
+    try { return b.draw(c) + post(c) + overlay({ ...spec, indoor: b.indoor }, _drawCtx, k.bw); }
     finally { _drawCtx = null; }
   };
   k.fg = (c) => fgFrame(spec, k, c);
   return k;
 }
-module.exports = { kit, TYPES: Object.keys(B), PROPS: Object.keys(P), ANIMAL_EXTRAS: Object.keys(ANIMALS), props: P };
+module.exports = { kit, shadowVec, midParallax, TYPES: Object.keys(B), PROPS: Object.keys(P), DYN_PROPS: DYN_NAMES, ANIMAL_EXTRAS: Object.keys(ANIMALS), props: P };

@@ -1,0 +1,122 @@
+{
+  "title": "বেকার যুবকের সকাল — ভয়েস ও SRT টেমপ্লেট",
+  "voice": {
+    "audio": "voice.mp3",
+    "srt": "voice.srt"
+  },
+  "narrator": {
+    "speaker": 0,
+    "character": "rakib",
+    "onScreen": true
+  },
+  "autoSound": true,
+  "titleCard": {
+    "text": "গল্পের নাম",
+    "sub": "ভয়েস ও SRT সিঙ্ক টেমপ্লেট"
+  },
+  "endCard": {
+    "text": "সমাপ্ত"
+  },
+  "endMusic": "happy",
+  "characters": [
+    {
+      "id": "rakib",
+      "preset": "RAKIB",
+      "name": "রাকিব",
+      "speaker": 0,
+      "description": "cast_presets.js প্রিসেট থেকে নেওয়া স্থায়ী চরিত্র"
+    },
+    {
+      "id": "baba",
+      "preset": "BABA",
+      "name": "বাবা",
+      "speaker": 1,
+      "description": "cast_presets.js প্রিসেট থেকে নেওয়া বাবা"
+    },
+    {
+      "id": "amma",
+      "preset": "AMMA",
+      "name": "আম্মা",
+      "speaker": 2,
+      "description": "cast_presets.js প্রিসেট থেকে নেওয়া মা"
+    }
+  ],
+  "locations": [
+    {
+      "id": "veranda",
+      "name": "৯০ দশকের বারান্দা",
+      "type": "veranda_90s",
+      "time": "morning",
+      "extras": ["hens"]
+    },
+    {
+      "id": "tong",
+      "name": "রাস্তার চায়ের দোকান",
+      "type": "roadside_tea_stall",
+      "time": "golden",
+      "extras": ["crow"]
+    }
+  ],
+  "scenes": [
+    {
+      "location": "veranda",
+      "mood": "theme",
+      "particles": ["dust"],
+      "cast": ["rakib@left", "amma@right"],
+      "beats": [
+        {
+          "lines": [0],
+          "by": "narrator",
+          "shot": "wide",
+          "move": "cam_zoom_in",
+          "do": ["sit:rakib", "hold:amma:tea_cup", "prop:steam_rise"],
+          "pause": 0.4
+        },
+        {
+          "lines": [1],
+          "by": "amma",
+          "emotion": "love",
+          "shot": "ots",
+          "on": "amma",
+          "ots": "rakib",
+          "dof": "soft",
+          "do": ["give:amma>rakib:tea_cup", "hand:rakib:holding_cup"]
+        },
+        {
+          "lines": [2],
+          "by": "rakib",
+          "emotion": "determined",
+          "shot": "close",
+          "on": "rakib",
+          "dof": "strong",
+          "do": ["sip:rakib", "nod:rakib"],
+          "pause": 0.5
+        }
+      ]
+    },
+    {
+      "location": "tong",
+      "mood": "light",
+      "transition": "fade",
+      "cast": ["rakib@center", "baba@off"],
+      "beats": [
+        {
+          "lines": [3],
+          "by": "narrator",
+          "shot": "wide",
+          "do": ["scroll_phone:rakib", "hand:rakib:holding_phone", "prop:street_lamp_moths"],
+          "insert": { "type": "object", "prop": "smartphone_call", "scale": 4 }
+        },
+        {
+          "lines": [4],
+          "by": "baba",
+          "emotion": "relieved",
+          "bubbleStyle": "normal",
+          "shot": "full",
+          "on": ["rakib", "baba"],
+          "do": ["enter:baba:right>1220", "hand:baba:open_palm"]
+        }
+      ]
+    }
+  ]
+}

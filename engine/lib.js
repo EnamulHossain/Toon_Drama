@@ -5,6 +5,7 @@
 let UID = 0;
 const uid = (p = 'u') => `${p}${++UID}`;
 const r = (n) => Math.round(n * 100) / 100;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
 const C = {
   ink: '#2b211b',
@@ -86,26 +87,30 @@ function headShape(R, shape) {
 
 function face(o, R, ex) {
   const look = o.look ?? 0;           // -1 left … 1 right (viewer space)
+  const turn = clamp(o.faceTurn ?? (o.facing === 'right' ? 0.85 : o.facing === 'left' ? -0.85 : o.facing === '3/4R' ? 0.52 : o.facing === '3/4L' ? -0.52 : 0), -1, 1);
+  const fx = turn * R * 0.22;
   const browCol = o.browColor ?? (o.old ? C.greyDark : C.hair);
   const skin = o.skin;
   let s = '';
   const eyeY = o.eyeY ?? 2, ex0 = 20 * (R / 56), es = (ex.eye ?? 1) * (o.eyeSize ?? 1);
   // blush & sick/crying tints
-  if (ex.sick) s += ell(0, -18, 28, 12, '#8cb88a', { stroke: 'none', op: 0.32 });
-  if (o.blush || ex.blush) for (const sd of [-1, 1]) s += ell(sd * 33 * (R / 56), 20, 11, 6.5, C.blush, { stroke: 'none', op: 0.55 });
-  if (ex.redNose) s += ell(look * 2, 18, 7, 5, '#e07a6e', { stroke: 'none', op: 0.55 });
+  if (ex.sick) s += ell(fx, -18, 28, 12, '#8cb88a', { stroke: 'none', op: 0.32 });
+  if (o.blush || ex.blush) for (const sd of [-1, 1]) s += ell(fx + sd * 33 * (R / 56) * (sd * turn < 0 ? 0.85 : 1), 20, 11, 6.5, C.blush, { stroke: 'none', op: 0.55 });
+  if (ex.redNose) s += ell(fx + look * 2, 18, 7, 5, '#e07a6e', { stroke: 'none', op: 0.55 });
   // old age wrinkles
   if (o.old) {
-    for (let i = 0; i < 3; i++) s += path(`M ${-18 + i * 3} ${-30 - i * 6} Q 0 ${-35 - i * 6} ${18 - i * 3} ${-30 - i * 6}`, 'none', { sw: 1.6, op: 0.7 });
+    for (let i = 0; i < 3; i++) s += path(`M ${fx - 18 + i * 3} ${-30 - i * 6} Q ${fx} ${-35 - i * 6} ${fx + 18 - i * 3} ${-30 - i * 6}`, 'none', { sw: 1.6, op: 0.7 });
     for (const sd of [-1, 1]) {
-      s += path(`M ${sd * (ex0 - 9)} ${eyeY + 13} Q ${sd * ex0} ${eyeY + 18} ${sd * (ex0 + 9)} ${eyeY + 12}`, 'none', { sw: 1.5, op: 0.65 });
-      s += path(`M ${sd * 12} ${eyeY + 22} Q ${sd * 17} ${eyeY + 30} ${sd * 15} ${eyeY + 38}`, 'none', { sw: 1.5, op: 0.6 });
-      s += path(`M ${sd * (ex0 + 12)} ${eyeY - 3} L ${sd * (ex0 + 17)} ${eyeY - 6} M ${sd * (ex0 + 12)} ${eyeY + 2} L ${sd * (ex0 + 17)} ${eyeY + 2}`, 'none', { sw: 1.3, op: 0.55 });
+      s += path(`M ${fx + sd * (ex0 - 9)} ${eyeY + 13} Q ${fx + sd * ex0} ${eyeY + 18} ${fx + sd * (ex0 + 9)} ${eyeY + 12}`, 'none', { sw: 1.5, op: 0.65 });
+      s += path(`M ${fx + sd * 12} ${eyeY + 22} Q ${fx + sd * 17} ${eyeY + 30} ${fx + sd * 15} ${eyeY + 38}`, 'none', { sw: 1.5, op: 0.6 });
+      s += path(`M ${fx + sd * (ex0 + 12)} ${eyeY - 3} L ${fx + sd * (ex0 + 17)} ${eyeY - 6} M ${fx + sd * (ex0 + 12)} ${eyeY + 2} L ${fx + sd * (ex0 + 17)} ${eyeY + 2}`, 'none', { sw: 1.3, op: 0.55 });
     }
   }
   // eyes
   for (const sd of [-1, 1]) {
-    const cx = sd * ex0, rx = 10.5 * es, ry = 9.5 * es;
+    const foreshorten = sd * turn > 0 ? 1 - Math.abs(turn) * 0.24 : 1 - Math.abs(turn) * 0.08;
+    const cx = fx + sd * ex0 * (sd * turn > 0 ? 0.82 : 0.96);
+    const rx = 10.5 * es * foreshorten, ry = 9.5 * es;
     if (ex.eyeStyle === 'happy_arc') {
       s += path(`M ${r(cx - rx)} ${eyeY + 3} Q ${r(cx)} ${eyeY - ry * 1.1} ${r(cx + rx)} ${eyeY + 3}`, 'none', { sw: 3.4 });
     } else if (ex.eyeStyle === 'calm_arc') {
@@ -131,7 +136,7 @@ function face(o, R, ex) {
     }
     // brows
     const by = eyeY - 17 - (es - 1) * 8;
-    const ix = sd * (ex0 - 10), ox = sd * (ex0 + 11);
+    const ix = fx + sd * (ex0 - 10) * (sd * turn > 0 ? 0.82 : 0.96), ox = fx + sd * (ex0 + 11) * (sd * turn > 0 ? 0.82 : 0.96);
     const bLift = ex.asymBrow && sd > 0 ? [-ex.brow[0] * 0.5, ex.brow[1] * 0.4] : ex.brow;
     const iy = by - bLift[0], oy = by - bLift[1];
     if (!o.noBrows) s += path(`M ${r(ox)} ${r(oy)} Q ${r((ix + ox) / 2)} ${r(Math.min(iy, oy) - 3)} ${r(ix)} ${r(iy)}`, 'none', { stroke: browCol, sw: o.browW ?? 4.6 });
@@ -143,45 +148,49 @@ function face(o, R, ex) {
   // glasses
   if (o.glasses) {
     const gc = '#3a2c22';
-    for (const sd of [-1, 1]) s += circ(sd * ex0, eyeY, 13.5 * es, 'rgba(255,255,255,0.12)', { stroke: gc, sw: 2.2 });
-    s += path(`M ${-ex0 + 13} ${eyeY - 2} Q 0 ${eyeY - 7} ${ex0 - 13} ${eyeY - 2}`, 'none', { stroke: gc, sw: 2.2 });
-    s += line(-ex0 - 13.5, eyeY - 2, -R + 3, eyeY - 6, { stroke: gc, sw: 2 }) + line(ex0 + 13.5, eyeY - 2, R - 3, eyeY - 6, { stroke: gc, sw: 2 });
+    for (const sd of [-1, 1]) s += circ(fx + sd * ex0 * (sd * turn > 0 ? 0.84 : 0.96), eyeY, 13.5 * es, 'rgba(255,255,255,0.12)', { stroke: gc, sw: 2.2 });
+    s += path(`M ${fx - ex0 + 13} ${eyeY - 2} Q ${fx} ${eyeY - 7} ${fx + ex0 - 13} ${eyeY - 2}`, 'none', { stroke: gc, sw: 2.2 });
+    s += line(fx - ex0 - 13.5, eyeY - 2, -R + 3, eyeY - 6, { stroke: gc, sw: 2 }) + line(fx + ex0 + 13.5, eyeY - 2, R - 3, eyeY - 6, { stroke: gc, sw: 2 });
   }
   // lashes (women/girls): two small flicks at the outer upper corner of each eye
-  if (o.lashes) for (const sd of [-1, 1]) { const cx = sd * ex0, rx = 10.5 * es, ry = 9.5 * es; s += path(`M ${cx + sd * rx * 0.55} ${eyeY - ry * 0.85} l ${sd * 5} -6 M ${cx + sd * rx * 0.9} ${eyeY - ry * 0.45} l ${sd * 6} -4`, 'none', { sw: 2.2 }); }
-  if (o.bindi) s += circ(0, eyeY - 26, 3.6, o.bindi === true ? '#c0262d' : o.bindi, { stroke: 'none' });
-  if (o.freckles) for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) s += circ(sd * (26 + k * 5), 18 + (k % 2) * 4, 1.4, '#b77a52', { stroke: 'none', op: 0.8 });
-  // nose
-  if (o.nosePin) s += circ(7 + look * 2, 18, 2.2, '#e3b23c', { sw: 1 });
-  s += path(`M ${-1 + look * 2} 9 Q ${-6 + look * 2} 19 ${2 + look * 2} 20`, 'none', { sw: 2.2 });
-  if (o.stubble) s += path(`M ${-R * 0.86} 8 C ${-R * 0.8} ${R * 0.75} ${-R * 0.4} ${R * 0.98} 0 ${R * 0.99} C ${R * 0.4} ${R * 0.98} ${R * 0.8} ${R * 0.75} ${R * 0.86} 8 C ${R * 0.6} 30 ${R * 0.3} 24 0 24 C ${-R * 0.3} 24 ${-R * 0.6} 30 ${-R * 0.86} 8 Z`, '#3a2a20', { stroke: 'none', op: 0.16 });
+  if (o.lashes) for (const sd of [-1, 1]) { const cx = fx + sd * ex0 * (sd * turn > 0 ? 0.82 : 0.96), rx = 10.5 * es, ry = 9.5 * es; s += path(`M ${cx + sd * rx * 0.55} ${eyeY - ry * 0.85} l ${sd * 5} -6 M ${cx + sd * rx * 0.9} ${eyeY - ry * 0.45} l ${sd * 6} -4`, 'none', { sw: 2.2 }); }
+  if (o.bindi) s += circ(fx, eyeY - 26, 3.6, o.bindi === true ? '#c0262d' : o.bindi, { stroke: 'none' });
+  if (o.freckles) for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) s += circ(fx + sd * (26 + k * 5), 18 + (k % 2) * 4, 1.4, '#b77a52', { stroke: 'none', op: 0.8 });
+  // nose (directional 3/4 turn profile when rotated)
+  const nDir = Math.abs(turn) > 0.25 ? Math.sign(turn) : -1;
+  const nx = fx + turn * 4 + look * 2;
+  if (o.nosePin) s += circ(nx + 7, 18, 2.2, '#e3b23c', { sw: 1 });
+  s += path(`M ${r(nx)} 9 Q ${r(nx + nDir * (5 + Math.abs(turn) * 4))} 19 ${r(nx - nDir * 2)} 20`, 'none', { sw: 2.2 });
+  if (o.stubble) s += path(`M ${-R * 0.86} 8 C ${-R * 0.8} ${R * 0.75} ${-R * 0.4} ${R * 0.98} 0 ${R * 0.99} C ${R * 0.4} ${R * 0.98} ${R * 0.8} ${R * 0.75} ${R * 0.86} 8 C ${R * 0.6} 30 ${R * 0.3} 24 ${fx} 24 C ${-R * 0.3} 24 ${-R * 0.6} 30 ${-R * 0.86} 8 Z`, '#3a2a20', { stroke: 'none', op: 0.16 });
   // beard (under mouth)
   if (o.beard) s += beard(o, R);
-  if (o.beard === 'short') s = s; // handled in beard()
-  // mustache
-  if (o.mustache === 'handlebar') s += path(`M -19 30 Q -14 22 0 25 Q 14 22 19 30 Q 22 35 26 31 Q 22 40 12 33 Q 4 30 0 32 Q -4 30 -12 33 Q -22 40 -26 31 Q -22 35 -19 30 Z`, C.hair, { sw: 1.6 });
-  if (o.mustache === 'thin') s += path(`M -15 29 Q 0 22 15 29 Q 0 27 -15 29Z`, C.hair, { sw: 2.2 });
-  if (o.mustache === 'grey') s += path(`M -17 30 Q 0 21 17 30 Q 11 34 0 30 Q -11 34 -17 30Z`, C.grey, { sw: 1.6 });
+  // mustache & mouth shifted horizontally by fx * 0.75 for 3/4 head perspective
+  const mx = fx * 0.75;
+  if (o.mustache === 'handlebar') s += path(`M ${mx - 19} 30 Q ${mx - 14} 22 ${mx} 25 Q ${mx + 14} 22 ${mx + 19} 30 Q ${mx + 22} 35 ${mx + 26} 31 Q ${mx + 22} 40 ${mx + 12} 33 Q ${mx + 4} 30 ${mx} 32 Q ${mx - 4} 30 ${mx - 12} 33 Q ${mx - 22} 40 ${mx - 26} 31 Q ${mx - 22} 35 ${mx - 19} 30 Z`, C.hair, { sw: 1.6 });
+  if (o.mustache === 'thin') s += path(`M ${mx - 15} 29 Q ${mx} 22 ${mx + 15} 29 Q ${mx} 27 ${mx - 15} 29Z`, C.hair, { sw: 2.2 });
+  if (o.mustache === 'grey') s += path(`M ${mx - 17} 30 Q ${mx} 21 ${mx + 17} 30 Q ${mx + 11} 34 ${mx} 30 Q ${mx - 11} 34 ${mx - 17} 30Z`, C.grey, { sw: 1.6 });
   // mouth
   const my = o.mouthY ?? (o.mustache ? 37 : 33);
   const m = ex.mouth;
   const ms = { sw: 2.6, stroke: o.lips ?? C.ink };
-  if (m === 'mid') s += path(`M -8 ${my - 2} Q 0 ${my - 3} 8 ${my - 2} Q 6 ${my + 5} 0 ${my + 5} Q -6 ${my + 5} -8 ${my - 2} Z`, C.mouth, { sw: 2.2 });
-  if (m === 'line') s += path(`M -7 ${my} L 7 ${my}`, 'none', ms);
-  if (m === 'smile') s += path(`M -11 ${my - 3} Q 0 ${my + 9} 11 ${my - 3}`, 'none', ms);
-  if (m === 'frown') s += path(`M -10 ${my + 3} Q 0 ${my - 5} 10 ${my + 3}`, 'none', ms);
-  if (m === 'tight') s += path(`M -10 ${my + 2} Q -3 ${my - 2} 0 ${my} Q 4 ${my - 2} 10 ${my + 3}`, 'none', ms);
-  if (m === 'wavy') s += path(`M -10 ${my} Q -5 ${my - 4} 0 ${my} Q 5 ${my + 4} 10 ${my}`, 'none', ms);
-  if (m === 'smirk') s += path(`M -8 ${my + 1} Q 3 ${my + 2} 11 ${my - 4}`, 'none', ms);
-  if (m === 'o') s += ell(0, my + 2, 5.5, 7, C.mouth, { sw: 2.4 });
-  if (m === 'open') s += path(`M -11 ${my - 3} Q 0 ${my - 5} 11 ${my - 3} Q 9 ${my + 12} 0 ${my + 12} Q -9 ${my + 12} -11 ${my - 3} Z`, C.mouth, { sw: 2.4 }) +
+  let mouthSvg = '';
+  if (m === 'mid') mouthSvg += path(`M -8 ${my - 2} Q 0 ${my - 3} 8 ${my - 2} Q 6 ${my + 5} 0 ${my + 5} Q -6 ${my + 5} -8 ${my - 2} Z`, C.mouth, { sw: 2.2 });
+  if (m === 'line') mouthSvg += path(`M -7 ${my} L 7 ${my}`, 'none', ms);
+  if (m === 'smile') mouthSvg += path(`M -11 ${my - 3} Q 0 ${my + 9} 11 ${my - 3}`, 'none', ms);
+  if (m === 'frown') mouthSvg += path(`M -10 ${my + 3} Q 0 ${my - 5} 10 ${my + 3}`, 'none', ms);
+  if (m === 'tight') mouthSvg += path(`M -10 ${my + 2} Q -3 ${my - 2} 0 ${my} Q 4 ${my - 2} 10 ${my + 3}`, 'none', ms);
+  if (m === 'wavy') mouthSvg += path(`M -10 ${my} Q -5 ${my - 4} 0 ${my} Q 5 ${my + 4} 10 ${my}`, 'none', ms);
+  if (m === 'smirk') mouthSvg += path(`M -8 ${my + 1} Q 3 ${my + 2} 11 ${my - 4}`, 'none', ms);
+  if (m === 'o') mouthSvg += ell(0, my + 2, 5.5, 7, C.mouth, { sw: 2.4 });
+  if (m === 'open') mouthSvg += path(`M -11 ${my - 3} Q 0 ${my - 5} 11 ${my - 3} Q 9 ${my + 12} 0 ${my + 12} Q -9 ${my + 12} -11 ${my - 3} Z`, C.mouth, { sw: 2.4 }) +
     path(`M -6 ${my + 8} Q 0 ${my + 3} 6 ${my + 8} Q 3 ${my + 11} 0 ${my + 11} Q -3 ${my + 11} -6 ${my + 8}Z`, C.tongue, { stroke: 'none' });
-  if (m === 'laugh') s += path(`M -14 ${my - 4} Q 0 ${my - 1} 14 ${my - 4} Q 12 ${my + 15} 0 ${my + 15} Q -12 ${my + 15} -14 ${my - 4} Z`, C.mouth, { sw: 2.4 }) +
+  if (m === 'laugh') mouthSvg += path(`M -14 ${my - 4} Q 0 ${my - 1} 14 ${my - 4} Q 12 ${my + 15} 0 ${my + 15} Q -12 ${my + 15} -14 ${my - 4} Z`, C.mouth, { sw: 2.4 }) +
     path(`M -11 ${my - 3} Q 0 ${my - 1} 11 ${my - 3} L 10 ${my + 2} Q 0 ${my + 4} -10 ${my + 2} Z`, '#fffaf4', { stroke: 'none' }) +
     path(`M -7 ${my + 10} Q 0 ${my + 5} 7 ${my + 10} Q 3 ${my + 13} 0 ${my + 13} Q -3 ${my + 13} -7 ${my + 10} Z`, C.tongue, { stroke: 'none' });
-  if (m === 'jaw_drop') s += ell(0, my + 4, 8, 12, C.mouth, { sw: 2.4 }) + ell(0, my + 10, 4.5, 4, C.tongue, { stroke: 'none' });
-  if (m === 'wavy_open') s += path(`M -12 ${my + 2} Q -6 ${my - 4} 0 ${my + 2} Q 6 ${my - 4} 12 ${my + 2} Q 9 ${my + 10} 0 ${my + 8} Q -9 ${my + 10} -12 ${my + 2} Z`, C.mouth, { sw: 2.2 });
-  if (m === 'cry') s += path(`M -12 ${my + 6} Q 0 ${my - 6} 12 ${my + 6} Q 0 ${my + 2} -12 ${my + 6} Z`, C.mouth, { sw: 2.4 });
+  if (m === 'jaw_drop') mouthSvg += ell(0, my + 4, 8, 12, C.mouth, { sw: 2.4 }) + ell(0, my + 10, 4.5, 4, C.tongue, { stroke: 'none' });
+  if (m === 'wavy_open') mouthSvg += path(`M -12 ${my + 2} Q -6 ${my - 4} 0 ${my + 2} Q 6 ${my - 4} 12 ${my + 2} Q 9 ${my + 10} 0 ${my + 8} Q -9 ${my + 10} -12 ${my + 2} Z`, C.mouth, { sw: 2.2 });
+  if (m === 'cry') mouthSvg += path(`M -12 ${my + 6} Q 0 ${my - 6} 12 ${my + 6} Q 0 ${my + 2} -12 ${my + 6} Z`, C.mouth, { sw: 2.4 });
+  s += mx ? g(mouthSvg, `translate(${r(mx)} 0)`) : mouthSvg;
   return s;
 }
 
@@ -234,24 +243,26 @@ function hairBack(o, R) {
   let s = '';
   const h = o.hair, hw = o.headwear;
   if (o.__hairOnly) { return hairBack({ ...o, __hairOnly: false, headwear: null, __onlyHair: true }, R); }
+  const swCloth = Math.sin((o.t ?? 0) * 2.1) * 3 - (o.vel ?? 0) * 6.5;
   if (o.__onlyHair) { /* skip cloth */ } else {
-  if (hw === 'keffiyeh') s += path(`M ${-R * 1.18} ${-R * 0.2} Q ${-R * 1.25} ${-R * 1.34} 0 ${-R * 1.34} Q ${R * 1.25} ${-R * 1.34} ${R * 1.18} ${-R * 0.2} L ${R * 1.12} ${R * 1.45} Q 0 ${R * 1.62} ${-R * 1.12} ${R * 1.45} Z`, C.white, { sw: 3 });
+  if (hw === 'keffiyeh') s += path(`M ${-R * 1.18} ${-R * 0.2} Q ${-R * 1.25} ${-R * 1.34} 0 ${-R * 1.34} Q ${R * 1.25} ${-R * 1.34} ${R * 1.18} ${-R * 0.2} L ${r(R * 1.12 + swCloth)} ${R * 1.45} Q ${r(swCloth * 0.6)} ${R * 1.62} ${r(-R * 1.12 + swCloth)} ${R * 1.45} Z`, C.white, { sw: 3 });
   if (hw === 'hijab' || hw === 'hijabOld') {
     const col = o.hijabColor ?? C.white;
     if (o.bun) s += circ(-R * 0.62, -R * 0.98, R * 0.26, o.bunColor ?? '#6b5444');
-    s += path(`M ${-R * 1.14} ${R * 0.1} Q ${-R * 1.22} ${-R * 1.22} 0 ${-R * 1.24} Q ${R * 1.22} ${-R * 1.22} ${R * 1.14} ${R * 0.1} L ${R * 1.2} ${R * 1.1} Q ${R * 0.6} ${R * 1.25} ${R * 0.55} ${R * 0.85} L ${-R * 0.55} ${R * 0.85} Q ${-R * 0.6} ${R * 1.25} ${-R * 1.2} ${R * 1.1} Z`, col, { sw: 3 });
+    s += path(`M ${-R * 1.14} ${R * 0.1} Q ${-R * 1.22} ${-R * 1.22} 0 ${-R * 1.24} Q ${R * 1.22} ${-R * 1.22} ${R * 1.14} ${R * 0.1} L ${r(R * 1.2 + swCloth * 0.8)} ${R * 1.1} Q ${r(R * 0.6 + swCloth * 0.4)} ${R * 1.25} ${R * 0.55} ${R * 0.85} L ${-R * 0.55} ${R * 0.85} Q ${r(-R * 0.6 + swCloth * 0.4)} ${R * 1.25} ${r(-R * 1.2 + swCloth * 0.8)} ${R * 1.1} Z`, col, { sw: 3 });
     if (hw === 'hijabOld' && o.bun) s += circ(-R * 0.62, -R * 1.0, R * 0.24, o.bunColor ?? '#6b5444');
   }
   }
   if (o.__clothOnly) return s;
   const hcB = o.hairColor ?? C.hair;
   const covered = ['hijab', 'hijabOld', 'keffiyeh', 'burqa'].includes(hw);
+  const swHair = Math.sin((o.t ?? 0) * 2.2) * 3.5 - Math.sin(o.walk ?? 0) * 4.5 - (o.vel ?? 0) * 7.5;
   if (!covered) {
-    if (h === 'long') s += path(`M ${-R * 1.08} ${-R * 0.3} C ${-R * 1.2} ${-R * 1.25} ${R * 1.2} ${-R * 1.25} ${R * 1.08} ${-R * 0.3} L ${R * 1.16} ${R * (o.hairLen ?? 1.75)} Q 0 ${R * ((o.hairLen ?? 1.75) + 0.12)} ${-R * 1.16} ${R * (o.hairLen ?? 1.75)} Z`, hcB, { sw: 2.6 });
+    if (h === 'long') s += path(`M ${-R * 1.08} ${-R * 0.3} C ${-R * 1.2} ${-R * 1.25} ${R * 1.2} ${-R * 1.25} ${R * 1.08} ${-R * 0.3} L ${r(R * 1.16 + swHair)} ${R * (o.hairLen ?? 1.75)} Q ${r(swHair * 0.5)} ${R * ((o.hairLen ?? 1.75) + 0.12)} ${r(-R * 1.16 + swHair)} ${R * (o.hairLen ?? 1.75)} Z`, hcB, { sw: 2.6 });
     if (h === 'bob') s += path(`M ${-R * 1.1} ${-R * 0.3} C ${-R * 1.22} ${-R * 1.25} ${R * 1.22} ${-R * 1.25} ${R * 1.1} ${-R * 0.3} L ${R * 1.14} ${R * 0.62} Q ${R * 0.9} ${R * 0.75} ${R * 0.7} ${R * 0.6} L ${-R * 0.7} ${R * 0.6} Q ${-R * 0.9} ${R * 0.75} ${-R * 1.14} ${R * 0.62} Z`, hcB, { sw: 2.6 });
     if (h === 'bun') s += circ(0, -R * 1.08, R * 0.34, hcB, { sw: 2.6 }) + path(`M ${-R * 0.2} ${-R * 0.86} Q 0 ${-R * 0.8} ${R * 0.2} ${-R * 0.86}`, 'none', { sw: 1.6, op: 0.6 });
     if (h === 'lowbun') s += ell(-R * 0.78, -R * 0.62, R * 0.3, R * 0.26, hcB, { sw: 2.6 });
-    if (h === 'ponytail') s += path(`M ${R * 0.55} ${-R * 0.85} C ${R * 1.4} ${-R * 0.95} ${R * 1.5} ${R * 0.2} ${R * 1.18} ${R * 1.0} C ${R * 1.1} ${R * 0.5} ${R * 0.95} ${-R * 0.2} ${R * 0.7} ${-R * 0.45} Z`, hcB, { sw: 2.6 }) + circ(R * 0.78, -R * 0.72, R * 0.1, o.ribbon ?? '#d0342c', { sw: 2 });
+    if (h === 'ponytail') s += path(`M ${R * 0.55} ${-R * 0.85} C ${R * 1.4} ${-R * 0.95} ${r(R * 1.5 + swHair)} ${R * 0.2} ${r(R * 1.18 + swHair * 1.2)} ${R * 1.0} C ${r(R * 1.1 + swHair * 0.7)} ${R * 0.5} ${R * 0.95} ${-R * 0.2} ${R * 0.7} ${-R * 0.45} Z`, hcB, { sw: 2.6 }) + circ(R * 0.78, -R * 0.72, R * 0.1, o.ribbon ?? '#d0342c', { sw: 2 });
   }
   return s;
 }
@@ -322,9 +333,10 @@ function hairFront(o, R) {
     s += `<defs><pattern id="${pid}" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#c9352b"/><rect x="0" y="0" width="3" height="9" fill="#f4efe3" opacity=".85"/><rect x="0" y="5" width="9" height="1.6" fill="#7e1d18" opacity=".6"/></pattern><clipPath id="${cid}"><circle cx="0" cy="0" r="${R + 2}"/></clipPath></defs>`;
     s += g(path(`M ${-R - 4} ${-R * 0.66} Q 0 ${-R * 0.78} ${R + 4} ${-R * 0.66} L ${R + 4} ${-R * 0.38} Q 0 ${-R * 0.5} ${-R - 4} ${-R * 0.38} Z`, `url(#${pid})`, { sw: 2.6 }), null, { clip: `url(#${cid})` });
     s += path(`M ${-R - 1} ${-R * 0.66} Q 0 ${-R * 0.78} ${R + 1} ${-R * 0.66} M ${R + 1} ${-R * 0.38} Q 0 ${-R * 0.5} ${-R - 1} ${-R * 0.38}`, 'none', { sw: 2.6 });
-    // knot tails
-    s += path(`M ${R * 0.92} ${-R * 0.55} L ${R * 1.32} ${-R * 0.42} L ${R * 1.22} ${-R * 0.28} Z`, `url(#${pid})`, { sw: 2.4 });
-    s += path(`M ${R * 0.92} ${-R * 0.5} L ${R * 1.18} ${-R * 0.1} L ${R * 1.02} ${-R * 0.06} Z`, `url(#${pid})`, { sw: 2.4 });
+    // knot tails (follow-through breeze/walk lag)
+    const kt = Math.sin((o.t ?? 0) * 2.8) * 3 - (o.vel ?? 0) * 7;
+    s += path(`M ${R * 0.92} ${-R * 0.55} L ${r(R * 1.32 + kt)} ${-R * 0.42} L ${r(R * 1.22 + kt)} ${-R * 0.28} Z`, `url(#${pid})`, { sw: 2.4 });
+    s += path(`M ${R * 0.92} ${-R * 0.5} L ${r(R * 1.18 + kt * 1.2)} ${-R * 0.1} L ${r(R * 1.02 + kt * 1.2)} ${-R * 0.06} Z`, `url(#${pid})`, { sw: 2.4 });
   }
   if (hw === 'keffiyeh') {
     const mid = uid('kf');
@@ -347,15 +359,27 @@ function hairFront(o, R) {
 
 function head(o, R, ex) {
   let s = '';
+  const turn = clamp(o.faceTurn ?? (o.facing === 'right' ? 0.85 : o.facing === 'left' ? -0.85 : o.facing === '3/4R' ? 0.52 : o.facing === '3/4L' ? -0.52 : 0), -1, 1);
   s += hairBack({ ...o, __clothOnly: !o.__withHairBack }, R);
-  // ears
-  if (!['hijab', 'hijabOld', 'keffiyeh'].includes(o.headwear))
-    for (const sd of [-1, 1]) s += ell(sd * R * 0.98, 6, 8.5, 11, o.skin, { sw: 2.6 }) + path(`M ${sd * R * 0.98} 1 Q ${sd * (R * 0.98 + 4)} 6 ${sd * R * 0.98} 11`, 'none', { sw: 1.5 });
+  // ears (foreshorten/hide far ear on strong turn)
+  if (!['hijab', 'hijabOld', 'keffiyeh'].includes(o.headwear)) {
+    for (const sd of [-1, 1]) {
+      if (sd * turn > 0.55) continue;
+      s += ell(sd * R * 0.98, 6, 8.5, 11, o.skin, { sw: 2.6 }) + path(`M ${sd * R * 0.98} 1 Q ${sd * (R * 0.98 + 4)} 6 ${sd * R * 0.98} 11`, 'none', { sw: 1.5 });
+    }
+  }
   s += path(headShape(R, o.headShape), o.skin, { sw: 3 });
-  // subtle under-chin shade
+  // directional rim-light & cel-highlight
+  const rim = o.rim ?? null;
+  if (rim && rim.col) {
+    const rDir = rim.dir ?? 1;
+    s += path(`M ${rDir * R * 0.25} ${-R * 0.9} Q ${rDir * R * 1.05} ${-R * 0.45} ${rDir * R * 0.9} ${R * 0.45}`, 'none', { stroke: rim.col, sw: 4.8, op: rim.op ?? 0.55 });
+  }
+  if (!o.noRim) s += path(`M ${-R * 0.55} ${-R * 0.72} Q 0 ${-R * 0.94} ${R * 0.48} ${-R * 0.76}`, 'none', { stroke: '#fffaf0', sw: 3.5, op: 0.26 });
+  s += path(`M ${-R * 0.56} ${R * 0.78} Q 0 ${R * 1.02} ${R * 0.56} ${R * 0.78}`, 'none', { stroke: C.ink, sw: 3.2, op: 0.12 });
   s += hairFront(o, R);
   s += face(o, R, ex);
-  if (o.earrings && !['hijab', 'hijabOld', 'keffiyeh', 'burqa'].includes(o.headwear)) for (const sd of [-1, 1]) s += circ(sd * R * 0.98, 20, 3.4, '#e3b23c', { sw: 1.4 });
+  if (o.earrings && !['hijab', 'hijabOld', 'keffiyeh', 'burqa'].includes(o.headwear)) for (const sd of [-1, 1]) if (sd * turn <= 0.55) s += circ(sd * R * 0.98, 20, 3.4, '#e3b23c', { sw: 1.4 });
   if (o.niqab) s += path(`M ${-R * 0.86} ${R * 0.05} L ${R * 0.86} ${R * 0.05} C ${R * 0.84} ${R * 0.8} ${R * 0.4} ${R * 1.05} 0 ${R * 1.06} C ${-R * 0.4} ${R * 1.05} ${-R * 0.84} ${R * 0.8} ${-R * 0.86} ${R * 0.05} Z`, o.niqab === true ? '#1f1d22' : o.niqab, { sw: 2.6 });
   const fxList = [...new Set([...(ex.fx ?? []), ...[].concat(o.fx ?? [])])];
   if (fxList.length) s += drawFaceFX(fxList, R);
@@ -410,16 +434,18 @@ function character(o) {
   if (o.exprOverride) Object.assign(ex, o.exprOverride);
   const R = o.R;
   const sit = !!o.sit;
+  const isWalk = o.walk !== undefined && !sit;
   const lift = sit ? 58 : 0;                    // upper-body drop when sitting
+  const bounce = isWalk ? -Math.abs(Math.sin(o.walk)) * 6.5 : 0; // natural passing-stride bounce
   const tw = o.torsoW ?? 54, tbw = o.torsoBW ?? tw - 4;
-  const shoulderY = -186 + lift, hipY = -96 + lift;
+  const shoulderY = -186 + lift + bounce, hipY = -96 + lift + bounce;
   const topBottom = (o.topLen ? -o.topLen : hipY) + (o.topLen ? 0 : 0);
   let back = '', legs = '', lower = '', torso = '', arms = '', hd = '', front = '';
 
   // legs
   const legCol = o.legColor ?? C.leg, legW = o.legW ?? 5.5;
   const legX = o.legGap ?? 11;
-  const ft = (sd) => { if (o.walk === undefined || sit) return [0, 0]; const ph = o.walk + (sd > 0 ? Math.PI : 0); return [8 * Math.sin(ph), -6 * Math.max(0, Math.cos(ph))]; };
+  const ft = (sd) => { if (!isWalk) return [0, 0]; const ph = o.walk + (sd > 0 ? Math.PI : 0); return [10.5 * Math.sin(ph), -7.5 * Math.max(0, Math.cos(ph))]; };
   if (sit) {
     for (const sd of [-1, 1]) legs += limb([[sd * legX * 1.6, -64], [sd * legX * 1.6, -8]], legCol, legW);
   } else {
@@ -430,17 +456,17 @@ function character(o) {
   // lower garment
   if (o.bottom === 'lungi') {
     const p = lungiPattern(o); lower += p.def;
-    const top = hipY - 8, bot = sit ? -54 : (o.lungiLen ? -o.lungiLen : -44);
+    const top = hipY - 8, bot = sit ? -54 : ((o.lungiLen ? -o.lungiLen : -44) + bounce);
     const wt = tbw + 2, wb = wt + (sit ? 30 : 8);
     lower += path(`M ${-wt / 2} ${top} L ${wt / 2} ${top} L ${wb / 2} ${bot} L ${-wb / 2} ${bot} Z`, `url(#${p.id})`, { sw: 2.8 });
     lower += line(-wt / 2 + 4, top + 6, wt / 2 - 4, top + 6, { sw: 1.6, op: 0.6 });
   }
   if (o.bottom === 'shorts') lower += path(`M ${-tbw / 2} ${hipY - 6} L ${tbw / 2} ${hipY - 6} L ${tbw / 2 + 2} ${hipY + 20} L 3 ${hipY + 20} L 0 ${hipY + 12} L -3 ${hipY + 20} L ${-tbw / 2 - 2} ${hipY + 20} Z`, o.shorts ?? '#3b322d', { sw: 2.6 });
   if (o.bottom === 'skirt') {
-    const top = hipY - 18, bot = -12;
-    lower += path(`M ${-tbw / 2 - 1} ${top} L ${tbw / 2 + 1} ${top} L ${tbw / 2 + 8} ${bot} L ${-tbw / 2 - 8} ${bot} Z`, o.skirt ?? C.white, { sw: 2.8 });
-    if (o.border) lower += path(`M ${-tbw / 2 - 7.3} ${bot - 6} L ${tbw / 2 + 7.3} ${bot - 6} L ${tbw / 2 + 8} ${bot} L ${-tbw / 2 - 8} ${bot} Z`, o.border, { sw: 2 });
-    lower += line(6, top + 10, 9, bot - 10, { sw: 1.4, op: 0.4 });
+    const top = hipY - 18, bot = -12 + bounce * 0.5, skLag = Math.sin((o.t ?? 0) * 2.0) * 2.5 - (o.vel ?? 0) * 6;
+    lower += path(`M ${-tbw / 2 - 1} ${top} L ${tbw / 2 + 1} ${top} L ${r(tbw / 2 + 8 + skLag)} ${bot} L ${r(-tbw / 2 - 8 + skLag)} ${bot} Z`, o.skirt ?? C.white, { sw: 2.8 });
+    if (o.border) lower += path(`M ${r(-tbw / 2 - 7.3 + skLag)} ${bot - 6} L ${r(tbw / 2 + 7.3 + skLag)} ${bot - 6} L ${r(tbw / 2 + 8 + skLag)} ${bot} L ${r(-tbw / 2 - 8 + skLag)} ${bot} Z`, o.border, { sw: 2 });
+    lower += line(6, top + 10, 9 + skLag * 0.7, bot - 10, { sw: 1.4, op: 0.4 });
   }
   if (o.bottom === 'pajama') {
     legs = '';
@@ -452,59 +478,84 @@ function character(o) {
   }
 
   // torso / top
-  const tBottom = o.topLen ? -o.topLen + (sit ? 0 : 0) : hipY;
+  const tBottom = o.topLen ? (-o.topLen + bounce) : hipY;
   const tb = sit && o.topLen ? Math.min(-60, tBottom + lift) : tBottom;
   const tw2 = o.flare ? tbw + o.flare : tbw;
   torso += path(`M ${-tw / 2 + 8} ${shoulderY} Q ${-tw / 2} ${shoulderY} ${-tw / 2} ${shoulderY + 10} L ${-tw2 / 2} ${tb} L ${tw2 / 2} ${tb} L ${tw / 2} ${shoulderY + 10} Q ${tw / 2} ${shoulderY} ${tw / 2 - 8} ${shoulderY} Z`, o.top, { sw: 3 });
+  torso += ell(0, shoulderY + 10, R * 0.42, 6, C.ink, { stroke: 'none', op: 0.14 }); // neck-chin soft contact shade
+  if (o.rim && o.rim.col) {
+    const rD = o.rim.dir ?? 1;
+    torso += path(`M ${rD * (tw * 0.22)} ${shoulderY + 2} Q ${rD * (tw * 0.5)} ${shoulderY + 3} ${rD * (tw * 0.5)} ${shoulderY + 42}`, 'none', { stroke: o.rim.col, sw: 4.2, op: (o.rim.op ?? 0.55) * 0.85 });
+  }
   if (o.topDetail === 'buttons') for (let i = 0; i < 3; i++) torso += circ(0, shoulderY + 18 + i * 18, 1.8, C.ink, { stroke: 'none', op: 0.7 });
   if (o.topDetail === 'placket') torso += line(0, shoulderY + 6, 0, shoulderY + 42, { sw: 1.8, op: 0.7 }) + circ(0, shoulderY + 18, 1.8, C.ink, { stroke: 'none' }) + circ(0, shoulderY + 32, 1.8, C.ink, { stroke: 'none' });
   if (o.topDetail === 'collar' || o.tie) torso += path(`M -13 ${shoulderY} L 0 ${shoulderY + 14} L -4 ${shoulderY + 20} L -16 ${shoulderY + 8} Z M 13 ${shoulderY} L 0 ${shoulderY + 14} L 4 ${shoulderY + 20} L 16 ${shoulderY + 8} Z`, o.collar ?? shade(o.top, 0.25), { sw: 2 });
   if (o.topDetail === 'collar' && !o.tie) torso += circ(0, shoulderY + 28, 1.8, C.ink, { stroke: 'none' }) + circ(0, shoulderY + 46, 1.8, C.ink, { stroke: 'none' }) + circ(0, shoulderY + 64, 1.8, C.ink, { stroke: 'none' });
-  if (o.tie) torso += path(`M -4 ${shoulderY + 13} L 4 ${shoulderY + 13} L 6 ${shoulderY + 20} L 7 ${shoulderY + 62} L 0 ${shoulderY + 72} L -7 ${shoulderY + 62} L -6 ${shoulderY + 20} Z`, o.tie, { sw: 2 }) + (o.tieLoose ? '' : '');
+  if (o.tie) {
+    const tLag = -(o.vel ?? 0) * 6.5 - Math.sin(o.walk ?? 0) * 2;
+    torso += path(`M -4 ${shoulderY + 13} L 4 ${shoulderY + 13} L 6 ${shoulderY + 20} L ${r(7 + tLag * 0.7)} ${shoulderY + 62} L ${r(tLag)} ${shoulderY + 72} L ${r(-7 + tLag * 0.7)} ${shoulderY + 62} L -6 ${shoulderY + 20} Z`, o.tie, { sw: 2 });
+  }
   if (o.pocket) torso += path(`M ${tw / 2 - 20} ${shoulderY + 26} L ${tw / 2 - 8} ${shoulderY + 26} L ${tw / 2 - 8} ${shoulderY + 40} L ${tw / 2 - 20} ${shoulderY + 40} Z`, 'none', { sw: 1.6, op: 0.6 });
   if (o.topDetail === 'ganji') torso += path(`M -12 ${shoulderY + 1} Q 0 ${shoulderY + 20} 12 ${shoulderY + 1}`, 'none', { sw: 2 });
   if (o.topDetail === 'sash') torso += path(`M ${-tw / 2 + 3} ${shoulderY + 4} L ${tw / 2 - 2} ${shoulderY + 60} L ${tw / 2 - 2} ${shoulderY + 78} L ${-tw / 2 + 3} ${shoulderY + 20} Z`, o.sash ?? C.white, { sw: 2.2 });
-  if (o.coat) for (const sd of [-1, 1]) torso += path(`M ${sd * (tw / 2 + 1)} ${shoulderY + 6} Q ${sd * (tw / 2)} ${shoulderY - 1} ${sd * (tw / 2 - 10)} ${shoulderY} L ${sd * 9} ${shoulderY} L ${sd * 7} ${-(o.coatLen ?? 70) + lift} L ${sd * (tw2 / 2 + 6)} ${-(o.coatLen ?? 70) + lift} Z`, o.coat, { sw: 2.6 });
-  if (o.orna) { // scarf: U-shape across the chest, ends hanging behind the shoulders
+  if (o.coat) {
+    const cLag = -(o.vel ?? 0) * 5;
+    for (const sd of [-1, 1]) torso += path(`M ${sd * (tw / 2 + 1)} ${shoulderY + 6} Q ${sd * (tw / 2)} ${shoulderY - 1} ${sd * (tw / 2 - 10)} ${shoulderY} L ${sd * 9} ${shoulderY} L ${r(sd * 7 + cLag * 0.6)} ${-(o.coatLen ?? 70) + lift + bounce} L ${r(sd * (tw2 / 2 + 6) + cLag)} ${-(o.coatLen ?? 70) + lift + bounce} Z`, o.coat, { sw: 2.6 });
+  }
+  if (o.orna) { // scarf: U-shape across the chest, ends sway gently with breeze/walk/vel
+    const swO = Math.sin((o.t ?? 0) * 2.1) * 3.5 - Math.sin(o.walk ?? 0) * 4 - (o.vel ?? 0) * 7.5;
     torso += path(`M ${-tw / 2 - 2} ${shoulderY + 4} Q 0 ${shoulderY + 58} ${tw / 2 + 2} ${shoulderY + 4} L ${tw / 2 + 4} ${shoulderY + 22} Q 0 ${shoulderY + 78} ${-tw / 2 - 4} ${shoulderY + 22} Z`, o.orna, { sw: 2.4 });
-    torso += path(`M ${-tw / 2 - 4} ${shoulderY + 20} L ${-tw / 2 - 8} ${shoulderY + 96} L ${-tw / 2 + 6} ${shoulderY + 96} L ${-tw / 2 + 4} ${shoulderY + 28} Z`, o.orna, { sw: 2.2 });
+    torso += path(`M ${-tw / 2 - 4} ${shoulderY + 20} L ${r(-tw / 2 - 8 + swO)} ${shoulderY + 96} L ${r(-tw / 2 + 6 + swO)} ${shoulderY + 96} L ${-tw / 2 + 4} ${shoulderY + 28} Z`, o.orna, { sw: 2.2 });
   }
   if (o.vest) for (const sd of [-1, 1]) torso += path(`M ${sd * (tw / 2 - 1)} ${shoulderY + 6} Q ${sd * (tw / 2 - 2)} ${shoulderY - 1} ${sd * (tw / 2 - 10)} ${shoulderY} L ${sd * 10} ${shoulderY} L ${sd * 6} ${shoulderY + 82} L ${sd * (tw / 2 - 1)} ${shoulderY + 82} Z`, o.vest, { sw: 2.6 });
   if (o.belt) torso += line(-tbw / 2 + 2, hipY - 4, tbw / 2 - 2, hipY - 4, { sw: 2, op: 0.6 });
   if (o.badge) torso += rect(-9, shoulderY + 22, 18, 22, '#2f7a4a', { sw: 2 }) + circ(0, shoulderY + 33, 5, 'none', { stroke: '#e6d27a', sw: 1.8 });
 
-  // arms
+  // arms (auto-swing naturally if walking and pose is 'down')
+  const pL = isWalk && o.poseL === 'down' ? [6 + 18 * Math.sin(o.walk), 8 + 24 * Math.sin(o.walk)] : o.poseL;
+  const pR = isWalk && o.poseR === 'down' ? [6 - 18 * Math.sin(o.walk), 8 - 24 * Math.sin(o.walk)] : o.poseR;
   const sxL = -tw / 2 + 4, sxR = tw / 2 - 4, sy = shoulderY + 6;
-  const aL = arm(-1, o.poseL, sxL, sy, o), aR = arm(1, o.poseR, sxR, sy, o);
+  const aL = arm(-1, pL, sxL, sy, o), aR = arm(1, pR, sxR, sy, o);
   const armsBehind = o.poseL === 'down' && o.poseR === 'down';
   arms = aL.svg + aR.svg;
 
-  // braid hanging in front (drawn after torso)
+  // braid hanging in front (gentle sway + velocity drag)
   if (o.hair === 'braid') {
-    const by = shoulderY + 4;
-    for (let i = 0; i < 6; i++) front += ell(13, by + i * 13, 7.5 - i * 0.4, 8, C.hair, { sw: 2 });
-    front += path(`M 9 ${by + 70} L 17 ${by + 70} L 15 ${by + 82} L 11 ${by + 82} Z`, '#c9352b', { sw: 1.8 });
+    const by = shoulderY + 4, swB = Math.sin((o.t ?? 0) * 2.4) * 2.5 - Math.sin(o.walk ?? 0) * 2.5 - (o.vel ?? 0) * 6;
+    for (let i = 0; i < 6; i++) front += ell(13 + swB * (i / 5), by + i * 13, 7.5 - i * 0.4, 8, C.hair, { sw: 2 });
+    front += path(`M ${r(9 + swB)} ${by + 70} L ${r(17 + swB)} ${by + 70} L ${r(15 + swB)} ${by + 82} L ${r(11 + swB)} ${by + 82} Z`, '#c9352b', { sw: 1.8 });
   }
 
-  // head
+  // head (subtle stride lag & gentle idle tilt)
   const headY = shoulderY - R * 0.86 + (o.neck ?? 0);
-  hd = g(head(o, R, ex), `translate(${o.headDx ?? 0} ${headY + (o.headDy ?? 0)}) rotate(${o.headTilt ?? 0} 0 ${R * 0.9})`);
+  const hTilt = (o.headTilt ?? 0) + (isWalk ? Math.cos(o.walk) * 1.4 : Math.sin((o.t ?? 0) * 1.1) * 0.65);
+  hd = g(head(o, R, ex), `translate(${o.headDx ?? 0} ${headY + (o.headDy ?? 0)}) rotate(${r(hTilt)} 0 ${R * 0.9})`);
 
   // props in hand
   let props = '';
   const hc = [(aL.hand[0] + aR.hand[0]) / 2, (aL.hand[1] + aR.hand[1]) / 2];
   if (o.prop === 'passport') props += g(rect(-12, -16, 24, 32, '#2f6b45', { rx: 2, sw: 2.4 }) + circ(0, -2, 6, 'none', { stroke: '#e3cf73', sw: 1.8 }) + line(-6, 9, 6, 9, { stroke: '#e3cf73', sw: 1.4 }), `translate(${hc[0]} ${hc[1] + 6})`);
-  if (o.prop === 'bag') props += g(rect(-30, -24, 60, 46, '#3e5f8f', { rx: 4, sw: 2.8 }) + path('M -10 -24 L -10 -32 L 10 -32 L 10 -24', 'none', { sw: 2.6 }) + line(-30, -6, 30, -6, { sw: 1.6, op: 0.5 }), `translate(${hc[0]} ${hc[1] + 12})`);
+  if (o.prop === 'bag') {
+    const bSw = clamp(-(o.vel ?? 0) * 14 - Math.sin(o.walk ?? 0) * 5, -20, 20);
+    props += g(rect(-30, -24, 60, 46, '#3e5f8f', { rx: 4, sw: 2.8 }) + path('M -10 -24 L -10 -32 L 10 -32 L 10 -24', 'none', { sw: 2.6 }) + line(-30, -6, 30, -6, { sw: 1.6, op: 0.5 }), `translate(${hc[0]} ${hc[1] + 12}) rotate(${r(bSw)} 0 -24)`);
+  }
   if (o.prop === 'cloth') props += g(path('M -24 -8 Q 0 -14 24 -8 L 22 10 Q 0 4 -22 10 Z', C.white, { sw: 2.4 }), `translate(${hc[0]} ${hc[1] + 2})`);
   if (o.prop === 'baby') props += g(ell(0, 0, 26, 15, C.white, { sw: 2.6 }) + circ(18, -4, 9, o.skin, { sw: 2.2 }) + path('M 15 -4 q 2 2 4 0 M 21 -4 q 2 2 4 0', 'none', { sw: 1.4 }), `translate(${hc[0]} ${hc[1] - 2})`);
   if (o.prop === 'phone') props += g(rect(-6, -11, 12, 22, '#222', { rx: 2, sw: 2 }), `translate(${o.poseR === 'phone' ? aR.hand[0] : aL.hand[0]} ${o.poseR === 'phone' ? aR.hand[1] : aL.hand[1]})`);
   if (o.prop === 'stick') props += line(aR.hand[0] + 2, aR.hand[1] - 30, aR.hand[0] + 6, -4, { stroke: '#7a5232', sw: 5 });
 
   if (o.propSvg) { const hp = o.propHand === 'L' ? aL.hand : o.propHand === 'C' ? hc : aR.hand; props += g(o.propSvg, `translate(${hp[0]} ${hp[1]})`); }
-  const shadow = o.noShadow ? '' : ell(0, -3, 46, 7, 'rgba(60,40,20,0.18)', { stroke: 'none' });
+  const shadowRx = (isWalk ? 46 - Math.abs(Math.sin(o.walk)) * 5 : 46) * (o.shSc ?? 1);
+  const shCol = o.shCol ?? `rgba(43,33,27,${(o.shOp ?? 0.19).toFixed(2)})`;
+  const shadow = o.noShadow ? '' : ell(o.shDx ?? 0, -3, shadowRx, 7.5, shCol, { stroke: 'none' });
   const holding = ['hold', 'fold', 'pray'].includes(o.poseL);
-  const hairBehind = (['hijab', 'hijabOld', 'keffiyeh'].includes(o.headwear)) ? '' : g(hairBack({ ...o, __hairOnly: true }, R), `translate(${o.headDx ?? 0} ${headY + (o.headDy ?? 0)}) rotate(${o.headTilt ?? 0} 0 ${R * 0.9})`);
-  const body = shadow + hairBehind + legs + lower + torso + hd + arms + front + props;
+  const hairBehind = (['hijab', 'hijabOld', 'keffiyeh'].includes(o.headwear)) ? '' : g(hairBack({ ...o, __hairOnly: true }, R), `translate(${o.headDx ?? 0} ${headY + (o.headDy ?? 0)}) rotate(${r(hTilt)} 0 ${R * 0.9})`);
+  const lean = o.lean ?? (isWalk ? (o.vel ?? 0) * 4.5 : 0);
+  const sqX = o.sqX ?? (isWalk ? (Math.abs(Math.sin(o.walk)) < 0.25 ? 1.025 : 0.988) : 1);
+  const sqY = o.sqY ?? (2 - sqX);
+  let upper = hairBehind + torso + hd + arms + front + props;
+  if (Math.abs(lean) > 0.1 || Math.abs(sqX - 1) > 0.002) upper = g(upper, `translate(0 -92) rotate(${r(lean)}) scale(${sqX.toFixed(3)} ${sqY.toFixed(3)}) translate(0 92)`);
+  const body = shadow + legs + lower + upper;
   return g(body, o.tf);
 }
 
@@ -512,9 +563,11 @@ function character(o) {
 function characterBack(o) {
   const o2 = { ...o, expr: 'neutral' };
   const R = o.R ?? 61;
+  const isWalk = o.walk !== undefined && !o.sit;
+  const bounce = isWalk ? -Math.abs(Math.sin(o.walk)) * 6.5 : 0;
   // draw body normally but replace the face with a back-of-head
-  let s = character({ ...o2, poseL: 'down', poseR: 'down', prop: null, beard: null, mustache: null, glasses: false, blush: false, hair: o.hair === 'braid' ? null : o.hair });
-  const shoulderY = -186 + (o.sit ? 58 : 0), headY = shoulderY - R * 0.86 + (o.neck ?? 0);
+  let s = character({ ...o2, prop: null, beard: null, mustache: null, glasses: false, blush: false, hair: o.hair === 'braid' ? null : o.hair });
+  const shoulderY = -186 + (o.sit ? 58 : 0) + bounce, headY = shoulderY - R * 0.86 + (o.neck ?? 0);
   // cover face with back-of-head
   let b = '';
   const hc = o.hairColor ?? C.hair;
@@ -542,6 +595,62 @@ function characterBack(o) {
   if (o.hair === 'braid') b += g([0, 1, 2, 3, 4, 5, 6].map(i => ell(0, R * 0.9 + i * 13, 8 - i * 0.4, 8, C.hair, { sw: 2 })).join(''), '');
   s += g(b, `translate(0 ${headY})`);
   return s;
+}
+
+/** Side-profile view (dir: 'left' | 'right') for character turnarounds & side shots */
+function characterSide(o, dir = 'right') {
+  const sd = dir === 'left' ? -1 : 1;
+  o = { skin: C.skin, top: '#d06c3b', expr: 'neutral', poseL: 'down', poseR: 'down', R: 61, ...o };
+  const ex = { ...EXPR[o.expr] };
+  if (o.exprOverride) Object.assign(ex, o.exprOverride);
+  const R = o.R, sit = !!o.sit, isWalk = o.walk !== undefined && !sit;
+  const lift = sit ? 58 : 0, bounce = isWalk ? -Math.abs(Math.sin(o.walk)) * 6.5 : 0;
+  const tw = Math.round((o.torsoW ?? 54) * 0.60), tbw = Math.round((o.torsoBW ?? o.torsoW ?? 54) * 0.62);
+  const shoulderY = -186 + lift + bounce, hipY = -96 + lift + bounce;
+  const tBottom = o.topLen ? (-o.topLen + bounce) : hipY;
+  const tb = sit && o.topLen ? Math.min(-60, tBottom + lift) : tBottom;
+  const tw2 = o.flare ? tbw + Math.round(o.flare * 0.7) : tbw;
+  const legCol = o.bottom === 'pajama' ? (o.pajama ?? C.white) : (o.legColor ?? C.leg);
+  const legW = o.bottom === 'pajama' ? 11.5 : (o.legW ?? 5.5);
+  const stride = isWalk ? Math.sin(o.walk) * 14 : 6;
+  let s = o.noShadow ? '' : ell(0, -3, 36, 7, o.shCol ?? `rgba(43,33,27,${(o.shOp ?? 0.19).toFixed(2)})`, { stroke: 'none' });
+  // Far leg behind + shoe pointing in `dir`, then near leg
+  for (const k of [-1, 1]) {
+    const lx = k * stride * sd;
+    s += limb([[0, hipY + 6], [lx, -8]], legCol, legW);
+    s += ell(lx + sd * 7, -5, 11.5, 5.5, C.shoe, { sw: 2 });
+  }
+  if (o.bottom === 'lungi') {
+    const p = lungiPattern(o); s += p.def;
+    const top = hipY - 8, bot = sit ? -54 : ((o.lungiLen ? -o.lungiLen : -44) + bounce);
+    s += path(`M ${-tbw / 2} ${top} L ${tbw / 2} ${top} L ${tbw / 2 + 5} ${bot} L ${-tbw / 2 - 5} ${bot} Z`, `url(#${p.id})`, { sw: 2.8 });
+  } else if (o.bottom === 'shorts') {
+    s += path(`M ${-tbw / 2} ${hipY - 6} L ${tbw / 2} ${hipY - 6} L ${tbw / 2 + 2} ${hipY + 20} L ${-tbw / 2 - 2} ${hipY + 20} Z`, o.shorts ?? '#3b322d', { sw: 2.6 });
+  } else if (o.bottom === 'skirt') {
+    const top = hipY - 18, bot = -12 + bounce * 0.5;
+    s += path(`M ${-tbw / 2} ${top} L ${tbw / 2} ${top} L ${tbw / 2 + 7} ${bot} L ${-tbw / 2 - 7} ${bot} Z`, o.skirt ?? C.white, { sw: 2.8 });
+    if (o.border) s += path(`M ${-tbw / 2 - 6} ${bot - 6} L ${tbw / 2 + 6} ${bot - 6} L ${tbw / 2 + 7} ${bot} L ${-tbw / 2 - 7} ${bot} Z`, o.border, { sw: 2 });
+  }
+  const headY = shoulderY - R * 0.86 + (o.neck ?? 0);
+  if (!['hijab', 'hijabOld', 'keffiyeh'].includes(o.headwear)) {
+    s += g(hairBack({ ...o, __hairOnly: true, facing: dir, faceTurn: sd * 0.86 }, R), `translate(${-sd * 6} ${headY})`);
+  }
+  // Profile torso + front detail
+  s += path(`M ${-tw / 2 + 4} ${shoulderY} Q ${-tw / 2} ${shoulderY} ${-tw / 2} ${shoulderY + 8} L ${-tw2 / 2} ${tb} L ${tw2 / 2} ${tb} L ${tw / 2} ${shoulderY + 8} Q ${tw / 2} ${shoulderY} ${tw / 2 - 4} ${shoulderY} Z`, o.top, { sw: 3 });
+  if (o.topDetail === 'sash') s += path(`M ${-tw / 2 + 2} ${shoulderY + 6} L ${tw / 2 - 1} ${shoulderY + 58} L ${tw / 2 - 1} ${shoulderY + 74} L ${-tw / 2 + 2} ${shoulderY + 22} Z`, o.sash ?? C.white, { sw: 2.2 });
+  if (o.vest) s += path(`M ${-tw / 2 + 2} ${shoulderY + 2} L ${tw / 2 - 2} ${shoulderY + 2} L ${tw / 2 - 1} ${shoulderY + 82} L ${-tw / 2 + 2} ${shoulderY + 82} Z`, o.vest, { sw: 2.4 });
+  if (o.coat) s += path(`M ${-tw / 2 - 1} ${shoulderY + 2} L ${tw / 2 + 1} ${shoulderY + 2} L ${tw2 / 2 + 4} ${-(o.coatLen ?? 70) + lift + bounce} L ${-tw2 / 2 - 4} ${-(o.coatLen ?? 70) + lift + bounce} Z`, o.coat, { sw: 2.6 });
+  if (o.orna) s += path(`M ${-tw / 2 - 2} ${shoulderY + 8} Q ${sd * 6} ${shoulderY + 56} ${tw / 2 + 2} ${shoulderY + 14} L ${tw / 2 + 3} ${shoulderY + 32} Q ${sd * 6} ${shoulderY + 72} ${-tw / 2 - 3} ${shoulderY + 26} Z`, o.orna, { sw: 2.2 });
+  if (o.tie) s += path(`M ${sd * (tw / 2 - 2)} ${shoulderY + 14} L ${sd * (tw / 2 + 5)} ${shoulderY + 62} L ${sd * (tw / 2)} ${shoulderY + 70} L ${sd * (tw / 2 - 5)} ${shoulderY + 58} Z`, o.tie, { sw: 1.8 });
+  // Head turned strongly in `dir`
+  s += g(head({ ...o, facing: dir, faceTurn: sd * 0.88, look: sd * 0.35 }, R, ex), `translate(${sd * 4} ${headY})`);
+  // Near profile arm swinging slightly forward
+  const armCol = o.sleeve === 'skin' ? o.skin : (o.sleeve ?? o.top);
+  const handY = shoulderY + 76, handX = sd * 10;
+  s += limb([[-sd * 2, shoulderY + 10], [sd * 4, shoulderY + 42], [handX, handY]], armCol, 9);
+  s += circ(handX, handY, 6.5, o.skin, { sw: 2.4 });
+  if (o.prop === 'stick') s += line(handX + sd * 2, handY - 26, handX + sd * 6, -4, { stroke: '#7a5232', sw: 5 });
+  return g(s, o.tf);
 }
 
 // =========================================================== ENVIRONMENT ===
@@ -783,6 +892,6 @@ function postFX(w = W, h = H, o = {}) {
   <rect width="${w}" height="${h}" fill="url(#vig)" opacity="${o.vig ?? 1}"/>`;
 }
 
-module.exports = { limbPublic: (...a) => limb(...a), C, E, EXPR, POSES, uid, el, path, circ, ell, rect, line, g, text, character, characterBack, head, shade,
+module.exports = { limbPublic: (...a) => limb(...a), C, E, EXPR, POSES, uid, resetUid: () => { UID = 0; }, el, path, circ, ell, rect, line, g, text, character, characterBack, characterSide, head, shade,
   sceneVillage, sceneInteriorNight, sceneDesert, sceneCargo, sceneField, sceneMember, sceneHospital, bubble, defsCommon, postFX,
   coconut, banana, haystack, goat, lantern, mudHouse, tinHouse, barWindow, W, H };

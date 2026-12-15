@@ -50,33 +50,36 @@
     {
       "location": "living",
       "mood": "light",
+      "particles": ["dust"],
       "cast": ["rafi@left", "amma@right"],
       "beats": [
-        { "do": ["sit:rafi", "hold:amma:breakfast_tea"], "dur": 1.6, "shot": "wide" },
-        { "by": "amma", "say": "রাফি, নাশতাটা খেয়ে তারপর বের হও বাবা।", "emotion": "happy", "shot": "two", "on": ["amma", "rafi"] },
-        { "by": "rafi", "say": "আচ্ছা আম্মা, বিকেলে তানিয়ার সাথে ক্যাফেতে দেখা আছে।", "emotion": "neutral", "do": ["stand:rafi", "hold:rafi:laptop"], "shot": "medium", "pause": 0.5 }
+        { "do": ["sit:rafi", "hold:amma:porcelain_cup", "hand:amma:holding_cup", "prop:steam_rise"], "dur": 1.6, "shot": "wide" },
+        { "by": "amma", "say": "রাফি, নাশতাটা খেয়ে তারপর বের হও বাবা।", "emotion": "love", "shot": "ots", "on": "amma", "ots": "rafi", "dof": "soft" },
+        { "by": "rafi", "say": "আচ্ছা আম্মা, বিকেলে তানিয়ার সাথে ক্যাফেতে দেখা আছে।", "emotion": "determined", "do": ["stand:rafi", "hold:rafi:laptop"], "shot": "medium", "on": "rafi", "dof": "soft", "pause": 0.5 }
       ]
     },
     {
       "location": "cafe",
       "mood": "theme",
+      "particles": ["steam"],
       "transition": "fade",
       "cast": ["rafi@1650", "tania@2150"],
       "beats": [
-        { "do": ["sit:rafi", "sit:tania", "hold:tania:tea_cup"], "dur": 1.5, "shot": "wide" },
-        { "by": "tania", "say": "নতুন প্রজেক্টের ডিজাইন কি রেডি?", "emotion": "happy", "shot": "medium", "on": "tania" },
-        { "by": "rafi", "say": "হ্যাঁ, এই দেখো ল্যাপটপে পুরো লেআউট!", "emotion": "happy", "shot": "medium", "on": "rafi", "insert": { "type": "object", "prop": "laptop_code", "scale": 4 } },
-        { "by": "tania", "say": "দারুণ হয়েছে! আজই ক্লায়েন্টকে পাঠিয়ে দিই।", "emotion": "happy", "do": ["give:rafi>tania:notebook"], "shot": "two", "on": ["rafi", "tania"], "pause": 0.6 }
+        { "do": ["sit:rafi", "sit:tania", "hold:tania:porcelain_cup", "sip:tania", "prop:coffee_brew"], "dur": 1.5, "shot": "wide" },
+        { "by": "tania", "say": "নতুন প্রজেক্টের ডিজাইন কি রেডি?", "emotion": "excited", "shot": "ots", "on": "tania", "ots": "rafi", "dof": "soft" },
+        { "by": "rafi", "say": "হ্যাঁ, এই দেখো ল্যাপটপে পুরো লেআউট!", "emotion": "happy", "do": ["laptop:rafi", "prop:screen_glow"], "shot": "medium", "on": "rafi", "dof": "strong", "insert": { "type": "object", "prop": "laptop_code", "scale": 4 } },
+        { "by": "tania", "say": "দারুণ হয়েছে! আজই ক্লায়েন্টকে পাঠিয়ে দিই।", "emotion": "relieved", "do": ["give:rafi>tania:notebook", "nod:tania"], "shot": "two", "on": ["rafi", "tania"], "pause": 0.6 }
       ]
     },
     {
       "location": "rooftop",
       "mood": "happy",
+      "particles": ["fireflies"],
       "transition": "dip",
       "cast": ["rafi@1850", "tania@2150"],
       "beats": [
-        { "do": ["hold:rafi:clay_cup", "hold:tania:clay_cup"], "dur": 1.5, "shot": "wide" },
-        { "by": "rafi", "say": "ক্লায়েন্ট ডিজাইনটা পছন্দ করেছে!", "emotion": "happy", "shot": "close", "on": "rafi" },
+        { "do": ["hold:rafi:clay_cup", "hold:tania:clay_cup", "prop:steam_rise"], "dur": 1.5, "shot": "wide" },
+        { "by": "rafi", "say": "ক্লায়েন্ট ডিজাইনটা পছন্দ করেছে!", "emotion": "excited", "shot": "close", "on": "rafi", "dof": "strong", "move": "cam_zoom_in" },
         { "by": "narrator", "say": "শহরের রাতের আকাশের নিচে শুরু হলো তাদের নতুন পথচলা।", "pause": 1.0 }
       ]
     }

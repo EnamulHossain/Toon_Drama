@@ -33,11 +33,13 @@ Full example: `examples/salma/screenplay.json` (widow story, 10 scenes, 42 beats
 | field | meaning |
 |---|---|
 | `location` | a location id; `time`, `weather` override it for this scene |
-| `cast` | who is in the scene, left→right: `"id"`, `"id@left|center|right|farleft|farright"`, `"id@860"` (x in scene units), `"id@off"` (off-stage, enters later with `enter:`) |
+| `cast` | who is in the scene, left→right: `"id"`, `"id@left|center|right|farleft|farright"`, `"id@860"`, `"id@off"`, plus optional 2.5D depth layer `@back` / `@mid` / `@front` (e.g. `"extra@450@back"`) |
+| `grade` | scene or global color grade LUT preset: `vintage_sepia` · `cool_thriller` · `golden_drama` · `noir_mono` · `vibrant_morning` |
 | `mood` / `music` | music bed: `theme sad memory sparse swell light happy tense none` (continuous for the whole scene) |
 | `memory` | flashback look (warm white edges) + white-flash transition |
 | `transition` | into this scene: `fade` (default) `dip` (to black: time jump/night) `white` (memory) `cut` `wipe` |
 | `ambience` | omit = automatic by place/time (see Sound); `false` = silence (music only); or an explicit list e.g. `["birds", "moo"]` |
+| `acoustics` | room acoustics reverb/EQ profile: `indoor` · `hall` · `street` · `outdoor` (auto-selected by location if omitted) |
 
 ## Beat fields
 | field | meaning |
@@ -47,19 +49,24 @@ Full example: `examples/salma/screenplay.json` (widow story, 10 scenes, 42 beats
 | `vo` | `true` = this character speaks as voice-over (subtitle, no lip-sync) |
 | `emotion` | speaker's expression: `neutral happy sad angry talking surprised crying smug worried sleepy scared laughing shy confused sick love shocked determined relieved annoyed excited` (listeners react automatically) |
 | `face` | per-character expression override `{ "salma": "crying", "mim": "sad" }` |
+| `facing` | per-character head/body turn `{ "salma": "3/4L", "rafi": "right" }` — `front` · `left` · `right` · `3/4L` · `3/4R` · `back` (auto-inferred from walking/looking if omitted) |
+| `split` | split-screen phone call `[idA, idB]` (with optional `splitLoc: [locA, locB]` or `character.phoneLocation`) |
 | `fx` | extra face FX tags per character `{ "salma": ["sweat_drop", "blush_glow"] }` — tags: `sweat_drop eye_sparkle anger_vein question_mark heart_pop blush_glow bang_mark zzz sigh_wave` |
-| `shot` | `wide` (whole set) · `full` / `two` (the `on` group) · `ots` (over-the-shoulder using `ots: "listenerId"`) · `medium` (waist-up) · `close` (face) · `extreme` (eyes) |
+| `shot` | `wide` (whole set) · `full` / `two` (the `on` group) · `ots` (over-the-shoulder using `ots: "listenerId"`, blurred background & shoulder) · `medium` (waist-up, soft background separation) · `close` (face, DoF blur) · `extreme` (eyes) |
+| `dof` | Depth-of-field blur override on beat/scene: `"off"` · `"soft"` · `"strong"` (automatic by `shot` if omitted) |
+| `particles` | Atmospheric particle override on beat/scene/location: `["dust", "leaves", "petals", "smoke", "embers", "fireflies", "snow", "steam"]` or `false` |
+| `ease` | Motion/camera easing curve: `"sm"` · `"eio"` · `"eout"` · `"ein"` · `"lin"` · `"back"` · `"snappish"` · `"gentle"` · `"dramatic"` · `"overshoot"` or `[x1, y1, x2, y2]` cubic Bezier |
 | `ots` | optional listener id for over-the-shoulder foreground framing when `shot: "ots"` |
 | `style` | bubble shape override (`normal`, `thought`, `angry`, `phone`, `whisper`) — auto-picked from emotion/action if omitted |
 | `on` | focus character id, or list for `two`/`full` |
 | `move` | `push` (default slow push-in) · `pull` · `still` · `pan` · `follow` · `cam_zoom_in` · `cam_zoom_out` · `cam_pan_left` · `cam_pan_right` · `cam_shake` |
 | `do` | list of actions (below) — animated during the beat |
 | `insert` | full-frame cut-away instead of the stage (below); the line becomes a subtitle |
-| `sfx` | one-shot sounds at this beat: `"knock"`, `"coins@0.3"` (offset seconds). Scene/UI: `knock coins phone horn bell heartbeat stinger slip click pop stamp steps`; Animals: `moo bleat rooster cluck bark caw quack meow roar howl neigh bray trumpet oink chirp_song squawk cuckoo hoot coo eagle_cry peacock_call honk gobble peep croak hiss buzz mosquito_buzz scuttle flutter chatter squeak sonar_squeak dolphin_click whale_song seal_bark splash` |
+| `sfx` | one-shot sounds at this beat: `"knock"`, `"coins@0.3"` (offset seconds). Scene/UI: `knock coins phone horn bell heartbeat stinger slip click pop stamp steps step_hit`; Animals: `moo bleat rooster cluck bark caw quack meow roar howl neigh bray trumpet oink chirp_song squawk cuckoo hoot coo eagle_cry peacock_call honk gobble peep croak hiss buzz mosquito_buzz scuttle flutter chatter squeak sonar_squeak dolphin_click whale_song seal_bark splash` |
 | `dur` | length of a silent beat (no `say`), seconds |
 | `pause` | extra hold after the line (silent reaction, breathing room) |
 | `voice` | `{ "audio": "voice.mp3", "transcript": "voice.json" }` or `{ "audio": "voice.mp3", "srt": "voice.srt" }` (optional — omit for bubble+subtitle silent timing) |
-| `lines` | with a voice-over (`.json` or `.srt`): `[firstSentence, lastSentence]` from `inspect.js` — timing & lip-sync come from the voice |
+| `lines` | with a voice-over (`.json` or `.srt`): `[firstSentence, lastSentence]` from `inspect.js` — timing & FFT/RMS phoneme lip-sync (`visemes.json` via `make.js`) come from the voice |
 | `transition` | `cut`/`fade`/`dip` inside a scene (rarely needed) |
 
 ## Actions (`do`)
@@ -68,10 +75,10 @@ Full example: `examples/salma/screenplay.json` (widow story, 10 scenes, 42 beats
 |---|---|
 | `enter:a:left>700` / `enter_left:a` / `enter_right:a` | walks in from left/right to x (or to cast position) |
 | `exit:a:left` / `exit_left:a` / `exit_right:a` | walks out of frame |
-| `walk:a>b` / `walk:a>900` / `pace:a` | walks next to b / to x / paces back and forth while thinking |
+| `walk:a>b` / `walk:a>900` / `run:a>900` / `run_left:a` / `run_right:a` / `pace:a` | walks / runs to x or offscreen / paces back and forth while thinking |
 | `sit:a` (`sit_down:a`) / `floor:a` / `stand:a` (`stand_up:a`) | sit on stool · sit cross-legged on mat · stand up |
 | `lie:a` / `sleep:a` / `wake:a` | lie on the bed (room) · asleep (eyes closed) · sit up |
-| `hold:a:prop[:value]` / `drop:a` | hold any prop from `PROPS` in both hands |
+| `hold:a:prop[:value]` / `drop:a` | hold any prop from `PROPS` (`umbrella` automatically lifts overhead with rain-splash tilt in rain) |
 | `give:a>b:prop[:value]` | a hands the prop to b (arms reach, prop travels, b keeps it). Money adds a coin sound |
 | `hug:a,b` | a walks to b and they embrace |
 | `point:a>b` `present:a` `look:a>b` `turn:a>left` | point at / present open-palm / look at / face |
@@ -81,7 +88,7 @@ Full example: `examples/salma/screenplay.json` (widow story, 10 scenes, 42 beats
 | `laptop:a` `write:a` `read:a[:prop]` `phone:a` `cook:a` `sew:a` | work, study & domestic actions (`laptop_code`, `notebook`, `open_book`, `needle`) |
 | `hand:a:pose` | hand pose: `open_palm fist pointing holding_cup holding_phone holding_book crossed_arms` |
 | `fx:a:tag1,tag2` | attach face FX: `sweat_drop eye_sparkle anger_vein question_mark heart_pop blush_glow bang_mark zzz sigh_wave` |
-| `prop:steam_rise` `screen_glow` `page_flip` `door_open` `curtain_sway` | stage & prop micro-animations |
+| `prop:steam_rise` `screen_glow` `page_flip` `door_open` `curtain_sway` (+42 `prop:<name>`) | stage & 42 animated scene props: `candle_flicker`, `pot_boil`, `tap_drip`, `tv_flicker`, `wall_clock_tick`, `ac_breeze`, `washing_spin`, `fridge_hum`, `printer_paper`, `server_blink`, `coffee_brew`, `neon_open`, `elevator_arrow`, `cctv_pan`, `monitor_code`, `traffic_signal`, `headlight_sweep`, `neon_billboard`, `train_pass`, `street_lamp_moths`, `train_signal`, `fountain_spray`, `flag_wave`, `lantern_swing`, `wind_chime`, `kite_fly`, `water_wheel`, `dhiki_pound`, `paper_boat`, `scarecrow_sway`, `well_pulley`, `fire_crackers`, `lightning_flash`, `butterfly_orbit`, `floating_lotus`, `falling_star`, `rainbow_arc`, `fire_flies_jar`, `iv_drip`, `ecg_monitor`, `magic_sparkles`, `hourglass_sand` |
 | `cam_zoom_in` `cam_zoom_out` `cam_pan_left` `cam_pan_right` `cam_shake` `lamp_on` `lamp_off` `day_to_night` | camera & lighting controls inside a beat |
 | `cry:a` `smile:a` `angry:a` `sad:a` `surprised:a` `worried:a` `scared:a` `laughing:a` `shy:a` `confused:a` `sick:a` `love:a` `shocked:a` `determined:a` `relieved:a` `annoyed:a` `excited:a` | expression for the whole beat |
 
@@ -120,7 +127,7 @@ Props (`engine/props.js`, 138 total — usable in `hold`, `give`, and `insert: {
 they genuinely help the scene; it is perfectly fine to add none. Keep them few and subtle.
 
 How to ask:
-- Scene ambience (soft continuous bed): `"ambience": ["birds"]` — one of `birds murmur traffic water rain crickets`.
+- Scene ambience (soft continuous bed): `"ambience": ["birds"]` — one of `birds murmur traffic water rain crickets wind`.
 - One-shots at a beat: `"sfx": ["rooster@0.4", "coins@1.0"]` (`@` = seconds into the beat). Names:
   `rooster moo bleat cluck bark caw quack` (village animals) · `horn bell` (city: car horn, rickshaw bell) ·
   `steps knock coins phone click pop stamp slip` · `heartbeat stinger` (suspense).
@@ -144,3 +151,8 @@ effects ~16 dB under the music — sounds stay in the background. Fine-tune glob
 `"levels": {"music": -25, "ambience": -50, "effects": -41}` in the cues if ever needed.
 Real recordings in `sounds/` (same names, `.wav/.mp3`) replace the synths. After changing only sounds, re-mix
 without re-rendering the picture: `node <SKILL>/engine/make.js --play screenplay.json --out output --audio-only`.
+
+## Studio Rendering, Cache & Outputs (`engine/make.js`)
+- **Shot-Level Cache (`cache/shots/*.mp4`):** Every shot hashes its exact per-frame SVG strings + audio `visemes.json` + settings; re-rendering after editing 1–2 beats reuses all unchanged shots instantly (`--no-cache` or `--fresh` forces a full re-render).
+- **Auto Studio Outputs:** Builds `<name>.mp4`, `<name>.srt`, `<name>.vtt`, `<name>_chapters.txt`, `<out>/review.html` (click-to-seek shot timeline + cache status), plus `--thumb` (`<name>_thumb.jpg`), `--qa` (`<name>_qa.jpg`), `--preview` (`_preview.mp4`), and `--vertical` / `--aspect 9:16`.
+- **Interactive Storyboard Editor UI:** `node <SKILL>/engine/make.js --editor --play screenplay.json --out output` opens a live browser studio to drag characters on canvas, scrub the audio waveform, edit beats/scenes/grades, save JSON, and trigger cached renders.

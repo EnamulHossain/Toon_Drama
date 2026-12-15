@@ -18,6 +18,28 @@ const eout = (t) => { t = clamp(t); return 1 - Math.pow(1 - t, 3); };
 const ein = (t) => clamp(t) ** 2;
 const lin = (t) => clamp(t);
 const back = (t) => { t = clamp(t); const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+function cubicBezier(x1, y1, x2, y2) {
+  return (t) => {
+    t = clamp(t);
+    if (t <= 0 || t >= 1) return t;
+    let u = t;
+    for (let i = 0; i < 6; i++) {
+      const m = 1 - u;
+      const x = 3 * m * m * u * x1 + 3 * m * u * u * x2 + u * u * u;
+      const dx = 3 * m * m * x1 + 6 * m * u * (x2 - x1) + 3 * u * u * (1 - x2);
+      if (Math.abs(dx) < 1e-6) break;
+      u = clamp(u - (x - t) / dx);
+    }
+    const m = 1 - u;
+    return 3 * m * m * u * y1 + 3 * m * u * u * y2 + u * u * u;
+  };
+}
+const EASE_MAP = { sm, eio, eout, ein, lin, back, snappish: cubicBezier(0.22, 1, 0.36, 1), gentle: cubicBezier(0.45, 0, 0.55, 1), dramatic: cubicBezier(0.7, 0, 0.3, 1), overshoot: cubicBezier(0.34, 1.56, 0.64, 1) };
+function easeBy(spec) {
+  if (typeof spec === 'function') return spec;
+  if (Array.isArray(spec) && spec.length === 4) return cubicBezier(+spec[0], +spec[1], +spec[2], +spec[3]);
+  return EASE_MAP[spec] || sm;
+}
 /** keyframes: kf(t, [[t0, value], [t1, value], ...], ease) — value = number or {x,y,z,...} */
 function kf(t, keys, ease = eio) {
   if (t <= keys[0][0]) return keys[0][1];
@@ -91,7 +113,7 @@ function buildSentences(words, fix) {
     if (spk !== null && w.spk !== spk) flush(last);
     spk = w.spk;
     if (t.startsWith('[') || t.startsWith('(')) { flush(w.s); SENTS.push({ spk, s: w.s, e: w.e, t: '', tag: t }); continue; }
-    WORDS.push({ spk, s: w.s, e: w.e, n: t.length });
+    WORDS.push({ spk, s: w.s, e: w.e, n: t.length, rnd: /[োৌউূওoOuU]/.test(t) });
     if (st === null) st = w.s;
     cur.push(t); last = w.e;
     if (/[।?!…\.]$/.test(t)) flush(w.e);
@@ -118,7 +140,7 @@ function project(opts) {
   let WORDS, SENTS;
   if (opts.sentences) { // pre-timed lines (screenplay mode without a voice): [{spk, s, e, t}]
     SENTS = opts.sentences.map(x => ({ ...x })); WORDS = [];
-    for (const x of SENTS) { if (x.tag || !x.t) continue; const ws = x.t.split(/\s+/).filter(Boolean); const d = (x.e - x.s) / Math.max(1, ws.length); ws.forEach((w, i) => WORDS.push({ spk: x.spk, s: x.s + i * d, e: x.s + (i + 0.85) * d, n: w.length })); }
+    for (const x of SENTS) { if (x.tag || !x.t) continue; const ws = x.t.split(/\s+/).filter(Boolean); const d = (x.e - x.s) / Math.max(1, ws.length); ws.forEach((w, i) => WORDS.push({ spk: x.spk, s: x.s + i * d, e: x.s + (i + 0.85) * d, n: w.length, rnd: /[োৌউূওoOuU]/.test(w) })); }
   } else {
     let trObj = opts.srt ?? opts.transcript;
     if (typeof trObj === 'string') {
@@ -136,22 +158,41 @@ function project(opts) {
   function audioAt(T) { let off = 0; for (const [at, d] of GAPS) { const gs = at + off; if (T < gs) return { ta: T - off }; if (T < gs + d) return { ta: at, gap: true }; off += d; } return { ta: T - off, gap: T - off > AUDIO_END }; }
   const dialogue = new Set(opts.dialogue ?? []);
 
+  let _visemes = null;
+  if (typeof process !== 'undefined' && process.env && process.env.BANGLA_TOON_VISEMES) {
+    try { _visemes = JSON.parse(require('fs').readFileSync(process.env.BANGLA_TOON_VISEMES, 'utf8')); } catch {}
+  }
   function mouthOf(spk, ta, gap) {
     if (gap) return null;
     for (const w of WORDS) if (w.spk === spk && ta >= w.s && ta < w.e) {
-      const n = Math.max(1, Math.round(w.n / 2.3)), f = ((ta - w.s) / (w.e - w.s) * n) % 1, v = Math.sin(Math.PI * f);
-      return v > 0.55 ? 'open' : v > 0.18 ? 'mid' : 'line';
+      if (_visemes && Array.isArray(_visemes.frames)) {
+        const idx = Math.floor(ta * (_visemes.fps || 30));
+        if (idx >= 0 && idx < _visemes.frames.length) return _visemes.frames[idx];
+      }
+      const u = (ta - w.s) / (w.e - w.s);
+      const n = Math.max(1, Math.round(w.n / 2.3)), f = (u * n) % 1, v = Math.sin(Math.PI * f);
+      if (v > 0.65) return (w.rnd && u > 0.45 && u < 0.82) ? 'o' : 'open';
+      return v > 0.22 ? 'mid' : 'line';
     }
     return null;
   }
-  /** an acting character with blink, breathing, lip-sync (pass spk), talk head-bob */
+  /** an acting character with auto-blink, eye dart, breathing, audio lip-sync (pass spk), talk head-bob */
   function actor(base, o, ctx, x, y, sc, seed = 0) {
-    const oo = { ...K.clean(base), ...o };
+    const oo = { t: ctx.T, ...K.clean(base), ...o };
     const ex = { ...(oo.exprOverride || {}) };
     const bt = (ctx.T + seed * 1.37) % (3.4 + seed * 0.3);
-    if (bt < 0.13 && !oo.noBlink) ex.lid = 0.95;
+    if ((bt < 0.13 || (seed % 3 === 0 && bt > 0.25 && bt < 0.36)) && !oo.noBlink) ex.lid = 0.95;
+    // subtle natural eye micro-dart when attentive
+    if (!oo.noEyeDart && !oo.exprOverride?.eyeStyle) oo.look = clamp((oo.look ?? 0) + Math.sin(ctx.T * 0.85 + seed * 1.9) * 0.06, -1, 1);
     let headDy = oo.headDy ?? 0;
-    if (oo.spk !== undefined && oo.spk !== null) { const m = mouthOf(oo.spk, ctx.ta, ctx.gap); if (m) { ex.mouth = m; headDy += Math.sin(ctx.T * 8.5 + seed) * 1.3; } }
+    if (oo.spk !== undefined && oo.spk !== null) {
+      const m = mouthOf(oo.spk, ctx.ta, ctx.gap);
+      if (m) {
+        ex.mouth = m;
+        headDy += Math.sin(ctx.T * 8.5 + seed) * 1.3;
+        if (m === 'open' || m === 'o') oo.headTilt = (oo.headTilt ?? 0) + Math.sin(ctx.T * 5.2 + seed) * 1.3;
+      }
+    }
     oo.exprOverride = ex; oo.headDy = headDy;
     const br = 1 + 0.007 * Math.sin(ctx.T * 2.3 + seed * 2);
     const s2 = sc * (base.__scale ?? 1);
@@ -267,43 +308,57 @@ const pop = (t, t0, dur = 0.25) => back((t - t0) / dur);
 const memoryFX = (k = 1, w = W, h = H) => `<rect width="${w}" height="${h}" fill="#f2cf8a" opacity="${0.28 * k}" style="mix-blend-mode:multiply"/><rect width="${w}" height="${h}" fill="url(#memEdge)" opacity="${k}"/>`;
 const darkFX = (k, w = W, h = H) => `<rect width="${w}" height="${h}" fill="#121a2e" opacity="${0.45 * k}" style="mix-blend-mode:multiply"/>`;
 const tintFX = (color, k, w = W, h = H) => `<rect width="${w}" height="${h}" fill="${color}" opacity="${k}" style="mix-blend-mode:multiply"/>`;
+function gradeFX(preset, w = W, h = H) {
+  switch (preset) {
+    case 'vintage_sepia': return `<rect width="${w}" height="${h}" fill="#b88642" opacity=".22" style="mix-blend-mode:multiply"/><rect width="${w}" height="${h}" fill="#fff0cf" opacity=".08" style="mix-blend-mode:screen"/>`;
+    case 'cool_thriller': return `<rect width="${w}" height="${h}" fill="#244c6e" opacity=".30" style="mix-blend-mode:multiply"/><rect width="${w}" height="${h}" fill="#8ad0ff" opacity=".06" style="mix-blend-mode:screen"/>`;
+    case 'golden_drama':  return `<rect width="${w}" height="${h}" fill="#e69b3a" opacity=".18" style="mix-blend-mode:multiply"/><rect width="${w}" height="${h}" fill="#ffe29a" opacity=".10" style="mix-blend-mode:screen"/>`;
+    case 'noir_mono':     return `<rect width="${w}" height="${h}" fill="#1a1d24" opacity=".52" style="mix-blend-mode:color"/><rect width="${w}" height="${h}" fill="#121620" opacity=".22" style="mix-blend-mode:multiply"/>`;
+    case 'vibrant_morning': return `<rect width="${w}" height="${h}" fill="#fff4d4" opacity=".12" style="mix-blend-mode:screen"/><rect width="${w}" height="${h}" fill="#5cc8d8" opacity=".07" style="mix-blend-mode:multiply"/>`;
+    default: return '';
+  }
+}
 function silhouette(inner, rim = true) { return (rim ? g(inner, 'translate(-4 -2)', { filter: 'url(#rim)' }) : '') + g(inner, null, { filter: 'url(#sil)' }); }
-/** split-screen panel: draw a full scene, camera cm, into the left (x0=0) or right (x0=960) half */
-const panel = (inner, cm, x0) => `<defs><clipPath id="pc${x0}"><rect x="${x0}" y="0" width="960" height="1080"/></clipPath></defs>` + g(g(inner, `translate(${x0 + 480} 540) scale(${cm.z}) translate(${-cm.x} ${-cm.y})`), null, { clip: `url(#pc${x0})` });
+/** split-screen panel: draw a full scene, camera cm, into a sub-rectangle */
+const panel = (inner, cm, x0, pw = 960, y0 = 0, ph = 1080) => `<defs><clipPath id="pc${x0}_${y0}"><rect x="${x0}" y="${y0}" width="${pw}" height="${ph}"/></clipPath></defs>` + g(g(inner, `translate(${x0 + pw / 2} ${y0 + ph / 2}) scale(${cm.z}) translate(${-cm.x} ${-cm.y})`), null, { clip: `url(#pc${x0}_${y0})` });
 const card = (t, title, sub, outW = W, outH = H) => S.titleCard(t, title, sub, outW, outH);
 
 const DEFS = `<defs>
 <radialGradient id="glow"><stop offset="0" stop-color="#ffd98a" stop-opacity=".75"/><stop offset=".45" stop-color="#ffbf5a" stop-opacity=".25"/><stop offset="1" stop-color="#ffbf5a" stop-opacity="0"/></radialGradient>
 <radialGradient id="lampWarm"><stop offset="0" stop-color="#ffcf7a" stop-opacity=".7"/><stop offset=".5" stop-color="#ff9e3d" stop-opacity=".2"/><stop offset="1" stop-color="#ff9e3d" stop-opacity="0"/></radialGradient>
 <radialGradient id="sun"><stop offset="0" stop-color="#fffbe6" stop-opacity="1"/><stop offset=".2" stop-color="#fff1c2" stop-opacity=".8"/><stop offset="1" stop-color="#fff1c2" stop-opacity="0"/></radialGradient>
-<radialGradient id="vig" cx=".5" cy=".46" r=".75"><stop offset=".5" stop-color="#2a1a0c" stop-opacity="0"/><stop offset="1" stop-color="#2a1a0c" stop-opacity=".6"/></radialGradient>
+<radialGradient id="vig" cx=".5" cy=".46" r=".76"><stop offset=".55" stop-color="#2a1a0c" stop-opacity="0"/><stop offset="1" stop-color="#2a1a0c" stop-opacity=".36"/></radialGradient>
 <radialGradient id="memEdge" cx=".5" cy=".5" r=".72"><stop offset=".55" stop-color="#fff6e0" stop-opacity="0"/><stop offset="1" stop-color="#fff6e0" stop-opacity=".85"/></radialGradient>
 <radialGradient id="cardGlow" cx=".5" cy=".45" r=".6"><stop offset="0" stop-color="#5a4030"/><stop offset="1" stop-color="#1a110b"/></radialGradient>
 <filter id="sil"><feFlood flood-color="#06070b"/><feComposite in2="SourceAlpha" operator="in"/></filter>
 <filter id="rim"><feFlood flood-color="#ffcf8a" flood-opacity=".8"/><feComposite in2="SourceAlpha" operator="in"/><feGaussianBlur stdDeviation="1.5"/></filter>
+<filter id="dof1"><feGaussianBlur stdDeviation="1.6"/></filter>
+<filter id="dof2"><feGaussianBlur stdDeviation="3.0"/></filter>
+<filter id="fgSoft"><feGaussianBlur stdDeviation="1.5"/></filter>
 </defs>`;
 
 function drawShot(P, i, T) { const sh = P.SH[i]; const { ta, gap } = P.audioAt(T); return sh.draw({ T, lt: T - sh.s, ta, gap }); }
 function frame(P, T) {
+  if (L.resetUid) L.resetUid();
   const SH = P.SH, OW = P.OUT_W ?? W, OH = P.OUT_H ?? H;
   let i = SH.findIndex(sh => T >= sh.s && T < sh.e); if (i < 0) i = SH.length - 1;
   const sh = SH[i];
   let s = drawShot(P, i, T);
   const tin = sh.tin, lt = T - sh.s;
   if (tin && i > 0 && lt < tin.d) {
-    const u = lt / tin.d;
-    if (tin.type === 'fade') s = drawShot(P, i - 1, T) + g(s, null, { op: sm(u) });
-    if (tin.type === 'dip') s += `<rect width="${OW}" height="${OH}" fill="#000" opacity="${1 - sm(u)}"/>`;
-    if (tin.type === 'white') s += `<rect width="${OW}" height="${OH}" fill="#fff8e8" opacity="${1 - sm(u)}"/>`;
-    if (tin.type === 'wipe') s = drawShot(P, i - 1, T) + `<defs><clipPath id="wp"><rect x="${OW * (1 - eio(u))}" y="0" width="${OW}" height="${OH}"/></clipPath></defs>` + g(s, null, { clip: 'url(#wp)' });
+    const u = eio(lt / tin.d);
+    if (tin.type === 'fade') s = drawShot(P, i - 1, T) + g(s, null, { op: u });
+    if (tin.type === 'dip') s += `<rect width="${OW}" height="${OH}" fill="#000" opacity="${1 - u}"/>`;
+    if (tin.type === 'white') s += `<rect width="${OW}" height="${OH}" fill="#fff8e8" opacity="${1 - u}"/>`;
+    if (tin.type === 'wipe') s = drawShot(P, i - 1, T) + `<defs><clipPath id="wp"><rect x="${OW * (1 - u)}" y="0" width="${OW}" height="${OH}"/></clipPath></defs>` + g(s, null, { clip: 'url(#wp)' });
   }
   const nx = SH[i + 1];
   if (nx && nx.tin && (nx.tin.type === 'dip' || nx.tin.type === 'white') && T > sh.e - nx.tin.d) {
-    const u = (T - (sh.e - nx.tin.d)) / nx.tin.d;
-    s += `<rect width="${OW}" height="${OH}" fill="${nx.tin.type === 'dip' ? '#000' : '#fff8e8'}" opacity="${sm(u)}"/>`;
+    const u = eio((T - (sh.e - nx.tin.d)) / nx.tin.d);
+    s += `<rect width="${OW}" height="${OH}" fill="${nx.tin.type === 'dip' ? '#000' : '#fff8e8'}" opacity="${u}"/>`;
   }
   s += P.subtitle(T);
-  s += `<rect width="${OW}" height="${OH}" fill="#c9a36a" opacity=".14" style="mix-blend-mode:multiply"/><rect width="${OW}" height="${OH}" fill="url(#vig)"/>`;
+  s += `<rect width="${OW}" height="${OH}" fill="#d8b478" opacity=".09" style="mix-blend-mode:multiply"/><rect width="${OW}" height="${OH}" fill="url(#vig)"/>`;
   return DEFS + s;
 }
 /** sanity checks: gaps/overlaps in shot coverage */
@@ -317,5 +372,5 @@ function validate(P) {
   return errs;
 }
 
-module.exports = { DEFS, project, parseSrt, L, S, K, C, g, rect, text, line, path: P_, ell, circ, character, clamp, sm, eio, eout, ein, lin, back, kf, cam, bub, pop, wrap, subtitleBox,
-  memoryFX, darkFX, tintFX, silhouette, panel, card, validate, W, H };
+module.exports = { DEFS, project, parseSrt, L, S, K, C, g, rect, text, line, path: P_, ell, circ, character, clamp, sm, eio, eout, ein, lin, back, cubicBezier, easeBy, kf, cam, bub, pop, wrap, subtitleBox,
+  memoryFX, darkFX, tintFX, gradeFX, silhouette, panel, card, validate, W, H };

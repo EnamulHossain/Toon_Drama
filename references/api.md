@@ -1,6 +1,6 @@
 # API reference (engine/)
 
-All coordinates are in a **1920×1080 scene** (the road scene is 3840 wide). Characters stand with their
+All coordinates are in a **1920×1080 scene** (road/city/wide scenes are 3840 wide; `--vertical` renders a cropped **1080×1920** 9:16 portrait frame). Characters stand with their
 **feet at (x, y)**; an adult at scale 1 is ~300 units tall, head radius 61. Typical scales: 1.3–1.6 for
 full-body shots (feet at y≈960–1000), 2.2–2.5 with feet off-screen (y≈1200–1320) for close-ups.
 
@@ -9,7 +9,8 @@ full-body shots (feet at y≈960–1000), 2.2–2.5 with feet off-screen (y≈12
 ```js
 const F = require('<SKILL>/engine/framework');
 const { L, S, K, C, g, rect, text, line, ell, circ, path, character, kf, cam, sm, eio, eout, ein, lin, back,
-        clamp, pop, memoryFX, darkFX, tintFX, silhouette, panel, card, bub, wrap, validate } = F;
+        cubicBezier, easeBy, clamp, pop, memoryFX, darkFX, tintFX, gradeFX, silhouette, panel, card,
+        bub, wrap, subtitleBox, validate, W, H } = F;
 ```
 
 ### project(opts) → PR
@@ -30,7 +31,8 @@ const { L, S, K, C, g, rect, text, line, ell, circ, path, character, kf, cam, sm
 - `PR.gapStart(gapVoiceTime)` → video time where that inserted gap begins (`A(t)` = gap end).
 - `PR.audioAt(T)` → `{ta, gap}` voice time at video time T.
 - `PR.SENTS[i]` → `{spk, s, e, t, tag?}` sentences (voice time). `PR.WORDS` word list.
-- `PR.TOTAL` → full video length. `PR.AUDIO_END`, `PR.TAIL`, `PR.CARD`.
+- `PR.TOTAL`, `PR.AUDIO_END`, `PR.TAIL`, `PR.CARD`, `PR.OUT_W`, `PR.OUT_H`, `PR.vertical` — full video length & output canvas dimensions (`1920×1080` or `1080×1920`).
+- `PR.mouthOf(spk, ta, gap)` — active lip-sync viseme (`'line'|'mid'|'open'|'o'|null`), reading RMS/FFT + transcript phoneme `visemes.json` (via `BANGLA_TOON_VISEMES`) when available, or falling back to word-level sinusoidal estimation.
 - `PR.shot(start, end, draw, tin?, name?)` — add a shot. `draw(ctx)` returns an SVG string.
   `ctx = { T: video time, lt: time inside this shot, ta: voice time, gap: inside an inserted gap }`.
   `tin` = transition into this shot: `{type: 'fade'|'dip'|'white'|'wipe', d: seconds}`; omit for a cut.
@@ -42,19 +44,17 @@ const { L, S, K, C, g, rect, text, line, ell, circ, path, character, kf, cam, sm
   tail tip at (x, y) (put y ≈ 40–80 units above the head top). Auto-wraps long lines into 2; or pass `lines`.
 - `PR.mood(t0, t1, mood, vol=1)` — music bed: `theme | sad | memory | sparse | swell | light | happy | tense | none`.
 - `PR.sfx(type, t0, t1?, extra)` — `birds(t0,t1,{density,vol})`, `ticks(t0,t1,{rate,vol})`, `phone(t0,t1)`,
-  `heartbeat(t0,t1)`, `rain(t0,t1)`, `stamp`, `pop`, `coins`, `click`, `stinger`, `slip`, `knock`, `whoosh`.
-  A whoosh is added automatically on dip/white/wipe transitions and a stinger on the end card.
+  `heartbeat(t0,t1)`, `rain(t0,t1)`, `water`, `traffic`, `murmur`, `crickets`, `wind`, `steps`, `step_hit`, `stamp`, `pop`, `coins`, `click`, `stinger`, `slip`, `knock`, `whoosh`, plus 35+ animal calls (`moo`, `bleat`, `rooster`, `cluck`, `bark`, `caw`, `quack`, `meow`, `roar`, `howl`, `neigh`, `bray`, `trumpet`, `oink`, `chirp_song`, `squawk`, `cuckoo`, `hoot`, `coo`, `eagle_cry`, `peacock_call`, `honk`, `gobble`, `peep`, `croak`, `hiss`, `buzz`, `mosquito_buzz`, `scuttle`, `flutter`, `chatter`, `squeak`, `sonar_squeak`, `dolphin_click`, `whale_song`, `seal_bark`, `splash`). Supports stereo `pan` (−1…1) inside `extra`.
+- `PR.audio.acoustics` — `[{ t0, t1, room: 'indoor'|'hall'|'street'|'outdoor' }]` room reflections & EQ applied by `audio.py`.
 - `module.exports = PR;` at the end of the storyboard.
 
 ### Camera & timing
 - `kf(t, [[t0, v0], [t1, v1], …], ease=eio)` — keyframes; values are numbers or objects `{x, y, z}`. Clamps outside the range.
-- `cam(svg, {x, y, z}, shake=0, T=0, sceneW=1920, sceneH=1080)` — centres scene point (x, y) at zoom z, clamped
-  so the frame never leaves the scene. Shake = pixels of jitter (shock moments).
-- Easing: `sm` (smoothstep), `eio` (ease in-out cubic), `eout`, `ein`, `lin`, `back` (overshoot, for pops), `pop(t, t0, dur)`.
-- Overlays (screen space, add after `cam(...)`): `memoryFX(k)` warm dreamy edges, `darkFX(k)` cool dim,
-  `tintFX(color, k)`, `S.nightTint(strength, lampX, lampY)` (inside the scene, before `cam`).
-- `silhouette(svg, rim=true)` — black figure with warm rim light. `panel(sceneSvg, {x,y,z}, 0|960)` — split-screen half.
-- `card(lt, title, sub)` — title / end card.
+- `cam(svg, {x, y, z}, shake=0, T=0, sceneW=1920, sceneH=1080, outW=W, outH=H)` — centres scene point (x, y) at zoom z, clamped so the frame never leaves the scene. Shake = pixels of jitter (shock moments).
+- Easing: `sm` (smoothstep), `eio` (ease in-out cubic), `eout`, `ein`, `lin`, `back` (overshoot, for pops), `pop(t, t0, dur)`, **`cubicBezier(x1, y1, x2, y2)`**, and **`easeBy(spec)`** (supports preset names `sm`, `eio`, `eout`, `ein`, `lin`, `back`, `snappish`, `gentle`, `dramatic`, `overshoot` or 4-number `[x1, y1, x2, y2]` array).
+- Overlays (screen space, add after `cam(...)`): `memoryFX(k, w, h)` warm dreamy edges, `darkFX(k, w, h)` cool dim, `tintFX(color, k, w, h)`, **`gradeFX(preset, w, h)`** (`vintage_sepia`, `cool_thriller`, `golden_drama`, `noir_mono`, `vibrant_morning`), `S.nightTint(strength, lampX, lampY)` (inside the scene, before `cam`).
+- `silhouette(svg, rim=true)` — black figure with warm rim light. `panel(sceneSvg, {x,y,z}, x0, pw=960, y0=0, ph=1080)` — split-screen region (supports `0|960` side-by-side or vertical halves).
+- `card(lt, title, sub, outW=W, outH=H)` and `subtitleBox(t, a, outW, outH)` — title/end cards and auto-wrapped (`wrap(t, max)`) 2-line captions.
 
 ## lib.character(o) — parameters
 
@@ -88,20 +88,23 @@ Clothes
 | `bottom` | `lungi` (+`lungi` colour, `lungiLen`), `shorts` (+`shorts`), `skirt` (+`skirt`, `border`), `pajama` (+`pajama` — trousers) |
 
 Acting (change per shot)
-| `expr` | `neutral happy sad angry talking surprised crying smug worried sleepy` |
-| `exprOverride` | `{mouth, lid, brow:[inner, outer], tears, eye}` — mouth: `line smile frown tight wavy smirk o open mid cry` |
+| `expr` | `neutral happy sad angry talking surprised crying smug worried sleepy scared laughing shy confused sick love shocked determined relieved annoyed excited` |
+| `exprOverride` | `{mouth, lid, brow:[inner, outer], tears, eye, eyeStyle, blush, sick, redNose, asymBrow}` — mouth: `line smile frown tight wavy smirk o open mid cry laugh jaw_drop wavy_open`; eyeStyle: `happy_arc calm_arc heart` |
+| `fx` | face FX tags: `['blush_glow', 'sweat_drop', 'eye_sparkle', 'anger_vein', 'question_mark', 'bang_mark', 'heart_pop', 'zzz', 'sigh_wave']` |
 | `look`, `lookY` | pupils −1…1 (left/right), −1…1 (up/down) |
+| `facing`, `faceTurn` | `facing`: `'front'|'left'|'right'|'3/4L'|'3/4R'` (or `'back'` with `L.characterBack`); `faceTurn`: `−1…1` horizontal feature perspective |
+| `rim` | `{ col, op, dir }` directional rim highlight on head crown & shoulder (`golden`, `dusk`, `night`, `morning`, `lamp_on`) |
+| `lean`, `sqX`, `sqY`, `vel` | torso tilt (deg), horizontal/vertical squash-and-stretch scale, velocity inertia drag (swings `coat`, `orna`, `hijab`, `keffiyeh`, `tie`, `bag`, `braid`, `long` hair, `skirt`) |
 | `lidAdd` | extra eyelid closure (tired/sad 0.2–0.4) |
 | `headDy`, `headDx`, `headTilt` | head offset (lower the head for shame), tilt in degrees |
-| `poseL`, `poseR` | arm pose name or `[upperAngle, foreArmAngle]` in degrees from straight down (+ = outward). Names: `down hold point wave phone akimbo chin pray shrug fold` |
+| `poseL`, `poseR`, `handL`, `handR` | arm pose name or `[upperAngle, foreArmAngle]` in degrees from straight down (+ = outward). Names: `down hold point pointing wave phone akimbo chin pray shrug fold crossed_arms stretch rub_eyes present watch write laptop`. Hand shapes: `open_palm fist pointing` |
 | `sit` | sitting (seat ≈ 64 units above feet; put feet at seatY + 64·scale) |
-| `walk` | walk phase (radians) — animate with `ctx.T * 6…9` and swing arms with numeric poses |
-| `prop` | `passport bag cloth baby phone stick` (held between hands) |
-| `propSvg`, `propHand` | any SVG drawn at the hand: `'R'`, `'L'`, `'C'` (between hands). Use `S.fileFolder`, `S.phoneSmall`, `S.taka`… |
+| `walk` | walk/run stride phase (radians) — animate walk with `ctx.T * 7.2` or run with `ctx.T * 13.5` |
+| `prop` | `passport bag cloth baby phone stick` (plus `PROPS` in `props.js`: 138 props incl. `umbrella` held overhead in rain) |
+| `propSvg`, `propHand` | any SVG drawn at the hand: `'R'`, `'L'`, `'C'` (between hands). Use `PROPS` from `props.js` or `S.fileFolder`, `S.phoneSmall`, `S.taka`… |
 | `noShadow`, `noBlink`, `noSilhouette` | |
 
-Other drawing: `L.characterBack(o)` (back view, for over-the-shoulder), `L.head(o, R, L.EXPR.sad)` (head only),
-lying down = `g(character(o), 'translate(x y) rotate(-90) scale(s)')`.
+Other drawing: `L.characterBack(o)` (back turnaround, supports `walk`, `poseL`, `poseR`, `lean`), `L.head(o, R, L.EXPR.sad)` (head only), `L.resetUid()` (resets internal gradient/clipPath IDs per frame for deterministic shot caching), lying down = `g(character(o), 'translate(x y) rotate(-90) scale(s)')`.
 
 ## scenes.js (S.*) and lib scenes (L.*)
 
@@ -135,13 +138,19 @@ const ST = loadStory('story.json', __dirname);
 ST.chars.mitu            // drawing params for PR.actor(ST.chars.mitu, {...acting}, c, x, y, scale)
 const E = require('<SKILL>/engine/envs');
 const k = E.kit({ type: 'kitchen', time: 'day', weather: 'rain', extras: ['cat'] });
-k.draw(c)                // full scene SVG incl. time/weather overlay (put it inside cam())
+k.draw(c)                // full scene SVG incl. time/weather overlay + particles (dust/leaves/petals/smoke/embers/fireflies/snow/steam)
+k.fg(c)                  // optional foreground layer (desks in office/cabin/clinic + soft blurred corner foliage)
 k.floor, k.sc, k.slots   // actor feet y, actor scale, good x positions;  k.bw = scene width (3840 for road/city)
+k.reflect                // { op, water } on water/rain/glossy indoor floors (clipped strictly below feet)
+E.midParallax(svg, k, c, depth=0.22)  // parallax shift helper for mid-ground depth layers
+E.shadowVec(time)        // { dx, sc, op } directional contact shadow vector by time of day
+E.DYN_PROPS              // 42 dynamic animated scene props from anim_props.js (attached on E.props & stageFx)
 const { animal } = require('<SKILL>/engine/animals');
-animal({ species: 'cow', color, spots, t: c.T, seed, flip: -1, expr: 'happy', mouth: true, walk: c.T * 6 })  // feet at 0,0
+animal({ species: 'cow', color, spots, t: c.T, seed, flip: -1, expr: 'happy', mouth: true, walk: c.T * 6 })  // 114 species, feet at 0,0
 const { design } = require('<SKILL>/engine/designer');
 design({ gender: 'female', age: 'elder', headwear: 'ghomta', outfit: { type: 'saree' } })  // spec -> params
-require('<SKILL>/engine/auto').build({ story, voice, transcript, baseDir })   // full auto storyboard (returns PR)
+require('<SKILL>/engine/auto').build({ story, voice, transcript, baseDir })   // auto storyboard (returns PR)
+require('<SKILL>/engine/play').build({ screenplay, baseDir, vertical })       // screenplay director (recommended, returns PR)
 ```
 New `lib.character` params: `lashes`, `lips`, `bindi`, `nosePin`, `earrings`, `freckles`, `niqab`, `orna` (scarf colour),
 `coat` + `coatLen`, hair `long|bob|bun|lowbun|ponytail` (+`hairLen`, `fringe`), headwear `mathal|hat`.
