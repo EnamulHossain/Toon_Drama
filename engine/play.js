@@ -456,7 +456,8 @@ function build(cfg) {
       }
     }
     // draw
-    const sc = k.sc * (s.zScale ?? 1);
+    const ageScale = o.__scale ?? (o.age === 'toddler' ? 0.58 : (o.age === 'child' || ['boy', 'kid', 'child'].includes(o.role)) ? 0.76 : 1);
+    const sc = k.sc * (s.zScale ?? 1) * ageScale;
     const baseFloor = k.floor + (s.yOff ?? 0) * k.sc;
     if (o.__animal) {
       const mouth = isSp && P.mouthOf(spkOf(id), c.ta, c.gap); const fl = s.walking ? s.dir : (lookTo && st[lookTo] ? Math.sign(st[lookTo].x - s.x) : (s.x < k.bw / 2 ? 1 : -1));

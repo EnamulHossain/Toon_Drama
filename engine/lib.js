@@ -152,8 +152,11 @@ function face(o, R, ex) {
     s += path(`M ${fx - ex0 + 13} ${eyeY - 2} Q ${fx} ${eyeY - 7} ${fx + ex0 - 13} ${eyeY - 2}`, 'none', { stroke: gc, sw: 2.2 });
     s += line(fx - ex0 - 13.5, eyeY - 2, -R + 3, eyeY - 6, { stroke: gc, sw: 2 }) + line(fx + ex0 + 13.5, eyeY - 2, R - 3, eyeY - 6, { stroke: gc, sw: 2 });
   }
-  // lashes (women/girls): two small flicks at the outer upper corner of each eye
-  if (o.lashes) for (const sd of [-1, 1]) { const cx = fx + sd * ex0 * (sd * turn > 0 ? 0.82 : 0.96), rx = 10.5 * es, ry = 9.5 * es; s += path(`M ${cx + sd * rx * 0.55} ${eyeY - ry * 0.85} l ${sd * 5} -6 M ${cx + sd * rx * 0.9} ${eyeY - ry * 0.45} l ${sd * 6} -4`, 'none', { sw: 2.2 }); }
+  // lashes (women/girls only; never on male or child characters)
+  const isChild = o.age === 'child' || o.age === 'toddler' || ['boy', 'kid', 'child'].includes(o.role);
+  const isMaleOrChild = o.gender === 'male' || isChild;
+  if (isChild) o = { ...o, beard: false, mustache: false };
+  if (o.lashes && !isMaleOrChild) for (const sd of [-1, 1]) { const cx = fx + sd * ex0 * (sd * turn > 0 ? 0.82 : 0.96), rx = 10.5 * es, ry = 9.5 * es; s += path(`M ${cx + sd * rx * 0.55} ${eyeY - ry * 0.85} l ${sd * 5} -6 M ${cx + sd * rx * 0.9} ${eyeY - ry * 0.45} l ${sd * 6} -4`, 'none', { sw: 2.2 }); }
   if (o.bindi) s += circ(fx, eyeY - 26, 3.6, o.bindi === true ? '#c0262d' : o.bindi, { stroke: 'none' });
   if (o.freckles) for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) s += circ(fx + sd * (26 + k * 5), 18 + (k % 2) * 4, 1.4, '#b77a52', { stroke: 'none', op: 0.8 });
   // nose (directional 3/4 turn profile when rotated)
@@ -172,7 +175,7 @@ function face(o, R, ex) {
   // mouth
   const my = o.mouthY ?? (o.mustache ? 37 : 33);
   const m = ex.mouth;
-  const ms = { sw: 2.6, stroke: o.lips ?? C.ink };
+  const ms = { sw: 2.6, stroke: isMaleOrChild ? C.ink : (o.lips ?? C.ink) };
   let mouthSvg = '';
   if (m === 'mid') mouthSvg += path(`M -8 ${my - 2} Q 0 ${my - 3} 8 ${my - 2} Q 6 ${my + 5} 0 ${my + 5} Q -6 ${my + 5} -8 ${my - 2} Z`, C.mouth, { sw: 2.2 });
   if (m === 'line') mouthSvg += path(`M -7 ${my} L 7 ${my}`, 'none', ms);
@@ -430,6 +433,8 @@ function lungiPattern(o) {
  */
 function character(o) {
   o = { skin: C.skin, top: '#d06c3b', expr: 'neutral', poseL: 'down', poseR: 'down', R: 61, ...o };
+  if (o.gender === 'male' && (o.orna || o.bottom === 'skirt')) o = { ...o, orna: false, bottom: o.bottom === 'skirt' ? 'pajama' : o.bottom };
+  if (o.gender === 'female' && o.bottom === 'lungi') o = { ...o, bottom: 'skirt' };
   const ex = { ...EXPR[o.expr] };
   if (o.exprOverride) Object.assign(ex, o.exprOverride);
   const R = o.R;
@@ -607,6 +612,8 @@ function characterBack(o) {
 function characterSide(o, dir = 'right') {
   const sd = dir === 'left' ? -1 : 1;
   o = { skin: C.skin, top: '#d06c3b', expr: 'neutral', poseL: 'down', poseR: 'down', R: 61, ...o };
+  if (o.gender === 'male' && (o.orna || o.bottom === 'skirt')) o = { ...o, orna: false, bottom: o.bottom === 'skirt' ? 'pajama' : o.bottom };
+  if (o.gender === 'female' && o.bottom === 'lungi') o = { ...o, bottom: 'skirt' };
   const ex = { ...EXPR[o.expr] };
   if (o.exprOverride) Object.assign(ex, o.exprOverride);
   const R = o.R, sit = !!o.sit, isWalk = o.walk !== undefined && !sit;

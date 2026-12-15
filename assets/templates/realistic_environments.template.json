@@ -1,0 +1,121 @@
+{
+  "_note": "Realistic Village, Modern City, and 90s Retro environment presets with depth, lighting, and ambient FX.",
+  "locations": {
+    "village_river_ghat": {
+      "type": "river_ghat",
+      "time": "day",
+      "weather": "clear",
+      "fx": [
+        "fly_bird"
+      ]
+    },
+    "village_paddy_field": {
+      "type": "paddy_field",
+      "time": "day",
+      "weather": "clear",
+      "fx": [
+        "fly_bird"
+      ]
+    },
+    "village_bazaar_90s": {
+      "type": "village_bazaar",
+      "time": "day",
+      "weather": "clear"
+    },
+    "city_rooftop_evening": {
+      "type": "rooftop_terrace",
+      "time": "evening",
+      "weather": "clear",
+      "fx": [
+        "fly_bird"
+      ]
+    },
+    "city_bus_stop_rain": {
+      "type": "bus_stop",
+      "time": "night",
+      "weather": "rain",
+      "fx": [
+        "rain",
+        "lamp_on"
+      ]
+    },
+    "modern_apartment_balcony": {
+      "type": "balcony",
+      "time": "day",
+      "weather": "clear",
+      "fx": [
+        "light_shaft"
+      ]
+    },
+    "tea_stall_evening": {
+      "type": "tea_stall",
+      "time": "night",
+      "weather": "clear",
+      "fx": [
+        "lamp_on",
+        "steam_rise"
+      ]
+    },
+    "study_room_90s": {
+      "type": "bedroom_90s",
+      "time": "day",
+      "weather": "clear",
+      "fx": [
+        "light_shaft"
+      ]
+    },
+    "hospital_corridor": {
+      "type": "hospital_corridor",
+      "time": "day",
+      "weather": "clear"
+    },
+    "drone_village_panorama": {
+      "type": "drone_village_panorama",
+      "time": "day",
+      "weather": "clear",
+      "fx": [
+        "fly_bird"
+      ]
+    },
+    "drone_golden_paddy": {
+      "type": "drone_golden_paddy",
+      "time": "day",
+      "weather": "clear",
+      "fx": [
+        "fly_bird"
+      ]
+    },
+    "tree_avenue_breeze": {
+      "type": "tree_avenue_breeze",
+      "time": "day",
+      "weather": "clear",
+      "fx": [
+        "light_shaft"
+      ]
+    },
+    "banyan_tree_field": {
+      "type": "banyan_tree_field",
+      "time": "day",
+      "weather": "clear",
+      "fx": [
+        "fly_bird"
+      ]
+    },
+    "drone_playground_field": {
+      "type": "drone_playground_field",
+      "time": "day",
+      "weather": "clear",
+      "fx": [
+        "fly_bird"
+      ]
+    },
+    "drone_river_delta": {
+      "type": "drone_river_delta",
+      "time": "day",
+      "weather": "clear",
+      "fx": [
+        "fly_bird"
+      ]
+    }
+  }
+}
