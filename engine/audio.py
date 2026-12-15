@@ -467,11 +467,17 @@ for ac in cue.get('acoustics', []):
             if sh < len(fdry): fref[sh:] += fdry[:len(fdry) - sh] * g_tap
         fxBuf[i0:tail] += (lowp(fref, fc) if len(fref) > 64 else fref) * (wet * 0.7)
 
-k = int(0.3 * SR); venv = movavg(np.abs(voice), k); venv = np.clip(venv / (venv.max() * 0.25 + 1e-9), 0, 1)
-mixL = voiceL + scoreL * (1 - 0.45 * venv) + ambL * (1 - 0.5 * venv) + fxL * (1 - 0.3 * venv)
-mixR = voiceR + scoreR * (1 - 0.45 * venv) + ambR * (1 - 0.5 * venv) + fxR * (1 - 0.3 * venv)
+k = int(0.35 * SR); venv = movavg(np.abs(voice), k); venv = np.clip(venv / (venv.max() * 0.22 + 1e-9), 0, 1)
+mixL = voiceL + scoreL * (1 - 0.55 * venv) + ambL * (1 - 0.60 * venv) + fxL * (1 - 0.35 * venv)
+mixR = voiceR + scoreR * (1 - 0.55 * venv) + ambR * (1 - 0.60 * venv) + fxR * (1 - 0.35 * venv)
 pk = max(np.max(np.abs(mixL)), np.max(np.abs(mixR)))
 if pk > 0.9: mixL = np.tanh(mixL / 0.9) * 0.9; mixR = np.tanh(mixR / 0.9) * 0.9
 sf.write(OUT, np.stack([mixL, mixR], 1), SR, subtype='PCM_16')
+try:
+    tmp_out = OUT + '.norm.wav'
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', OUT, '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-ar', str(SR), tmp_out], check=True)
+    os.replace(tmp_out, OUT)
+except Exception:
+    pass
 def dbs(x): r = active_rms(x); return round(20 * np.log10(r), 1) if r > 0 else None
 print('soundtrack', round(len(mixL) / SR, 2), 's ->', OUT, '| layers dBFS voice', dbs(voice), 'music', dbs(score), 'ambience', dbs(amb), 'effects', dbs(0.5 * (fxL + fxR)))

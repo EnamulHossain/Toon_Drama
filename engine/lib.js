@@ -435,7 +435,7 @@ function character(o) {
   const R = o.R;
   const sit = !!o.sit;
   const isWalk = o.walk !== undefined && !sit;
-  const lift = sit ? 58 : 0;                    // upper-body drop when sitting
+  const lift = o.sitLift ?? (sit ? 58 : 0);                    // upper-body drop when sitting (supports smooth transition)
   const bounce = isWalk ? -Math.abs(Math.sin(o.walk)) * 6.5 : 0; // natural passing-stride bounce
   const tw = o.torsoW ?? 54, tbw = o.torsoBW ?? tw - 4;
   const shoulderY = -186 + lift + bounce, hipY = -96 + lift + bounce;
@@ -449,7 +449,13 @@ function character(o) {
   if (sit) {
     for (const sd of [-1, 1]) legs += limb([[sd * legX * 1.6, -64], [sd * legX * 1.6, -8]], legCol, legW);
   } else {
-    for (const sd of [-1, 1]) legs += limb([[sd * legX, hipY + 6], [sd * legX + ft(sd)[0], -8 + ft(sd)[1]]], legCol, legW);
+    for (const sd of [-1, 1]) {
+      const [fx, fy] = ft(sd);
+      const ph = (o.walk ?? 0) + (sd > 0 ? Math.PI : 0);
+      const kneeLift = isWalk ? 4 * Math.max(0, Math.cos(ph)) : 0;
+      const kx = sd * legX + fx * 0.52, ky = (hipY + 6 - 8 + fy) * 0.5 - kneeLift;
+      legs += limb([[sd * legX, hipY + 6], [kx, ky], [sd * legX + fx, -8 + fy]], legCol, legW);
+    }
   }
   for (const sd of [-1, 1]) legs += ell(sd * (legX * (sit ? 1.6 : 1) + 4) + ft(sd)[0], -5 + ft(sd)[1], 10.5, 5.5, C.shoe, { sw: 2 });
 
@@ -604,7 +610,8 @@ function characterSide(o, dir = 'right') {
   const ex = { ...EXPR[o.expr] };
   if (o.exprOverride) Object.assign(ex, o.exprOverride);
   const R = o.R, sit = !!o.sit, isWalk = o.walk !== undefined && !sit;
-  const lift = sit ? 58 : 0, bounce = isWalk ? -Math.abs(Math.sin(o.walk)) * 6.5 : 0;
+  const lift = o.sitLift ?? (sit ? 58 : 0), bounce = isWalk ? -Math.abs(Math.sin(o.walk)) * 6.5 : 0;
+  const clothLag = Math.sin((o.t ?? 0) * 2.2) * 2.0 - (o.vel ?? 0) * 5.5;
   const tw = Math.round((o.torsoW ?? 54) * 0.60), tbw = Math.round((o.torsoBW ?? o.torsoW ?? 54) * 0.62);
   const shoulderY = -186 + lift + bounce, hipY = -96 + lift + bounce;
   const tBottom = o.topLen ? (-o.topLen + bounce) : hipY;
@@ -614,11 +621,15 @@ function characterSide(o, dir = 'right') {
   const legW = o.bottom === 'pajama' ? 11.5 : (o.legW ?? 5.5);
   const stride = isWalk ? Math.sin(o.walk) * 14 : 6;
   let s = o.noShadow ? '' : ell(0, -3, 36, 7, o.shCol ?? `rgba(43,33,27,${(o.shOp ?? 0.19).toFixed(2)})`, { stroke: 'none' });
-  // Far leg behind + shoe pointing in `dir`, then near leg
+  // Far leg behind + shoe pointing in `dir`, then near leg (two-segment knee bend)
   for (const k of [-1, 1]) {
-    const lx = k * stride * sd;
-    s += limb([[0, hipY + 6], [lx, -8]], legCol, legW);
-    s += ell(lx + sd * 7, -5, 11.5, 5.5, C.shoe, { sw: 2 });
+    const ph = isWalk ? o.walk + (k > 0 ? Math.PI : 0) : 0;
+    const lx = isWalk ? Math.sin(ph) * 16 * sd : k * 6 * sd;
+    const ly = isWalk ? -8 - 8 * Math.max(0, Math.cos(ph)) : -8;
+    const kx = lx * 0.55 + sd * (isWalk ? 7 * Math.max(0, Math.cos(ph)) : 2);
+    const ky = (hipY + 6 + ly) * 0.5;
+    s += limb([[0, hipY + 6], [kx, ky], [lx, ly]], legCol, legW);
+    s += ell(lx + sd * 7, ly + 3, 11.5, 5.5, C.shoe, { sw: 2 });
   }
   if (o.bottom === 'lungi') {
     const p = lungiPattern(o); s += p.def;
@@ -640,14 +651,15 @@ function characterSide(o, dir = 'right') {
   if (o.topDetail === 'sash') s += path(`M ${-tw / 2 + 2} ${shoulderY + 6} L ${tw / 2 - 1} ${shoulderY + 58} L ${tw / 2 - 1} ${shoulderY + 74} L ${-tw / 2 + 2} ${shoulderY + 22} Z`, o.sash ?? C.white, { sw: 2.2 });
   if (o.vest) s += path(`M ${-tw / 2 + 2} ${shoulderY + 2} L ${tw / 2 - 2} ${shoulderY + 2} L ${tw / 2 - 1} ${shoulderY + 82} L ${-tw / 2 + 2} ${shoulderY + 82} Z`, o.vest, { sw: 2.4 });
   if (o.coat) s += path(`M ${-tw / 2 - 1} ${shoulderY + 2} L ${tw / 2 + 1} ${shoulderY + 2} L ${tw2 / 2 + 4} ${-(o.coatLen ?? 70) + lift + bounce} L ${-tw2 / 2 - 4} ${-(o.coatLen ?? 70) + lift + bounce} Z`, o.coat, { sw: 2.6 });
-  if (o.orna) s += path(`M ${-tw / 2 - 2} ${shoulderY + 8} Q ${sd * 6} ${shoulderY + 56} ${tw / 2 + 2} ${shoulderY + 14} L ${tw / 2 + 3} ${shoulderY + 32} Q ${sd * 6} ${shoulderY + 72} ${-tw / 2 - 3} ${shoulderY + 26} Z`, o.orna, { sw: 2.2 });
-  if (o.tie) s += path(`M ${sd * (tw / 2 - 2)} ${shoulderY + 14} L ${sd * (tw / 2 + 5)} ${shoulderY + 62} L ${sd * (tw / 2)} ${shoulderY + 70} L ${sd * (tw / 2 - 5)} ${shoulderY + 58} Z`, o.tie, { sw: 1.8 });
+  if (o.orna) s += path(`M ${-tw / 2 - 2} ${shoulderY + 8} Q ${sd * 6 + clothLag * 0.4} ${shoulderY + 56} ${tw / 2 + 2 + clothLag * 0.5} ${shoulderY + 14} L ${tw / 2 + 3 + clothLag * 0.6} ${shoulderY + 32} Q ${sd * 6 + clothLag * 0.4} ${shoulderY + 72} ${-tw / 2 - 3} ${shoulderY + 26} Z`, o.orna, { sw: 2.2 });
+  if (o.tie) s += path(`M ${sd * (tw / 2 - 2)} ${shoulderY + 14} L ${sd * (tw / 2 + 5) + clothLag * 0.7} ${shoulderY + 62} L ${sd * (tw / 2) + clothLag * 0.8} ${shoulderY + 70} L ${sd * (tw / 2 - 5) + clothLag * 0.6} ${shoulderY + 58} Z`, o.tie, { sw: 1.8 });
   // Head turned strongly in `dir`
   s += g(head({ ...o, facing: dir, faceTurn: sd * 0.88, look: sd * 0.35 }, R, ex), `translate(${sd * 4} ${headY})`);
-  // Near profile arm swinging slightly forward
+  // Near profile arm swinging opposite to near leg with elbow bend
   const armCol = o.sleeve === 'skin' ? o.skin : (o.sleeve ?? o.top);
-  const handY = shoulderY + 76, handX = sd * 10;
-  s += limb([[-sd * 2, shoulderY + 10], [sd * 4, shoulderY + 42], [handX, handY]], armCol, 9);
+  const armSwing = isWalk ? -Math.sin(o.walk) * 18 * sd : 0;
+  const handY = shoulderY + 76 - Math.abs(armSwing) * 0.25, handX = sd * 10 + armSwing;
+  s += limb([[-sd * 2, shoulderY + 10], [sd * 4 + armSwing * 0.45, shoulderY + 42], [handX, handY]], armCol, 9);
   s += circ(handX, handY, 6.5, o.skin, { sw: 2.4 });
   if (o.prop === 'stick') s += line(handX + sd * 2, handY - 26, handX + sd * 6, -4, { stroke: '#7a5232', sw: 5 });
   return g(s, o.tf);

@@ -301,6 +301,9 @@ function build(cfg) {
       y: target.y + (b.camEnd.y - b.camStart.y) * u,
       z: target.z + (b.camEnd.z - b.camStart.z) * u,
     };
+    if ((b.shake || b.emotion === 'shocked' || b.bubbleStyle === 'shout') && lt < 0.45) {
+      c.z *= 1 + Math.sin((lt / 0.45) * Math.PI) * 0.065;
+    }
     if (b.panFrom) { const up = camEase(lt / Math.min(1.6, d * 0.6)); c = { x: b.panFrom.x + (c.x - b.panFrom.x) * up, y: b.panFrom.y + (c.y - b.panFrom.y) * up, z: b.panFrom.z + (c.z - b.panFrom.z) * up }; }
     const k = b.kit;
     const hw = OUT_W / 2, hh = OUT_H / 2;
@@ -336,6 +339,10 @@ function build(cfg) {
     if (expr === 'annoyed') { ov.look = ov.look || 0.7; }
     if (expr === 'shy') { ov.headTilt = -5; ov.lookY = 0.35; }
     if (expr === 'smug') { ov.headTilt = 4; }
+    if (expr === 'laughing') { ov.headDy = -Math.abs(Math.sin(c.T * 14)) * 4; ov.sqX = 1 + Math.sin(c.T * 14) * 0.025; }
+    if (expr === 'crying') { ov.headDx = Math.sin(c.T * 22) * 1.4; ov.headDy = Math.abs(Math.sin(c.T * 9)) * 2.5; }
+    if (expr === 'sleepy') { ov.headTilt = Math.sin(c.T * 1.6) * 7; ov.headDy = Math.max(0, Math.sin(c.T * 1.6)) * 5; }
+    if (expr === 'angry') { ov.lean = (ov.look || 1) * 3.5; }
     if (expr === 'excited') { ov.headDy = -Math.abs(Math.sin(c.T * 8)) * 5; ov.sqX = 1 + Math.sin(c.T * 12) * 0.025; }
     if (expr === 'shocked' || expr === 'scared') { ov.headDx = -4; ov.headDy = -3; if (lt < 0.35) { ov.lean = -4; ov.sqX = 0.96; ov.sqY = 1.05; } }
     if (s.sleep) ov.exprOverride = { lid: 0.95, mouth: 'line' };
@@ -410,6 +417,11 @@ function build(cfg) {
       const phN = (c.T + id.length * 0.7) % 3.4;
       if (phN < 0.65) ov.headDy = Math.sin(phN * Math.PI / 0.65) * 3.0;
     }
+    if (!s.walking && !s.running && !s.lie && ov.sqX == null) {
+      const br = Math.sin(c.T * 2.2 + id.length) * 0.014;
+      ov.sqX = +(1 + br).toFixed(4);
+      ov.sqY = +(1 - br * 0.7).toFixed(4);
+    }
     return ov;
   }
   function drawChar(b, id, st, c, lt) {
@@ -419,17 +431,28 @@ function build(cfg) {
     const ov = computePose(b, id, st, c, lt);
     const expr = ov.expr;
     const lookTo = s.look ?? (b.speaker && !isSp && st[b.speaker]?.vis ? b.speaker : isSp && b.listener ? b.listener : null);
-    if (!b.newScene && !s.walking && b.prevBeat && lt < 0.28) {
+    let floorBlend = s.floor ? 1 : 0;
+    if (!b.newScene && !s.walking && b.prevBeat && lt < 0.40) {
       const prevLt = Math.max(0, D(b.prevBeat) - 0.02);
       const prevSt = stateAt(b.prevBeat, prevLt);
       if (prevSt[id]?.vis && !prevSt[id]?.lie) {
-        const pOv = computePose(b.prevBeat, id, prevSt, { ...c, T: b.prevBeat.T1 - 0.02 }, prevLt);
-        const tB = sm(lt / 0.28);
-        const l0 = angOf(pOv.poseL), l1 = angOf(ov.poseL);
-        const r0 = angOf(pOv.poseR), r1 = angOf(ov.poseR);
-        ov.poseL = [l0[0] + (l1[0] - l0[0]) * tB, l0[1] + (l1[1] - l0[1]) * tB];
-        ov.poseR = [r0[0] + (r1[0] - r0[0]) * tB, r0[1] + (r1[1] - r0[1]) * tB];
-        ov.headTilt = (pOv.headTilt ?? 0) + ((ov.headTilt ?? 0) - (pOv.headTilt ?? 0)) * tB;
+        const tSit = sm(lt / 0.40);
+        const l0s = prevSt[id].sit || prevSt[id].floor ? 58 : 0, l1s = s.sit || s.floor ? 58 : 0;
+        if (l0s !== l1s) {
+          const over = Math.sin(tSit * Math.PI) * (l1s > l0s ? 5.5 : -4.5);
+          ov.sitLift = Math.max(0, l0s + (l1s - l0s) * tSit + over);
+        }
+        const f0 = prevSt[id].floor ? 1 : 0, f1 = s.floor ? 1 : 0;
+        floorBlend = f0 + (f1 - f0) * tSit;
+        if (lt < 0.28) {
+          const pOv = computePose(b.prevBeat, id, prevSt, { ...c, T: b.prevBeat.T1 - 0.02 }, prevLt);
+          const tB = sm(lt / 0.28);
+          const l0 = angOf(pOv.poseL), l1 = angOf(ov.poseL);
+          const r0 = angOf(pOv.poseR), r1 = angOf(ov.poseR);
+          ov.poseL = [l0[0] + (l1[0] - l0[0]) * tB, l0[1] + (l1[1] - l0[1]) * tB];
+          ov.poseR = [r0[0] + (r1[0] - r0[0]) * tB, r0[1] + (r1[1] - r0[1]) * tB];
+          ov.headTilt = (pOv.headTilt ?? 0) + ((ov.headTilt ?? 0) - (pOv.headTilt ?? 0)) * tB;
+        }
       }
     }
     // draw
@@ -439,16 +462,23 @@ function build(cfg) {
       const mouth = isSp && P.mouthOf(spkOf(id), c.ta, c.gap); const fl = s.walking ? s.dir : (lookTo && st[lookTo] ? Math.sign(st[lookTo].x - s.x) : (s.x < k.bw / 2 ? 1 : -1));
       return g(animal({ species: o.species, color: o.color, spots: o.spots, t: c.T, seed: id.length, flip: fl || 1, expr: ['happy', 'sad', 'angry', 'surprised', 'sleepy', 'worried', 'scared', 'crying'].includes(expr) ? expr : 'neutral', mouth: !!mouth && mouth !== 'line', walk: s.walking ? c.T * (s.running ? 13.5 : 7) : undefined }), `translate(${s.x} ${baseFloor + 6}) scale(${sc * 0.8 * (o.__scale ?? 1)})`);
     }
-    if (isSp) ov.spk = spkOf(id);
+    if (isSp) {
+      ov.spk = spkOf(id);
+      if (ov.mouth && ov.mouth !== 'line') ov.headTilt = (ov.headTilt ?? 0) + Math.sin(c.T * 11.5) * 1.6;
+    }
+    const rackDim = !isSp && b.say && (b.shot === 'cu' || b.shot === 'close') ? ' opacity="0.86"' : '';
     if (s.lie) { // lying on the bed (room) or mat
       const bedY = baseFloor - 300;
       return g(F.character({ ...F.K.clean(o), ...ov, noShadow: true, exprOverride: s.sleep ? { lid: 0.95 } : ov.exprOverride }), `translate(${s.x + 150 * sc * (o.__scale ?? 1)} ${bedY}) rotate(-90) scale(${sc * (o.__scale ?? 1)})`);
     }
-    let y = baseFloor;
-    if (s.floor) y = baseFloor + 64 * sc * (o.__scale ?? 1);
+    let y = baseFloor + floorBlend * 64 * sc * (o.__scale ?? 1);
     if (ov.facing === 'back') {
       const bSvg = L.characterBack({ ...F.K.clean(o), ...ov, noShadow: s.floor || s.sit });
       return g(bSvg, `translate(${s.x} ${y}) scale(${sc * (o.__scale ?? 1)})`);
+    }
+    if (ov.facing === 'side_left' || ov.facing === 'side_right') {
+      const sSvg = L.characterSide({ ...F.K.clean(o), ...ov, noShadow: s.floor || s.sit }, ov.facing === 'side_left' ? 'left' : 'right');
+      return g(sSvg, `translate(${s.x} ${y}) scale(${sc * (o.__scale ?? 1)})`, rackDim);
     }
     let svg = '';
     if (k.reflect && !s.floor) {
@@ -587,6 +617,23 @@ function build(cfg) {
       const scId = b.anim.find(x => ['laptop', 'scroll_phone'].includes(x.type))?.id ?? b.speaker ?? Object.keys(st).find(i => st[i].vis);
       if (scId && st[scId]) scene += `<circle cx="${st[scId].x}" cy="${k.floor - 170}" r="180" fill="#7fe0ff" opacity="${0.22 + 0.06 * Math.sin(c.T * 6)}" style="mix-blend-mode:screen"/>`;
     }
+    if (fx.includes('light_shaft') || fx.includes('god_rays')) {
+      for (let i = 0; i < 3; i++) {
+        const sx = k.bw * (0.18 + i * 0.28);
+        scene += `<polygon points="${sx},0 ${sx + 130},0 ${sx + 340},${k.floor + 20} ${sx + 150},${k.floor + 20}" fill="#fff6d6" opacity="${(0.08 + 0.02 * Math.sin(c.T * 1.4 + i)).toFixed(3)}" style="mix-blend-mode:screen"/>`;
+      }
+    }
+    if (fx.includes('rain') || b.sc.weather === 'rain') {
+      for (let i = 0; i < 8; i++) {
+        const rx = ((i * 257 + Math.floor(c.T * 12) * 89) % (k.bw - 80)) + 40;
+        const ry = k.floor + 4 + (i % 3) * 10;
+        const rp = (c.T * 5 + i * 0.37) % 1;
+        scene += `<ellipse cx="${rx}" cy="${ry}" rx="${(3 + rp * 14).toFixed(1)}" ry="${(1.5 + rp * 4).toFixed(1)}" fill="none" stroke="#d8ecff" stroke-width="1.6" opacity="${((1 - rp) * 0.45).toFixed(2)}"/>`;
+      }
+    }
+    if (fx.includes('lamp_on')) {
+      scene += `<circle cx="${(k.bw * 0.72).toFixed(0)}" cy="${(k.floor - 280).toFixed(0)}" r="220" fill="#ffd98e" opacity="${(0.16 + 0.03 * Math.sin(c.T * 4)).toFixed(3)}" style="mix-blend-mode:screen"/>`;
+    }
     if (fx.includes('page_flip')) {
       const spId = b.speaker ?? Object.keys(st).find(i => st[i].vis);
       if (spId && st[spId]) { const px = st[spId].x + Math.sin(c.T * 9) * 10, py = k.floor - 170; scene += F.path(`M ${px - 14} ${py} Q ${px} ${py - 22} ${px + 14} ${py}`, '#fffaf0', { sw: 2 }); }
@@ -607,20 +654,36 @@ function build(cfg) {
       scene += DYN[fxName](px, py, k.sc * 0.72, c.T, k.bw);
       dynIdx++;
     }
-    // moving give-prop
+    if (fx.includes('fly_bird') || (!k.indoor && b.shot === 'wide' && (b.sc.weather ?? locs[b.sc.location].weather) !== 'rain' && (b.sc.time ?? locs[b.sc.location].time) !== 'night')) {
+      for (let i = 0; i < 3; i++) {
+        const bx = ((c.T * (38 + i * 7) + i * 290) % (k.bw + 240)) - 120;
+        const by = 110 + i * 36 + Math.sin(c.T * 3 + i) * 8, fl = Math.sin(c.T * 8 + i * 1.3) * 5;
+        scene += F.path(`M ${(bx - 12).toFixed(1)} ${(by + fl).toFixed(1)} Q ${bx.toFixed(1)} ${(by - 6).toFixed(1)} ${(bx + 12).toFixed(1)} ${(by + fl).toFixed(1)}`, 'none', { stroke: '#3a322c', sw: 2.2, op: 0.48 });
+      }
+    }
+    // moving give-prop (smooth parabolic arc)
     for (const x of b.anim.filter(x => x.type === 'give')) {
       const d = D(b), u = sm((lt - d * 0.3) / (d * 0.3));
-      if (lt > d * 0.3 && lt < d * 0.62) { const xa = st[x.a].x, xb = st[x.b].x, dir = Math.sign(xb - xa) || 1, sa = k.sc * (chars[x.a].__scale ?? 1), sb = k.sc * (chars[x.b].__scale ?? 1); const px = (xa + dir * 75 * sa) + ((xb - dir * 75 * sb) - (xa + dir * 75 * sa)) * u, py = k.floor - 160 * (sa + (sb - sa) * u); scene += g((PROPS[x.prop.name] ?? PROPS.money)({ value: x.prop.value, t: c.T }), `translate(${px} ${py}) scale(${k.sc})`); }
+      if (lt > d * 0.3 && lt < d * 0.62) { const xa = st[x.a].x, xb = st[x.b].x, dir = Math.sign(xb - xa) || 1, sa = k.sc * (chars[x.a].__scale ?? 1), sb = k.sc * (chars[x.b].__scale ?? 1); const px = (xa + dir * 75 * sa) + ((xb - dir * 75 * sb) - (xa + dir * 75 * sa)) * u, py = k.floor - 160 * (sa + (sb - sa) * u) - Math.sin(u * Math.PI) * 55 * k.sc; scene += g((PROPS[x.prop.name] ?? PROPS.money)({ value: x.prop.value, t: c.T }), `translate(${px.toFixed(1)} ${py.toFixed(1)}) scale(${k.sc})`); }
     }
     let s = F.cam(scene, cm, b.shake ? 6 * Math.max(0, 1 - lt / 0.8) : 0, c.T, k.bw, H, OUT_W, OUT_H);
     s += bubbleScreen(b, st, cm, c);
-    if (fx.includes('lamp_on')) s += `<circle cx="${OUT_W / 2}" cy="${OUT_H * 0.45}" r="${OUT_W * 0.6}" fill="url(#lampWarm)" style="mix-blend-mode:screen" opacity=".75"/>`;
-    if (fx.includes('lamp_off')) s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#0d1224" opacity=".62" style="mix-blend-mode:multiply"/>`;
-    if (fx.includes('day_to_night')) { const u = sm(lt / Math.max(0.5, D(b))); s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#141c3a" opacity="${(0.62 * u).toFixed(2)}" style="mix-blend-mode:multiply"/>`; }
+    if (fx.includes('lamp_on')) s += `<circle cx="${OUT_W / 2}" cy="${OUT_H * 0.45}" r="${OUT_W * 0.6}" fill="url(#lampWarm)" style="mix-blend-mode:screen" opacity="${(0.75 * sm(lt / 0.45)).toFixed(2)}"/>`;
+    if (fx.includes('lamp_off')) s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#0d1224" opacity="${(0.62 * sm(lt / 0.45)).toFixed(2)}" style="mix-blend-mode:multiply"/>`;
+    if (fx.includes('day_to_night')) {
+      const u = sm(lt / Math.max(0.5, D(b)));
+      if (u < 0.5) s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#e8944a" opacity="${(0.28 * Math.sin(u * 2 * Math.PI)).toFixed(2)}" style="mix-blend-mode:multiply"/>`;
+      s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#141c3a" opacity="${(0.62 * u).toFixed(2)}" style="mix-blend-mode:multiply"/>`;
+    }
     if (b.sc.memory) s += memoryFX(1, OUT_W, OUT_H);
     if (b.sc.tint) s += F.tintFX(b.sc.tint, 0.25, OUT_W, OUT_H);
-    const gradeName = b.grade ?? b.sc.grade ?? SPraw.grade;
+    const autoMoodGrade = { sad: 'cool', tense: 'tense', romantic: 'warm', happy: 'warm' }[b.sc.mood];
+    const gradeName = b.grade ?? b.sc.grade ?? SPraw.grade ?? (b.sc.memory ? 'memory' : autoMoodGrade);
     if (gradeName) s += F.gradeFX(gradeName, OUT_W, OUT_H);
+    if (b.vignette !== false) {
+      const vigId = L.uid('vig');
+      s += `<defs><radialGradient id="${vigId}" cx="50%" cy="50%" r="72%"><stop offset="62%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="0.28"/></radialGradient></defs><rect width="${OUT_W}" height="${OUT_H}" fill="url(#${vigId})" pointer-events="none"/>`;
+    }
     return s;
   }
 
