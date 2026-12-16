@@ -1,0 +1,230 @@
+{
+ "title": "বেকার ছেলের গল্প — পর্ব ১",
+ "notes": "Complete example WITH a voice: mp3 + ElevenLabs JSON (word times, speakers) + SRT (spelling). Sentence numbers for \"lines\": node engine/tools/inspect.js ../episode1/data/transcript.json voice.srt",
+ "voice": {
+  "audio": "../episode1/data/voice.mp3",
+  "transcript": "../episode1/data/transcript.json",
+  "srt": "voice.srt"
+ },
+ "narrator": {
+  "speaker": 0,
+  "character": "rakib",
+  "onScreen": true
+ },
+ "titleCard": {
+  "text": "বেকার ছেলের গল্প",
+  "sub": "পর্ব ১"
+ },
+ "endCard": {
+  "text": "চলবে…"
+ },
+ "endMusic": "tense",
+ "characters": [
+  {
+   "id": "rakib",
+   "preset": "RAKIB",
+   "name": "রাকিব",
+   "speaker": 0,
+   "description": "২৬, অনার্স পাশ, বেকার; নীল শার্ট"
+  },
+  {
+   "id": "baba",
+   "preset": "BABA",
+   "name": "আব্বা",
+   "speaker": 1,
+   "description": "৫৮, পাকা চুল, সাদা পাঞ্জাবি, চেক লুঙ্গি"
+  },
+  {
+   "id": "mitu",
+   "preset": "BON",
+   "name": "ছোট বোন",
+   "speaker": 2,
+   "description": "১৩, স্কুল ড্রেস, দুই ঝুঁটি"
+  },
+  {
+   "id": "chacha",
+   "preset": "CHACHA",
+   "name": "আত্মীয়",
+   "speaker": 3,
+   "description": "৪৮, বড় গোঁফ, খয়েরি পাঞ্জাবি"
+  },
+  {
+   "id": "boss",
+   "preset": "BOSS",
+   "name": "ইন্টারভিউয়ার",
+   "speaker": 4,
+   "description": "৪০, চশমা, কালো ব্লেজার"
+  },
+  {
+   "id": "ochena",
+   "preset": "STRANGER",
+   "name": "অপরিচিত লোক",
+   "speaker": 5,
+   "description": "শুধু ছায়া দেখা যায়",
+   "phoneLocation": "golir_mukh"
+  },
+  {
+   "id": "shohel",
+   "kind": "human",
+   "name": "বন্ধু সোহেল",
+   "gender": "male",
+   "age": "young",
+   "skin": "brown",
+   "hair": {
+    "style": "curly"
+   },
+   "outfit": {
+    "type": "shirt_pants",
+    "colors": {
+     "top": "#f4efe3",
+     "bottom": "#3a3f4c",
+     "accent": "#b5323a"
+    }
+   }
+  },
+  {
+   "id": "riksha",
+   "kind": "human",
+   "name": "রিকশাওয়ালা",
+   "gender": "male",
+   "age": "middle",
+   "skin": "dark",
+   "build": "thin",
+   "headwear": "gamchha",
+   "face": {
+    "beard": "stubble"
+   },
+   "outfit": {
+    "type": "lungi_ganji",
+    "colors": {
+     "top": "#e9d9b0",
+     "bottom": "#5d7d4c"
+    }
+   }
+  }
+ ],
+ "locations": [
+  {
+   "id": "uthan",
+   "name": "বাড়ির উঠান",
+   "type": "courtyard",
+   "time": "morning",
+   "extras": [
+    "hens"
+   ]
+  },
+  {
+   "id": "ghor",
+   "name": "রাকিবের ঘর",
+   "type": "room",
+   "time": "night"
+  },
+  {
+   "id": "rasta",
+   "name": "গ্রামের রাস্তা",
+   "type": "road",
+   "time": "morning"
+  },
+  {
+   "id": "hall",
+   "name": "চাকরির পরীক্ষা",
+   "type": "exam_hall",
+   "time": "day"
+  },
+  {
+   "id": "tong",
+   "name": "মোড়ের চায়ের দোকান",
+   "type": "roadside_tea_stall",
+   "time": "golden"
+  },
+  {
+   "id": "shohor",
+   "name": "শহর",
+   "type": "city_street",
+   "time": "day"
+  },
+  {
+   "id": "baranda",
+   "name": "অফিসের বারান্দা",
+   "type": "corridor",
+   "time": "day"
+  },
+  {
+   "id": "office",
+   "name": "ইন্টারভিউ রুম",
+   "type": "office",
+   "time": "day"
+  },
+  {
+   "id": "golir_mukh",
+   "name": "অচেনা গলি",
+   "type": "alley",
+   "time": "night"
+  }
+ ],
+ "scenes": [
+  {"location": "uthan", "time": "morning", "mood": "theme", "ambience": ["birds"], "cast": ["rakib@off", "baba@1330"], "beats": [
+    {"by": "narrator", "lines": [0, 1], "do": ["enter:rakib:door>760", "sit:baba:stool", "sip:baba"], "shot": "wide", "sfx": "rooster@0.3"},
+    {"by": "narrator", "lines": [2, 2], "do": ["hold:rakib:file"], "face": {"rakib": "neutral>sad@0.7"}, "shot": "medium", "on": "rakib"},
+    {"by": "narrator", "lines": [4, 4], "do": ["sigh:rakib"], "face": {"rakib": "sad"}, "shot": "close", "on": "rakib"},
+    {"by": "narrator", "lines": [5, 5], "do": ["look:baba>rakib:0.4", "look:rakib>baba:0.6"], "face": {"rakib": "sad"}, "shot": "two", "on": ["rakib", "baba"]},
+    {"by": "baba", "lines": [7, 7], "emotion": "worried", "do": ["stand:baba"], "shot": "medium", "on": "baba"},
+    {"by": "baba", "lines": [8, 8], "emotion": "worried", "do": ["react:rakib:eyes_down:0.4"], "face": {"rakib": "sad"}, "shot": "two", "on": ["rakib", "baba"], "pause": 0.5} ] },
+  {"location": "rasta", "time": "morning", "mood": "theme", "transition": "fade", "cast": ["rakib@1300"], "beats": [
+    {"by": "narrator", "lines": [9, 9], "do": ["hold:rakib:file", "walk:rakib>2000"], "shot": "full", "on": "rakib", "face": {"rakib": "determined"}} ] },
+  {"location": "hall", "time": "day", "mood": "theme", "transition": "cut", "cast": ["shohel@520", "rakib@960", "riksha@off"], "beats": [
+    {"by": "narrator", "lines": [10, 10], "do": ["sit:shohel", "sit:rakib", "write:rakib", "write:shohel"], "face": {"rakib": "neutral"}, "shot": "full", "on": ["shohel", "rakib"]} ] },
+  {"location": "rasta", "time": "dusk", "mood": "sad", "transition": "fade", "cast": ["rakib@2300"], "beats": [
+    {"by": "narrator", "lines": [11, 11], "do": ["walk:rakib>1780:tired"], "shot": "full", "on": "rakib", "face": {"rakib": "sad"}, "pause": 0.3} ] },
+  {"location": "uthan", "time": "golden", "mood": "memory", "memory": true, "cast": ["baba@760", "rakib@1000"], "beats": [
+    {"by": "narrator", "lines": [12, 12], "do": ["console:baba:rakib"], "face": {"baba": "happy", "rakib": "sad"}, "shot": "two", "on": ["baba", "rakib"]},
+    {"by": "baba", "lines": [13, 13], "emotion": "happy", "do": ["console:baba:rakib"], "face": {"rakib": "sad>happy@0.6"}, "shot": "medium", "on": "baba"} ] },
+  {"location": "uthan", "time": "dusk", "mood": "sad", "transition": "white", "cast": ["baba@1240", "rakib@off"], "beats": [
+    {"by": "narrator", "lines": [14, 14], "do": ["sit:baba", "face:baba>right", "enter:rakib:left>640"], "face": {"rakib": "sad", "baba": "sad"}, "shot": "wide"},
+    {"by": "narrator", "lines": [15, 15], "do": ["sigh:baba"], "face": {"baba": "sad"}, "shot": "close", "on": "baba", "pause": 0.4} ] },
+  {"location": "tong", "time": "golden", "mood": "sparse", "transition": "fade", "cast": ["rakib@500", "shohel@off"], "beats": [
+    {"by": "narrator", "lines": [17, 17], "do": ["enter:shohel:right>1000", "wave:shohel", "look:rakib>shohel:0.5"], "face": {"shohel": "happy"}, "shot": "wide"},
+    {"by": "narrator", "lines": [18, 18], "insert": {"type": "object", "prop": "motorcycle", "scale": 9}} ] },
+  {"location": "uthan", "time": "morning", "mood": "sad", "transition": "fade", "cast": ["baba@1120", "rakib@800", "mitu@off"], "beats": [
+    {"by": "narrator", "lines": [19, 19], "do": ["wait:baba:0.8", "give:baba>rakib:money", "react:rakib:eyes_down:0.7"], "face": {"rakib": "shy>sad@0.6", "baba": "neutral"}, "shot": "two", "on": ["rakib", "baba"]},
+    {"do": ["exit:baba:door", "enter:mitu:left>560", "drop:rakib"], "dur": 4.2, "shot": "wide"},
+    {"by": "mitu", "lines": [20, 20], "emotion": "worried", "do": ["look:rakib>mitu"], "shot": "two", "on": ["mitu", "rakib"]},
+    {"by": "mitu", "lines": [21, 21], "emotion": "sad", "do": ["react:rakib:eyes_down:0.5"], "shot": "medium", "on": "mitu"},
+    {"by": "rakib", "lines": [22, 23], "emotion": "happy", "do": ["console:rakib:mitu"], "face": {"mitu": "happy"}, "shot": "two", "on": ["mitu", "rakib"]},
+    {"by": "narrator", "lines": [24, 24], "insert": {"type": "money", "value": "২০", "color": "#8fbf9a"}} ] },
+  {"location": "ghor", "time": "night", "mood": "sad", "transition": "dip", "cast": ["rakib@620"], "beats": [
+    {"by": "narrator", "lines": [25, 25], "do": ["lie:rakib"], "face": {"rakib": "sad"}, "shot": "wide", "pause": 0.8} ] },
+  {"location": "uthan", "time": "day", "mood": "tense", "transition": "dip", "cast": ["baba@1150", "chacha@720", "rakib@off"], "beats": [
+    {"by": "chacha", "lines": [26, 26], "emotion": "smug", "do": ["point:chacha>baba"], "face": {"baba": "worried"}, "shot": "wide"},
+    {"by": "chacha", "lines": [27, 27], "emotion": "smug", "do": ["shrug:chacha", "react:baba:eyes_down:0.4"], "shot": "medium", "on": "chacha"},
+    {"by": "baba", "lines": [28, 28], "emotion": "worried", "shot": "medium", "on": "baba", "do": ["nod:baba"]},
+    {"by": "baba", "lines": [29, 29], "emotion": "determined", "do": ["react:chacha:look_away:0.4"], "shot": "two", "on": ["chacha", "baba"], "pause": 0.4} ] },
+  {"location": "ghor", "time": "day", "mood": "swell", "transition": "fade", "cast": ["rakib@860"], "beats": [
+    {"by": "narrator", "lines": [30, 30], "do": ["wipe:rakib"], "face": {"rakib": "sad>crying@0.4"}, "shot": "close", "on": "rakib"},
+    {"by": "narrator", "lines": [31, 31], "insert": {"type": "photo", "of": "baba"}},
+    {"by": "narrator", "lines": [32, 32], "do": ["sit:rakib:bed"], "face": {"rakib": "crying"}, "shot": "wide", "pause": 1.4} ] },
+  {"location": "shohor", "time": "day", "mood": "light", "transition": "fade", "ambience": ["traffic"], "cast": ["riksha@off", "rakib@off"], "beats": [
+    {"by": "narrator", "lines": [33, 33], "do": ["ride:riksha,rakib:rickshaw>2050"], "face": {"rakib": "determined"}, "shot": "full", "sfx": "bell@0.6", "on": ["riksha", "rakib"]} ] },
+  {"location": "baranda", "time": "day", "mood": "sparse", "transition": "fade", "cast": ["rakib@980"], "beats": [
+    {"by": "narrator", "lines": [34, 34], "do": ["sit:rakib:bench", "check_watch:rakib", "then", "stand:rakib", "walk:rakib>1380"], "face": {"rakib": "worried"}, "shot": "wide", "pause": 2} ] },
+  {"location": "office", "time": "day", "mood": "tense", "transition": "cut", "cast": ["rakib@620", "boss@1180"], "beats": [
+    {"by": "narrator", "lines": [35, 35], "do": ["sit:boss", "sit:rakib", "present:rakib"], "face": {"rakib": "determined"}, "shot": "wide"},
+    {"by": "boss", "lines": [36, 36], "emotion": "neutral", "do": ["nod:boss"], "face": {"rakib": "happy"}, "shot": "medium", "on": "boss"},
+    {"by": "boss", "lines": [37, 37], "emotion": "neutral", "do": ["shake_head:boss"], "face": {"rakib": "happy>worried@0.5"}, "shot": "ots", "ots": "rakib", "on": "boss"},
+    {"by": "boss", "lines": [38, 38], "emotion": "neutral", "do": ["give:boss>rakib:file"], "face": {"rakib": "sad"}, "shot": "two", "on": ["rakib", "boss"]},
+    {"do": ["react:rakib:eyes_down:0.1"], "face": {"rakib": "sad"}, "dur": 1.4, "shot": "close", "on": "rakib"} ] },
+  {"location": "rasta", "time": "dusk", "weather": "rain", "mood": "sad", "transition": "fade", "ambience": ["rain"], "cast": ["rakib@2000"], "beats": [
+    {"by": "narrator", "lines": [39, 39], "do": ["walk:rakib>1700:tired"], "face": {"rakib": "crying"}, "shot": "full", "on": "rakib", "pause": 0.8} ] },
+  {"location": "ghor", "time": "night", "mood": "tense", "transition": "dip", "cast": ["rakib@780", "ochena@off"], "beats": [
+    {"by": "narrator", "lines": [40, 40], "do": ["sit:rakib:bed"], "face": {"rakib": "sad"}, "shot": "wide"},
+    {"by": "narrator", "lines": [41, 41], "do": ["react:rakib:startle:0.2", "hold:rakib:smartphone_call"], "face": {"rakib": "sad>surprised@0.15"}, "shot": "medium", "on": "rakib", "sfx": "phone@0.1"},
+    {"by": "ochena", "lines": [42, 42], "split": ["rakib", "ochena"], "do": ["phone:rakib", "phone:ochena"], "face": {"rakib": "worried"}},
+    {"by": "ochena", "lines": [43, 43], "split": ["rakib", "ochena"], "do": ["phone:rakib", "phone:ochena"], "face": {"rakib": "surprised"}},
+    {"by": "rakib", "lines": [44, 44], "emotion": "worried", "split": ["rakib", "ochena"], "do": ["phone:rakib", "phone:ochena"]},
+    {"by": "ochena", "lines": [45, 46], "split": ["rakib", "ochena"], "do": ["phone:rakib", "phone:ochena"], "face": {"rakib": "confused"}},
+    {"by": "rakib", "lines": [47, 48], "emotion": "scared", "do": ["stand:rakib", "phone:rakib"], "shot": "medium", "on": "rakib"},
+    {"by": "ochena", "lines": [49, 49], "split": ["rakib", "ochena"], "do": ["phone:rakib", "phone:ochena"], "face": {"rakib": "scared>shocked@0.6"}, "sfx": "heartbeat@1.5", "pause": 0.5},
+    {"by": "narrator", "lines": [50, 50], "do": ["drop:rakib", "react:rakib:recoil:0.1"], "face": {"rakib": "shocked"}, "shot": "full", "on": "rakib"},
+    {"by": "narrator", "lines": [51, 51], "face": {"rakib": "shocked>crying@0.6"}, "do": ["cam_zoom_in"], "shot": "close", "on": "rakib", "sfx": "stinger@2.6", "pause": 1.2} ] }
+ ]
+}

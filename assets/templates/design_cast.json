@@ -1,0 +1,18 @@
+{
+ "title": "design examples",
+ "characters": [
+  { "id": "baby", "name": "বাচ্চা", "gender": "male", "age": "toddler", "outfit": { "type": "boy_kid", "colors": { "top": "orange" } } },
+  { "id": "tutul", "name": "টুটুল", "gender": "male", "age": "child", "outfit": { "type": "boy_kid", "colors": { "top": "blue" } } },
+  { "id": "lali", "name": "লালি", "gender": "female", "age": "child", "hair": { "style": "braid" }, "outfit": { "type": "frock", "colors": { "top": "pink" } } },
+  { "id": "mitu", "name": "মিতু", "gender": "female", "age": "young", "hair": { "style": "braid" }, "outfit": { "type": "salwar_kameez", "colors": { "top": "maroon", "scarf": "orange" } } },
+  { "id": "bride", "name": "বউ", "gender": "female", "age": "young", "headwear": "ghomta", "headwearColor": "red", "face": { "bindi": true, "earrings": true, "nosePin": true }, "outfit": { "type": "saree", "colors": { "top": "red", "accent": "yellow" } } },
+  { "id": "dadi", "name": "দাদি", "gender": "female", "age": "elder", "hair": { "style": "lowbun", "color": "white" }, "headwear": "ghomta", "headwearColor": "white", "face": { "glasses": true }, "outfit": { "type": "saree", "colors": { "top": "white", "accent": "green" } } },
+  { "id": "chacha", "name": "চাচা", "gender": "male", "age": "middle", "build": "heavy", "face": { "mustache": "handlebar" }, "outfit": { "type": "lungi_shirt", "colors": { "top": "orange" } } },
+  { "id": "imam", "name": "ইমাম সাহেব", "gender": "male", "age": "elder", "headwear": "tupi", "face": { "beard": "grey" }, "props": [], "outfit": { "type": "imam", "colors": { "top": "white" } } },
+  { "id": "freelancer", "name": "ফ্রিল্যান্সার", "gender": "male", "age": "young", "face": { "beard": "stubble", "glasses": true }, "outfit": { "type": "tshirt_pants", "colors": { "top": "navy", "bottom": "khaki" } } },
+  { "id": "doctor", "name": "ডাক্তার", "gender": "male", "age": "adult", "face": { "glasses": true }, "outfit": { "type": "doctor" } },
+  { "id": "officer", "name": "অফিসার", "gender": "male", "age": "middle", "outfit": { "type": "suit", "colors": { "accent": "red" } } },
+  { "id": "police", "name": "পুলিশ", "gender": "male", "age": "adult", "headwear": "cap", "face": { "mustache": "thin" }, "outfit": { "type": "police" } }
+ ],
+ "locations": [ { "id": "village", "type": "village_home", "time": "day" } ]
+}

@@ -6,6 +6,9 @@ const ENGINE = path.resolve(__dirname, '..');
 const { build } = require(path.join(ENGINE, 'play'));
 const { validate } = require(path.join(ENGINE, 'framework'));
 const E = require(path.join(ENGINE, 'envs'));
+const { CATALOG, FIELDS } = require(path.join(ENGINE, 'catalog'));
+const PROP_NAMES = Object.keys(require(path.join(ENGINE, 'props')).PROPS).sort();
+const ACTION_PICS = path.resolve(ENGINE, '../assets/motion_reference/actions');
 
 const argv = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const spPath = path.resolve(argv[0] || 'screenplay.json');
@@ -95,6 +98,21 @@ textarea{min-height:58px;resize:vertical}
 .modal.open{display:flex}
 .modal-card{width:min(920px,92vw);background:#161b22;border:1px solid #30363d;border-radius:10px;padding:16px}
 video{width:100%;max-height:70vh;border-radius:8px;background:#000}
+.pk-row{display:flex;gap:6px;align-items:center;padding:5px;border:1px solid #282e37;border-radius:6px;background:#161b22;margin-bottom:5px}
+.pk-row button{padding:3px 7px}.pk-row .pk-del{color:#ff7b72}
+.pk-txt{flex:1;min-width:0;font-size:12px}.pk-txt b{font-family:'Hind Siliguri',system-ui}.pk-txt input{margin-top:2px;padding:3px 6px;font-size:11px;font-family:ui-monospace,monospace}
+.pk-img{display:inline-flex;flex:none;align-items:center;justify-content:center;border-radius:5px;background-color:#eadfc6;background-repeat:no-repeat;background-position:calc(var(--w,0px) / -3) 0;color:#8b6f4a}
+.pk-card{width:min(1080px,95vw);height:min(760px,92vh);display:flex;flex-direction:column;gap:10px;font-family:'Hind Siliguri',system-ui}
+.pk-head{display:flex;gap:12px;align-items:center}.pk-head input{flex:1}
+.pk-body{flex:1;min-height:0;display:grid;grid-template-columns:170px 1fr;gap:12px}
+.pk-card button{font-family:inherit}
+#pkTabs{overflow-y:auto;display:flex;flex-direction:column;gap:4px}#pkTabs button{text-align:left}#pkTabs button.on{border-color:#f0b060;color:#f0b060}
+#pkGrid{overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:8px;align-content:start}
+.pk-cell{display:flex;flex-direction:column;align-items:center;gap:6px;padding:7px}.pk-cell.on{border-color:#f0b060;background:#212733}
+.pk-cell:hover .pk-img,.pk-cell:focus-visible .pk-img,.pk-img.play{animation:pkrun 1.8s steps(6) infinite}
+@keyframes pkrun{from{background-position:0 0}to{background-position:calc(var(--w,0px) * -1) 0}}
+#pkForm{display:flex;gap:14px;align-items:center;border-top:1px solid #30363d;padding-top:10px;min-height:108px}
+.pk-fields{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.pk-do{display:flex;flex-direction:column;gap:8px;align-items:flex-end;max-width:260px}.pk-do code{color:#7ee787;font-size:12px;word-break:break-all}
 pre{background:#0d1117;padding:8px;border-radius:6px;font-size:11px;max-height:130px;overflow:auto;color:#7ee787;margin:8px 0 0}
 </style>
 </head>
@@ -138,6 +156,7 @@ pre{background:#0d1117;padding:8px;border-radius:6px;font-size:11px;max-height:1
     <pre id="renderLog"></pre>
   </div>
 </div>
+<script src="/picker.js"></script>
 <script>
 let SP = null, META = null, curSi = 0, curBi = 0, relU = 0.35, vertical = ${initVertical ? 'true' : 'false'};
 let playing = false, playTimer = null, previewTimer = null;
@@ -229,8 +248,8 @@ function renderInspector() {
     </div>
     <label>Dialogue / Subtitle (say)</label>
     <textarea id="bSay">\${esc(b.say ?? '')}</textarea>
-    <label>Actions (do, e.g. walk:rafi>900, run:rafi>1200, hold:salma:umbrella)</label>
-    <input id="bDo" value="\${esc((b.do || []).join(', '))}">
+    <label>Actions (উপর থেকে নিচে, একজনের কাজ পরপর হয়)</label>
+    <div id="bActs"></div>
     <div class="grid2">
       <div><label>Facing Override ({"rafi":"3/4R"|"back"})</label><input id="bFace" value="\${esc(b.facing ? JSON.stringify(b.facing) : '')}"></div>
       <div><label>Split Call (comma IDs)</label><input id="bSplit" value="\${esc(Array.isArray(b.split) ? b.split.join(',') : '')}"></div>
@@ -251,7 +270,7 @@ function renderInspector() {
   bind('bDur', v => { if (v !== '') b.dur = +v; else delete b.dur; });
   bind('bPause', v => { if (v !== '') b.pause = +v; else delete b.pause; });
   document.getElementById('bSay').oninput = e => { if (e.target.value) b.say = e.target.value; else delete b.say; schedulePreview(); };
-  bind('bDo', v => { const arr=v.split(/,\s+/).map(s=>s.trim()).filter(Boolean); if (arr.length) b.do = arr; else delete b.do; });
+  renderActions(document.getElementById('bActs'));
   bind('bFace', v => { try { if (v.trim()) b.facing = JSON.parse(v); else delete b.facing; document.getElementById('errBox').textContent=''; } catch { document.getElementById('errBox').textContent='Invalid JSON in facing'; } });
   bind('bSplit', v => { const a=v.split(',').map(s=>s.trim()).filter(Boolean); if (a.length>=2) b.split=a; else delete b.split; });
   document.getElementById('btnUp').onclick = () => { if (curBi > 0) { const a=sc.beats; [a[curBi-1], a[curBi]]=[a[curBi], a[curBi-1]]; curBi--; renderSidebar(); renderInspector(); schedulePreview(); } };
@@ -272,6 +291,7 @@ async function fetchPreview() {
     document.getElementById('errBox').textContent = d.errs?.length ? d.errs.join(' · ') : '';
     const host = document.getElementById('svgHost');
     host.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + d.width + ' ' + d.height + '">' + d.svg + '</svg><div id="dragLayer"></div>';
+    host.style.width = 'min(100%, calc(70vh * ' + d.width + ' / ' + d.height + '))';
     renderActorPins(d);
     document.getElementById('timeLbl').textContent = d.t.toFixed(2) + 's / ' + d.total.toFixed(2) + 's';
   } catch (e) {
@@ -365,6 +385,16 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end(renderEditorHtml());
     }
+    if (req.method === 'GET' && u.pathname === '/picker.js') {
+      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+      return fs.createReadStream(path.join(__dirname, 'picker.js')).pipe(res);
+    }
+    if (req.method === 'GET' && u.pathname.startsWith('/actions/')) {
+      const f = path.join(ACTION_PICS, path.basename(u.pathname));
+      if (!fs.existsSync(f)) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=3600' });
+      return fs.createReadStream(f).pipe(res);
+    }
     if (req.method === 'GET' && u.pathname.startsWith('/fonts/')) {
       const f = path.join(ENGINE, 'fonts', path.basename(u.pathname));
       if (!fs.existsSync(f)) { res.writeHead(404); return res.end(); }
@@ -390,6 +420,7 @@ const server = http.createServer(async (req, res) => {
         screenplay,
         meta: {
           envCount: E.TYPES.length,
+          catalog: CATALOG.map(g => ({ bn: g.bn, items: g.items.map(({ id, bn, tpl, def }) => ({ id, bn, tpl, def, pic: fs.existsSync(path.join(ACTION_PICS, id + '.jpg')) })) })), fields: FIELDS, props: PROP_NAMES,
           dynProps: E.DYN_PROPS || [],
           exprs: ['neutral', 'happy', 'sad', 'angry', 'talking', 'surprised', 'crying', 'smug', 'worried', 'sleepy', 'scared', 'laughing', 'shy', 'confused', 'sick', 'love', 'shocked', 'determined', 'relieved', 'annoyed', 'excited'],
           shots: ['wide', 'full', 'two', 'ots', 'medium', 'close', 'extreme'],

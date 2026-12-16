@@ -7,7 +7,7 @@ description: Turn ANY Bangla story script into a finished animated video in a Ba
 
 Everything is drawn by code (SVG → headless Chromium → ffmpeg): the look is identical every time and
 characters never drift. Works with any coding agent (Claude Code, OpenCode, Gemini CLI, Codex, Cursor…).
-`<SKILL>` = this folder. Reference images: `assets/style_frames.jpg`, `assets/style_frames_extended.jpg`, `assets/design_examples/`, `assets/environments_overview.jpg`, `assets/environments_overview_modern.jpg`, `assets/environments_overview_work_transit.jpg`, `assets/environments_overview_nature.jpg`, `assets/environments_overview_rural90s.jpg`, `assets/environments_overview_rural90s_2.jpg`, `assets/environments_overview_rural90s_extra.jpg`, `assets/characters_animals_overview.jpg`, `assets/characters_animals_overview_extended.jpg`, `assets/animals_100_overview.jpg`, `assets/expressions_overview.jpg`, `assets/props_overview_1..5.jpg`, `assets/anim_props_overview.jpg`.
+`<SKILL>` = this folder. Reference pictures: see `assets/README.md` (what each picture shows and when to look at it). Rebuild them all from the engine with `node engine/tools/assets.js`.
 
 ## 0. Output
 1920×1080 (16:9 YouTube) or 1080×1920 (9:16 Shorts/Reels with `--vertical` / `--aspect 9:16`) / 30 fps MP4. Flat 2D characters, Bangladeshi locations (courtyard, room, kitchen, market, tea stall,
@@ -19,7 +19,7 @@ continuous music per scene + soft ambience. Title/end cards only if wanted.
 
 ## 1. Inputs
 - **Script** (required) — the story in any form.
-- **Voice-over + timestamps** (optional) — audio (`.mp3/.wav`) + ElevenLabs/Whisper `.json` OR SubRip **`.srt`** subtitle file (`--srt voice.srt` or `voice: { audio, srt }`). Without a voice, timing is driven from text.
+- **Voice-over + timestamps** (optional) — audio (`.mp3/.wav`) + ElevenLabs/Whisper `.json` and/or `.srt`. Give **both** when you have them (`--json t.json --srt s.srt` or `voice: { audio, transcript, srt }`): word times and speakers come from the JSON, spelling from the SRT. Without a voice, timing is driven from text.
 - **Real sounds** (optional) — put `.wav/.mp3` files in a `sounds/` folder next to the screenplay: names = sfx
   names (`birds.mp3`, `rain.wav`, `coins.wav`, `knock.wav`, `steps.wav`, `crowd.mp3`, `water.mp3`…) or music beds
   `music_sad.mp3`, `music_happy.mp3`, `music_theme.mp3`… They replace the built-in synthesized sounds.
@@ -33,7 +33,11 @@ bash <SKILL>/setup.sh        # needs node 18+, python3, ffmpeg (installs playwri
 ## 3. Workflow
 **Step 1 — Understand the story.** Read the whole script. List the characters (age, gender, relationship, class,
 religion, temperament), places, time of day, the emotional arc, the key objects. If there is a voice `.json` or `.srt` run
-`node <SKILL>/engine/tools/inspect.js voice.json` (or `voice.srt`) to see numbered sentences and speakers.
+`node <SKILL>/engine/tools/inspect.js voice.json` (or `voice.srt`, or both) to see numbered sentences and speakers.
+
+**With a voice-over, start here:** `node <SKILL>/engine/make.js --start <folder>` (folder holds the mp3, json and/or srt, and optionally the user's guideline `.md`/`.txt`;
+or `--voice v.mp3 --json t.json --srt s.srt --guide g.md --out dir`). It writes a draft `screenplay.json` (every line and speaker in place), `lines.md` and `TASK.md`.
+Places, feelings, framing, age and gender in the draft are guesses: decide them from the story, then remove every `_todo`. Then continue with Step 2.
 
 **Step 2 — Design the cast & locations** in `screenplay.json` (`characters`, `locations`) —
 see `references/character-design.md`, `references/environment-design.md`. Make every character instantly
@@ -50,8 +54,9 @@ node <SKILL>/engine/make.js --design --play screenplay.json --out output     # o
 who says it, what we see (stage, action, insert), framing (`wide/two/ots/medium/close`), emotion/bubble style, pause.
 *The visual must show what the line says.*
 
-**Step 5 — Review stills or open Interactive Storyboard Editor UI:**
+**Step 5 — Check, then review stills or open Interactive Storyboard Editor UI:**
 ```bash
+node <SKILL>/engine/make.js --check --play screenplay.json                    # fix every ERROR, read every WARNING
 node <SKILL>/engine/make.js --play screenplay.json --out output --stills       # output/stills/*.jpg
 node <SKILL>/engine/make.js --editor --play screenplay.json --out output      # http://127.0.0.1:3456 live editor UI
 ```
@@ -86,17 +91,24 @@ Other modes: `--auto --story story.json --voice --json` (fast, keyword-based, lo
 ## 5. Files
 ```
 SKILL.md · README.md (Bangla) · AGENTS.md / GEMINI.md · setup.sh
-engine/make.js        --design | --play | --auto | --storyboard | --editor  [--stills] [--preview] [--qa] [--thumb] [--fast] [--fps N] [--no-cache] [--vertical|--aspect 9:16] [--audio-only] [--voice --json|--srt] [--sounds dir]
+engine/make.js        --start | --check | --design | --play | --auto | --storyboard | --editor  [--stills] [--preview] [--qa] [--thumb] [--fast] [--fps N] [--no-cache] [--vertical|--aspect 9:16] [--audio-only] [--voice --json|--srt] [--sounds dir]
+engine/transcript.js  every transcript format, JSON + SRT together, sentence numbers
+engine/start.js · check.js  voice -> draft screenplay · mistakes before rendering (run by --play too; --force renders anyway)
 engine/play.js        screenplay director (staging, actions, camera grammar, bubbles, inserts, sound cues)
 engine/actions.js     `do` list -> timeline per character     engine/motion.js  poses, walking styles, joint solving
-engine/designer.js    character spec -> drawing     engine/envs.js  locations (165)  engine/animals.js  animals (114 + motion/calls)
+engine/designer.js    character spec -> drawing     engine/envs.js  locations (181)  engine/animals.js  animals (114 + motion/calls)
 engine/props.js       props (138) + portraits      engine/story.js  bible loader   engine/auto.js     keyword auto-director
-engine/framework.js · lib.js · scenes.js · render.js · audio.py · cast_presets.js · tools/{inspect,design,sheet,editor,analyze_voice}.js
-references/screenplay.md  character-design.md  environment-design.md  story-bible.md  api.md  directing-playbook.md  style-guide.md
-assets/motion_reference/  pictures of every pose, walk and gesture (rebuild: node engine/tools/poses.js)
+engine/catalog.js     list of all actions with Bangla names and demo scenes (editor picker + actions/ pictures): add new actions here too
+engine/profile.js · vehicles.js · motion.js · actions.js   side-view heads · cycle, rickshaw, boat · movement · the `do` language
+engine/framework.js · lib.js · scenes.js · render.js · audio.py · cast_presets.js · tools/{inspect,design,sheet,editor,picker,refdocs}.js + analyze_voice.py
+engine/tools/refdocs.js  rewrites the AUTO lists in references/ from the code (run after adding a location, preset or action; --check = out of date?)
+references/README.md (reading order)  screenplay.md  character-design.md  environment-design.md  story-bible.md  api.md  directing-playbook.md  style-guide.md
+assets/motion_reference/  sheets/ (faces, expressions, hands, body angles, cloth, walks) · actions/ (every action in 6 steps) · poses/ (SVG). Rebuild: node engine/tools/poses.js [--actions|--sheets|--only walk,hug]
+examples/voice_episode/  complete film WITH a voice (mp3 + json + srt, phone split-screen, rickshaw, doors)
 examples/salma/       widow story — screenplay mode, no voice (recommended reference)
+examples/acting_test/  film of all acting, two-person, vehicle and door actions     examples/motion_test/  walks and poses
 examples/episode1/    hand-coded storyboard with a voice-over       examples/mitu/  auto mode with a story bible
-assets/               style frames, design sheets, overviews (envs/chars/114 animals/138 props/42 anim_props), templates (screenplay/voice_srt/modern/thriller/health)
+assets/               pictures of the engine (see assets/README.md), templates (screenplay/voice_srt/modern/thriller/health)
 ```
 
 ## 6. Troubleshooting

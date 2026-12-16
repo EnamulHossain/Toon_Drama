@@ -25,6 +25,7 @@ const AGE = { // scale of the whole figure, realistic 1:6 head radius, torso wid
   baby: { sc: 0.54, R: 32, tw: 44, eye: 1.12 }, child: { sc: 0.76, R: 29, tw: 48, eye: 1.06 }, teen: { sc: 0.92, R: 29, tw: 52, eye: 1.02 },
   young: { sc: 1, R: 30, tw: 56, eye: 1 }, adult: { sc: 1, R: 30, tw: 58, eye: 1 }, middle: { sc: 1, R: 31, tw: 62, eye: 1 }, elder: { sc: 0.97, R: 30, tw: 56, eye: 1 },
 };
+const AGE_ALIAS = { kid: 'child', teenager: 'teen', old: 'elder', aged: 'elder', 'middle-aged': 'middle', middle_aged: 'middle', infant: 'baby' };
 const hex = (c, map, d) => !c ? d : c.startsWith('#') ? c : (map[c] ?? d);
 const NAMED = { white: '#f4efe3', offwhite: '#f1ece0', cream: '#e9d9b0', black: '#1f1d22', navy: '#2c3e66', blue: '#5b86b5', skyblue: '#8fb8de', red: '#b5323a', maroon: '#7d3a2c', pink: '#d06b8f', magenta: '#c0396b', orange: '#e0703a', yellow: '#e9c24c', green: '#3b7a5a', olive: '#7a7a45', teal: '#2f8a8a', purple: '#7a4c8a', brown: '#7b4d2f', grey: '#8a8f96', khaki: '#b9a57a' };
 const col = (c, d) => !c ? d : c.startsWith('#') ? c : (NAMED[c] ?? d);
@@ -56,6 +57,8 @@ const OUTFIT = {
 
 function design(spec) {
   if (spec.kind === 'animal') return { __animal: true, species: spec.species ?? 'goat', color: spec.color, spots: spec.spots, __scale: spec.scale ?? 1, __desc: spec.description ?? spec.species, __name: spec.name ?? spec.id, __id: spec.id };
+  spec = { ...spec, age: AGE_ALIAS[spec.age] ?? spec.age };
+  if (spec.age === 'toddler') { spec.age = 'child'; spec.scale = (spec.scale ?? 1) * 0.79; }
   const female = spec.gender === 'female';
   const age = AGE[spec.age] ? spec.age : 'adult', A = AGE[age];
   const old = age === 'elder';
@@ -113,4 +116,4 @@ function design(spec) {
   if (spec.params) Object.assign(o, spec.params);   // raw lib params win (fine-tuning)
   return o;
 }
-module.exports = { design, OUTFIT: Object.keys(OUTFIT), SKIN, HAIRC, NAMED, AGE };
+module.exports = { design, OUTFIT: Object.keys(OUTFIT), SKIN, HAIRC, NAMED, AGE, AGES: [...Object.keys(AGE), 'toddler', ...Object.keys(AGE_ALIAS)] };

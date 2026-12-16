@@ -8,10 +8,12 @@
 const M = require('./motion');
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const EXPRS = ['neutral', 'happy', 'sad', 'angry', 'talking', 'surprised', 'crying', 'smug', 'worried', 'sleepy', 'scared', 'laughing', 'shy', 'confused', 'sick', 'love', 'shocked', 'determined', 'relieved', 'annoyed', 'excited', 'cry', 'smile'];
-const GESTURES = ['point', 'pointing', 'wave', 'pray', 'phone', 'scroll_phone', 'read', 'cook', 'sew', 'sip', 'pour', 'stir', 'laptop', 'write', 'present', 'think', 'rub_eyes', 'stretch', 'check_watch', 'take_medicine', 'nod', 'shake', 'shake_head', 'bow', 'shame', 'wipe', 'eat', 'fx', 'hand', 'clap', 'raise_hand', 'raise_hands', 'akimbo', 'shrug', 'salam'];
+const GESTURES = ['point', 'pointing', 'wave', 'pray', 'phone', 'scroll_phone', 'read', 'cook', 'sew', 'sip', 'pour', 'stir', 'laptop', 'write', 'present', 'think', 'rub_eyes', 'stretch', 'check_watch', 'take_medicine', 'nod', 'shake', 'shake_head', 'bow', 'shame', 'wipe', 'eat', 'fx', 'hand', 'clap', 'raise_hand', 'raise_hands', 'akimbo', 'shrug', 'salam', 'count', 'fist', 'thumbs_up', 'gasp', 'sigh', 'dance', 'react'];
+const REACTIONS = ['startle', 'flinch', 'eyes_down', 'look_away', 'lean_in', 'gasp', 'sigh', 'freeze', 'recoil'];
 const STAGE = ['cam_zoom_in', 'cam_zoom_out', 'cam_pan_left', 'cam_pan_right', 'cam_shake', 'lamp_on', 'lamp_off', 'day_to_night', 'steam_rise', 'screen_glow', 'page_flip', 'door_open', 'curtain_sway'];
 const POSTURE = { sit: 'sit', sit_down: 'sit', floor: 'floor', stand: 'stand', stand_up: 'stand', lie: 'lie', sleep: 'lie', wake: 'sit_up', sit_up: 'sit_up', kneel: 'kneel', kneel_one: 'kneel_one', kneel_sit: 'kneel_sit', squat: 'squat', sajda: 'sajda', ruku: 'ruku' };
-const BODY = ['enter', 'enter_left', 'enter_right', 'exit', 'exit_left', 'exit_right', 'walk', 'run', 'run_left', 'run_right', 'pace', 'come', 'away', 'backstep', 'walk_with', 'walk_hand', 'climb', 'push', 'pull', 'jump', 'fall', 'pick', 'put', 'give', 'hug', 'open_door', 'face', 'headload', 'unload', 'hold', 'carry', 'drop', 'look', 'turn', 'prop', 'then', 'wait'];
+const BODY = ['enter', 'enter_left', 'enter_right', 'exit', 'exit_left', 'exit_right', 'walk', 'run', 'run_left', 'run_right', 'pace', 'come', 'away', 'backstep', 'walk_with', 'walk_hand', 'climb', 'push', 'pull', 'jump', 'fall', 'pick', 'put', 'give', 'hug', 'open_door', 'face', 'headload', 'unload', 'hold', 'carry', 'drop', 'look', 'turn', 'prop', 'then', 'wait',
+  'ride', 'get_off', 'hold_child', 'put_down', 'shove', 'slap', 'fight', 'console', 'support', 'close_door'];
 const VERBS = new Set([...EXPRS, ...GESTURES, ...STAGE, ...Object.keys(POSTURE), ...BODY]);
 /** sleeping surfaces drawn by the environments: pillow x and mattress y */
 const BEDS = { room: { x: 215, y: 708 }, minimal_bedroom: { x: 345, y: 750 }, guest_room: { x: 265, y: 750 }, hospital_ward: { x: 385, y: 745 }, bedroom_village: { x: 290, y: 636 }, bedroom_city: { x: 295, y: 576 }, bedroom_90s: { x: 300, y: 608 } };
@@ -26,6 +28,7 @@ const letters = (w) => [...w].sort().join('');
 const near = (w) => [...VERBS].map(v => [distance(w, v) - (letters(w) === letters(v) ? 1.5 : 0), v]).sort((a, b) => a[0] - b[0])[0][1];
 const warned = new Set();
 const warn = (m) => { if (!warned.has(m)) { warned.add(m); console.warn('screenplay warning: ' + m); } };
+const { VEH } = M;
 const layerOf = (o) => ({ depth: o.depth, zScale: o.zScale, yOff: o.yOff });
 
 function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, err, PROPS }) {
@@ -36,6 +39,29 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
   const snap = (id) => clone(state[id]);
   const at = (id) => Math.max(cur[id] ?? 0, floorT);
   const need = (x, raw) => { if (!state[x]) err(`${where} "${raw}": "${x}" is not in the scene cast (add it to cast, use @off to enter later)`); return state[x]; };
+  const others = (id) => Object.keys(state).filter(i => i !== id && state[i].vis && !state[i].on);
+  const doors = () => k.anchors?.().doors ?? [], seats = () => k.anchors?.().seats ?? [];
+  const nearest = (l, x) => [...l].sort((p, q) => Math.abs(p.x - x) - Math.abs(q.x - x))[0];
+  /** where a person stands in the threshold of a door of the location, at the size that fits the door */
+  const doorSpot = (d) => ({ depth: 0, zScale: clamp(d.h * 0.88 / (272 * k.sc), 0.4, 0.95), yOff: (d.y + 4 - k.floor) / k.sc });
+  /** a free chair / sofa / bench / bed of the location: by name from anywhere, otherwise only one that is close */
+  const findSeat = (id, place) => {
+    const s = state[id], taken = (a) => Object.keys(state).some(i => i !== id && state[i].seatOn && Math.abs(state[i].seatOn - a.x) < 60);
+    const named = place && place !== 'stool' && place !== 'floor', l = seats().filter(a => !taken(a) && (named ? place === 'seat' || a.type === place : place !== 'stool' && a.type !== 'bed' && Math.abs(a.x - s.x) < 190));
+    const a = nearest(l, s.x); if (!a) { if (named) warn(`${where}: no free "${place}" in this location, ${id} sits on a stool`); return null; }
+    const sc1 = chars[id].__scale ?? 1; let z = 1, y = 0;
+    for (let i = 0; i < 4; i++) { y = (a.y - a.h + 64 * k.sc * z * sc1 - k.floor) / k.sc; z = clamp(1 + y / 420, 0.82, 1); }
+    return { x: a.x, seatOn: a.x, layer: { depth: 0, zScale: z, yOff: y } };
+  };
+  /** nobody stops inside another person: the next free place beside them */
+  const roomy = (id, x, yOff) => {
+    const busy = (v) => others(id).find(i => !chars[i].__animal && Math.abs(state[i].yOff - yOff) < 30 && Math.abs(state[i].x - v) < 92 * (unit(i) + unit(id)) / 2);
+    let o = busy(x); if (!o || x < 0 || x > k.bw) return x;
+    const from = Math.sign(state[id].x - state[o].x) || 1;
+    for (const d of [from, -from]) { let v = x, n = 0, q = o; while (q && n++ < 5) { v = state[q].x + d * 104 * (unit(q) + unit(id)) / 2; q = busy(v); } if (!q && v > 60 && v < k.bw - 60) return v; }
+    return x;
+  };
+  const when = (v, d = 0) => { const n = +(v ?? d); return n <= 1 ? n * D : n; };                       // 0..1 = part of the beat, more = seconds
   /** state that is true for the whole beat (a prop carried in, a look) */
   const setAll = (id, f) => { for (const s of [state[id], s0[id], ...(tl[id] ?? []).flatMap(q => [q.from, q.to])]) Object.assign(s, clone(f)); };
   const push = (id, seg, change) => {
@@ -71,8 +97,12 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
       if (place === 'bed' && !bed) warn(`${where}: this location has no bed, ${id} lies on the floor`);
     }
     const f = { post, bed, vset: null, fdir: bed ? 1 : to === 'left' ? -1 : to === 'right' ? 1 : state[to] ? Math.sign(state[to].x - s.x) || 1 : faceOf(id), sleep };
+    const seat = post === 'sit' && (s.post === 'stand' || first) && !s.ride && !chars[id].__animal ? findSeat(id, place) : null;
+    if (seat && first) Object.assign(state[id], { x: seat.x, seatOn: seat.seatOn, back: layerOf(s) }, seat.layer);
     if (first) { Object.assign(state[id], f, bed ? { x: bed.x } : {}); M.flags(state[id]); s0[id] = snap(id); return; }   // a scene opens with people already seated / asleep
     if (bed && !s.bed && Math.abs(bed.x - s.x) > 30) move(id, { x: bed.x });
+    if (seat) { const b0 = layerOf(s); move(id, { x: seat.x, depth: seat.layer }); Object.assign(state[id], seat.layer, { x: seat.x, seatOn: seat.seatOn, back: b0 }); const l = tl[id] ?? []; if (l.length) l[l.length - 1].to = snap(id); else Object.assign(s0[id], snap(id)); }
+    if (post !== 'sit' && s.seatOn) f.seatOn = null;
     if (s.post === post) { push(id, { kind: 'set', d: 0.001 }, { sleep }); return; }
     const p = M.FRONT.has(s.post) && M.FRONT.has(post) ? { d: post === 'sit' || s.post === 'sit' ? 0.7 : 0.95 } : M.bodyPath(s.post, post);
     push(id, { kind: 'post', d: p.d * (chars[id].old ? 1.45 : 1), keys: p.keys, dir: f.fdir, turnIn: M.FRONT.has(s.post) && s.vset !== 'side', turnOut: M.FRONT.has(post) }, f);
@@ -80,13 +110,18 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
   const standUp = (id) => { if (state[id].post !== 'stand') posture(id, 'stand'); };
   /** locomotion to x and/or another depth layer */
   function move(id, { x, depth, style, run, back, hide, d, extra, elev }) {
-    const s = state[id]; standUp(id);
-    const u = unit(id), tx = x ?? s.x, dz = depth ? (depth.yOff - s.yOff) * k.sc * 3.2 : 0, dx = tx - s.x, dist = Math.hypot(dx, dz);
+    const s = state[id]; if (s.ride) getOff(id); standUp(id);
+    if (!depth && s.back) depth = s.back; if (s.back) s.back = null;                                    // from the sofa or the door back to the own layer
+    const u = depth ? (unit(id) + k.sc * depth.zScale * (chars[id].__scale ?? 1)) / 2 : unit(id), tx = x ?? s.x, dz = depth ? (depth.yOff - s.yOff) * k.sc * 3.2 : 0, dx = tx - s.x, dist = Math.hypot(dx, dz);
     if (dist < 8) return null;
     const G = M.GAITS[run ? 'run' : back ? 'back' : style ?? styleOf(id)], inDepth = Math.abs(dz) > Math.abs(dx) * 1.1;
     const sgn = Math.sign(dx) || 1, fdir = back ? -sgn : sgn, prev = (tl[id] ?? []).slice(-1)[0], offstage = s.x < -100 || s.x > k.bw + 100;
     const cont = !inDepth && prev && prev.kind === 'move' && prev.view === 'side' && prev.dir === fdir && Math.abs(prev.t1 - at(id)) < 0.01;
     if (cont) prev.turnOut = false;
+    if (!inDepth && !(extra?.grp) && !extra?.stairs) { // people in the way: walk around them, nearer to the camera
+      const yEnd = depth?.yOff ?? s.yOff, av = others(id).filter(i => !chars[i].__animal && (state[i].x - s.x) * sgn > 40 * u && (tx - state[i].x) * sgn > 40 * u && Math.abs(s.yOff + (yEnd - s.yOff) * (state[i].x - s.x) / (dx || 1) - state[i].yOff) < 20).map(i => ({ x: state[i].x, w: 150 * u }));
+      if (av.length) extra = { ...(extra ?? {}), avoid: av };
+    }
     return push(id, { kind: 'move', view: inDepth ? (dz > 0 !== !!back ? 'front' : 'back') : 'side', d: d ?? Math.max(0.5, dist / (G.speed * u)), dist: dist / u, G, dir: fdir, back,
       turnIn: !offstage && !cont && !(s.vset === 'side' && s.fdir === fdir), turnOut: !hide, ...(extra ?? {}) },
       { x: tx, vset: null, fdir, ...(depth ?? {}), ...(elev !== undefined ? { elev } : {}), ...(hide ? { vis: false } : {}) });
@@ -101,9 +136,19 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
     if (isNaN(+p) && !/^(farleft|left|center|right|farright|slot\d)$/.test(p)) warn(`${where}: unknown position "${p}"`);
     return { x: !isNaN(+p) ? +p : posX(k, p, 0), depth };
   };
+  /** target(), but never on top of somebody */
+  const spot = (spec, id) => { const t = target(spec, id); return t.x === undefined ? t : { ...t, x: roomy(id, t.x, t.depth?.yOff ?? (state[id].back ?? state[id]).yOff) }; };
   const sync = (a, c) => { const t = Math.max(at(a), at(c)); cur[a] = t; cur[c] = t; };
   /** walk up to someone, `gap` body units away, on the same layer */
   const approach = (id, bb, gap) => { const o = state[bb], dir = Math.sign(o.x - state[id].x) || 1; move(id, { x: o.x - dir * gap * (unit(id) + unit(bb)) / 2, depth: o.yOff !== state[id].yOff ? layerOf(o) : undefined, style: ['tired', 'sad'].includes(styleOf(id)) ? 'normal' : undefined }); sync(id, bb); };
+  /** the location's own door, opened and closed by the film */
+  const useDoor = (id, d, o) => { if (!d.open) addItem(id, { kind: 'envdoor', door: d, ...o }); };
+  const vehOf = (id) => items.filter(i => i.si === b.si && i.kind === 'veh' && i.t1 === Infinity && Object.values(i.riders).includes(id)).slice(-1)[0];
+  function getOff(id) {
+    const s = state[id], R0 = s.ride, it = vehOf(id); if (!R0) return;
+    const seg = push(id, { kind: 'act', act: 'dismount', d: 0.8, dir: R0.dir, ride: R0, turnOut: true }, { ride: null, fdir: R0.dir, yOff: s.yOff + 16, zScale: s.zScale * 1.02 });
+    if (it && R0.role === 'driver') { it.until = seg; it.frac = 0; addItem(id, { ...it, until: undefined, kind: 'veh', dir: R0.dir, dir0: R0.dir, x: seg.from.x, yOff: seg.from.yOff, zScale: seg.from.zScale, q: R0.q ?? 0, parked: true, since: seg, sinceFrac: 0, t1: Infinity }); }
+  }
   const openItem = (name) => items.filter(i => i.si === b.si && i.t1 === Infinity && i.name === name).slice(-1)[0];
   const addItem = (id, it) => { const o = { si: b.si, u: unit(id), yOff: state[id].yOff, zScale: state[id].zScale, t0: b.T0, t1: Infinity, ...it }; items.push(o); return o; };
   const setHold = (id, pr) => { if ((tl[id] ?? []).some(s => s.act)) push(id, { kind: 'set', d: 0.001 }, { prop: pr }); else setAll(id, { prop: pr }); };
@@ -111,8 +156,10 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
 
   for (const raw of [].concat(b.do ?? [])) {
     const [verb, ...rest] = raw.split(':');
-    const spec = rest[0] ?? '', gt = spec.indexOf('>'), lhs = gt < 0 ? spec : spec.slice(0, gt), rhs = gt < 0 ? undefined : spec.slice(gt + 1);
-    const parts = lhs.split(','), id = parts[0], a1 = rest[1], a2 = rest[2];
+    const spec = rest[0] ?? '', gt = spec.indexOf('>'), lhs = gt < 0 ? spec : spec.slice(0, gt);
+    let rhs = gt < 0 ? undefined : spec.slice(gt + 1), a1 = rest[1], a2 = rest[2];
+    if (rhs === undefined && !verb.startsWith('enter')) { if (a1?.includes('>')) [a1, rhs] = a1.split('>'); else if (a2?.includes('>')) [a2, rhs] = a2.split('>'); }      // "walk:a:sad>900" = "walk:a>900:sad"
+    const parts = lhs.split(','), id = parts[0];
     if (!VERBS.has(verb)) { warn(`${where}: unknown action "${verb}" in "${raw}", ignored. Did you mean "${near(verb)}"?`); continue; }
     if (verb === 'then' || (verb === 'wait' && !state[id])) {
       const gest = anim.filter(g => g.open).map(g => g.t0 + 1.2);
@@ -125,22 +172,36 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
     switch (verb) {
       case 'wait': cur[id] = at(id) + +(a1 ?? 0.5); break;
       case 'enter': case 'enter_left': case 'enter_right': {
+        if ((a1 ?? '').split('>')[0] === 'door' && doors().length) { // out of the door of the location
+          const d = nearest(doors(), st.home), to = (a1.split('>')[1] ?? rhs), sp = doorSpot(d), own = st.layer ?? { depth: 1, zScale: 1, yOff: 0 };
+          Object.assign(st, { x: d.x, vis: false, post: 'stand', vset: null, bed: null, back: null, ...sp }); M.flags(st); if (!(tl[id] ?? []).length) s0[id] = snap(id);
+          const w = push(id, { kind: 'set', d: 0.4 }); const t = to !== undefined ? target(to, id) : { x: st.home }, dep = t.depth ?? own; st.vis = true; w.to = { ...snap(id), vis: false };
+          move(id, { x: roomy(id, t.x ?? st.home, dep.yOff), depth: dep, style: styleOf(id, a2) });
+          useDoor(id, d, { openAt: [w, 0], closeAt: [tl[id][tl[id].length - 1], 0.42] }); break;
+        }
         const opt = a1 ?? '', from = verb === 'enter_left' ? 'left' : verb === 'enter_right' ? 'right' : (rhs ?? (opt || 'left')).split('>')[0], to = opt.includes('>') ? opt.split('>')[1] : undefined;
         Object.assign(st, { x: from === 'right' ? k.bw + 220 : -220, vis: true, post: 'stand', vset: null, bed: null }); M.flags(st);
         if (!(tl[id] ?? []).length) s0[id] = snap(id);
         const t = to !== undefined ? target(to, id) : { x: st.home }; if (t.x < 0 || t.x > k.bw) t.x = st.home;
+        t.x = roomy(id, t.x, t.depth?.yOff ?? st.yOff);
         const nat = Math.abs(t.x - st.x) / unit(id), style = styleOf(id, a2), slow = !a2 && nat / M.GAITS[style].speed > D;      // a long way in: no dawdling off screen
         move(id, { ...t, style: slow && M.GAITS[style].speed < 170 ? 'normal' : style, d: Math.max(0.5, Math.min(nat / M.GAITS[style].speed, Math.max(D - at(id), 1) * 0.85)) }); break;
       }
       case 'exit': case 'exit_left': case 'exit_right': {
+        if (verb === 'exit' && a1 === 'door' && doors().length) {
+          const d = nearest(doors(), st.x), sp = doorSpot(d);
+          move(id, { x: d.x, depth: { ...sp, yOff: sp.yOff + 26, zScale: sp.zScale * 1.05 }, style: styleOf(id, a2) });
+          const seg = move(id, { x: d.x, depth: sp, hide: true, d: 0.75 }) ?? push(id, { kind: 'set', d: 0.3 }, { vis: false });
+          const pv = tl[id][tl[id].length - 2]; useDoor(id, d, { openAt: [pv ?? seg, pv ? 0.8 : 0], closeAt: [seg, 0.95] }); break;
+        }
         const dir = verb === 'exit_left' ? 'left' : verb === 'exit_right' ? 'right' : (a1 ?? 'right');
         move(id, { x: dir === 'left' ? -260 : k.bw + 260, hide: true, style: styleOf(id, a2) }); break;
       }
-      case 'walk': move(id, { ...target(rhs, id), style: styleOf(id, a1) }); break;
+      case 'walk': move(id, { ...spot(rhs, id), style: styleOf(id, a1) }); break;
       case 'backstep': move(id, { ...(rhs ? target(rhs, id) : { x: st.x - faceOf(id) * 110 * unit(id) }), back: true }); break;
       case 'come': move(id, { ...(rhs ? target(rhs, id) : {}), depth: depthOf(a1) ?? depthOf(st.zScale >= 1.08 ? 'd1.3' : 'front'), style: styleOf(id) }); break;
       case 'away': move(id, { ...(rhs ? target(rhs, id) : {}), depth: depthOf(a1) ?? depthOf(st.zScale <= 0.84 ? 'd0.65' : 'back'), style: styleOf(id) }); break;
-      case 'run': move(id, { ...target(rhs, id), run: true }); break;
+      case 'run': move(id, { ...spot(rhs, id), run: true }); break;
       case 'run_left': case 'run_right': move(id, { x: verb === 'run_left' ? -240 : k.bw + 240, run: true, hide: true }); break;
       case 'pace': { // up and down until the beat ends
         standUp(id);
@@ -153,14 +214,14 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
         }
         break;
       }
-      case 'walk_with': case 'walk_hand': { // side by side, in step
-        const c = parts[1]; need(c, raw); standUp(id); standUp(c); sync(id, c);
-        const gap = (verb === 'walk_hand' ? 80 : 100) * (unit(id) + unit(c)) / 2, sd = Math.sign(state[c].x - st.x) || 1;
+      case 'walk_with': case 'walk_hand': case 'support': { // side by side, in step; support = holding up someone weak
+        const c = parts[1], sup = verb === 'support'; need(c, raw); standUp(id); standUp(c); sync(id, c);
+        const gap = (sup ? 46 : verb === 'walk_hand' ? 80 : 100) * (unit(id) + unit(c)) / 2, sd = Math.sign(state[c].x - st.x) || 1;
         if (Math.abs(Math.abs(state[c].x - st.x) - gap) > 20 || st.yOff !== state[c].yOff) { move(c, { x: st.x + sd * gap, depth: layerOf(st) }); sync(id, c); }
-        const t = target(rhs, id), off = state[c].x - st.x, sp = Math.min(...[id, c].map(i => M.GAITS[styleOf(i, a1)].speed * unit(i)));
+        const t = target(rhs, id), off = state[c].x - st.x, gs = (i) => sup ? (i === c ? 'limp' : 'tired') : styleOf(i, a1), sp = Math.min(...[id, c].map(i => M.GAITS[gs(i)].speed * unit(i)));
         const dz = t.depth ? (t.depth.yOff - st.yOff) * k.sc * 3.2 : 0, d = Math.max(0.5, Math.hypot((t.x ?? st.x) - st.x, dz) / sp), grp = raw + b.si + b.bi;
         const tx = t.x ?? st.x;
-        for (const [i, o, other] of [[id, 0, c], [c, off, id]]) move(i, { x: tx + o, depth: t.depth, d, style: styleOf(i, a1), extra: { grp, ...(verb === 'walk_hand' ? { hand: other } : {}) } });
+        for (const [i, o, other] of [[id, 0, c], [c, off, id]]) move(i, { x: tx + o, depth: t.depth, d, style: gs(i), extra: { grp, ...(verb === 'walk_hand' ? { hand: other } : {}), ...(sup ? { support: other, weak: i === c } : {}) } });
         break;
       }
       case 'climb': { // "climb:a>1200" goes up a flight of steps, "climb:a:down" comes back to the ground
@@ -232,9 +293,74 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
         break;
       }
       case 'open_door': {
-        standUp(id); const dir = a1 === 'left' ? -1 : a1 === 'right' ? 1 : faceOf(id);
+        standUp(id); const own = a1 ? null : nearest(doors(), st.x);
+        if (own && !own.open) { // the door of the location itself
+          const sp = doorSpot(own), side = Math.sign(st.x - own.x) || -1, u1 = k.sc * sp.zScale * (chars[id].__scale ?? 1), b0 = layerOf(st);
+          move(id, { x: own.x + side * (own.w / 2 + 34 * u1), depth: { ...sp, yOff: sp.yOff + 12 } }); state[id].back = b0;
+          const sg = push(id, { kind: 'act', act: 'door', d: 1.2, dir: -side, turnIn: true, turnOut: true }, { fdir: -side });
+          useDoor(id, own, { openAt: [sg, 0.3] }); break;
+        }
+        const dir = a1 === 'left' ? -1 : a1 === 'right' ? 1 : faceOf(id);
         const seg = push(id, { kind: 'act', act: 'door', d: 1.3, dir, turnIn: true, turnOut: true }, { fdir: dir });
         addItem(id, { kind: 'door', x: st.x + dir * 112 * unit(id), dir, seg }); break;
+      }
+      case 'close_door': { const it = items.filter(i => i.si === b.si && i.kind === 'envdoor' && !i.closeAt && i.close === undefined).slice(-1)[0]; if (it) it.closeAt = [push(id, { kind: 'act', act: 'door', d: 1, dir: Math.sign(it.door.x - st.x) || 1, turnIn: true, turnOut: true }), 0.4]; else warn(`${where}: "${raw}": no open door here`); break; }
+      case 'ride': { // "ride:driver,passenger:rickshaw>1400"; somebody off stage rides in, ">off" rides out
+        const veh = VEH[a1] ? a1 : 'rickshaw', V = VEH[veh], who = parts.slice(0, veh === 'cycle' ? 1 : 3), roles = ['driver', 'passenger', 'passenger2'], u = unit(id); who.forEach(i => need(i, raw));
+        if (a1 && !VEH[a1]) warn(`${where}: unknown vehicle "${a1}" (use ${Object.keys(VEH).join(', ')})`);
+        const out = /^(off|exit)/.test(rhs ?? ''), far = [V.len[0] * u - 40, V.len[1] * u + 40];
+        let it = vehOf(id);
+        if (!st.ride) {
+          const tx = out || rhs === undefined ? null : target(rhs, id).x, hidden = !st.vis || a2 === 'left' || a2 === 'right';
+          const dir = hidden ? (a2 === 'right' || (!a2 && tx !== null && tx > k.bw / 2 && tx - k.bw / 2 > 400) ? -1 : 1) : tx !== null ? Math.sign(tx - st.x) || 1 : out && !st.fdir ? -faceOf(id) : faceOf(id);      // leaving: away from the others
+          const parked = items.filter(i => i.si === b.si && i.kind === 'veh' && i.parked && i.veh === veh && i.t1 === Infinity)[0];
+          const x0 = hidden ? (dir > 0 ? -far[1] : k.bw + far[1]) : parked ? parked.x : st.x + dir * 60 * u;
+          if (parked) { parked.riders = {}; it = parked; it.parked = false; } else it = addItem(id, { kind: 'veh', veh, dir, dir0: dir, x: x0, t0: b.newScene || hidden ? b.T0 : b.sceneT0 ?? b.T0 });
+          it.riders = {}; const face = it.dir;
+          if (veh === 'boat' && k.waterY && !parked) { const z = 0.84; it.yOff = (k.waterY - k.floor) / k.sc; it.zScale = z; it.u = k.sc * z * (chars[id].__scale ?? 1); if (hidden) Object.assign(st, { yOff: it.yOff, zScale: z, depth: 0 }); }
+          who.forEach((i, n) => {
+            const s = state[i], R0 = { veh, role: roles[n], dir: face, q: 0 }, x = x0 + face * V.seats[roles[n]] * u; it.riders[roles[n]] = i;
+            if (hidden) { Object.assign(s, { x, vis: true, post: 'stand', bed: null, vset: null, fdir: face, ride: R0, yOff: st.yOff, zScale: st.zScale, depth: st.depth }); M.flags(s); if (!(tl[i] ?? []).length) s0[i] = snap(i); return; }
+            standUp(i); if (Math.abs(s.x - x) > 90 * u) move(i, { x: x + (Math.sign(s.x - x) || 1) * 70 * u });
+            push(i, { kind: 'act', act: 'mount', d: 0.9, dir: face, ride: R0, turnIn: true }, { x, ride: R0, fdir: face, yOff: it.yOff, zScale: it.zScale, depth: st.depth });
+          });
+          who.forEach(i => sync(id, i));
+          if (veh !== 'boat') b.autoSfx = (b.autoSfx || []).concat('rickshaw_bell');
+        }
+        if (rhs === undefined) break;
+        const riders = Object.entries(it.riders), x1 = out ? (st.ride.dir > 0 ? k.bw + far[1] + 220 * u : -far[1] - 220 * u) : target(rhs, id).x, dx = x1 - st.x, dir = Math.sign(dx) || 1, d = Math.max(0.8, Math.abs(dx) / (V.speed * u)), turns = veh === 'boat' ? Math.max(1, Math.round(d / 2)) : Math.abs(dx) / u / (2 * Math.PI * V.wheel) * 0.62, q0 = st.ride.q ?? 0, g0 = raw + b.si + b.bi;
+        riders.forEach(([, i]) => sync(id, i));
+        for (const [role, i] of riders) { const R0 = { veh, role, dir, q: q0 + turns }; push(i, { kind: 'move', view: 'side', d, dist: Math.abs(dx) / u, G: M.GAITS.normal, dir, ride: R0, q0, turns, grp: g0 }, { x: x1 + dir * V.seats[role] * u, ride: R0, fdir: dir, ...(out ? { vis: false } : {}) }); }
+        it.dir = dir; break;
+      }
+      case 'get_off': for (const i of parts) getOff(i); break;
+      case 'hold_child': { // take a child up in the arms (or on the lap of someone seated)
+        const c = parts[1] ?? a1 ?? rhs; need(c, raw); if (state[c].on) break;
+        const sitting = st.post === 'sit' || st.post === 'floor'; standUp(c); sync(id, c); if (sitting) approach(c, id, 60); else { standUp(id); approach(id, c, 66); }
+        const dir = Math.sign(state[c].x - st.x) || 1; sync(id, c);
+        push(id, { kind: 'act', act: sitting ? 'reach' : 'lift', d: 1.2, dir, other: c, turnIn: !sitting, turnOut: !sitting }, { kid: c, fdir: dir }); push(c, { kind: 'act', act: 'lifted', d: 1.2, dir: -dir, other: id, turnIn: true }, { on: id, fdir: -dir }); break;
+      }
+      case 'put_down': {
+        const c = st.kid; if (!c) { warn(`${where}: "${raw}": ${id} carries nobody`); break; }
+        const dir = faceOf(id); sync(id, c); Object.assign(state[c], layerOf(st));
+        const low = !['stand'].includes(st.post); push(id, { kind: 'act', act: low ? 'reach' : 'lift', d: 1.1, dir, other: c, turnIn: !low, turnOut: !low }, { kid: null }); push(c, { kind: 'act', act: 'setdown', d: 1.1, dir: -dir, other: id, turnOut: true }, { on: null, x: st.x + dir * 70 * unit(id), fdir: -dir }); break;
+      }
+      case 'shove': case 'slap': {
+        const c = parts[1] ?? a1, down = [a1, a2].includes('fall'); need(c, raw); standUp(id); standUp(c); sync(id, c); approach(id, c, verb === 'slap' ? 72 : 80);
+        const dir = Math.sign(state[c].x - st.x) || 1, uc = unit(c); sync(id, c);
+        push(id, { kind: 'act', act: verb, d: 1.05, dir, other: c, turnIn: true, turnOut: true }, { fdir: dir });
+        if (down) { push(c, { kind: 'act', act: 'shoved0', d: 0.3, dir: -dir, other: id, turnIn: true }, { fdir: -dir, vset: 'side' }); push(c, { kind: 'act', act: 'fall', d: 1.1, dir: -dir, other: id }, { x: clamp(state[c].x + dir * 74 * uc, 60, k.bw - 60), post: 'lie', prop: null, bed: null, fdir: -dir, vset: null, sleep: false }); }
+        else push(c, { kind: 'act', act: 'shoved', d: 1.25, dir: -dir, other: id, soft: verb === 'slap', turnIn: true, turnOut: true }, { x: clamp(state[c].x + dir * (verb === 'slap' ? 16 : 64) * uc, 60, k.bw - 60), fdir: -dir });
+        anim.push({ type: 'react', id: c, kind: verb === 'slap' ? 'slapped' : 'recoil', t0: at(id) - 0.8, t1: at(id) + 0.9, seg: true }); b.autoSfx = (b.autoSfx || []).concat('step_hit@' + (at(id) - 0.78).toFixed(2)); break;
+      }
+      case 'fight': {
+        const c = parts[1] ?? a1; need(c, raw); standUp(id); standUp(c); sync(id, c); approach(id, c, 100); sync(id, c); const dir = Math.sign(state[c].x - st.x) || 1, d = Math.max(2, D - at(id) - 0.1);
+        push(id, { kind: 'act', act: 'fight', d, dir, other: c, lead: true, turnIn: true, turnOut: true }, { fdir: dir }); push(c, { kind: 'act', act: 'fight', d, dir: -dir, other: id, turnIn: true, turnOut: true }, { fdir: -dir }); break;
+      }
+      case 'console': { // a hand on the shoulder, a few soft pats
+        const c = parts[1] ?? a1; need(c, raw); if (st.post !== 'sit' && st.post !== 'floor') standUp(id); sync(id, c);
+        const low = ['floor', 'kneel', 'kneel_sit', 'ground_sit', 'squat'].includes(state[c].post); if (st.post === 'stand') { approach(id, c, 90); if (low) posture(id, 'squat', { to: c }); } sync(id, c);
+        const dir = Math.sign(state[c].x - st.x) || 1; hugs.push([id, push(id, { kind: 'act', act: 'console', d: 2.4, dir, other: c, lean: low ? 0 : 5, turnIn: M.FRONT.has(st.post), turnOut: M.FRONT.has(st.post) }, { fdir: dir })]); break;
       }
       case 'face': {
         const v = rhs ?? a1 ?? 'front';
@@ -245,8 +371,11 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
       case 'unload': push(id, { kind: 'set', d: 0.01 }, { headProp: null }); break;
       case 'hold': case 'carry': knownProp(a1 ?? 'money'); setHold(id, { name: a1 ?? 'money', value: a2 }); break;
       case 'drop': push(id, { kind: 'set', d: 0.01 }, { prop: null }); break;
-      case 'look': case 'turn': setAll(id, { look: rhs ? (state[rhs] ? rhs : rhs === 'left' ? -1 : rhs === 'right' ? 1 : null) : null }); break;
+      case 'look': case 'turn': if (a1 !== undefined) { anim.push({ type: 'lookat', id, look: rhs === undefined ? null : state[rhs.split(':')[0]] ? rhs.split(':')[0] : rhs.startsWith('left') ? -1 : rhs.startsWith('right') ? 1 : 0, at: when(a1) }); break; } setAll(id, { look: rhs ? (state[rhs] ? rhs : rhs === 'left' ? -1 : rhs === 'right' ? 1 : null) : null }); break;
       default: { // gestures and expressions
+        if (verb === 'react') { if (a1 && !REACTIONS.includes(a1)) warn(`${where}: unknown reaction "${a1}" (use ${REACTIONS.join(' ')})`); anim.push({ type: 'react', id, kind: a1 ?? 'startle', at: when(a2, 0.35) }); break; }
+        if (EXPRS.includes(verb) && a1 !== undefined && !isNaN(+a1)) { anim.push({ type: 'expr', id, expr: verb === 'cry' ? 'crying' : verb === 'smile' ? 'happy' : verb, at: when(a1) }); break; }
+        if (verb === 'dance') { standUp(id); const o = others(id).filter(i => !chars[i].__animal && i !== st.kid && Math.abs(state[i].yOff - st.yOff) < 30).sort((p, q) => Math.abs(state[p].x - st.x) - Math.abs(state[q].x - st.x))[0], gap = 170 * unit(id); if (o && Math.abs(state[o].x - st.x) < gap * 0.85) move(id, { x: clamp(state[o].x + (Math.sign(st.x - state[o].x) || 1) * gap, 80, k.bw - 80) }); }      // room for the arms
         const expr = EXPRS.includes(verb), t0 = expr ? undefined : at(id);
         if (!expr) for (const q of anim) if (q.id === id && q.open && q.t0 < t0 - 0.01) { q.t1 = t0 + 0.25; q.open = false; }
         anim.push({ type: verb, id, to: rhs, arg: a1, arg2: a2, ...(expr ? {} : { t0, open: true }) });
@@ -265,7 +394,7 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
   for (const [id, seg] of hugs) if (tl[id][tl[id].length - 1] === seg) seg.t1 = Math.max(seg.t1, D - 0.05);   // an embrace lasts as long as the beat
   // strides: whole half-cycles between two standing poses, so feet stay planted from the first step to the last
   const groups = {};
-  for (const l of Object.values(tl)) for (const s of l) if (s.kind === 'move') {
+  for (const l of Object.values(tl)) for (const s of l) if (s.kind === 'move' && !s.ride) {
     const v = s.dist / Math.max(0.2, s.t1 - s.t0);
     if (!s.G.run && !s.stairs && !s.load && !s.back && v > 340) s.G = M.GAITS.run;
     const G = s.G, c0 = 2 * G.A / G.duty, cyc = Math.min(2 * (G.run ? 62 : 47) / G.duty, c0 * Math.sqrt(Math.max(0.6, v / G.speed)));
@@ -282,10 +411,12 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
   // when each thing on the stage appears, leaves or opens
   for (const it of items) {
     const T = (s, u) => b.T0 + s.t0 + (s.t1 - s.t0) * u;
-    if (it.since) { it.t0 = T(it.since, it.kind === 'load' ? 1 : it.frac ?? 1); delete it.since; }
+    if (it.since) { it.t0 = T(it.since, it.kind === 'load' ? 1 : it.sinceFrac ?? it.frac ?? 1); delete it.since; delete it.sinceFrac; }
+    if (it.openAt) { it.open = T(...it.openAt); delete it.openAt; }
+    if (it.closeAt) { it.close = T(...it.closeAt); delete it.closeAt; }
     if (it.until) { it.t1 = T(it.until, it.kind === 'load' ? 0 : it.frac ?? 0); delete it.until; }
     if (it.seg) { it.open = T(it.seg, 0.32); delete it.seg; }
   }
   b.s0 = s0; b.s1 = clone(state); b.anim = anim; b.stageFx = stageFx; b.tl = tl;
 }
-module.exports = { resolveActions, VERBS, BEDS };
+module.exports = { warn, REACTIONS, EXPRS, GESTURES, STAGE, POSTURE, BODY, resolveActions, VERBS, BEDS };

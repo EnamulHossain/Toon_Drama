@@ -17,7 +17,7 @@ Open every scene `wide` so the audience feels the place, then cut/push to `mediu
   "mood": "theme",
   "cast": ["rakib@center"],
   "beats": [
-    { "by": "narrator", "lines": [0, 1], "shot": "wide", "move": "push", "do": ["idle_breathe:rakib"] },
+    { "by": "narrator", "lines": [0, 1], "shot": "wide", "move": "push" },
     { "by": "rakib", "lines": [2, 2], "shot": "medium", "emotion": "worried", "do": ["think:rakib"] }
   ]
 }
@@ -115,6 +115,47 @@ Use warm gold flash transitions + `memory` music bed:
 - **Weather/Atmosphere:** Override scene/beat `particles` (`["snow"]`, `["steam"]`, `["fireflies", "dust"]`, or `false`).
 - **Animated Stage Props (`42` built-in):** Add `"do": ["prop:ecg_monitor", "prop:iv_drip"]` (hospital), `"prop:pot_boil"` (kitchen), `"prop:kite_fly"` / `"prop:rainbow_arc"` (outdoors), `"prop:lightning_flash"` (storm), or `"hold:id:umbrella"` in `weather: "rain"`.
 - **Interactive Tuning:** Run `node <SKILL>/engine/make.js --editor --play screenplay.json --out output` to drag character positions on canvas, scrub the audio waveform, tweak `grade`/`shot`/`emotion`, and re-render only edited shots via the shot-level cache.
+
+---
+
+### A12. Coming home through the door, sitting on a seat
+```jsonc
+{ "location": "uthan", "time": "dusk", "cast": ["baba@1300", "rakib@off"],          // uthan: type "courtyard" (has a door)
+  "beats": [
+    { "do": ["sit:baba:stool", "enter:rakib:door>760:tired"], "dur": 4, "shot": "wide" },
+    { "by": "baba", "say": "কী হলো বাবা?", "emotion": "worried", "do": ["stand:baba"], "face": { "rakib": "sad" }, "shot": "two", "on": ["rakib", "baba"] }
+  ] }
+```
+
+### A13. Consoling, a change of feeling inside one line, listeners' reactions
+```jsonc
+{ "by": "baba", "say": "চিন্তা করিস না, সব ঠিক হয়ে যাবে।", "emotion": "worried",
+  "do": ["console:baba:rakib"], "face": { "rakib": "sad>happy@0.6" }, "shot": "two", "on": ["rakib", "baba"], "pause": 0.6 },
+{ "by": "chacha", "say": "ছেলে এখনো বেকার?", "emotion": "smug",
+  "do": ["point:chacha>baba", "react:baba:flinch:0.4", "react:rakib:eyes_down:0.6"], "shot": "medium", "on": "chacha" }
+```
+
+### A14. Travel by vehicle (use a `3840` location; `>off` leaves the picture)
+```jsonc
+{ "location": "rasta", "time": "day", "cast": ["majhi@off", "rakib@1500"],          // rasta: type "road"
+  "beats": [
+    { "do": ["walk:rakib>1900"], "dur": 2, "shot": "full", "on": "rakib" },
+    { "do": ["ride:majhi,rakib:rickshaw>3200"], "dur": 6, "shot": "full", "on": ["majhi", "rakib"], "sfx": ["bell@0.5"] }
+  ] }
+```
+
+### A15. Money, a gift, shame: show the noun of the line
+```jsonc
+{ "by": "baba", "lines": [19, 19], "do": ["give:baba>rakib:money", "react:rakib:eyes_down:0.7"], "shot": "two", "on": ["baba", "rakib"] },
+{ "by": "narrator", "lines": [24, 24], "insert": { "type": "money", "value": "২০" } }
+```
+
+### A16. What goes wrong most often
+- Too many actions in a short line: a walk or a sit needs 1.5–3 s. Put the movement in a silent beat before (`dur`), or `pause` after.
+- A speaker who is not in the picture: add them to `cast` (`@off` + `enter`) or use `split`.
+- Two people on one spot: give different `cast` positions, at least 250 apart.
+- `enter:a:door` / `sit:a:sofa` in a place without one: check `environment-design.md` §9.
+- Always finish with `node <SKILL>/engine/make.js --check --play screenplay.json`, then look at the stills.
 
 ---
 

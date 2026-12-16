@@ -1,0 +1,82 @@
+// =====================================================================================
+//  ACTION CATALOGUE — every action of the screenplay with a Bangla name, the text it writes
+//  into "do", and a small demo scene. Used by the editor (picture picker) and by
+//  tools/poses.js (moving pictures in assets/motion_reference/actions/).
+//  Template: {who} {other} {to} {prop} … are filled in by the user; a part in [ ] is left out
+//  when its field is empty.   "walk:{who}>{to}[:{style}]"  ->  "walk:rafi>900:sad"
+// =====================================================================================
+const M = require('./motion'), { POSTURE } = require('./actions');
+const FIELDS = {
+  who: { bn: 'কে', type: 'char' }, other: { bn: 'কার সাথে / কার দিকে', type: 'other' }, to: { bn: 'কোথায় (x, left, right বা চরিত্রের id)', type: 'place' },
+  side: { bn: 'দিক', type: 'pick', of: ['', 'left', 'right'] }, dir: { bn: 'কোন দিকে', type: 'pick', of: ['left', 'right', 'back', 'front'] },
+  style: { bn: 'হাঁটার ধরন', type: 'pick', of: ['', ...Object.keys(M.GAITS).filter(k => !['push', 'pull', 'back', 'climb', 'run'].includes(k))] },
+  prop: { bn: 'জিনিস', type: 'prop' }, seat: { bn: 'কোথায় বসবে', type: 'pick', of: ['', 'sofa', 'chair', 'bench', 'bed', 'stool'] },
+  veh: { bn: 'বাহন', type: 'pick', of: Object.keys(M.VEH) }, at: { bn: 'কখন (0–1 = লাইনের কত ভাগে)', type: 'time' },
+  fall: { bn: 'পড়ে যাবে?', type: 'pick', of: ['', 'fall'] }, n: { bn: 'কয় আঙুল', type: 'pick', of: ['1', '2', '3', '4', '5'] },
+};
+// [name, Bangla, template, demo]. demo: do, cast, dur, loc (studio when missing), w = width of the picture in world units, x = its middle, d = defaults of the fields
+const D = (doo, o = {}) => ({ do: [].concat(doo), ...o });
+const g1 = (v, bn, o) => [v, bn, `${v}:{who}`, D(`${v}:a`, o)];
+const react = (k, bn) => [`react_${k}`, bn, `react:{who}:${k}[:{at}]`, D(`react:a:${k}:0.3`, { dur: 2.4, w: 420, y: 560, cast: ['a@960'] })];
+const face = (k, bn) => [k, bn, `${k}:{who}[:{at}]`, D(`${k}:a:0.25`, { dur: 2.2, w: 300, y: 530, cast: ['a@960'] })];
+const two = ['a@800', 'b@1120'];
+const GROUPS = [
+  ['হাঁটাচলা', [
+    ['walk', 'হেঁটে যাওয়া', 'walk:{who}>{to}[:{style}]', D('walk:a>1200', { cast: ['a@720'], w: 760 })],
+    ['run', 'দৌড়', 'run:{who}>{to}', D('run:a>1340', { cast: ['a@580'], dur: 2, w: 1060 })],
+    ['enter', 'ফ্রেমে ঢোকা', 'enter:{who}:{side}>{to}', D('enter:a:left>960', { cast: ['a@off'], w: 1500, dur: 4 }), { side: 'left' }],
+    ['exit', 'বেরিয়ে যাওয়া', 'exit:{who}:{side}', D('exit:a:right', { w: 1500, dur: 4 }), { side: 'right' }],
+    ['enter_door', 'দরজা দিয়ে ঢোকা', 'enter:{who}:door>{to}', D('enter:a:door>640', { loc: 'courtyard', cast: ['a@off'], x: 860, w: 760, y: 600, dur: 4 })],
+    ['exit_door', 'দরজা দিয়ে বেরোনো', 'exit:{who}:door', D('exit:a:door', { loc: 'courtyard', cast: ['a@700'], x: 860, w: 760, y: 600, dur: 4.4 })],
+    ['come', 'ক্যামেরার দিকে আসা', 'come:{who}', D('come:a', { w: 900 })], ['away', 'দূরে সরে যাওয়া', 'away:{who}', D('away:a', { w: 900 })],
+    ['backstep', 'পিছু হটা', 'backstep:{who}[>{to}]', D('backstep:a')], ['pace', 'পায়চারি', 'pace:{who}', D('pace:a', { dur: 6, w: 1000 })],
+    ['walk_with', 'পাশাপাশি হাঁটা', 'walk_with:{who},{other}>{to}', D('walk_with:a,b>1240', { cast: ['a@620', 'b@760'], w: 1000 })], ['walk_hand', 'হাত ধরে হাঁটা', 'walk_hand:{who},{other}>{to}', D('walk_hand:a,c>1240', { cast: ['a@620', 'c@740'], w: 1000 })],
+    ['support', 'ধরে ধরে হাঁটানো', 'support:{who},{other}>{to}', D('support:b,o>1160', { cast: ['b@820', 'o@720'], dur: 4, w: 900 })], ['climb', 'সিঁড়ি বেয়ে ওঠা', 'climb:{who}>{to}', D('climb:a>1240', { cast: ['a@720'], dur: 4, w: 900 })],
+    ['jump', 'লাফ', 'jump:{who}[>{to}]', D('jump:a', { dur: 1.6 })], ['fall', 'পড়ে যাওয়া', 'fall:{who}[:{side}]', D('fall:a', { dur: 2 })], ['face', 'ঘুরে দাঁড়ানো', 'face:{who}>{dir}', D('face:a>left', { dur: 1.4 }), { dir: 'left' }],
+  ]],
+  ['বসা, শোয়া, ভঙ্গি', [
+    ['sit', 'বসা', 'sit:{who}[:{seat}]', D('sit:a', { dur: 2 })], ['sit_sofa', 'সোফায় বসা', 'sit:{who}:sofa', D('sit:a:sofa', { loc: 'modern_living_room', cast: ['a@1000'], x: 860, y: 800, dur: 4, w: 760 })], ['floor', 'মাটিতে বসা', 'floor:{who}', D('floor:a', { dur: 2.2 })],
+    ['squat', 'উবু হয়ে বসা', 'squat:{who}', D('squat:a', { dur: 2 })], ['stand', 'উঠে দাঁড়ানো', 'stand:{who}', D('stand:a', { pre: ['floor:a'], dur: 2.2 })], ['lie', 'শুয়ে পড়া', 'lie:{who}', D('lie:a', { dur: 3 })], ['sleep', 'ঘুমানো', 'sleep:{who}', D('sleep:a', { dur: 3.2 })],
+    ['kneel', 'হাঁটু গেড়ে বসা', 'kneel:{who}', D('kneel:a', { dur: 2 })], ['kneel_one', 'এক হাঁটুতে বসা', 'kneel_one:{who}', D('kneel_one:a', { dur: 2 })], ['ruku', 'রুকু', 'ruku:{who}', D('ruku:a', { dur: 2 })], ['sajda', 'সেজদা', 'sajda:{who}', D('sajda:a', { dur: 2.6 })], ['kneel_sit', 'হাঁটু মুড়ে বসা', 'kneel_sit:{who}', D('kneel_sit:a', { dur: 2.2 })], ['sit_up', 'শোয়া থেকে উঠে বসা', 'sit_up:{who}', D('sit_up:a', { pre: ['lie:a'], dur: 2.2 })],
+  ]],
+  ['দুজনের মধ্যে', [
+    ['hug', 'জড়িয়ে ধরা', 'hug:{who},{other}', D('hug:a,b', { cast: two, dur: 3.4 })], ['console', 'কাঁধে হাত রেখে সান্ত্বনা', 'console:{who}:{other}', D('console:a:b', { cast: two, dur: 3.4, face: { b: 'crying' } })],
+    ['give', 'জিনিস দেওয়া', 'give:{who}>{other}:{prop}', D('give:a>b:gift_box', { cast: two, dur: 2.8 }), { prop: 'money' }], ['hold_child', 'শিশুকে কোলে নেওয়া', 'hold_child:{who}:{other}', D('hold_child:b:c', { cast: ['b@860', 'c@1060'], dur: 3 })],
+    ['put_down', 'কোল থেকে নামানো', 'put_down:{who}', D('put_down:b', { pre: ['hold_child:b:c'], cast: ['b@860', 'c@1060'], dur: 2.4 })], ['shove', 'ধাক্কা দেওয়া', 'shove:{who}:{other}[:{fall}]', D('shove:a:w', { cast: ['a@820', 'w@1080'], dur: 2.4 })],
+    ['slap', 'চড় মারা', 'slap:{who}:{other}', D('slap:b:w', { cast: ['b@820', 'w@1080'], dur: 2.4 })], ['fight', 'ধস্তাধস্তি', 'fight:{who}:{other}', D('fight:a:w', { cast: ['a@820', 'w@1080'], dur: 3 })],
+    ['point', 'আঙুল তুলে দেখানো', 'point:{who}>{other}', D('point:a>b', { cast: two, dur: 2 })], ['look', 'কারও দিকে তাকানো', 'look:{who}>{other}', D('look:a>b', { cast: two, dur: 2 })],
+  ]],
+  ['জিনিস ধরা, দরজা', [
+    ['hold', 'হাতে ধরা', 'hold:{who}:{prop}', D('hold:a:book', { dur: 1.6 }), { prop: 'book' }], ['pick', 'মাটি থেকে তোলা', 'pick:{who}:{prop}', D('pick:a:bag', { dur: 2 }), { prop: 'bag' }], ['put', 'নামিয়ে রাখা', 'put:{who}[>{to}]', D('put:a', { pre: ['hold:a:bag'], dur: 2 })], ['drop', 'হাত থেকে ছেড়ে দেওয়া', 'drop:{who}', D('drop:a', { pre: ['hold:a:bag'], dur: 1.6 })],
+    ['headload', 'মাথায় বোঝা', 'headload:{who}:{prop}', D(['headload:s:fruit_basket', 'walk:s>1240'], { cast: ['s@680'], w: 800 }), { prop: 'fruit_basket' }], ['push', 'ঠেলা', 'push:{who}>{to}[:{prop}]', D('push:a>1160', { cast: ['a@600'], dur: 4, w: 1080 })], ['pull', 'টানা', 'pull:{who}>{to}[:{prop}]', D('pull:a>760', { cast: ['a@1060'], dur: 4, w: 1000 })],
+    ['open_door', 'দরজা খোলা', 'open_door:{who}', D('open_door:a', { loc: 'courtyard', cast: ['a@700'], x: 860, w: 760, y: 600, dur: 4 })], ['close_door', 'দরজা লাগানো', 'close_door:{who}', D('close_door:a', { pre: ['open_door:a'], preDur: 4, loc: 'courtyard', cast: ['a@700'], x: 860, w: 760, y: 600, dur: 2 })],
+  ]],
+  ['যানবাহন', [
+    ['ride_rickshaw', 'রিকশা', 'ride:{who},{other}:rickshaw>{to}', D('ride:w,b:rickshaw>1340', { cast: ['w@600', 'b@420'], w: 1280, dur: 5 })], ['ride_cycle', 'সাইকেল', 'ride:{who}:cycle>{to}', D('ride:a:cycle>1300', { cast: ['a@600'], dur: 4, w: 1150 })],
+    ['ride_boat', 'নৌকা', 'ride:{who},{other}:boat>{to}', D('ride:w,b:boat>1000', { loc: 'river', cast: ['w@500', 'b@300'], x: 800, y: 620, w: 1100, dur: 7 })], ['ride_off', 'চড়ে চলে যাওয়া', 'ride:{who}:{veh}>off', D('ride:a:cycle>off', { cast: ['a@700'], dur: 5, w: 1500 }), { veh: 'cycle' }], ['get_off', 'নেমে পড়া', 'get_off:{who}', D('get_off:a', { pre: ['ride:a:cycle'], cast: ['a@900'], dur: 1.8 })],
+  ]],
+  ['হাতের ইশারা', [
+    ['count', 'আঙুলে গোনা', 'count:{who}[:{n}]', D('count:a', { w: 420, y: 620, dur: 3 })], ['fist', 'মুঠি পাকানো', 'fist:{who}', D('fist:a', { w: 420, y: 620 })], ['thumbs_up', 'বুড়ো আঙুল', 'thumbs_up:{who}', D('thumbs_up:a', { w: 420, y: 620 })],
+    g1('present', 'খোলা হাতে বোঝানো'), g1('wave', 'হাত নাড়া'), g1('clap', 'হাততালি'), g1('salam', 'সালাম'), g1('pray', 'মোনাজাত'), g1('raise_hand', 'হাত তোলা'), g1('raise_hands', 'দুই হাত তোলা'), g1('akimbo', 'কোমরে হাত'), g1('shrug', 'কাঁধ ঝাঁকানো'), g1('nod', 'মাথা নেড়ে হ্যাঁ', { w: 300, y: 530, dur: 1.5 }), g1('shake_head', 'মাথা নেড়ে না', { w: 300, y: 530, dur: 1.5 }), g1('bow', 'মাথা নোয়ানো'), g1('dance', 'নাচ', { dur: 4 }),
+  ]],
+  ['রোজকার কাজ', [
+    g1('phone', 'ফোনে কথা'), g1('scroll_phone', 'ফোন দেখা'), g1('read', 'পড়া'), g1('write', 'লেখা'), g1('laptop', 'ল্যাপটপে কাজ'), g1('sip', 'চা খাওয়া'), g1('pour', 'ঢালা'), g1('stir', 'নাড়া'), g1('cook', 'রান্না'), g1('eat', 'খাওয়া'), g1('sew', 'সেলাই'),
+    g1('take_medicine', 'ওষুধ খাওয়া'), g1('think', 'ভাবা'), g1('wipe', 'চোখ মোছা'), g1('rub_eyes', 'চোখ ডলা'), g1('stretch', 'আড়মোড়া'), g1('check_watch', 'ঘড়ি দেখা'),
+  ]],
+  ['হঠাৎ প্রতিক্রিয়া', [react('startle', 'চমকে ওঠা'), react('flinch', 'কুঁকড়ে যাওয়া'), react('eyes_down', 'চোখ নামানো'), react('look_away', 'মুখ ফেরানো'), react('lean_in', 'ঝুঁকে শোনা'), react('gasp', 'হাঁ হয়ে যাওয়া'), react('sigh', 'দীর্ঘশ্বাস'), react('freeze', 'জমে যাওয়া'), react('recoil', 'পিছিয়ে যাওয়া')]],
+  ['মুখের ভাব', [face('happy', 'খুশি'), face('sad', 'দুঃখ'), face('angry', 'রাগ'), face('crying', 'কান্না'), face('surprised', 'অবাক'), face('shocked', 'স্তব্ধ'), face('worried', 'চিন্তা'), face('scared', 'ভয়'), face('laughing', 'হাসি'), face('shy', 'লজ্জা'), face('confused', 'বিভ্রান্ত'), face('smug', 'দেমাগ'), face('love', 'ভালোবাসা'), face('sick', 'অসুস্থ'), face('determined', 'দৃঢ়'), face('relieved', 'স্বস্তি'), face('annoyed', 'বিরক্ত'), face('excited', 'উত্তেজিত'), face('sleepy', 'ঘুম ঘুম')]],
+  ['ক্যামেরা ও আলো', [['cam_zoom_in', 'কাছে যাওয়া', 'cam_zoom_in', null], ['cam_zoom_out', 'দূরে সরা', 'cam_zoom_out', null], ['cam_pan_left', 'বাঁয়ে ঘোরা', 'cam_pan_left', null], ['cam_pan_right', 'ডানে ঘোরা', 'cam_pan_right', null], ['cam_shake', 'কাঁপুনি', 'cam_shake', null], ['lamp_on', 'বাতি জ্বালানো', 'lamp_on', null], ['lamp_off', 'বাতি নেভানো', 'lamp_off', null], ['day_to_night', 'দিন থেকে রাত', 'day_to_night', null]]],
+  ['ধাপ', [['then', 'এরপর (আগের সব শেষ হলে)', 'then', null], ['wait', 'থামা (সেকেন্ড)', 'wait:{at}', null, { at: '0.5' }]]],
+];
+const CATALOG = GROUPS.map(([bn, list]) => ({ bn, items: list.map(([id, name, tpl, demo, def]) => ({ id, bn: name, tpl, demo, def: def ?? {} })) }));
+const CAST = [
+  { id: 'a', name: 'a', gender: 'male', age: 'adult' }, { id: 'b', name: 'b', gender: 'female', age: 'young' }, { id: 'o', name: 'o', gender: 'male', age: 'elder' }, { id: 'c', name: 'c', gender: 'female', age: 'child' },
+  { id: 's', name: 's', gender: 'female', age: 'adult', headwear: 'ghomta', outfit: { type: 'saree', colors: { top: '#e9c24c', accent: 'maroon' } } }, { id: 'w', name: 'w', gender: 'male', age: 'adult', headwear: 'gamchha', outfit: { type: 'lungi_ganji' } },
+];
+/** one silent scene per action, for the pictures */
+function demoFilm() {
+  const items = CATALOG.flatMap(g => g.items).filter(i => i.demo), locs = [...new Set(items.map(i => i.demo.loc ?? 'plain'))];
+  return { items, screenplay: { title: 'actions', autoSound: false, reactions: false, characters: CAST, locations: locs.map(t => ({ id: t, type: t })), scenes: items.map(({ demo: m }) => ({ location: m.loc ?? 'plain', transition: 'cut', particles: false, cast: m.cast ?? ['a@960'],
+    beats: [...(m.pre || POSTURE[m.do[0].split(':')[0]] ? [{ do: m.pre ?? [], dur: m.pre ? m.preDur ?? 2.4 : 0.8, shot: 'wide', move: 'still', vignette: false }] : []), { do: m.do, dur: m.dur ?? 2.4, shot: 'wide', move: 'still', vignette: false, ...(m.face ? { face: m.face } : {}) }] })).concat({ location: 'plain', transition: 'cut', cast: [], beats: [{ dur: 2, shot: 'wide' }] }) } };
+}
+module.exports = { CATALOG, FIELDS, demoFilm };

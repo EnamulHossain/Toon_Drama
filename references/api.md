@@ -1,5 +1,28 @@
 # API reference (engine/)
 
+For writing a film you need `screenplay.md`, not this file. Read this to hand-code a storyboard or to change the engine.
+
+## Which file does what
+| file | job |
+|---|---|
+| `make.js` | command line: `--start --check --design --play --auto --storyboard --editor --stills` |
+| `transcript.js` | reads every transcript format, merges JSON + SRT, splits into numbered sentences |
+| `start.js` · `check.js` | draft screenplay from a voice · mistakes before rendering |
+| `play.js` | screenplay director: timing, staging, camera, bubbles, subtitles, sound |
+| `actions.js` | the `do` words → a timeline per character; `VERBS` is the full list |
+| `motion.js` | poses, walking cycles, joint solving, vehicles' riding poses |
+| `lib.js` · `profile.js` | drawing people (front, 3/4, back) · side view |
+| `designer.js` · `cast_presets.js` | character spec → drawing · ready characters |
+| `envs.js` · `anim_props.js` · `scenes.js` | locations and their doors/seats · moving props · classic sets |
+| `props.js` · `animals.js` · `vehicles.js` | things held · animals · cycle, rickshaw, boat |
+| `framework.js` | project, shots, camera, lip-sync, bubbles |
+| `render.js` · `audio.py` | frames → video · music, ambience, effects, mix |
+| `catalog.js` | every action with a Bangla name and a demo (editor picker, `assets/motion_reference/actions/`) |
+| `tools/` | `inspect` (sentence numbers) · `design` · `editor` · `poses` (reference pictures) · `analyze_voice` · `refdocs` (lists in these files) |
+
+**Adding to the engine:** a new action → `actions.js` (and `motion.js`), `catalog.js`, the table in `screenplay.md`, then `node engine/tools/poses.js --actions --only <name>`.
+A new location → `envs.js` (with its doors and seats). Then `node engine/tools/refdocs.js` and `node engine/tools/refdocs.js --check`.
+
 All coordinates are in a **1920×1080 scene** (road/city/wide scenes are 3840 wide; `--vertical` renders a cropped **1080×1920** 9:16 portrait frame). Characters stand with their
 **feet at (x, y)**; an adult at scale 1 is ~280 units tall, realistic oval head radius 30 (1:6 human proportion with visible neck, sloped shoulders, and human-shaped limbs). Typical scales: 1.3–1.6 for
 full-body shots (feet at y≈960–1000), 2.2–2.5 with feet off-screen (y≈1200–1320) for close-ups.
@@ -17,7 +40,8 @@ const { L, S, K, C, g, rect, text, line, ell, circ, path, character, kf, cam, sm
 | opt | meaning |
 |---|---|
 | `baseDir` | folder that relative paths are resolved against (use `__dirname`) |
-| `transcript` | JSON path/object (ElevenLabs dialogue, ElevenLabs STT, Whisper, or `[{speaker,start,end,text}]`) |
+| `transcript` | JSON or SRT/VTT path/object (ElevenLabs dialogue, speech-to-text or text-to-speech, Whisper, or `[{speaker,start,end,text}]`) |
+| `srt` | second file: its spelling is put on the word times of `transcript` |
 | `voice` | voice-over path |
 | `gaps` | `[[voiceTime, seconds], …]` silences inserted into the voice. Keep `[0, 3]` for the title card |
 | `audioEnd` | voice end (default = last word + 0.25) |
@@ -40,6 +64,7 @@ const { L, S, K, C, g, rect, text, line, ell, circ, path, character, kf, cam, sm
 - `PR.actor(preset, overrides, ctx, x, y, scale, seed)` — draws an acting character (blink, breathing,
   lip-sync when `overrides.spk` is set, talk head-bob, preset scale, auto-silhouette for STRANGER).
   Use a different `seed` per character so blinks don't sync.
+- `PR.subtitle(T)`, `PR.sentAlpha(i, T)` — the narrator's subtitle at T · how visible sentence i is (never runs into the next).
 - `PR.sbub(i, ctx, x, y, {lines, size=34, tail=0, hold=0.45, w, maxChars})` — speech bubble for sentence `i`,
   tail tip at (x, y) (put y ≈ 40–80 units above the head top). Auto-wraps long lines into 2; or pass `lines`.
 - `PR.mood(t0, t1, mood, vol=1)` — music bed: `theme | sad | memory | sparse | swell | light | happy | tense | none`.
@@ -97,10 +122,10 @@ Acting (change per shot)
 | `lean`, `sqX`, `sqY`, `vel` | torso tilt (deg), horizontal/vertical squash-and-stretch scale, velocity inertia drag (swings `coat`, `orna`, `hijab`, `keffiyeh`, `tie`, `bag`, `braid`, `long` hair, `skirt`) |
 | `lidAdd` | extra eyelid closure (tired/sad 0.2–0.4) |
 | `headDy`, `headDx`, `headTilt` | head offset (lower the head for shame), tilt in degrees |
-| `poseL`, `poseR`, `handL`, `handR` | arm pose name or `[upperAngle, foreArmAngle]` in degrees from straight down (+ = outward). Names: `down hold point pointing wave phone akimbo chin pray shrug fold crossed_arms stretch rub_eyes present watch write laptop`. Hand shapes: `open_palm fist pointing` |
+| `poseL`, `poseR`, `handL`, `handR` | arm pose name or `[upperAngle, foreArmAngle]` in degrees from straight down (+ = outward). Names: `down hold point pointing wave phone akimbo chin pray shrug fold crossed_arms stretch rub_eyes present watch write laptop`. Hand shapes (`handL`/`handR`): `open_palm stop fist pointing count1…count5 thumbs_up grip flat pinch` |
 | `sit` | sitting (seat ≈ 64 units above feet; put feet at seatY + 64·scale) |
 | `walk` | walk/run stride phase (radians) — animate walk with `ctx.T * 7.2` or run with `ctx.T * 13.5` |
-| `prop` | `passport bag cloth baby phone stick` (plus `PROPS` in `props.js`: 138 props incl. `umbrella` held overhead in rain) |
+| `prop` | `passport bag cloth baby phone stick` (plus `PROPS` in `props.js` incl. `umbrella` held overhead in rain) |
 | `propSvg`, `propHand` | any SVG drawn at the hand: `'R'`, `'L'`, `'C'` (between hands). Use `PROPS` from `props.js` or `S.fileFolder`, `S.phoneSmall`, `S.taka`… |
 | `noShadow`, `noBlink`, `noSilhouette` | |
 
@@ -142,15 +167,18 @@ k.draw(c)                // full scene SVG incl. time/weather overlay + particle
 k.fg(c)                  // optional foreground layer (desks in office/cabin/clinic + soft blurred corner foliage)
 k.floor, k.sc, k.slots   // actor feet y, actor scale, good x positions;  k.bw = scene width (3840 for road/city)
 k.reflect                // { op, water } on water/rain/glossy indoor floors (clipped strictly below feet)
+k.anchors()              // { doors:[{x,y,w,h}], seats:[{type,x,y,h}] } used by enter:a:door and sit:a:sofa
 E.midParallax(svg, k, c, depth=0.22)  // parallax shift helper for mid-ground depth layers
 E.shadowVec(time)        // { dx, sc, op } directional contact shadow vector by time of day
-E.DYN_PROPS              // 42 dynamic animated scene props from anim_props.js (attached on E.props & stageFx)
+E.DYN_PROPS              // the dynamic animated scene props from anim_props.js (attached on E.props & stageFx)
 const { animal } = require('<SKILL>/engine/animals');
-animal({ species: 'cow', color, spots, t: c.T, seed, flip: -1, expr: 'happy', mouth: true, walk: c.T * 6 })  // 114 species, feet at 0,0
+animal({ species: 'cow', color, spots, t: c.T, seed, flip: -1, expr: 'happy', mouth: true, walk: c.T * 6 })  // every species, feet at 0,0
 const { design } = require('<SKILL>/engine/designer');
 design({ gender: 'female', age: 'elder', headwear: 'ghomta', outfit: { type: 'saree' } })  // spec -> params
 require('<SKILL>/engine/auto').build({ story, voice, transcript, baseDir })   // auto storyboard (returns PR)
-require('<SKILL>/engine/play').build({ screenplay, baseDir, vertical })       // screenplay director (recommended, returns PR)
+require('<SKILL>/engine/play').build({ screenplay, baseDir, vertical })       // screenplay director (recommended, returns PR: beats, story, actorPosAt(T), frame(T))
+require('<SKILL>/engine/transcript').resolve({ transcript, srt, baseDir })  // { WORDS, SENTS, info }
+require('<SKILL>/engine/check').check({ screenplay })                        // { errors, warnings, hints }
 ```
 New `lib.character` params: `lashes`, `lips`, `bindi`, `nosePin`, `earrings`, `freckles`, `niqab`, `orna` (scarf colour),
 `coat` + `coatLen`, hair `long|bob|bun|lowbun|ponytail` (+`hairLen`, `fringe`), headwear `mathal|hat`.

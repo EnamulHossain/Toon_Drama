@@ -36,10 +36,12 @@ def load_words(p):
         return out
     j = json.loads(raw)
     out = []
-    for seg in j.get('segments', []):
+    for seg in (j.get('segments') or [{'words': j.get('words', [])}]):
         if seg.get('words'):
             for w in seg['words']:
-                out.append((float(w['start']), float(w['end']), str(w.get('word', ''))))
+                s, e = w.get('start', w.get('start_time')), w.get('end', w.get('end_time'))
+                if s is not None and e is not None:
+                    out.append((float(s), float(e), str(w.get('word', w.get('text', '')))))
         elif seg.get('text'):
             ws = str(seg['text']).split()
             if ws:

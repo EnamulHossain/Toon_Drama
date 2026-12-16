@@ -1,0 +1,369 @@
+{
+  "title": "অভিনয় ও নতুন মুভমেন্ট",
+  "autoSound": true,
+  "titleCard": {
+    "text": "অভিনয় ও নতুন মুভমেন্ট",
+    "sub": "পরীক্ষার ফিল্ম"
+  },
+  "endCard": {
+    "text": "ধন্যবাদ"
+  },
+  "characters": [
+    {
+      "id": "rafi",
+      "name": "রাফি",
+      "gender": "male",
+      "age": "adult"
+    },
+    {
+      "id": "salma",
+      "name": "সালমা",
+      "gender": "female",
+      "age": "adult",
+      "headwear": "ghomta",
+      "outfit": {
+        "type": "saree",
+        "colors": {
+          "top": "#e9c24c",
+          "accent": "maroon"
+        }
+      }
+    },
+    {
+      "id": "mitu",
+      "name": "মিতু",
+      "gender": "female",
+      "age": "young"
+    },
+    {
+      "id": "dada",
+      "name": "দাদা",
+      "gender": "male",
+      "age": "elder"
+    },
+    {
+      "id": "mim",
+      "name": "মিম",
+      "gender": "female",
+      "age": "child"
+    },
+    {
+      "id": "karim",
+      "name": "করিম",
+      "gender": "male",
+      "age": "adult",
+      "headwear": "gamchha",
+      "outfit": {
+        "type": "lungi_ganji"
+      }
+    }
+  ],
+  "locations": [
+    {
+      "id": "uthan",
+      "type": "courtyard"
+    },
+    {
+      "id": "ghor",
+      "type": "modern_living_room"
+    },
+    {
+      "id": "rasta",
+      "type": "road",
+      "time": "day"
+    },
+    {
+      "id": "nodi",
+      "type": "river"
+    },
+    {
+      "id": "bari",
+      "type": "village_home"
+    }
+  ],
+  "scenes": [
+    {
+      "location": "uthan",
+      "cast": [
+        "rafi@off",
+        "salma@1300",
+        "mitu@620"
+      ],
+      "beats": [
+        {
+          "by": "narrator",
+          "say": "ঘরের নিজের দরজা খুলে বেরিয়ে আসা",
+          "do": [
+            "enter:rafi:door>960"
+          ],
+          "shot": "wide",
+          "pause": 2.4
+        },
+        {
+          "by": "rafi",
+          "say": "একটা খবর আছে। আমাদের জমিটা আর নেই।",
+          "emotion": "sad",
+          "shot": "two",
+          "on": [
+            "rafi",
+            "salma"
+          ],
+          "do": [
+            "react:salma:startle:0.45",
+            "react:mitu:eyes_down:0.6"
+          ],
+          "pause": 0.5
+        },
+        {
+          "by": "salma",
+          "say": "কী বলছ তুমি! কে নিয়েছে?",
+          "emotion": "shocked",
+          "shot": "close",
+          "pause": 0.4
+        },
+        {
+          "by": "rafi",
+          "say": "তিনটা কাগজে সই নিয়েছে, একটা, দুইটা, তিনটা!",
+          "emotion": "angry",
+          "shot": "medium",
+          "do": [
+            "count:rafi:3"
+          ],
+          "pause": 0.4
+        },
+        {
+          "by": "narrator",
+          "say": "মানুষ এড়িয়ে পাশ কাটিয়ে হাঁটা",
+          "do": [
+            "walk:mitu>1650"
+          ],
+          "shot": "wide",
+          "pause": 2.4
+        }
+      ]
+    },
+    {
+      "location": "ghor",
+      "cast": [
+        "salma@420",
+        "dada@1500",
+        "mim@1050"
+      ],
+      "beats": [
+        {
+          "by": "narrator",
+          "say": "ঘরের সোফাতেই গিয়ে বসা",
+          "do": [
+            "wait:salma:0.3",
+            "sit:salma:sofa"
+          ],
+          "shot": "wide",
+          "pause": 3
+        },
+        {
+          "by": "narrator",
+          "say": "শিশুকে কোলে নেওয়া",
+          "do": [
+            "stand:salma",
+            "hold_child:salma:mim"
+          ],
+          "shot": "full",
+          "pause": 2.6
+        },
+        {
+          "by": "narrator",
+          "say": "কোলে নিয়ে হাঁটা, তারপর নামানো",
+          "do": [
+            "walk:salma>1150",
+            "put_down:salma"
+          ],
+          "shot": "wide",
+          "pause": 3.2
+        }
+      ]
+    },
+    {
+      "location": "rasta",
+      "cast": [
+        "karim@off",
+        "mitu@off",
+        "rafi@2350"
+      ],
+      "beats": [
+        {
+          "by": "narrator",
+          "say": "রিকশা",
+          "do": [
+            "ride:karim,mitu:rickshaw>1950"
+          ],
+          "shot": "wide",
+          "pause": 4
+        },
+        {
+          "by": "narrator",
+          "say": "নেমে পড়া",
+          "do": [
+            "get_off:mitu"
+          ],
+          "shot": "wide",
+          "pause": 1.2
+        },
+        {
+          "by": "narrator",
+          "say": "সাইকেল",
+          "do": [
+            "ride:rafi:cycle>off"
+          ],
+          "shot": "wide",
+          "pause": 4
+        }
+      ]
+    },
+    {
+      "location": "nodi",
+      "cast": [
+        "karim@500",
+        "mitu@320"
+      ],
+      "beats": [
+        {
+          "by": "narrator",
+          "say": "নৌকায় ওঠা আর বেয়ে যাওয়া",
+          "do": [
+            "ride:karim,mitu:boat>1050"
+          ],
+          "shot": "wide",
+          "pause": 5.5
+        }
+      ]
+    },
+    {
+      "location": "bari",
+      "cast": [
+        "rafi@700",
+        "karim@1200"
+      ],
+      "beats": [
+        {
+          "by": "karim",
+          "say": "এই জমি এখন আমার!",
+          "emotion": "smug",
+          "shot": "two",
+          "on": [
+            "rafi",
+            "karim"
+          ]
+        },
+        {
+          "by": "narrator",
+          "say": "ধাক্কা",
+          "do": [
+            "shove:rafi:karim"
+          ],
+          "shot": "wide",
+          "pause": 1.8
+        },
+        {
+          "by": "narrator",
+          "say": "ধস্তাধস্তি",
+          "do": [
+            "fight:rafi:karim"
+          ],
+          "shot": "wide",
+          "pause": 2.6
+        },
+        {
+          "by": "narrator",
+          "say": "ধাক্কা খেয়ে পড়ে যাওয়া",
+          "do": [
+            "shove:karim:rafi:fall"
+          ],
+          "shot": "wide",
+          "pause": 2.4
+        }
+      ]
+    },
+    {
+      "location": "bari",
+      "cast": [
+        "salma@700",
+        "mitu@1000",
+        "dada@400"
+      ],
+      "beats": [
+        {
+          "by": "narrator",
+          "say": "কাঁধে হাত রেখে সান্ত্বনা",
+          "do": [
+            "console:salma:mitu"
+          ],
+          "shot": "two",
+          "on": [
+            "salma",
+            "mitu"
+          ],
+          "face": {
+            "mitu": "crying"
+          },
+          "pause": 2
+        },
+        {
+          "by": "salma",
+          "say": "কাঁদিস না মা, সব ঠিক হয়ে যাবে।",
+          "emotion": "relieved",
+          "shot": "two",
+          "on": [
+            "salma",
+            "mitu"
+          ],
+          "do": [
+            "happy:mitu:0.7"
+          ],
+          "face": {
+            "mitu": "sad"
+          },
+          "pause": 0.6
+        },
+        {
+          "by": "narrator",
+          "say": "অসুস্থ মানুষকে ধরে ধরে হাঁটানো",
+          "do": [
+            "walk:mitu>1600:normal",
+            "support:salma,dada>1300"
+          ],
+          "shot": "wide",
+          "face": {
+            "dada": "sick"
+          },
+          "pause": 6
+        }
+      ]
+    },
+    {
+      "location": "uthan",
+      "cast": [
+        "mitu@700",
+        "mim@1000",
+        "rafi@1320"
+      ],
+      "beats": [
+        {
+          "by": "narrator",
+          "say": "আনন্দের নাচ",
+          "do": [
+            "dance:mitu",
+            "dance:mim",
+            "clap:rafi"
+          ],
+          "shot": "full",
+          "face": {
+            "mitu": "happy",
+            "mim": "laughing",
+            "rafi": "happy"
+          },
+          "pause": 5
+        }
+      ]
+    }
+  ]
+}

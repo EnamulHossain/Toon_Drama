@@ -61,73 +61,15 @@ const cam = (inner, c, shake = 0, T = 0, bw = 1920, bh = 1080, outW = 1920, outH
 };
 
 // ------------------------------------------------------------ transcript loading ---
-// Supports: ElevenLabs dialogue export {segments:[{speaker:{id}, words:[{text,start_time,end_time}]}]}
-//           ElevenLabs speech-to-text {words:[{text,start,end,type,speaker_id}]}
-//           Whisper {segments:[{words:[{word,start,end}], speaker?}]}  or plain [{speaker,start,end,text}]
-function parseSrt(str) {
-  const clean = String(str ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
-  if (!clean) return [];
-  const toSec = (ts) => {
-    const m = ts.trim().match(/^(\d+):(\d{2}):(\d{2})[,.](\d{1,3})$/);
-    if (!m) return 0;
-    return (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) + (+m[4].padEnd(3, '0')) / 1000;
-  };
-  const out = [];
-  for (const blk of clean.split(/\n{2,}/)) {
-    const lines = blk.split('\n').map(l => l.trim()).filter(Boolean);
-    const ti = lines.findIndex(l => l.includes('-->'));
-    if (ti < 0) continue;
-    const [a, b] = lines[ti].split('-->');
-    let txt = lines.slice(ti + 1).join(' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-    if (!txt) continue;
-    let speaker = 0;
-    const sm0 = txt.match(/^\[?(?:spk|speaker)[\s_-]*(\d+)\]?\s*[:\-]?\s*(.+)$/i);
-    if (sm0) { speaker = +sm0[1]; txt = sm0[2].trim(); }
-    out.push({ speaker, start: toSec(a), end: Math.max(toSec(a) + 0.25, toSec(b)), text: txt });
-  }
-  return out;
-}
-
-function loadWords(tr) {
-  if (typeof tr === 'string') tr = parseSrt(tr);
-  const out = [];
-  const spkNum = (s) => { if (s === undefined || s === null) return 0; if (typeof s === 'number') return s; const m = String(s.id ?? s).match(/(\d+)/); return m ? +m[1] : 0; };
-  if (Array.isArray(tr)) { // plain sentence list
-    for (const s of tr) { const ws = String(s.text).split(/\s+/).filter(Boolean); const d = (s.end - s.start) / Math.max(1, ws.length); ws.forEach((w, i) => out.push({ spk: spkNum(s.speaker), s: s.start + i * d, e: s.start + (i + 1) * d, t: w })); }
-  } else if (tr.segments && tr.segments[0] && tr.segments[0].words && tr.segments[0].words[0] && 'start_time' in tr.segments[0].words[0]) {
-    for (const sg of tr.segments) for (const w of sg.words) out.push({ spk: spkNum(sg.speaker), s: w.start_time, e: w.end_time, t: w.text });
-  } else if (tr.words) {
-    for (const w of tr.words) out.push({ spk: spkNum(w.speaker_id ?? w.speaker), s: w.start ?? w.start_time, e: w.end ?? w.end_time, t: w.type === 'audio_event' ? `[${w.text}]` : w.text });
-  } else if (tr.segments) {
-    for (const sg of tr.segments) { if (sg.words) for (const w of sg.words) out.push({ spk: spkNum(sg.speaker), s: w.start, e: w.end, t: (w.word ?? w.text).trim() }); else out.push({ spk: spkNum(sg.speaker), s: sg.start, e: sg.end, t: sg.text }); }
-  }
-  return out.filter(w => w.t !== undefined);
-}
-function buildSentences(words, fix) {
-  const WORDS = [], SENTS = [];
-  let cur = [], st = null, spk = null, last = null;
-  const flush = (e) => { if (cur.length) SENTS.push({ spk, s: st, e, t: cur.join(' ').replace(/\s+([,।?!])/g, '$1').trim() }); cur = []; st = null; };
-  for (const w of words) {
-    const t = String(w.t).trim();
-    if (!t) continue;
-    if (spk !== null && w.spk !== spk) flush(last);
-    spk = w.spk;
-    if (t.startsWith('[') || t.startsWith('(')) { flush(w.s); SENTS.push({ spk, s: w.s, e: w.e, t: '', tag: t }); continue; }
-    WORDS.push({ spk, s: w.s, e: w.e, n: t.length, rnd: /[োৌউূওoOuU]/.test(t) });
-    if (st === null) st = w.s;
-    cur.push(t); last = w.e;
-    if (/[।?!…\.]$/.test(t)) flush(w.e);
-  }
-  flush(last);
-  for (const s of SENTS) for (const [a, b] of fix) s.t = s.t.split(a).join(b);
-  return { WORDS, SENTS };
-}
-const DEFAULT_FIX = [['interview', 'ইন্টারভিউ'], ['Interview', 'ইন্টারভিউ'], ['bike', 'বাইক'], ['call', 'কল'], ['Hello', 'হ্যালো'], ['Honors', 'অনার্স'], ['phone', 'ফোন'], ['job', 'জব'], ['office', 'অফিস']];
+// every transcript format, JSON + SRT together, sentence splitting: see transcript.js
+const TR = require('./transcript');
+const { parseSrt } = TR;
 
 // ------------------------------------------------------------ project ---
 /**
  * project(opts)
- *  transcript : path or object (see loadWords)
+ *  transcript : path or object (see transcript.js)
+ *  srt        : path; alone = the transcript, together with `transcript` = its spelling is used on the JSON's word times
  *  voice      : path to voice mp3/wav
  *  gaps       : [[audioTime, seconds], ...]  silence inserted INTO the voice at audioTime (use [0, 3] for an intro title)
  *  tail, card : seconds held after the last word, seconds of the end card
@@ -137,18 +79,13 @@ const DEFAULT_FIX = [['interview', 'ইন্টারভিউ'], ['Interview',
  */
 function project(opts) {
   const base = opts.baseDir ?? process.cwd();
-  let WORDS, SENTS;
+  let WORDS, SENTS, trInfo = null;
   if (opts.sentences) { // pre-timed lines (screenplay mode without a voice): [{spk, s, e, t}]
     SENTS = opts.sentences.map(x => ({ ...x })); WORDS = [];
     for (const x of SENTS) { if (x.tag || !x.t) continue; const ws = x.t.split(/\s+/).filter(Boolean); const d = (x.e - x.s) / Math.max(1, ws.length); ws.forEach((w, i) => WORDS.push({ spk: x.spk, s: x.s + i * d, e: x.s + (i + 0.85) * d, n: w.length, rnd: /[োৌউূওoOuU]/.test(w) })); }
   } else {
-    let trObj = opts.srt ?? opts.transcript;
-    if (typeof trObj === 'string') {
-      const p = path.resolve(base, trObj);
-      const raw = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : trObj;
-      trObj = raw.trim().startsWith('{') || raw.trim().startsWith('[') ? JSON.parse(raw) : parseSrt(raw);
-    }
-    ({ WORDS, SENTS } = buildSentences(loadWords(trObj), [...DEFAULT_FIX, ...(opts.fix ?? [])]));
+    ({ WORDS, SENTS, info: trInfo } = TR.resolve({ transcript: opts.transcript, srt: opts.srt, baseDir: base, fix: opts.fix }));
+    if (!WORDS.length) throw new Error('the transcript has no words: ' + (typeof opts.transcript === 'string' ? opts.transcript : typeof opts.srt === 'string' ? opts.srt : 'unknown format'));
   }
   const GAPS = [...(opts.gaps ?? [[0, 3]])].sort((a, b) => a[0] - b[0]);
   const AUDIO_END = opts.audioEnd ?? (Math.max(...WORDS.map(w => w.e)) + 0.25);
@@ -209,16 +146,19 @@ function project(opts) {
   }
   const OUT_W = opts.vertical ? 1080 : (opts.outW ?? 1920);
   const OUT_H = opts.vertical ? 1920 : (opts.outH ?? 1080);
+  /** how visible the text of sentence i is at video time T: never into a pause that follows it, gone when the next sentence starts */
+  function sentAlpha(i, T, after = 0.2) {
+    const s = SENTS[i], n = SENTS.slice(i + 1).find(x => !x.tag), from = A(s.s) - 0.05;
+    const to = Math.min(A(Math.max(s.s, s.e - 0.002)) + after, n ? Math.max(A(n.s) - 0.02, from + 0.3) : Infinity);
+    return T < from || T > to ? 0 : Math.min(clamp((T - from) / 0.12), clamp((to - T) / 0.12));
+  }
   function subtitle(T) {
     if (opts.narrator === null || opts.narrator === undefined) return '';
-    const { ta, gap } = audioAt(T);
+    const talk = new Set(opts.dialogue ?? []);
     for (let i = 0; i < SENTS.length; i++) {
       const s = SENTS[i];
-      if (s.spk !== opts.narrator || dialogue.has(i) || s.tag) continue;
-      if (ta >= s.s - 0.05 && ta <= s.e + 0.2 && !(gap && ta > s.e)) {
-        const a = Math.min(clamp((ta - s.s + 0.05) / 0.12), clamp((s.e + 0.2 - ta) / 0.12));
-        return subtitleBox(s.t, a, OUT_W, OUT_H);
-      }
+      if (s.spk !== opts.narrator || talk.has(i) || s.tag) continue;
+      const a = sentAlpha(i, T); if (a > 0) return subtitleBox(s.t, a, OUT_W, OUT_H);
     }
     return '';
   }
@@ -227,7 +167,7 @@ function project(opts) {
   /** add a shot. draw(ctx) returns SVG; ctx = {T (video time), lt (time in shot), ta (voice time), gap (true while inside an inserted gap)}
    *  tin = transition INTO this shot: {type:'fade'|'dip'|'white'|'wipe', d:seconds} or undefined for a hard cut */
   const shot = (s, e, draw, tin, name) => SH.push({ s, e, draw, tin, name });
-  const P = { opts, W, H, OUT_W, OUT_H, vertical: OUT_H > OUT_W, WORDS, SENTS, GAPS, A, gapStart, audioAt, AUDIO_END, TAIL, CARD, SH, shot, actor, sbub, subtitle, mouthOf,
+  const P = { opts, trInfo, W, H, OUT_W, OUT_H, vertical: OUT_H > OUT_W, WORDS, SENTS, GAPS, A, gapStart, audioAt, AUDIO_END, TAIL, CARD, SH, shot, actor, sbub, subtitle, sentAlpha, mouthOf,
     get TOTAL() { return A(AUDIO_END) + TAIL + CARD; }, audio: { moods: [], sfx: [] }, voice: opts.voice ? path.resolve(base, opts.voice) : null, baseDir: base };
   P.frame = (T) => frame(P, T);
   /** music mood for a time range (video time). mood: theme | sad | memory | sparse | swell | light | tense | none */
@@ -272,6 +212,8 @@ function wrap(t, max) { // split long lines cleanly (supports explicit \n, balan
     else { lines.push(cur); cur = w; }
   }
   if (cur) lines.push(cur);
+  // even lines instead of one last short word
+  if (lines.length > 1 && lines[lines.length - 1].length < max * 0.5) for (let m = Math.ceil(str.length / lines.length); m < max; m++) { const l = []; let c = ''; for (const w of str.split(/\s+/)) { if (!c) c = w; else if (c.length + 1 + w.length <= m) c += ' ' + w; else { l.push(c); c = w; } } if (c) l.push(c); if (l.length === lines.length) return l; }
   return lines.length ? lines : [str];
 }
 function bub(x, y, lines, o = {}) {

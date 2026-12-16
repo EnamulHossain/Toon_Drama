@@ -117,7 +117,7 @@ const P = {
     return g(shadowEll(-45, 4, 150, 14) + circ(-80, -36, 34, 'none', { sw: 4 }) + circ(60, -36, 34, 'none', { sw: 4 }) + circ(-160, -24, 24, 'none', { sw: 4 }) + sp(-80, -36, 32) + sp(60, -36, 32) + sp(-160, -24, 22) + path('M 0 -150 Q 30 -170 90 -150 L 100 -60 L -10 -60 Z', '#2f6b8a', { sw: 3 }) + rect(-10, -80, 110, 26, '#c0392b', { sw: 2.6 }) + path('M -10 -66 L -160 -40 M -120 -40 L -120 -90 L -100 -92', 'none', { sw: 4 }) + path('M 5 -146 L 85 -146 L 92 -110 L 0 -110 Z', '#e9c24c', { sw: 2, op: 0.9 }), `translate(${x} ${y}) scale(${s})`);
   },
   boat: (x, y, s = 1) => g(ell(0, 6, 195, 16, '#1a3848', { stroke: 'none', op: 0.22 }) + path('M -200 -20 Q 0 40 200 -20 L 170 -50 L -170 -50 Z', '#7b4d2f', { sw: 3 }) + path('M -100 -50 Q 0 -120 100 -50 Z', '#a8875a', { sw: 3 }) + line(-60, -95, 60, -95, { sw: 1.6, op: 0.5 }), `translate(${x} ${y}) scale(${s})`),
-  bench: (x, y, s = 1) => g(shadowEll(0, 4, 146, 12) + rect(-140, -60, 280, 16, '#8a5a3a', { sw: 2.6 }) + rect(-120, -44, 14, 44, '#6a4428', { sw: 2 }) + rect(106, -44, 14, 44, '#6a4428', { sw: 2 }), `translate(${x} ${y}) scale(${s})`),
+  bench: (x, y, s = 1) => (L.ANCHOR.add('seat', { type: 'bench', x: x - 62 * s, y, h: 60 * s }), L.ANCHOR.add('seat', { type: 'bench', x: x + 62 * s, y, h: 60 * s }), 1) && g(shadowEll(0, 4, 146, 12) + rect(-140, -60, 280, 16, '#8a5a3a', { sw: 2.6 }) + rect(-120, -44, 14, 44, '#6a4428', { sw: 2 }) + rect(106, -44, 14, 44, '#6a4428', { sw: 2 }), `translate(${x} ${y}) scale(${s})`),
   lamp_post: (x, y, s = 1) => g(shadowEll(0, 4, 34, 8) + rect(-6, -420, 12, 420, '#3b4052', { sw: 2 }) + rect(-40, -432, 80, 18, '#3b4052', { sw: 2, rx: 4 }), `translate(${x} ${y}) scale(${s})`),
   ceiling_fan: (x, y, s = 1, speed = 460) => {
     const T = ctxNow().T ?? 0;
@@ -427,8 +427,9 @@ B.bamboo_grove = (sp) => ({ draw: (c) => { let s = sky(sp.time) + ground(720, '#
   for (let i = 0; i < 26; i++) { const x = r() * W, sw = 14 + r() * 8, cl = ['#7a9a45', '#6a8a3a', '#8aaa55'][i % 3]; s += rect(x, -10, sw, 740, cl, { sw: 2 }); for (let y = 60; y < 720; y += 90) s += line(x, y, x + sw, y, { sw: 2 }); }
   for (let i = 0; i < 40; i++) s += ell((i * 137) % W, 40 + (i * 53) % 220, 90, 34, ['#6f9a45', '#5f8a3a', '#82aa55'][i % 3], { sw: 2, tf: `rotate(${(i * 29) % 40 - 20} ${(i * 137) % W} ${40 + (i * 53) % 220})` });
   return s + extras(sp.extras, c, { y: 820, xs: [300, 1650], s: 0.9 }); }, floor: 990, sc: 1.45, slots: [820, 1100, 560, 1360] });
+B.plain = (sp) => ({ draw: () => `<rect width="${W}" height="${H}" fill="${sp.wall ?? '#eadfc6'}"/><rect y="800" width="${W}" height="280" fill="${sp.floor ?? '#d8c7a4'}"/><path d="M 0 800 H ${W}" stroke="#2b211b" stroke-width="2.4" opacity=".55"/>`, floor: 900, sc: 1.5, slots: [960, 700, 1220, 500, 1420], indoor: true });
 B.blank = (sp) => ({ draw: () => `<rect width="${W}" height="${H}" fill="${sp.wall ?? '#5c4434'}"/><circle cx="960" cy="560" r="760" fill="#8a6a4e" opacity=".55"/>`, floor: 1260, sc: 2.3, slots: [960, 700, 1220], indoor: true });
-function door(x, y, w, h, c) { return rect(x - 12, y - 12, w + 24, h + 12, '#7b4d2f', { sw: 3 }) + rect(x, y, w, h, c, { sw: 2.6 }) + line(x + w / 2, y, x + w / 2, y + h, { sw: 2.4 }); }
+function door(x, y, w, h, c) { L.ANCHOR.add('door', { x: x + w / 2, y: y + h, w, h, col: c, leaves: 2 }); return rect(x - 12, y - 12, w + 24, h + 12, '#7b4d2f', { sw: 3 }) + rect(x, y, w, h, c, { sw: 2.6 }) + line(x + w / 2, y, x + w / 2, y + h, { sw: 2.4 }); }
 // ---------------------------------------------------------------- custom environments (100 scenes)
 const isNight = (sp) => sp.time === 'night';
 const isWarmDay = (sp) => ['morning', 'golden'].includes(sp.time);
@@ -500,10 +501,12 @@ function winBox(x, y, w, h, sp, opts = {}) {
 }
 
 function curtainDoor(x, y, w, h, col = '#5a3a26') {
+  L.ANCHOR.add('door', { x: x + w / 2, y: y + h, w, h, col, leaves: 1 });
   return rect(x - 10, y - 10, w + 20, h + 10, '#6a4428', { sw: 3 }) + rect(x, y, w, h, col, { sw: 2.6 }) + circ(x + w - 28, y + h * 0.52, 6, '#e3b23c', { sw: 1.8 });
 }
 
 function sofa(x, y, w = 420, col = '#4f7a8a') {
+  for (const u of w > 340 ? [0.28, 0.72] : [0.5]) L.ANCHOR.add('seat', { type: 'sofa', x: x + w * u, y, h: 68 });
   return g(
     shadowEll(w / 2, 10, w * 0.52, 14) +
     rect(0, -140, w, 90, col, { sw: 2.8, rx: 14 }) +
@@ -516,6 +519,7 @@ function sofa(x, y, w = 420, col = '#4f7a8a') {
 }
 
 function bed(x, y, w = 480, col = '#6a82a6') {
+  L.ANCHOR.add('seat', { type: 'bed', x: x + w * 0.66, y, h: 78 });
   return g(
     shadowEll(w / 2, 8, w * 0.52, 15) +
     rect(0, -160, 26, 160, '#6a4428', { sw: 2.8, rx: 4 }) +
@@ -535,6 +539,7 @@ function table(x, y, w = 220, h = 110, col = '#8a5a3a') {
 }
 
 function chair(x, y, col = '#6a4428', flip = 1) {
+  L.ANCHOR.add('seat', { type: 'chair', x: x + 5 * flip, y, h: 66, flip });
   return g(
     shadowEll(2, 6, 44, 10) +
     rect(-24, -120, 14, 120, col, { sw: 2.4 }) +
@@ -2393,11 +2398,22 @@ Object.assign(B, {
   },
 });
 
+/** y of the water line where a boat floats */
+const WATER_Y = { river: 735, pond: 820, ferry_ghat: 755, boat_race_river: 775, rainy_pond_lotus: 790, launch_ghat: 770, fish_farming_ghat: 775, gher_embankment: 745, kashful_riverbank: 735, lakeside_walkway: 760, launch_pontoon_rural: 755, pond_ghat: 790 };
+/** doors and seats that a location draws by hand: [x, y (foot), width, height, colour] and [type, x, y (foot), seat height] */
+const EXTRA = {
+  corridor: { doors: [[1570, 806, 272, 570, '#47505e']], seats: [['bench', 420, 808, 86], ['bench', 700, 808, 86], ['bench', 980, 808, 86]] },
+  school: { doors: [[1046, 700, 108, 160, '#3f8ea2']] }, hospital: { doors: [[1430, 640, 260, 560, '#8fa3b8']] }, police_station: { doors: [[1540, 795, 320, 552, '#454b57']] },
+  room: { seats: [['bed', 620, 800, 98]] }, rice_mill_husking: { seats: [['bench', 790, 660, 78], ['bench', 1010, 660, 78]] }, mahajan_gaddi: { seats: [['bed', 660, 800, 90], ['bed', 1220, 800, 90]] },
+  train_cabin: { seats: [['sofa', 400, 795, 84], ['sofa', 1520, 795, 84]] }, bus_interior: { seats: [['chair', 360, 795, 84], ['chair', 760, 795, 84], ['chair', 1160, 795, 84], ['chair', 1560, 795, 84]] },
+  winter_pitha_hearth: { seats: [['chair', 657, 732, 62], ['chair', 1157, 732, 62]] }, living_city: { seats: [['sofa', 400, 790, 104], ['sofa', 680, 790, 104]] }, living_90s: { seats: [['sofa', 380, 790, 104], ['sofa', 660, 790, 104]] },
+  bedroom_village: { seats: [['bed', 640, 790, 126]] }, bedroom_city: { seats: [['bed', 640, 800, 134]] }, bedroom_90s: { seats: [['bed', 620, 790, 130]] },
+};
 /** kit(spec) -> {draw(c) (scene incl. weather/time overlay), fg(c), floor, sc, slots, bw, indoor, walk, desk} */
 function kit(spec) {
   const b = (B[spec.type] ?? B.village_home)(spec);
   const refl = spec.weather === 'rain' && !b.indoor ? { op: 0.18, water: true } : (REFLECT_TYPES[spec.type] ?? null);
-  const k = { ...b, bw: b.bw ?? W, spec, reflect: refl };
+  const k = { ...b, bw: b.bw ?? W, spec, reflect: refl, waterY: WATER_Y[spec.type] };
   const post = b.post ?? (() => '');
   k.draw = (c) => {
     _drawCtx = { ...(c || {}), time: spec.time ?? 'day' };
@@ -2405,6 +2421,18 @@ function kit(spec) {
     finally { _drawCtx = null; }
   };
   k.fg = (c) => fgFrame(spec, k, c);
+  /** doors [{x, y (threshold), w, h, col}] and seats [{type, x, y (feet), h}] of this location, read from one drawing of it */
+  let anchors = null;
+  k.anchors = () => {
+    if (anchors) return anchors;
+    const list = L.ANCHOR.list = [];
+    try { k.draw({ T: 0, lt: 0 }); } catch { /* a location that cannot be drawn alone has no anchors */ } finally { L.ANCHOR.list = null; }
+    const E1 = EXTRA[spec.type] ?? {};
+    for (const [x, y, w, h, col] of E1.doors ?? []) list.push({ kind: 'door', x, y, w, h, col, leaves: w > 200 ? 2 : 1 });
+    for (const [type, x, y, h] of E1.seats ?? []) list.push({ kind: 'seat', type, x, y, h });
+    const at = (a) => a.x > 40 && a.x < k.bw - 40 && a.y > k.floor - 460 && a.y < 1090;
+    return anchors = { doors: list.filter(a => a.kind === 'door' && at(a) && a.h > 150), seats: list.filter(a => a.kind === 'seat' && at(a)) };
+  };
   return k;
 }
 module.exports = { kit, shadowVec, midParallax, TYPES: Object.keys(B), PROPS: Object.keys(P), DYN_PROPS: DYN_NAMES, ANIMAL_EXTRAS: Object.keys(ANIMALS), props: P };

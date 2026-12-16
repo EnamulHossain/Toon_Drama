@@ -1,10 +1,10 @@
 # Style guide — Bangla Toon Drama
 
 ## Proportions (adult, scale 1)
-- Total height ≈ 280 units: feet 0, hips −96, sloped shoulders −186, visible neck, head centre ≈ −230, realistic oval head radius 30.
-- Head : body ≈ 0.4. Legs are 5.5-unit sticks (dark `#2b211b`) with 21×11 oval shoes.
-- Arms: two segments (38 + 34), 9 units thick with outline, round 6.5-unit hands.
-- Children: head radius 56–58 and the whole character scaled 0.82–0.9. Big men: R 63–65, torso 64–66.
+- Total height ≈ 300 units for an adult: feet 0, hips −96, sloped shoulders −186, visible neck, realistic oval head radius 30.
+- Head : body about 1 : 5 to 1 : 6 (adults). Legs are outlined limbs (9.5 wide, trousers 11.5) with shoes; hips → knees → ankles bend like real legs.
+- Arms: two segments (42 + 38), about 9 units thick with outline; hands have separate fingers (`open_palm fist pointing count1-5 thumbs_up grip flat`).
+- Head radius: adults 30, `child`/`teen` 29, `baby` 32, `middle` 31; children look small because the whole figure is scaled (table in `character-design.md`). Heads and faces are drawn at a design size of 56 and scaled down, so face sizes below are in that design size.
 
 ## Line & colour
 - Outline `#2b211b`, 3 px (2–2.6 for small details). Flat fills, no gradients on characters.
@@ -19,7 +19,7 @@
 - Night: multiply `#1b2140` ~52–58% + warm lantern radial glow (`screen`). Memory: multiply `#f2cf8a` 28% + white edges.
 
 ## Faces & expressions
-- Eyes: white ovals 21×19 at ±20 from centre (foreshortened cleanly during `3/4` turns), pupil r 4.3 with tiny white highlight + subtle eye-dart & irregular procedural blinks; eyelids cover the top (`0` wide, `0.25` neutral, `0.42` sad/angry, `0.8` sleepy, `0.95` blink/sleep). Special styles: `happy_arc`, `calm_arc`, `heart`.
+- Eyes (design size 56): white ovals 21×19 at ±20 from centre (foreshortened cleanly during `3/4` turns), pupil r 4.3 with tiny white highlight + subtle eye-dart & irregular procedural blinks; eyelids cover the top (`0` wide, `0.25` neutral, `0.42` sad/angry, `0.8` sleepy, `0.95` blink/sleep). Special styles: `happy_arc`, `calm_arc`, `heart`.
 - Brows: thick 4.6 strokes; `[inner, outer]` lift. Angry `[-7, 5]`, sad `[7, -4]`, surprised `[8, 8]`, confused asymmetric.
 - Mouth & lip-sync: tiny `line` at rest; `mid`, `open`, `o`, `smile`, `frown`, `tight`, `wavy`, `smirk`, `laugh`, `jaw_drop`, `wavy_open`, `cry`. Audio-driven lip-sync (`analyze_voice.py`) maps RMS energy, FFT bands & Bangla phonemes into `visemes.json`.
 - Face FX tags: `blush_glow`, `sweat_drop`, `eye_sparkle`, `anger_vein`, `question_mark`, `bang_mark`, `heart_pop`, `zzz`, `sigh_wave`.
@@ -34,6 +34,9 @@
 - Bubble: `#fbf9f3` fill, 3.2 px outline, 16 px corner radius, tail toward the speaker's head.
 - Subtitle: centred at bottom (`y 1010` / `y 1042` wrapped, or lower portrait safe zone in `9:16`) on a 55% dark rounded pill, plus companion `.srt` and `.vtt` caption files exported automatically.
 
+## Body views
+Front, 3/4 (in talk), exact side (walking, sitting, working; `engine/profile.js`), back. A person turns through these smoothly. Pictures: `assets/motion_reference/sheets/`.
+
 ## Camera
 - Calm: zoom 1.0–1.3, slow `eio`/Bezier pushes (`snappish`, `gentle`, `dramatic`, `overshoot` or custom `[x1, y1, x2, y2]`). Emotion: 1.9–3.6 close-ups with DoF separation. Shock: snap zoom + `cam_shake` jitter.
 - Side-by-side (`16:9`) or top/bottom (`9:16`) split-screen (`split`) for phone calls across locations.
@@ -41,5 +44,6 @@
 
 ## Sound
 - Fixed multi-bus gain staging in `audio.py` (with voice): voice **−20 dBFS**, music bed **−32 dBFS** (ducked under voice), ambience **−57 dBFS**, effects **−48 dBFS** (or −25 / −50 / −41 dBFS without voice).
+- Voice-over: the mouth shapes are made from the real sound and the words of the transcript.
 - Stereo spatiality: positional SFX panning (`pan`), stereo widening on music/ambience, frame-synced `step_hit` footstep SFX matching walk/run cadence, and scene-level `acoustics` room reverb/EQ (`indoor`, `hall`, `street`, `outdoor`).
 - Final loudness −16 LUFS (with voice; −18 silent), true peak −1.5 dB, AAC 192 kbps, 48 kHz (custom files in `sounds/` replace built-in synths).

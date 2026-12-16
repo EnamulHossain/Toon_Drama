@@ -24,6 +24,7 @@ function chouki(x, y, w, o = {}) { // wooden bed, top surface at y
   return s;
 }
 function door(x, y, w, h, o = {}) {
+  L.ANCHOR.add('door', { x: x + w / 2, y: y + h, w, h, col: o.color ?? '#3f8ea2', leaves: 1, open: o.open > 0.5, inside: o.inside });
   let s = rect(x - 12, y - 12, w + 24, h + 12, '#7b4d2f', { sw: 3 });
   if (o.open) {
     s += rect(x, y, w, h, o.inside ?? '#2a1c14', { sw: 2.6 });
@@ -222,9 +223,10 @@ function incomingCall(T, o = {}) {
 function titleCard(t, title, sub, outW = W, outH = H) {
   const a = Math.min(1, t / 0.8), vert = outH > outW;
   const cx = outW / 2, cy = outH / 2;
-  const bw = vert ? Math.min(outW - 120, 740) : 660, bh = vert ? 150 : 170;
+  const em = String(title).replace(/\p{M}/gu, '').length * 0.58, full = outW - (vert ? 100 : 200), size = Math.min(vert ? 64 : 92, (full - 100) / em);      // a long title widens the plate, a very long one gets smaller letters
+  const bw = Math.min(full, Math.max(vert ? Math.min(outW - 120, 740) : 660, em * size + 110)), bh = vert ? 150 : 170;
   let s = `<rect width="${outW}" height="${outH}" fill="#2a1d14"/>` + `<circle cx="${cx}" cy="${cy - 20}" r="${Math.max(outW, outH) * 0.55}" fill="url(#cardGlow)"/>`;
-  s += g(rect(-bw / 2, -bh / 2, bw, bh, '#efe6d2', { rx: 6, sw: 0, stroke: 'none' }) + text(0, vert ? 22 : 30, title, { size: vert ? 64 : 92, fill: '#2a1d14' }), `translate(${cx} ${cy - 70 - (1 - a) * 20})`, { op: a });
+  s += g(rect(-bw / 2, -bh / 2, bw, bh, '#efe6d2', { rx: 6, sw: 0, stroke: 'none' }) + text(0, size * 0.33, title, { size: +size.toFixed(1), fill: '#2a1d14' }), `translate(${cx} ${cy - 70 - (1 - a) * 20})`, { op: a });
   if (sub) s += g(text(0, 0, sub, { size: vert ? 42 : 60, fill: '#d9b56e' }), `translate(${cx} ${cy + (vert ? 75 : 100)})`, { op: Math.max(0, Math.min(1, (t - 0.5) / 0.8)) });
   return s;
 }

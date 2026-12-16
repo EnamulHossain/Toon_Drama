@@ -13,12 +13,12 @@ node engine/make.js --design --play screenplay.json --out output   # -> output/d
 | field | values & behaviour |
 |---|---|
 | `id` · `name` | unique id (`"rafi"`) and display name (`"রাফি"`). Outfit change mid-story = new id (`"rafi_formal"`). |
-| `gender` | `male` · `female` (`female` enables eyelashes and default lip tint `#9e3b43` unless `adult`/`elder` disables). |
-| `age` | `baby` (×0.52, huge head `R:64`, blush) · `child` (×0.74, `R:60`) · `teen` (×0.9, `R:59`) · `young` (×1.0) · `adult` (×1.0) · `middle` (×1.0, wider torso) · `elder` (×0.97, wrinkles, grey hair/brows, heavier lids, default `stick`). |
+| `gender` | `male` · `female` (`female` gets eyelashes, and from `teen` upwards a lip tint; switch off with `face.lashes: false` / `face.lips: false`). A male never gets a saree skirt or orna, a female never a lungi. |
+| `age` | `baby` · `toddler` · `child` · `teen` · `young` · `adult` · `middle` (wider) · `elder` (wrinkles, grey hair and brows, heavier lids, a `stick`). Sizes in the table below. Also understood: `kid teenager old aged infant`. |
 | `build` | `thin` (`torsoW - 4`) · `normal` · `heavy` (`torsoW + 12`, wider belly `torsoBW`). |
 | `skin` | `fair` (`#f4caa0`) · `wheat` (`#f0c38e`) · `tan` (`#ecb886`) · `brown` (`#e3ad78`) · `dark` (`#d39c68`) · `deep` (`#c38a5a`) · `#hex`. |
 | `headShape` | `round` (default) · `squircle` (bossy / villain / chairman / heavy) · `egg`. |
-| `headRadius` | optional override for head radius `R` (default `59–64` by age). |
+| `headRadius` | rarely needed. The default is **29–32** by age (table below); a value like 60 draws a giant head. |
 | `hair.style` | **male:** `short` `sidePart` `flat` `curly` `bald` (grey side tufts) `none` · **female:** `long` `braid` `bun` `lowbun` `ponytail` `bob` (fringe) `pigtails`. |
 | `hair.color` | `black` `darkbrown` `brown` `grey` `white` `salt` `henna` `#hex` (`elder` defaults to `grey`). |
 | `hair.volume` | optional multiplier (e.g. `1.12` for fuller `sidePart`/`flat` hair). |
@@ -28,11 +28,33 @@ node engine/make.js --design --play screenplay.json --out output   # -> output/d
 | `headwear` | `none` `tupi` `cap` `gamchha` (red-check headband) `mathal` (bamboo farmer hat) `hat` `hijab` `ghomta` (saree over head; adds bun on elders) `burqa` `niqab` (face veil) `keffiyeh`. Use `headwearColor` (`#hex` or named colour). |
 | `outfit.type` | `lungi_shirt` · `lungi_ganji` · `panjabi_lungi` · `panjabi_pajama` · `shirt_pants` · `tshirt_pants` · `suit` · `school_boy` · `school_girl` · `frock` · `boy_kid` · `saree` · `salwar_kameez` · `long_dress` · `burqa` · `thobe` · `doctor` · `police` · `farmer` · `imam` · `baby_wrap`. |
 | `outfit.colors` | `top` · `bottom` · `accent` (saree border / school sash / koti vest / tie) · `scarf` (orna on `salwar_kameez`). Named colours: `white offwhite cream black navy blue skyblue red maroon pink magenta orange yellow green olive teal purple brown grey khaki` or `#hex`. |
-| `props` | permanent held prop on character: `["stick"]` (auto-enabled for `elder` unless `props: []`). Per-shot props (`138` static props in `engine/props.js` such as `tea_cup`, `laptop`, `medicine_bottle`, `umbrella` — lifted overhead in rain with water splash) and `42` dynamic stage props (`engine/anim_props.js`) are triggered via `do: ["hold:id:prop"]` or `do: ["prop:<name>"]`. |
+| `props` | only `["stick"]` is kept on a character for the whole film (on by default for `elder`; `[]` removes it). Everything else is held in a scene with `do`: props of `engine/props.js` such as `tea_cup`, `laptop`, `medicine_bottle`, `umbrella` — lifted overhead in rain with water splash) and moving stage props (`engine/anim_props.js`) are triggered via `do: ["hold:id:prop"]` or `do: ["prop:<name>"]`. |
 | `scale` | extra multiplier (e.g. `1.08` for a tall man, `0.92` for shorter adult). |
+| `gait` | how this person always walks: `normal old child tired angry happy limp sneak` (otherwise chosen from age, stick and feeling). |
+| `speaker` | the speaker number of the voice transcript (with a voice-over). |
+| `description` | a short note who this is (shown on the design sheet). |
 | `silhouette` · `onPhone` · `phoneLocation` | mystery / phone-only characters (`silhouette: true` renders solid dark figure with warm rim light). |
 | `params` | raw `lib.character()` overrides for fine-tuning (e.g. `{ "volume": 1.15, "lidAdd": 0.25, "fringe": true, "hairLen": 1.9, "ribbon": "#d0342c" }`). |
 | `preset` | use a ready-made preset from `engine/cast_presets.js` instead (can still combine with `params` overrides): `RAKIB`, `RAKIB_FORMAL`, `BABA`, `AMMA`, `BON`, `CHACHA`, `BOSS`, `STRANGER`, `FRIEND_JOB`, `GROOM`, `BRIDE`, `FRIEND_BIKE`, `ABBA_OLD`, `SUJON`, `RINA`, `RAJU`, `DALAL`, `MEMBER`, `KAFEEL`, `CARGO`, `DOCTOR`, `NURSE`, `POLICE`, `IMAM`, `TEACHER`, `FREELANCER`, `CORPORATE_WOMAN`, `FARMER`, `SHOPKEEPER`, `BABY`. |
+
+### Sizes by age
+<!-- AUTO:ages -->
+| `age` | size (adult = 1) | head radius `R` | shoulder width |
+|---|---|---|---|
+| `baby` | 0.54 | 32 | 44 |
+| `child` | 0.76 | 29 | 48 |
+| `teen` | 0.92 | 29 | 52 |
+| `young` | 1 | 30 | 56 |
+| `adult` | 1 | 30 | 58 |
+| `middle` | 1 | 31 | 62 |
+| `elder` | 0.97 | 30 | 56 |
+| `toddler` | 0.6 | 29 | 48 |
+<!-- /AUTO:ages -->
+
+All outfits:
+<!-- AUTO:outfits -->
+`lungi_shirt` `lungi_ganji` `panjabi_lungi` `panjabi_pajama` `shirt_pants` `tshirt_pants` `suit` `school_boy` `school_girl` `frock` `boy_kid` `saree` `salwar_kameez` `long_dress` `burqa` `thobe` `doctor` `police` `farmer` `imam` `baby_wrap`
+<!-- /AUTO:outfits -->
 
 ### Which `outfit.colors` keys each outfit uses
 | outfit | `top` | `bottom` | `accent` | `scarf` |
@@ -46,7 +68,47 @@ node engine/make.js --design --play screenplay.json --out output   # -> output/d
 
 ---
 
-## 2. Animal spec (114 species)
+## 2. Ready-made characters (`preset`)
+Use as `{ "id": "baba", "preset": "BABA", "name": "আব্বা", "speaker": 1 }`; change details with `params`.
+
+<!-- AUTO:presets -->
+| `preset` | who it is |
+|---|---|
+| `RAKIB` | young man 20s, unemployed hero, side-part hair, light stubble, blue collar shirt, dark trousers |
+| `RAKIB_FORMAL` | same young man in white shirt + maroon tie (interview day) |
+| `BABA` | father 55-65, grey side-part hair, grey mustache, wrinkles, white panjabi + blue checked lungi |
+| `AMMA` | mother 50-65, white saree with blue border, white head cover, round glasses, hair bun |
+| `BON` | little sister 10-14, pigtails with red ribbons, white school uniform with navy sash  (render at scale x0.82) |
+| `CHACHA` | judgmental relative / uncle 45-50, squircle head, big handlebar mustache, maroon panjabi, pot belly |
+| `BOSS` | office interviewer / manager 40s, glasses, dark blazer, navy tie |
+| `STRANGER` | mysterious man (ALWAYS drawn as silhouette), cap, dark jacket |
+| `FRIEND_JOB` | young office worker, white shirt green tie, happy |
+| `GROOM` | groom, cream sherwani |
+| `BRIDE` | bride, red orna + red dress |
+| `FRIEND_BIKE` | young man black shirt blue jeans |
+| `ABBA_OLD` | very old father 65+, bald with grey side tufts, long grey beard, sleeveless ganji, green checked lungi |
+| `SUJON` | migrant worker 25-30, red-white gamchha headband, full black beard, grey-brown kameez, blue checked lungi |
+| `RINA` | young wife 20-25, red orna/hijab, long black braid, red kameez |
+| `RAJU` | boy 10-12, curly hair, blue shirt, dark shorts  (render at scale x0.9) |
+| `DALAL` | visa broker / trickster 35, squircle head, orange shirt, smug side-eye |
+| `MEMBER` | union member / village politician 50, big hair, handlebar mustache, blush, white panjabi + red koti |
+| `KAFEEL` | Arab sponsor / employer 45, white keffiyeh + thobe, black beard, angry |
+| `CARGO` | airport / office clerk 40, white tupi cap, thin mustache, grey-blue shirt |
+| `DOCTOR` | female doctor 32, white coat over skyblue shirt, bun hair, glasses, calm |
+| `NURSE` | female nurse 26, white hijab, teal salwar kameez, gentle smile |
+| `POLICE` | police inspector 40, navy uniform, cap, badge, handlebar mustache, squircle head |
+| `IMAM` | mosque imam 60, white tupi, long grey beard, white long panjabi |
+| `TEACHER` | school teacher 48, side-part hair, glasses, cream panjabi + brown pajama |
+| `FREELANCER` | urban young man 26, side-part hair, glasses, light stubble, teal t-shirt + navy jeans |
+| `CORPORATE_WOMAN` | office woman 28, ponytail, glasses, maroon kameez + cream orna |
+| `FARMER` | village farmer 38, bamboo mathal hat, sleeveless ganji, purple checked lungi |
+| `SHOPKEEPER` | tea-stall / shop owner 42, gamchha headband, skyblue shirt, lungi, friendly smile |
+| `BABY` | toddler / baby girl, bob hair, blush, pink baby wrap (render at scale x0.52) |
+<!-- /AUTO:presets -->
+
+---
+
+## 2b. Animal spec
 `{ "id": "lali", "kind": "animal", "species": "cow", "color": "#hex", "spots": "#hex", "scale": 1 }`
 
 - **Classic (9):** `cow`, `goat`, `dog`, `cat`, `hen`, `duck`, `crow`, `buffalo`, `horse`
@@ -160,5 +222,5 @@ node engine/make.js --design --play screenplay.json --out output   # -> output/d
 1. **Silhouette separation:** Give every main character in the same scene a distinct head silhouette (`sidePart` vs `curly` vs `braid` vs `ponytail` vs `ghomta` vs `tupi` vs `mathal` vs `cap`).
 2. **Colour separation:** Never dress two frequent scene partners in the same top colour; contrast warm tones (`maroon`, `orange`, `yellow`) against cool tones (`teal`, `navy`, `skyblue`).
 3. **Background contrast:** Avoid `#d9b35c` / `#c98a52` mud-wall colours on clothes for village scenes, or `#1f1d22` black tops in unlit `night` scenes unless using `silhouette: true`.
-4. **Height & 2.5D depth hierarchy:** Keep `elder` (`0.97`), `teen` (`0.9`), `child` (`0.74`), `baby` (`0.52`), and tall adults (`scale: 1.06`) visually distinct in `output/design/lineup.jpg`. For multi-plane blocking in scenes, place background characters with `@back` (`0.84x` perspective scale) or foreground with `@front` (`1.08x`) in `scene.cast`.
+4. **Height & 2.5D depth hierarchy:** Keep `elder`, `teen`, `child`, `toddler`, `baby`, and tall adults (`scale: 1.06`) visually distinct in `output/design/lineup.jpg`. For multi-plane blocking in scenes, place background characters with `@back` (`0.84x` perspective scale) or foreground with `@front` (`1.08x`) in `scene.cast`.
 5. **Expressions, facing & FX:** Characters support **21 expressions** (`neutral, happy, sad, angry, talking, surprised, crying, smug, worried, sleepy, scared, laughing, shy, confused, sick, love, shocked, determined, relieved, annoyed, excited`), **9 FX tags** (`sweat_drop, eye_sparkle, anger_vein, question_mark, heart_pop, blush_glow, bang_mark, zzz, sigh_wave`), per-beat `facing` overrides (`front, left, right, 3/4L, 3/4R, back` — auto `3/4` turned when walking or looking), automatic directional rim light, and inertia follow-through sway on loose hair/clothing (`coat`, `orna`, `hijab`, `keffiyeh`, `tie`, `bag`, `braid`, `skirt`).

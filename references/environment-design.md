@@ -1,5 +1,12 @@
 # Environment design (`engine/envs.js`)
 
+<!-- AUTO:counts -->
+181 location types · 138 props · 42 moving stage props · 114 animal species · 30 ready characters · 21 outfits
+<!-- /AUTO:counts -->
+
+**Choosing a place:** pick the type from the story (lists below), then look in [§9](#9-what-each-location-offers) whether it has the door or seat your acting needs.
+Pictures: `assets/environments_overview*.jpg`. Lists marked `AUTO` come from the code (`node engine/tools/refdocs.js`), do not edit them by hand.
+
 ## 1. Location spec & fields
 Every location in `screenplay.json` -> `locations` follows this schema:
 
@@ -10,7 +17,7 @@ Every location in `screenplay.json` -> `locations` follows this schema:
   "type": "village_home",
   "time": "golden",         // morning | day | golden | dusk | night
   "weather": "clear",       // clear | rain | fog
-  "extras": ["tree", "haystack", "hens"],
+  "extras": ["tree", "haystack", "hens"],      // drawn only in some locations, see §9
   "sign": "চায়ের দোকান",   // custom board text (tin_house, school, tea_stall, market, hospital, corridor, cafe...)
   "board": "আজকের পড়া",     // blackboard title (classroom)
   "board2": "পঞ্চম শ্রেণি",   // blackboard subtitle (classroom)
@@ -26,7 +33,7 @@ Additional optional spec knobs supported by classic rooms (`room`, `north_room`)
 ---
 
 ## 2. Built-in realism, lighting & depth features
-All **165** location types in `engine/envs.js` automatically render multi-layer flat-2D depth while keeping the `#2b211b` outline aesthetic:
+All location types in `engine/envs.js` automatically render multi-layer flat-2D depth while keeping the `#2b211b` outline aesthetic:
 - **Atmospheric Sky & Parallax:** Wide (`3840px`) outdoor scenes apply camera-linked horizon parallax (`0.22×`), sun/moon radial glow, drifting clouds (`morning`/`day`/`golden`/`dusk`), flying birds (`morning`/`golden`), twinkling stars (`night`), hazy horizon ridge, and **`midParallax`** mid-ground depth layers (`village_home`, `river`, `pond`, `city_street` skylines).
 - **Grounded Shadows, Water/Floor Reflections & Rim Light:** Furniture (`sofa`, `bed`, `table`, `chair`, `plantPot`, `shelf`, `floorLamp`), outdoor props (`tree`, `bench`, `rickshaw`, `bicycle`, `car`, `tube_well`, `haystack`), and actors cast time-shifted ground contact shadows (`shadowVec`). Water scenes (`river`, `pond`, `ferry_ghat`, `fish_farming_ghat`, `gher_embankment`, `lakeside_walkway`, `sea_beach`), rain scenes, and glossy indoor floors (`modern_living_room`, `office_lobby`, `modern_cafe`, `fine_dining`, `modern_pharmacy`, `airport_terminal`) render softly clipped `<clipPath>` character reflections below their feet, paired with directional character rim lighting.
 - **Window Light, Particles & Animated Props:** `winBox` windows render soft sunbeams with floating dust motes and gently swaying curtains. Built-in `particles` (`dust`, `leaves`, `petals`, `smoke`, `embers`, `fireflies`, **`snow`**, **`steam`**, or `particles: [...]` / `false`) animate smoothly. Built-in scenes also animate rotating `ceiling_fan`s, swaying `tea_stall` bulbs, passing `car`/`rickshaw` wheels, bubbling `pot_boil`, `tap_drip`, `floating_lotus`, `butterfly_orbit`, `flag_wave`, `traffic_signal`, `street_lamp_moths`, `wall_clock_tick`, and `monitor_code` — plus **42** summonable dynamic props in `engine/anim_props.js`.
@@ -64,7 +71,7 @@ All **165** location types in `engine/envs.js` automatically render multi-layer 
 
 ---
 
-## 4. Extended environments (141)
+## 4. Extended environments
 *(Use `3840` types for `enter`, `walk`, and panning establishers; use `1920` types for focused dialogue scenes.)*
 
 ### Home & Residential (1–15)
@@ -109,6 +116,19 @@ All **165** location types in `engine/envs.js` automatically render multi-layer 
 
 ### বিশেষ গ্রামীণ দৃশ্য (Custom Rural Scenes, 137–141)
 - **Outdoor Walking (3840px):** `village_mela_day` (দিনের বেলা জমজমাট গ্রামের মেলা, বেলুন ও স্টল), `metho_path` (বক্র মেঠো পথ ও বুনো ফুল), `fish_farming_ghat` (মাছ চাষের পুকুর, জালের মাচা ও খাবারের বস্তা), `gher_embankment` (চিংড়ি/মাছের ঘের ও বেড়িবাঁধ), `kids_play_afternoon` (সোনালি বিকেলে বাচ্চাদের দৌড়াদৌড়ি, খেলা ও ঘুড়ি ওড়ানো)
+
+### রান্নাঘর, শোবার ঘর, বসার ঘর: গ্রাম / শহর / ৯০ দশক (1920px, indoor)
+| | গ্রাম | শহর | ৯০ দশক |
+|---|---|---|---|
+| রান্নাঘর | `kitchen_village` | `kitchen_city` | `kitchen_90s` |
+| শোবার ঘর | `bedroom_village` | `bedroom_city` | `bedroom_90s` |
+| বসার ঘর | `living_village` | `living_city` | `living_90s` |
+
+### ড্রোন-ভিউ ও খোলা প্রকৃতি (establishing shots, silent beats, narration)
+`drone_village_panorama` (উপর থেকে গ্রাম), `drone_golden_paddy` (সোনালি ধানক্ষেত), `tree_avenue_breeze` (গাছের সারির রাস্তা), `banyan_tree_field` (মাঠে বটগাছ), `drone_playground_field` (খেলার মাঠ), `drone_river_delta` (নদী ও নৌকা)
+
+### সাদা স্টুডিও
+`plain` (এক রঙের পটভূমি, শুধু অভিনয় দেখানোর জন্য) · `blank` (উষ্ণ vignette, `wall` দিয়ে রঙ)
 
 ---
 
@@ -181,7 +201,7 @@ All **165** location types in `engine/envs.js` automatically render multi-layer 
 ```
 
 ### Supported `extras` quick list
-- **Animals (all 114 species from `engine/animals.js`, plus `hens`/`ducks` pairs):** e.g. `cow`, `goat`, `hens`, `ducks`, `dog`, `cat`, `crow`, `buffalo`, `horse`, `ox`, `sheep`, `lion`, `tiger`, `elephant`, `giraffe`, `zebra`, `deer`, `monkey`, `rabbit`, `magpie`, `kingfisher`, `peacock`, `owl`, `eagle`, `parrot`, `flamingo`, `swan`, `frog`, `cobra`, `turtle`, `hilsa`, `dolphin`, `whale`, `bee`, `butterfly`, `mosquito`, `fly`, `cockroach`, `ant`, `spider` (see `references/character-design.md` §2 for all 114).
+- **Only in the locations listed in §9.** **Animals (every species of `engine/animals.js`, plus `hens`/`ducks` pairs):** e.g. `cow`, `goat`, `hens`, `ducks`, `dog`, `cat`, `crow`, `buffalo`, `horse`, `ox`, `sheep`, `lion`, `tiger`, `elephant`, `giraffe`, `zebra`, `deer`, `monkey`, `rabbit`, `magpie`, `kingfisher`, `peacock`, `owl`, `eagle`, `parrot`, `flamingo`, `swan`, `frog`, `cobra`, `turtle`, `hilsa`, `dolphin`, `whale`, `bee`, `butterfly`, `mosquito`, `fly`, `cockroach`, `ant`, `spider` (see `references/character-design.md` §2 for all 114).
 - **Props (`P.*` in `envs.js`):** `tube_well`, `clothesline`, `haystack`, `tree`, `banana`, `coconut`, `bicycle`, `rickshaw`, `car`, `boat`, `bench`, `lamp_post`, `ceiling_fan`, plus **42 dynamic stage props** from `engine/anim_props.js` (`pot_boil`, `tap_drip`, `tv_flicker`, `wall_clock_tick`, `flag_wave`, `floating_lotus`, `ecg_monitor`, `iv_drip`, `traffic_signal`, `kite_fly`, `lantern_swing`, etc.).
 
 ---
@@ -191,3 +211,214 @@ All **165** location types in `engine/envs.js` automatically render multi-layer 
 2. **Keep `extras` Intentional (1–3 max):** Overcrowding `extras` distracts from dialogue; choose props that serve the story (`haystack` + `cow` for poverty/farming, `bicycle` for student/errand, `lamp_post` for night walk).
 3. **Match `weather` to `mood`:** Don't put `weather: "rain"` on cheerful upbeat `happy` scenes unless using comedy/irony; `golden` + `clear` elevates warm family endings.
 4. **Use Beat Lighting Controls:** Pair `lamp_on` when entering a dark `room`/`modern_living_room`, or `day_to_night` during a slow `pull` shot to signal passage of time inside one continuous scene.
+
+---
+
+## 9. What each location offers
+
+<!-- AUTO:anchors -->
+**Doors** (`enter:a:door>x`, `exit:a:door`, `open_door:a`): `village_home` `tin_house` `courtyard` `room` `north_room` `corridor` `hospital` `school` `dining_room` `home_hallway` `village_yard` `garden_villa` `atm_booth` `hospital_corridor` `police_station` `narrow_alley` `veranda_90s` `tulsi_courtyard`
+
+**Bed to lie on** (`lie:a`, `sleep:a` walk to it): `room` `minimal_bedroom` `guest_room` `hospital_ward` `bedroom_village` `bedroom_city` `bedroom_90s`
+
+**`sit:a:chair`**: `minimal_bedroom` `dining_room` `balcony` `study_room` `kids_playroom` `modern_cafe` `fine_dining` `ice_cream_parlor` `food_court` `rooftop_restaurant` `local_hotel` `sidewalk_cafe` `conference_room` `boss_cabin` `coworking_space` `salon` `doctor_chamber` `bus_interior` `winter_pitha_hearth`
+
+**`sit:a:sofa`**: `modern_living_room` `guest_room` `fast_food` `office_lobby` `train_cabin` `living_city` `living_90s`
+
+**`sit:a:bench`**: `corridor` `tea_stall` `rooftop_terrace` `roadside_tea_stall` `hospital_corridor` `art_gallery` `train_platform` `bus_stop` `city_park` `banyan_square` `rice_mill_husking` `country_fair_bioscope`
+
+**`sit:a:bed`**: `room` `minimal_bedroom` `guest_room` `hospital_ward` `mahajan_gaddi` `bedroom_village` `bedroom_city` `bedroom_90s`
+
+**`extras` are drawn only here** (animals and outdoor objects; elsewhere they are silently not seen): `village_home` `tin_house` `courtyard` `room` `kitchen` `field` `road` `market` `tea_stall` `river` `pond` `mosque` `school` `bamboo_grove` `village_yard` `bamboo_bridge` `banyan_square` `ferry_ghat` `rice_mill_husking` `cattle_shed` `rail_crossing_village` `mela_fair_90s` `union_office_90s` `mango_orchard` `khejur_ras_dawn` `potter_yard` `blacksmith_forge` `brick_kiln_rural` `country_fair_bioscope` `jatra_pandal` `palm_tree_path` `tulsi_courtyard` `tubewell_bathing` `paddy_harvest_field` `cycle_repair_stall` `primary_school_field` `jute_drying_yard` `village_graveyard_edge` `open_field_football` `eid_gah_field` `mud_stove_veranda` `mustard_field` `launch_pontoon_rural` `village_mela_day` `metho_path` `fish_farming_ghat` `gher_embankment` `kids_play_afternoon`
+<!-- /AUTO:anchors -->
+
+Plain `sit:a` uses a seat that is close by, otherwise a stool; `floor:a` sits on a mat anywhere. Where there is no door, `enter:a:door` comes from the side and `open_door:a` puts a door beside the person.
+
+### Every location
+`width` 1920 = one screen (dialogue), 3840 = two screens (walking, `ride`, `"move": "follow"`).
+
+<!-- AUTO:table -->
+| type | width | in/out | door | seats | extras |
+|---|---|---|---|---|---|
+| `village_home` | 1920 | out | yes |  | yes |
+| `tin_house` | 1920 | out | yes |  | yes |
+| `courtyard` | 1920 | out | yes |  | yes |
+| `room` | 1920 | in | yes | bed | yes |
+| `north_room` | 1920 | in | yes |  |  |
+| `kitchen` | 1920 | in |  |  | yes |
+| `classroom` | 1920 | in |  |  |  |
+| `exam_hall` | 1920 | in |  |  |  |
+| `office` | 1920 | in |  |  |  |
+| `corridor` | 1920 | in | yes | bench |  |
+| `hospital` | 1920 | in | yes |  |  |
+| `field` | 1920 | out |  |  | yes |
+| `desert` | 1920 | out |  |  |  |
+| `alley` | 1920 | out |  |  |  |
+| `road` | 3840 | out |  |  | yes |
+| `market` | 1920 | out |  |  | yes |
+| `tea_stall` | 1920 | out |  | bench | yes |
+| `river` | 1920 | out |  |  | yes |
+| `pond` | 1920 | out |  |  | yes |
+| `city_street` | 3840 | out |  |  |  |
+| `mosque` | 1920 | out |  |  | yes |
+| `school` | 1920 | out | yes |  | yes |
+| `bamboo_grove` | 1920 | out |  |  | yes |
+| `plain` | 1920 | in |  |  |  |
+| `blank` | 1920 | in |  |  |  |
+| `modern_living_room` | 1920 | in |  | sofa |  |
+| `minimal_bedroom` | 1920 | in |  | bed chair |  |
+| `modern_kitchen` | 1920 | in |  |  |  |
+| `dining_room` | 1920 | in | yes | chair |  |
+| `balcony` | 1920 | out |  | chair |  |
+| `rooftop_terrace` | 3840 | out |  | bench |  |
+| `study_room` | 1920 | in |  | chair |  |
+| `bathroom` | 1920 | in |  |  |  |
+| `home_hallway` | 3840 | in | yes |  |  |
+| `guest_room` | 1920 | in |  | bed sofa |  |
+| `village_yard` | 3840 | out | yes |  | yes |
+| `apartment_gate` | 3840 | out |  |  |  |
+| `kids_playroom` | 1920 | in |  | chair |  |
+| `staircase` | 1920 | in |  |  |  |
+| `garden_villa` | 3840 | out | yes |  |  |
+| `modern_cafe` | 3840 | in |  | chair |  |
+| `roadside_tea_stall` | 1920 | out |  | bench |  |
+| `fine_dining` | 3840 | in |  | chair |  |
+| `fast_food` | 1920 | in |  | sofa |  |
+| `bakery` | 1920 | in |  |  |  |
+| `ice_cream_parlor` | 1920 | in |  | chair |  |
+| `food_court` | 3840 | in |  | chair |  |
+| `food_cart` | 3840 | out |  |  |  |
+| `rooftop_restaurant` | 3840 | out |  | chair |  |
+| `local_hotel` | 1920 | in |  | chair |  |
+| `juice_bar` | 1920 | out |  |  |  |
+| `sweet_shop` | 1920 | in |  |  |  |
+| `vegetable_market` | 3840 | out |  |  |  |
+| `supermarket` | 3840 | in |  |  |  |
+| `sidewalk_cafe` | 3840 | out |  | chair |  |
+| `open_office` | 3840 | in |  |  |  |
+| `conference_room` | 1920 | in |  | chair |  |
+| `boss_cabin` | 1920 | in |  | chair |  |
+| `office_lobby` | 3840 | in |  | sofa |  |
+| `coworking_space` | 3840 | in |  | chair |  |
+| `bank_interior` | 3840 | in |  |  |  |
+| `atm_booth` | 1920 | in | yes |  |  |
+| `design_studio` | 1920 | in |  |  |  |
+| `garment_factory` | 3840 | in |  |  |  |
+| `warehouse` | 3840 | in |  |  |  |
+| `server_room` | 1920 | in |  |  |  |
+| `tailor_shop` | 1920 | in |  |  |  |
+| `salon` | 1920 | in |  | chair |  |
+| `gadget_shop` | 3840 | in |  |  |  |
+| `clothing_boutique` | 3840 | in |  |  |  |
+| `modern_pharmacy` | 1920 | in |  |  |  |
+| `doctor_chamber` | 1920 | in |  | chair |  |
+| `hospital_corridor` | 3840 | in | yes | bench |  |
+| `hospital_ward` | 1920 | in |  | bed |  |
+| `public_library` | 3840 | in |  |  |  |
+| `modern_classroom` | 1920 | in |  |  |  |
+| `university_campus` | 3840 | out |  |  |  |
+| `science_lab` | 1920 | in |  |  |  |
+| `bookstore` | 3840 | in |  |  |  |
+| `post_office` | 1920 | in |  |  |  |
+| `police_station` | 1920 | in | yes |  |  |
+| `auditorium` | 3840 | in |  |  |  |
+| `gym` | 3840 | in |  |  |  |
+| `art_gallery` | 3840 | in |  | bench |  |
+| `mosque_courtyard` | 3840 | out |  |  |  |
+| `main_city_road` | 3840 | out |  |  |  |
+| `train_platform` | 3840 | out |  | bench |  |
+| `bus_stop` | 1920 | out |  | bench |  |
+| `metro_station` | 3840 | in |  |  |  |
+| `train_cabin` | 1920 | in |  | sofa |  |
+| `bus_interior` | 1920 | in |  | chair |  |
+| `narrow_alley` | 3840 | out | yes |  |  |
+| `foot_overbridge` | 3840 | out |  |  |  |
+| `launch_ghat` | 3840 | out |  |  |  |
+| `airport_terminal` | 3840 | in |  |  |  |
+| `city_park` | 3840 | out |  | bench |  |
+| `under_flyover` | 3840 | out |  |  |  |
+| `petrol_pump` | 1920 | out |  |  |  |
+| `auto_garage` | 1920 | in |  |  |  |
+| `lakeside_walkway` | 3840 | out |  |  |  |
+| `old_town_street` | 3840 | out |  |  |  |
+| `mall_corridor` | 3840 | in |  |  |  |
+| `cinema_lobby` | 3840 | in |  |  |  |
+| `car_interior` | 1920 | in |  |  |  |
+| `night_market` | 3840 | out |  |  |  |
+| `sea_beach` | 3840 | out |  |  |  |
+| `mountain_road` | 3840 | out |  |  |  |
+| `tea_garden` | 3840 | out |  |  |  |
+| `village_paddy_path` | 3840 | out |  |  |  |
+| `kashful_riverbank` | 3840 | out |  |  |  |
+| `deep_forest` | 3840 | out |  |  |  |
+| `pond_ghat` | 1920 | out |  |  |  |
+| `waterfall` | 1920 | out |  |  |  |
+| `camping_site` | 1920 | out |  |  |  |
+| `village_haat` | 3840 | out |  |  |  |
+| `rainy_city_street` | 3840 | out |  |  |  |
+| `foggy_morning` | 3840 | out |  |  |  |
+| `desert_dunes` | 3840 | out |  |  |  |
+| `snow_cabin` | 1920 | out |  |  |  |
+| `flower_nursery` | 3840 | out |  |  |  |
+| `old_zamindar_ruin` | 3840 | out |  |  |  |
+| `playground` | 3840 | out |  |  |  |
+| `stadium` | 3840 | out |  |  |  |
+| `scifi_city` | 3840 | out |  |  |  |
+| `magic_forest` | 3840 | out |  |  |  |
+| `bamboo_bridge` | 3840 | out |  |  | yes |
+| `banyan_square` | 3840 | out |  | bench | yes |
+| `veranda_90s` | 1920 | in | yes |  |  |
+| `village_tv_adda` | 1920 | in |  |  |  |
+| `ferry_ghat` | 3840 | out |  |  | yes |
+| `rice_mill_husking` | 1920 | out |  | bench | yes |
+| `cattle_shed` | 1920 | out |  |  | yes |
+| `rail_crossing_village` | 3840 | out |  |  | yes |
+| `mela_fair_90s` | 3840 | out |  |  | yes |
+| `union_office_90s` | 1920 | out |  |  | yes |
+| `mango_orchard` | 3840 | out |  |  | yes |
+| `khejur_ras_dawn` | 1920 | out |  |  | yes |
+| `potter_yard` | 1920 | out |  |  | yes |
+| `blacksmith_forge` | 1920 | out |  |  | yes |
+| `weaver_loom` | 1920 | in |  |  |  |
+| `brick_kiln_rural` | 3840 | out |  |  | yes |
+| `country_fair_bioscope` | 1920 | out |  | bench | yes |
+| `jatra_pandal` | 3840 | out |  |  | yes |
+| `palm_tree_path` | 3840 | out |  |  | yes |
+| `tulsi_courtyard` | 1920 | out | yes |  | yes |
+| `tubewell_bathing` | 1920 | out |  |  | yes |
+| `rainy_pond_lotus` | 3840 | out |  |  |  |
+| `paddy_harvest_field` | 3840 | out |  |  | yes |
+| `winter_pitha_hearth` | 1920 | out |  | chair |  |
+| `cycle_repair_stall` | 1920 | out |  |  | yes |
+| `primary_school_field` | 3840 | out |  |  | yes |
+| `mahajan_gaddi` | 1920 | in |  | bed |  |
+| `boat_race_river` | 3840 | out |  |  |  |
+| `jute_drying_yard` | 3840 | out |  |  | yes |
+| `village_graveyard_edge` | 3840 | out |  |  | yes |
+| `cassette_tape_shop` | 1920 | in |  |  |  |
+| `open_field_football` | 3840 | out |  |  | yes |
+| `eid_gah_field` | 3840 | out |  |  | yes |
+| `mud_stove_veranda` | 1920 | out |  |  | yes |
+| `mustard_field` | 3840 | out |  |  | yes |
+| `launch_pontoon_rural` | 3840 | out |  |  | yes |
+| `village_mela_day` | 3840 | out |  |  | yes |
+| `metho_path` | 3840 | out |  |  | yes |
+| `fish_farming_ghat` | 3840 | out |  |  | yes |
+| `gher_embankment` | 3840 | out |  |  | yes |
+| `kids_play_afternoon` | 3840 | out |  |  | yes |
+| `kitchen_village` | 1920 | in |  |  |  |
+| `kitchen_city` | 1920 | in |  |  |  |
+| `kitchen_90s` | 1920 | in |  |  |  |
+| `bedroom_village` | 1920 | in |  | bed |  |
+| `bedroom_city` | 1920 | in |  | bed |  |
+| `bedroom_90s` | 1920 | in |  | bed |  |
+| `living_village` | 1920 | in |  |  |  |
+| `living_city` | 1920 | in |  | sofa |  |
+| `living_90s` | 1920 | in |  | sofa |  |
+| `drone_village_panorama` | 1920 | out |  |  |  |
+| `drone_golden_paddy` | 1920 | out |  |  |  |
+| `tree_avenue_breeze` | 1920 | out |  |  |  |
+| `banyan_tree_field` | 1920 | out |  |  |  |
+| `drone_playground_field` | 1920 | out |  |  |  |
+| `drone_river_delta` | 1920 | out |  |  |  |
+<!-- /AUTO:table -->

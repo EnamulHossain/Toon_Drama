@@ -16,9 +16,9 @@ def('BABA', 'father 55-65, grey side-part hair, grey mustache, wrinkles, white p
 def('AMMA', 'mother 50-65, white saree with blue border, white head cover, round glasses, hair bun',
   { skin: C.skinOld, old: true, glasses: true, headwear: 'hijabOld', hijabColor: C.white, bun: true, bunColor: '#7a6655', frontHair: '#8d7c6c', top: C.white, topDetail: 'sash', sash: '#ebe5d6', sleeve: C.white, bottom: 'skirt', skirt: C.white, border: '#4f7fb5', torsoW: 50, browColor: C.greyDark, expr: 'neutral' });
 def('BON', 'little sister 10-14, pigtails with red ribbons, white school uniform with navy sash  (render at scale x0.82)',
-  { skin: '#f2c592', hair: 'pigtails', ribbon: '#d0342c', top: '#f6f3ec', sleeve: '#f6f3ec', topLen: 40, flare: 10, topDetail: 'sash', sash: '#30508a', bottom: 'pajama', pajama: '#f6f3ec', torsoW: 46, R: 58, eyeSize: 1.08, expr: 'neutral', __scale: 0.82 });
+  { skin: '#f2c592', hair: 'pigtails', ribbon: '#d0342c', top: '#f6f3ec', sleeve: '#f6f3ec', topLen: 40, flare: 10, topDetail: 'sash', sash: '#30508a', bottom: 'pajama', pajama: '#f6f3ec', torsoW: 46, R: 30, eyeSize: 1.08, expr: 'neutral', __scale: 0.82 });
 def('CHACHA', 'judgmental relative / uncle 45-50, squircle head, big handlebar mustache, maroon panjabi, pot belly',
-  { skin: '#e6ad76', headShape: 'squircle', hair: 'sidePart', volume: 1.1, mustache: 'handlebar', top: '#7d3a2c', sleeve: '#7d3a2c', topLen: 70, topDetail: 'placket', bottom: 'pajama', pajama: C.white, torsoW: 64, torsoBW: 66, R: 63, lidAdd: 0.15, expr: 'smug' });
+  { skin: '#e6ad76', headShape: 'squircle', hair: 'sidePart', volume: 1.1, mustache: 'handlebar', top: '#7d3a2c', sleeve: '#7d3a2c', topLen: 70, topDetail: 'placket', bottom: 'pajama', pajama: C.white, torsoW: 64, torsoBW: 66, R: 32, lidAdd: 0.15, expr: 'smug' });
 def('BOSS', 'office interviewer / manager 40s, glasses, dark blazer, navy tie',
   { skin: '#efc08d', headShape: 'squircle', hair: 'short', glasses: true, top: '#f4f4f0', sleeve: '#3b404c', tie: '#2c3e66', collar: '#ffffff', vest: '#3b404c', bottom: 'pajama', pajama: '#3b404c', torsoW: 58, lidAdd: 0.1, expr: 'neutral' });
 def('STRANGER', 'mysterious man (ALWAYS drawn as silhouette), cap, dark jacket',
@@ -37,11 +37,11 @@ def('SUJON', 'migrant worker 25-30, red-white gamchha headband, full black beard
 def('RINA', 'young wife 20-25, red orna/hijab, long black braid, red kameez',
   { skin: C.skin, headwear: 'hijab', hijabColor: '#b93a4b', hair: 'braid', top: '#a52f3c', sleeve: '#a52f3c', topLen: 14, flare: 18, torsoW: 48, expr: 'sad', frontHair: C.hair });
 def('RAJU', 'boy 10-12, curly hair, blue shirt, dark shorts  (render at scale x0.9)',
-  { skin: C.skin, hair: 'curly', top: '#4d7fb8', sleeve: '#4d7fb8', bottom: 'shorts', shorts: '#3a3330', torsoW: 46, R: 57, expr: 'sad', lidAdd: 0.05, __scale: 0.9 });
+  { skin: C.skin, hair: 'curly', top: '#4d7fb8', sleeve: '#4d7fb8', bottom: 'shorts', shorts: '#3a3330', torsoW: 46, R: 29, expr: 'sad', lidAdd: 0.05, __scale: 0.9 });
 def('DALAL', 'visa broker / trickster 35, squircle head, orange shirt, smug side-eye',
   { skin: '#e8b47e', hair: 'short', headShape: 'squircle', top: '#e0703a', sleeve: '#e0703a', bottom: 'shorts', shorts: '#3b322d', torsoW: 54, expr: 'smug', look: 0.8 });
 def('MEMBER', 'union member / village politician 50, big hair, handlebar mustache, blush, white panjabi + red koti',
-  { skin: '#f2c391', hair: 'sidePart', volume: 1.12, headShape: 'squircle', R: 65, mustache: 'handlebar', blush: true, top: C.white, topLen: 74, vest: '#b83a32', sleeve: C.white, bottom: 'pajama', pajama: C.white, torsoW: 64, torsoBW: 62, expr: 'smug', lidAdd: 0.1 });
+  { skin: '#f2c391', hair: 'sidePart', volume: 1.12, headShape: 'squircle', R: 33, mustache: 'handlebar', blush: true, top: C.white, topLen: 74, vest: '#b83a32', sleeve: C.white, bottom: 'pajama', pajama: C.white, torsoW: 64, torsoBW: 62, expr: 'smug', lidAdd: 0.1 });
 def('KAFEEL', 'Arab sponsor / employer 45, white keffiyeh + thobe, black beard, angry',
   { skin: '#e9b986', headwear: 'keffiyeh', beard: 'black', beardLen: 30, mustache: 'thin', top: C.white, topLen: 48, sleeve: C.white, torsoW: 56, flare: 8, expr: 'angry' });
 def('CARGO', 'airport / office clerk 40, white tupi cap, thin mustache, grey-blue shirt',
@@ -67,7 +67,7 @@ def('FARMER', 'village farmer 38, bamboo mathal hat, sleeveless ganji, purple ch
 def('SHOPKEEPER', 'tea-stall / shop owner 42, gamchha headband, skyblue shirt, lungi, friendly smile',
   { skin: '#e3ad78', hair: 'short', headwear: 'headband', mustache: 'thin', top: '#6a90b8', sleeve: '#6a90b8', topDetail: 'collar', bottom: 'lungi', lungi: '#3b7a5a', torsoW: 56, expr: 'happy' });
 def('BABY', 'toddler / baby girl, bob hair, blush, pink baby wrap (render at scale x0.52)',
-  { skin: '#f4caa0', hair: 'bob', blush: true, eyeSize: 1.15, top: '#e98aa8', sleeve: '#e98aa8', topLen: 20, flare: 10, torsoW: 40, R: 64, expr: 'happy', __scale: 0.52 });
+  { skin: '#f4caa0', hair: 'bob', blush: true, eyeSize: 1.15, top: '#e98aa8', sleeve: '#e98aa8', topLen: 20, flare: 10, torsoW: 40, R: 33, expr: 'happy', __scale: 0.52 });
 
 // generic extras (crowds, candidates, villagers)
 P.CAND = [

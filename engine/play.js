@@ -17,7 +17,8 @@ const { loadStory } = require('./story');
 const { PROPS, held, portrait } = require('./props');
 const { DYN } = require('./anim_props');
 const M = require('./motion');
-const { resolveActions } = require('./actions');
+const { resolveActions, warn } = require('./actions');
+const { vehicle } = require('./vehicles');
 const W = 1920, H = 1080;
 
 const REACT = {
@@ -26,6 +27,10 @@ const REACT = {
   scared: 'worried', laughing: 'happy', shy: 'happy', confused: 'confused', sick: 'worried',
   love: 'happy', shocked: 'surprised', determined: 'neutral', relieved: 'happy', annoyed: 'worried', excited: 'happy',
 };
+const SHOTS = ['wide', 'full', 'two', 'ots', 'medium', 'close', 'extreme', 'insert'];
+// names people write for the same framing
+const SHOT_ALIAS = { med: 'medium', mid: 'medium', mcu: 'medium', ms: 'medium', cu: 'close', closeup: 'close', 'close-up': 'close', close_up: 'close', ecu: 'extreme', xcu: 'extreme', extreme_close: 'extreme', ws: 'wide', long: 'wide', establishing: 'wide', fs: 'full', full_body: 'full', two_shot: 'two', twoshot: 'two', '2shot': 'two', over_shoulder: 'ots', over_the_shoulder: 'ots' };
+const shotName = (s) => { const k = String(s).toLowerCase().trim(); return SHOTS.includes(k) ? k : SHOT_ALIAS[k] ?? null; };
 const EXPRS = [
   'neutral', 'happy', 'sad', 'angry', 'talking', 'surprised', 'crying', 'smug', 'worried', 'sleepy',
   'scared', 'laughing', 'shy', 'confused', 'sick', 'love', 'shocked', 'determined', 'relieved', 'annoyed', 'excited',
@@ -39,10 +44,11 @@ function build(cfg) {
   const ids = Object.keys(chars);
   const err = (m) => { throw new Error('screenplay: ' + m); };
   // ---------------------------------------------------------------- voice / timing
-  const voice = SPraw.voice ?? (cfg.voice ? { audio: cfg.voice, transcript: cfg.transcript ?? cfg.srt } : null);
-  if (voice && !voice.transcript && voice.srt) voice.transcript = voice.srt;
+  const voice = SPraw.voice ? { ...SPraw.voice } : (cfg.voice ? { audio: cfg.voice, transcript: cfg.transcript, srt: cfg.srt } : null);
+  // JSON + SRT together: times and speakers from the JSON, spelling from the SRT (transcript.js)
+  if (voice && !voice.transcript && voice.srt) { voice.transcript = voice.srt; voice.srt = null; }
   if (!Array.isArray(SPraw.scenes) || !SPraw.scenes.length) err('no "scenes" found: add at least one scene with beats');
-  if (voice) for (const k of ['audio', 'transcript']) {
+  if (voice) for (const k of ['audio', 'transcript', ...(voice.srt ? ['srt'] : [])]) {
     if (typeof voice[k] === 'string' && !fs.existsSync(path.resolve(base, voice[k]))) err(`voice.${k} file not found: ${path.resolve(base, voice[k])}`);
     if (!voice[k]) err(`voice.${k} is missing`);
   }
@@ -52,23 +58,33 @@ function build(cfg) {
     if (!locs[sc.location]) err(`scene ${si}: unknown location "${sc.location}"`);
     (sc.beats || []).forEach((b, bi) => {
       for (const id of [].concat(b.by && b.by !== 'narrator' ? b.by : [], b.on ?? [])) if (!chars[id]) err(`scene ${si} beat ${bi}: unknown character "${id}"`);
-      beats.push({ ...b, si, bi, sc });
+      const bb = { ...b, si, bi, sc };
+      if (b.shot) { bb.shot = shotName(b.shot) ?? undefined; if (!bb.shot) warn(`scene ${si} beat ${bi}: unknown shot "${b.shot}", the engine chooses one itself (known: ${SHOTS.join(' ')})`); }
+      beats.push(bb);
     });
   });
   let sentences = null, gaps = [...(SPraw.gaps ?? [])], probe = null;
   const lead = ST.titleCard ? 3 : 0.5;
   if (voice) {
-    probe = F.project({ transcript: voice.transcript, baseDir: base, gaps: [[0, 0]] });
+    probe = F.project({ transcript: voice.transcript, srt: voice.srt ?? undefined, baseDir: base, gaps: [[0, 0]] });
     let cursor = 0;
     beats.forEach((b, k) => {
       if (b.lines) { const [a, z] = [].concat(b.lines, b.lines).slice(0, 2);
         if (!probe.SENTS[a] || !probe.SENTS[z]) err(`scene ${b.si} beat ${b.bi}: lines [${a}, ${z}] do not exist, the transcript has lines 0-${probe.SENTS.length - 1}`);
         b.vs = probe.SENTS[a].s; b.ve = probe.SENTS[z].e; b.sent = [a, z]; }
-      else { b.vs = cursor; b.ve = cursor + (b.dur ?? 2); gaps.push([+cursor.toFixed(3), b.dur ?? 2]); b.silentGap = true; }
+      else { b.vs = b.ve = cursor; b.silentGap = true; }                                  // the voice waits while this beat is seen
       cursor = b.ve;
-      if (b.pause) gaps.push([+(b.ve + 0.05).toFixed(3), b.pause]);
     });
-    gaps.push([0, lead]);
+    // silence put INTO the voice: pauses and beats without words, all at one point between two lines (never inside a word)
+    beats.forEach((b, k) => {
+      if (b.silentGap && k && (beats[k - 1].silentGap || beats[k - 1].gapAt !== undefined)) { b.gapAt = beats[k - 1].gapAt; return; }
+      if (!b.silentGap && !b.pause && !beats[k + 1]?.silentGap) return;
+      const nl = beats.slice(k + 1).find(x => !x.silentGap);
+      b.gapAt = b.silentGap ? 0 : +(nl ? Math.min(b.ve + 0.2, Math.max(b.ve, (b.ve + nl.vs) / 2)) : b.ve + 0.2).toFixed(3);
+    });
+    const sum = {}; for (const b of beats) if (b.gapAt !== undefined) sum[b.gapAt] = (sum[b.gapAt] ?? 0) + (b.silentGap ? (b.dur ?? 2) : 0) + (b.pause ?? 0);
+    sum[0] = (sum[0] ?? 0) + lead;
+    for (const [at, d] of Object.entries(sum)) gaps.push([+at, +d.toFixed(3)]);
   } else {
     sentences = []; let t = 0;
     beats.forEach((b) => {
@@ -82,8 +98,8 @@ function build(cfg) {
     gaps.push([0, lead]);
   }
   // a film may end on a silent beat: the picture then lasts as long as that beat, not only as long as the last line
-  const lastB = beats[beats.length - 1], silentEnd = !voice && !(lastB.say ?? '').trim();
-  const P = F.project({ ...(silentEnd ? { audioEnd: lastB.ve2 } : {}), baseDir: base, vertical: !!cfg.vertical, sentences: sentences ?? undefined, transcript: voice ? voice.transcript : undefined, voice: voice ? voice.audio : undefined,
+  const lastB = beats[beats.length - 1], silentEnd = !voice && (!(lastB.say ?? '').trim() || (lastB.pause ?? 0) > (SPraw.tail ?? 1.2));
+  const P = F.project({ ...(silentEnd ? { audioEnd: lastB.ve2 } : {}), baseDir: base, vertical: !!cfg.vertical, sentences: sentences ?? undefined, transcript: voice ? voice.transcript : undefined, srt: voice?.srt ?? undefined, voice: voice ? voice.audio : undefined,
     gaps, narrator: 0, dialogue: [], tail: SPraw.tail ?? 1.2, card: ST.endCard ? 3.6 : 0.8, fix: SPraw.fix });
   const OUT_W = P.OUT_W, OUT_H = P.OUT_H, VERT = P.vertical;
   const A = P.A;
@@ -94,12 +110,20 @@ function build(cfg) {
     const dl = new Set(); beats.forEach(b => { if (b.sent && b.by && b.by !== 'narrator' && !b.vo) for (let i = b.sent[0]; i <= b.sent[1]; i++) if (P.SENTS[i] && P.SENTS[i].spk === narSpk) dl.add(i); });
     P.opts.dialogue = [...dl];
   }
-  const spkOf = (id) => voice ? [].concat(SPraw.characters.find(c => c.id === id)?.speaker ?? -1)[0] : charNum[id];
+  const spkOf = (id, b) => {
+    if (!voice) return charNum[id];
+    // the mouth follows the voice that is really heard in this beat, also when one person reads every part
+    if (b?.sent && b.speaker === id) for (let i = b.sent[0]; i <= b.sent[1]; i++) if (P.SENTS[i] && !P.SENTS[i].tag) return P.SENTS[i].spk;
+    return [].concat(SPraw.characters.find(c => c.id === id)?.speaker ?? -1)[0];
+  };
+  const sumAt = {}; for (const b of beats) if (b.gapAt !== undefined) sumAt[b.gapAt] = (sumAt[b.gapAt] ?? 0) + (b.silentGap ? (b.dur ?? 2) : 0) + (b.pause ?? 0);
+  const openSilence = voice ? sumAt[0] ?? 0 : 0;                                             // beats without words before the first line
   // beat video times: start = end of previous beat, end = midpoint to the next line
   beats.forEach((b, k) => {
     const nx = beats[k + 1];
-    b.T0 = k === 0 ? A(0) : beats[k - 1].T1;
-    if (voice) b.T1 = nx ? A((b.ve + nx.vs) / 2) : A(P.AUDIO_END) + P.TAIL;
+    b.T0 = k === 0 ? A(0) - openSilence : beats[k - 1].T1;
+    if (voice && nx && (b.silentGap || nx.silentGap)) b.T1 = b.silentGap ? b.T0 + (b.dur ?? 2) + (b.pause ?? 0) : A(b.gapAt) - (sumAt[b.gapAt] ?? 0) + (b.pause ?? 0);
+    else if (voice) b.T1 = nx ? A(Math.max((b.ve + nx.vs) / 2, b.gapAt ?? 0)) : A(P.AUDIO_END) + P.TAIL;
     else b.T1 = nx ? A(b.ve2) : A(P.AUDIO_END) + P.TAIL;
     if (b.T1 <= b.T0 + 0.3) b.T1 = b.T0 + 0.3;
   });
@@ -133,21 +157,34 @@ function build(cfg) {
       for (const tk of toks.slice(1)) { const d = depthOf(tk); if (d) dl = d; else p = tk; }
       const { depth = 1, zScale = 1, yOff = 0 } = dl;
       const pos = p === undefined ? undefined : isNaN(+p) ? p : +p;
-      st[id] = { x: pos === 'off' ? -400 : posX(k, pos, i), vis: pos !== 'off', post: 'stand', sit: false, floor: false, lie: false, fdir: null, vset: null, elev: 0, bed: null, headProp: null, prop: null, look: null, depth, zScale, yOff, home: posX(k, pos === 'off' ? undefined : pos, i) };
+      st[id] = { x: pos === 'off' ? -400 : posX(k, pos, i), vis: pos !== 'off', post: 'stand', sit: false, floor: false, lie: false, fdir: null, vset: null, elev: 0, bed: null, headProp: null, prop: null, look: null, ride: null, on: null, kid: null, seatOn: null, back: null, layer: { depth, zScale, yOff }, depth, zScale, yOff, home: posX(k, pos === 'off' ? undefined : pos, i) };
     });
     return st;
   };
   const clone = (st) => JSON.parse(JSON.stringify(st));
   const D = (b) => b.T1 - b.T0;
+  let curT0 = 0;
   const items = [];                                        // things standing on the stage: put down, pushed, stairs, doors
   beats.forEach((b) => {
     if (b.si !== curScene) { curScene = b.si; kitCur = kitFor(b.sc); state = parseCast(b.sc, kitCur); b.newScene = true; }
-    b.kit = kitCur;
+    b.kit = kitCur; b.sceneT0 = b.newScene ? (curT0 = b.T0) : curT0;
     resolveActions({ b, state, k: kitCur, D: D(b), chars, items, posX, depthOf, clone, err, PROPS });
   });
   // ---------------------------------------------------------------- per-frame character state
-  const stateAt = (b, lt) => { const out = {}; for (const id of Object.keys(b.s1)) out[id] = M.sample(b.s0[id], b.tl[id] ?? [], lt); return out; };
+  const stateAt = (b, lt) => { const out = {}; for (const id of Object.keys(b.s1)) out[id] = M.sample(b.s0[id], b.tl[id] ?? [], lt); for (const id in out) if (out[id].on || ['lifted', 'setdown'].includes(out[id].seg?.act)) inArms(b.kit, out, id); return out; };
   const unitOf = (k, id, s) => k.sc * (s.zScale ?? 1) * (chars[id].__scale ?? 1);
+  /** a child in somebody's arms or on a lap goes wherever that person goes */
+  function inArms(k, out, id) {
+    const s = out[id], sg = s.seg, by = sg?.act === 'lifted' || sg?.act === 'setdown' ? sg.other : s.on, A = out[by]; if (!A) return;
+    const K = sg?.act === 'lifted' ? sm((s.hold - 0.4) / 0.42) : sg?.act === 'setdown' ? 1 - sm((s.hold - 0.22) / 0.42) : 1, uA = unitOf(k, by, A);
+    if (sg?.act === 'setdown') { s.x = sg.to.x; s.yOff = sg.to.yOff; s.zScale = sg.to.zScale; }      // set down where the carrier stands now, not where the child was picked up
+    s.zScale += (A.zScale - s.zScale) * K; s.yOff += (A.yOff - s.yOff) * K; s.depth = A.depth;
+    const uB = unitOf(k, id, s), front = A.view !== 'side', low = { sit: 78, floor: 46 }[A.post], bob = A.rig ? A.rig.drop * uA : 0;
+    const tx = A.x + (low ? 6 * uA : front ? 25 * uA : A.dir * 21 * uA);
+    s.x += (tx - s.x) * K; s.elev = ((low ?? 112) * uA - 71 * uB + (A.elev ?? 0) - (low ? 0 : bob)) * K;
+    if (K > 0.02) { s.rig = M.rigMix(s.rig ?? M.RIG.stand, { ...M.RIG.sit, nx: 20, ny: -24, fx: 12, fy: -20, na: 24, fa: 24 }, K); s.view = 'side'; s.squash = 1; s.dir = front ? -1 : -(A.dir || 1); s.head34 = undefined; }
+    s.carried = K; s.by = by; s.vis = A.vis; s.walking = false; Object.assign(s, M.headOf(s.rig ?? M.RIG.stand)); s.hx *= s.dir;
+  }
   /** y of the surface a character stands / lies on */
   const groundY = (k, s) => { const y = k.floor + (s.yOff ?? 0) * k.sc - (s.elev ?? 0); return s.bedK ? y + (s.bed.y - y) * s.bedK : y; };
   // ---------------------------------------------------------------- framing
@@ -173,7 +210,9 @@ function build(cfg) {
     }
     switch (shot) {
       case 'wide': return { x: k.bw > W ? mid : W / 2, y: 540, z: 1.0 };
-      case 'full': case 'two': { const z = clamp(1650 / (span + 640 * k.sc / 1.5), 1.02, 1.9); return { x: mid, y: k.floor - 470 / z, z }; }
+      case 'full': case 'two': { // whole people; somebody who stands further back keeps the head in the picture
+        const z = clamp(1650 / (span + 640 * k.sc / 1.5), 1.02, 1.9), top = grp.length ? Math.min(...grp.map(i => headY(k, i, st[i]) - 45 * unitOf(k, i, st[i]))) : 1e9; return { x: mid, y: Math.min(k.floor - 470 / z, top + 480 / z), z };
+      }
       case 'medium': { const z = clamp(1.6 / sN * (1.5 / k.sc), 1.3, 2.9); const lk = b.listener && st[b.listener] ? Math.sign(st[b.listener].x - st[one].x) * 110 / z : 0; return { x: headX(k, one, st[one]) + lk, y: headY(k, one, st[one]) + 200 / z, z }; }
       case 'ots': { const z = clamp(1.75 / sN * (1.5 / k.sc), 1.4, 2.8); const otsId = b.ots ?? b.listener; const lk = otsId && st[otsId] ? Math.sign(st[otsId].x - st[one].x) * 145 / z : 0; return { x: headX(k, one, st[one]) + lk, y: headY(k, one, st[one]) + 185 / z, z }; }
       case 'close': { const z = clamp(2.25 / sN * (1.5 / k.sc), 1.9, 3.6); return { x: headX(k, one, st[one]), y: headY(k, one, st[one]) + 120 / z, z }; }
@@ -200,12 +239,12 @@ function build(cfg) {
       else if (prev && prev.si === b.si && prev.shot !== 'insert') { b.shot = prev.shot; b.on = b.on ?? prev.on; }
       else b.shot = 'full';
     }
-    if (!b.on && b.shot !== 'insert') b.on = ['two', 'full'].includes(b.shot) ? (speaker && b.listener ? [speaker, b.listener] : null) : (speaker ?? (b.anim.find(a => a.id)?.id) ?? Object.keys(st).find(i => st[i].vis));
+    if (!b.on && b.shot !== 'insert') b.on = ['two', 'full'].includes(b.shot) ? (speaker && b.listener ? [speaker, b.listener] : null) : (speaker ?? (b.anim.find(a => a.id)?.id) ?? (b.kit.bw > W ? Object.keys(b.tl ?? {}).find(i => b.tl[i].some(q => q.kind !== 'set') && st[i]) : undefined) ?? Object.keys(st).find(i => st[i].vis));
     b.key = b.shot + ':' + [].concat(b.on ?? []).join(',');
     b.cut = !prev || prev.si !== b.si || prev.key !== b.key || prev.shot === 'insert' || b.shot === 'insert';
     b.move = b.move ?? (b.shot === 'wide' ? 'push' : b.cut ? (k % 3 === 2 ? 'pull' : 'push') : 'push');
     b.camStart = frame(b, st, b.shot, b.on);
-    if (!b.cut && prev && prev.camEnd) { b.camStart = prev.camEnd; b.heldFrom = prev; }
+    if (!b.cut && prev && prev.camEnd) { b.camStart = Object.keys(prev.tl ?? {}).length ? { ...frame(b, st, b.shot, b.on), z: prev.camEnd.z } : prev.camEnd; b.heldFrom = prev; }      // the camera went along with the people: stay where they are now
     if (b.move === 'pan' && prev && prev.camEnd && prev.si === b.si) { b.panFrom = prev.camEnd; b.cut = false; }
     if (b.move === 'cam_zoom_in' || b.stageFx?.includes('cam_zoom_in')) b.camEnd = { ...b.camStart, z: b.camStart.z * 1.18 };
     else if (b.move === 'cam_zoom_out' || b.stageFx?.includes('cam_zoom_out')) { b.camStart = { ...b.camStart, z: b.camStart.z * 1.18 }; b.camEnd = { ...b.camStart, z: Math.max(1, b.camStart.z / 1.18) }; }
@@ -263,6 +302,73 @@ function build(cfg) {
     surprised: [[[30, 84], [30, 84]]], confused: [[[30, 72], [30, 72]], [[8, 4], [18, -148]]], determined: [[[8, 4], [30, -60]], [[8, 4], [50, 84]]], love: [[[22, -100], [22, -100]]], shy: [[[16, -58], [16, -58]]],
   };
   TALK.laughing = TALK.happy; TALK.shocked = TALK.surprised; TALK.scared = TALK.worried; TALK.annoyed = TALK.angry; TALK.relieved = TALK.happy; TALK.talking = TALK.neutral; TALK.smug = TALK.determined; TALK.sick = TALK.sad;
+  // -------- expressions in time: what the face shows at any moment, and what it is changing from
+  const faceList = (v) => String(v).split('>').map((x, i) => { const [e, at] = x.split('@'); return { e: e === 'cry' ? 'crying' : e === 'smile' ? 'happy' : e, at: at === undefined ? (i ? 0.5 : 0) : +at }; });
+  function exprTrack(b, id) {
+    b._ex = b._ex ?? {}; if (b._ex[id]) return b._ex[id];
+    const d = D(b), isSp = id === b.speaker, pb = !b.newScene && b.prevBeat?.s1[id]?.vis ? b.prevBeat : null, prevT = pb ? exprTrack(pb, id) : null, from = prevT ? prevT[prevT.length - 1].e : null;
+    let base = b.face?.[id] ?? b.anim.find(x => x.id === id && EXPRS.includes(x.type === 'cry' ? 'crying' : x.type === 'smile' ? 'happy' : x.type))?.type;
+    const explicit = !!base; if (!base) base = isSp ? (b.emotion ?? 'neutral') : (b.sc.mood === 'sad' && !b.emotion ? 'sad' : REACT[b.emotion ?? 'neutral'] ?? 'neutral');
+    const late = isSp || !b.speaker || !pb ? 0 : Math.min(d * 0.25, 0.28 + 0.25 * hash(b.si * 7 + b.bi + id.length)), ls = faceList(base).map((x) => ({ t: x.at ? (x.at <= 1 ? x.at * d : x.at) : explicit ? 0 : late, e: x.e }));
+    for (const x of b.anim) if (x.id === id) {
+      if (x.type === 'expr') ls.push({ t: x.at, e: x.expr });
+      if (x.type === 'react' && ['startle', 'gasp', 'recoil', 'slapped'].includes(x.kind)) { const t = x.at ?? x.t0 ?? 0, rest = ls[ls.length - 1].e; ls.push({ t, e: x.kind === 'slapped' ? 'sad' : x.kind === 'gasp' ? 'shocked' : 'surprised' }); if (x.kind !== 'slapped') ls.push({ t: t + (x.kind === 'gasp' ? 1.9 : 1.2), e: rest }); }
+    }
+    ls.sort((p, q) => p.t - q.t); if (from && ls[0].t > 0) ls.unshift({ t: -9, e: from }); ls.from = from;
+    return b._ex[id] = ls;
+  }
+  function exprAt(b, id, lt) {
+    const l = exprTrack(b, id); let i = 0; while (i + 1 < l.length && l[i + 1].t <= lt) i++;
+    const prevE = i ? l[i - 1].e : l[0].t >= 0 ? l.from : null, w = prevE && prevE !== l[i].e ? sm((lt - l[i].t) / 0.3) : 1;
+    return { expr: l[i].e, from: w < 1 ? prevE : null, w };
+  }
+  /** how an expression carries head and body */
+  function moodOf(expr, c, lt, look) {
+    const m = { lookY: 0, lidAdd: 0, headTilt: 0, headDx: 0, headDy: 0, lean: 0, sq: 0 };
+    if (expr === 'sad' || expr === 'crying') { m.lookY = 0.5; m.lidAdd = 0.15; m.headDy = 2; }
+    if (expr === 'shy') { m.headTilt = -5; m.lookY = 0.35; }
+    if (expr === 'smug') m.headTilt = 4;
+    if (expr === 'worried' || expr === 'confused') m.headTilt = (look || 1) * 2.5;
+    if (expr === 'laughing') { m.headDy = -Math.abs(Math.sin(c.T * 14)) * 4; m.sq = Math.sin(c.T * 14) * 0.025; }
+    if (expr === 'crying') { m.headDx = Math.sin(c.T * 22) * 1.4; m.headDy = Math.abs(Math.sin(c.T * 9)) * 2.5; }
+    if (expr === 'sleepy') { m.headTilt = Math.sin(c.T * 1.6) * 7; m.headDy = Math.max(0, Math.sin(c.T * 1.6)) * 5; }
+    if (expr === 'angry') m.lean = (look || 1) * 3.5;
+    if (expr === 'excited') { m.headDy = -Math.abs(Math.sin(c.T * 8)) * 5; m.sq = Math.sin(c.T * 12) * 0.025; }
+    if (expr === 'shocked' || expr === 'scared') { m.headDx = -4 * (look || 1); m.headDy = -3; m.lean = -3 * (look || 1); }
+    return m;
+  }
+  const nums = (p, q, w) => p + (q - p) * w;
+  const toPose = (ov, key, z, w) => { const a = angOf(ov[key]), t = angOf(z); ov[key] = [nums(a[0], t[0], w), nums(a[1], t[1], w)]; };
+  /** one short reaction, q seconds after it starts */
+  function react(kind, q, ov, dir, T, amt = 1) {
+    const jolt = sm(q / 0.1) * Math.exp(-2.4 * Math.max(0, q - 0.1)), hold = (d, a = 0.3, z = 0.45) => sm(q / a) * sm((d - q) / z), add = (k, v) => { ov[k] = (ov[k] ?? 0) + v * amt; };
+    if (kind === 'startle') { add('headDy', -7 * jolt); add('lean', -dir * 6 * jolt); add('headDx', -dir * 4 * jolt); ov.sqY = 1 + 0.05 * jolt; ov.sqX = 1 - 0.04 * jolt; for (const p of ['poseL', 'poseR']) toPose(ov, p, [30, 112], jolt); if (jolt > 0.4) { ov.handL = ov.handR = 'open_palm'; } ov.noBlink = true; }
+    if (kind === 'recoil') { add('headDy', -4 * jolt); add('headTilt', -dir * 8 * jolt); }
+    if (kind === 'flinch') { const w = hold(0.95, 0.12); add('lidAdd', 0.75 * hold(0.55, 0.08, 0.2)); add('headTilt', -dir * 6 * w); add('lean', -dir * 4.5 * w); add('headDy', 3 * w); if (amt >= 1) toPose(ov, dir > 0 ? 'poseR' : 'poseL', [34, -128], w); }
+    if (kind === 'eyes_down') { const w = hold(2.8); add('lookY', 0.9 * w); add('lidAdd', 0.26 * w); add('headDy', 5 * w); add('headTilt', dir * 3 * w); }
+    if (kind === 'look_away') { const w = hold(2.1) * amt; ov.look = nums(ov.look ?? 0, -dir * 0.9, w); if (ov.faceTurn !== undefined) ov.faceTurn = nums(ov.faceTurn, -dir * 0.5, w); add('headTilt', -dir * 2 * hold(2.1)); }
+    if (kind === 'lean_in') { const w = hold(2.4); add('lean', dir * 5 * w); add('headDx', dir * 4 * w); add('headDy', 2 * w); }
+    if (kind === 'gasp') { const w = hold(1.9, 0.16); add('headDy', -5 * jolt); add('lean', -dir * 4 * w); toPose(ov, 'poseR', [33, -146], w); if (w > 0.4) ov.handR = 'flat'; ov.noBlink = true; }
+    if (kind === 'slapped') { const w = hold(1.8, 0.1); add('headTilt', -dir * 15 * w); add('headDx', -dir * 5 * jolt); add('lidAdd', 0.5 * jolt); add('lookY', 0.6 * w); toPose(ov, 'poseR', [30, -150], w * sm((q - 0.4) / 0.3)); }
+    if (kind === 'sigh') { const up = hold(0.8, 0.5, 0.4), dn = sm((q - 0.7) / 0.5) * sm((2.4 - q) / 0.6); ov.sqY = 1 + 0.03 * up - 0.02 * dn; add('headDy', -3 * up + 6 * dn); add('lidAdd', 0.35 * dn); }
+    if (kind === 'freeze') { ov.noBlink = true; ov.sqX = 1; ov.sqY = 1; }
+  }
+  /** what a listener does by himself in the middle of a longer line: small, rare, never at the same time for two people */
+  function listen(b, id, s, ov, lt, dir) {
+    const d = D(b), em = b.emotion ?? 'neutral', h = hash(b.si * 17 + b.bi * 5 + id.length * 3 + id.charCodeAt(0)), h2 = hash(h * 77); if (d < 1.8) return;
+    const go = (kind, at, amt) => { if (lt >= at) react(kind, lt - at, ov, dir, 0, amt); };
+    if (em === 'angry' || b.bubbleStyle === 'shout') { if (h < 0.75) go('flinch', 0.22 + h2 * 0.2, 0.6); if (d > 3 && h2 > 0.35) go('eyes_down', d * 0.48, 0.9); }
+    else if (['sad', 'crying', 'worried', 'sick'].includes(em)) { if (d > 2.6 && h < 0.7) go('eyes_down', d * (0.3 + h2 * 0.2), 0.8); }
+    else if (['shocked', 'surprised', 'scared', 'excited'].includes(em)) go('lean_in', 0.4 + h2 * 0.5, 0.9);
+    else if (d > 3 && h < 0.4) go('look_away', d * (0.3 + 0.2 * h2), 0.5); else if (d > 2.4 && h < 0.75) go('lean_in', d * (0.25 + 0.25 * h2), 0.7);
+  }
+  // -------- cloth and hair: a damped spring that answers to where the body has been in the last second
+  const SPRING = [...Array(15)].map((_, i) => { const t = (i + 0.5) * 0.075, z = 0.36, w0 = 8, wd = w0 * Math.sqrt(1 - z * z); return (w0 * w0 / wd) * Math.exp(-z * w0 * t) * Math.sin(wd * t) * 0.075; });
+  function dragOf(b, id, lt) {
+    const at = (t) => { let q = b, u = t; while (u < 0 && q && !q.newScene) { q = q.prevBeat; if (q) u += D(q); } if (!q || u < 0 || !q.s0[id]) return null; const s = M.sample(q.s0[id], q.tl[id] ?? [], u); return s.vis ? { x: s.x + (s.hx ?? 0) * 0.5 * unitOf(q.kit, id, s), u: unitOf(q.kit, id, s) } : null; };
+    let sum = 0, a = at(lt); for (let i = 0; i < SPRING.length && a; i++) { const z = at(lt - (i + 1) * 0.075); if (!z) break; sum += SPRING[i] * clamp((a.x - z.x) / 0.075 / a.u / 227, -2.2, 2.2); a = z; }
+    return clamp(sum, -1.7, 1.7);
+  }
   function talkGesture(b, id, s, c, ov, expr, on) {
     if (!on || b.gesture === false || SPraw.gestures === false || s.walking || s.seg || !['stand', 'sit', 'floor'].includes(s.post) || s.view === 'back') return;
     const idx = voice ? b.sent : [b.sentIdx, b.sentIdx]; if (!idx || idx[0] === undefined) return;
@@ -273,6 +379,8 @@ function build(cfg) {
     const go = (z) => [8 + (z[0] - 8) * w, 4 + (z[1] - 4) * w + (Math.abs(z[1]) > 20 ? beat : 0)];
     if (ov.poseL === undefined) ov.poseL = go(flip ? q : p);
     if (ov.poseR === undefined) ov.poseR = go(flip ? p : q);
+    const shape = (z) => Math.abs(z[1]) < 40 || w < 0.45 ? undefined : ['angry', 'determined', 'annoyed'].includes(expr) ? (z[1] > 0 ? 'pointing' : 'fist') : 'open_palm';
+    ov.handL = ov.handL ?? shape(flip ? q : p); ov.handR = ov.handR ?? shape(flip ? p : q);
   }
   /** hands that must meet something in the world: another hand, a box, a door handle, a friend's back */
   function armsToTargets(b, id, st, s, lt, ov) {
@@ -288,6 +396,23 @@ function build(cfg) {
       const o2 = st[sg.other], u2 = unitOf(k, sg.other, o2), w = sm(s.ht / 0.5) * sm((s.hT - s.ht) / 0.35), top = (z, uu) => (171 - (M.RIG[M.POST[z.post]]?.drop ?? 0)) * uu, h = Math.min(top(s, u), top(o2, u2)) / 171;
       ov.handToN = at(o2.x + s.dir * 12 * u2, gy - 142 * h, w); ov.handToF = at(o2.x + s.dir * 10 * u2, gy - 118 * h, w); ov.lidAdd = 0.45 * w;
     }
+    const other = st[sg?.other ?? sg?.support]; if (other && sg) {
+      const id2 = sg.other ?? sg.support, u2 = unitOf(k, id2, other), g2 = groundY(k, other), dr = (z) => z.rig?.drop ?? (z.lift || 0), sh2 = g2 - (171 - dr(other)) * u2, t = s.ht ?? 0, T = s.hT ?? 1, u1 = s.hold ?? 0, d = s.dir;
+      if (sg.act === 'shove') { const w = sm((u1 - 0.06) / 0.14) * (1 - sm((u1 - 0.46) / 0.24)), px = Math.min((other.x - s.x) * d - 9 * u2, 88 * u); ov.handToN = at(s.x + d * px, sh2 + 26 * u2, w); ov.handToF = at(s.x + d * (px - 3 * u), sh2 + 12 * u2, w); if (w > 0.3) ov.handL = ov.handR = 'stop'; }
+      if (sg.act === 'slap') { const w = sm(u1 / 0.12) * (1 - sm((u1 - 0.46) / 0.3)), v = sm((u1 - 0.2) / 0.14); ov.handToN = at(s.x + d * nums(-14 * u, Math.min(78 * u, (other.x - s.x) * d - 4 * u2), v), g2 - (228 - dr(other)) * u2 + 10 * u * Math.sin(v * 3.1), w); ov.handL = ov.handR = 'open_palm'; }
+      if (sg.act === 'fight') { const w = sm(Math.min(t / 0.4, (T - t) / 0.4)), j = Math.sin(t * 6 + (sg.lead ? 0 : 2)) * 5 * u; ov.handToN = at(other.x - d * 12 * u2 + j, sh2 + (sg.lead ? 4 : 30) * u2, w, sg.lead ? -1 : 1); ov.handToF = at(other.x - d * 8 * u2 - j, sh2 + (sg.lead ? 34 : 8) * u2, w, sg.lead ? 1 : -1); ov.handL = ov.handR = 'grip'; }
+      if (sg.act === 'console') { const w = sm(t / 0.5) * sm((T - t) / 0.35); ov.handToN = at(other.x - d * 17 * u2, sh2 - 7 * u2 - Math.max(0, Math.sin(t * 4.2)) * 7 * u * (t % 3 < 1.5 ? 1 : 0), w); if (w > 0.3) ov.handL = ov.handR = 'flat'; ov.headTilt = (ov.headTilt ?? 0) + d * 4 * w; ov.lookY = 0.3 * w; }
+      if (sg.act === 'lift' || sg.act === 'reach') { const w = sm((u1 - 0.12) / 0.2) * (s.kid || sg.to.kid ? 1 : 1 - sm((u1 - 0.7) / 0.2)), hc = g2 - 96 * u2; ov.handToN = at(other.x - d * 2 * u2, hc + 12 * u2, w); ov.handToF = at(other.x + d * 6 * u2, hc - 22 * u2, w); }
+      if (sg.support) { const w = sm(Math.min(lt - sg.t0, sg.t1 - lt) / 0.35), ahead = (other.x - s.x) * d > 0, key = ahead ? 'handToN' : 'handToF';
+        if (sg.weak) { ov[key] = at(other.x + (ahead ? 1 : -1) * d * 6 * u2, sh2 - 5 * u2, w, ahead ? -1 : 1); ov.headTilt = (ov.headTilt ?? 0) + (ahead ? 1 : -1) * d * 7; ov.headDy = (ov.headDy ?? 0) + 4; } else ov[key] = at(other.x + (ahead ? -1 : 1) * d * 8 * u2, sh2 + 58 * u2, w, ahead ? -1 : 1); }
+    }
+    if (s.kid && st[s.kid]?.carried && !['lift', 'reach'].includes(sg?.act)) { // one arm under the child, one around its back
+      const c2 = st[s.kid], uc = unitOf(k, s.kid, c2), gc = groundY(k, c2);
+      if (s.view === 'side') { ov.handToN = at(c2.x + s.dir * 2 * uc, gc - 62 * uc, 1); ov.handToF = at(c2.x + s.dir * 12 * uc, gc - 112 * uc, 1); }
+      else { ov.handToR = [...at(c2.x - 4 * uc, gc - 60 * uc, 1, 1)]; ov.handToL = [...at(c2.x - 16 * uc, gc - 100 * uc, 1, 1)]; }
+      if (ov.propHand === 'C') ov.propSvg = undefined;
+    }
+    if (s.carried > 0.5 && st[s.by]) { const A1 = st[s.by], uA = unitOf(k, s.by, A1), gA = groundY(k, A1), hi = ['sit', 'floor'].includes(A1.post) ? (A1.post === 'sit' ? 30 : 58) : 0; ov.handToN = at(A1.x + s.dir * 2 * uA, gA - (176 - hi) * uA, s.carried); ov.handToF = at(A1.x, gA - (160 - hi) * uA, s.carried); }
     if (sg?.act === 'door') { const w = sm(s.hold / 0.3) * (1 - sm((s.hold - 0.75) / 0.25)); ov.handToN = at(s.x + s.dir * (66 - 26 * sm((s.hold - 0.3) / 0.4)) * u, gy - 108 * u, w); }
     if (sg?.load && s.view === 'side') { const d = sg.load.pull ? -1 : 1, w = sm(Math.min(lt - sg.t0, sg.t1 - lt) / 0.3); ov.handToN = at(s.x + s.dir * d * 66 * u, gy - 92 * u, w, d > 0 ? -1 : 1); ov.handToF = at(s.x + s.dir * d * 66 * u, gy - 100 * u, w, d > 0 ? -1 : 1); }
     if (sg?.hand && st[sg.hand]?.vis) {
@@ -303,6 +428,13 @@ function build(cfg) {
       for (let j = 1; j <= it.n; j++) { const yy = y - j * it.rise, xe = j === it.n ? it.x0 + it.dir * (it.half * it.n + 150 * u) : it.x0 + it.dir * it.half * (j + 0.5); d += ` L ${it.x0 + it.dir * it.half * (j - 0.5)} ${yy} L ${xe} ${yy}`; s += line(it.x0 + it.dir * it.half * (j - 0.5), yy + 6, xe, yy + 6, { stroke: '#8d7a64', sw: 2, op: 0.5 }); }
       return F.path(d + ` L ${it.x0 + it.dir * (it.half * it.n + 150 * u)} ${y} Z`, '#c4b196', { sw: 3 }) + s;
     }
+    if (it.kind === 'envdoor') { // the door of the location swings open on a dark room
+      const op = sm((T - (it.open ?? 1e9)) / 0.45) * (1 - sm((T - (it.close ?? 1e9)) / 0.42)), d = it.door; if (op <= 0.01) return '';
+      const x = d.x - d.w / 2, y0 = d.y - d.h, n = d.leaves === 2 ? 2 : 1, w = d.w / n, c0 = typeof d.col === 'string' && d.col[0] === '#' ? d.col : '#5a3a26';
+      let s = rect(x, y0, d.w, d.h, '#2a1f18', { sw: 2.6 }) + rect(x, y0, d.w, d.h, k.indoor ? '#f3d9a0' : '#c98a45', { stroke: 'none', op: 0.14 });
+      for (let i = 0; i < n; i++) { const hx = i ? x + d.w : x, q = i ? -1 : 1, e = hx + q * w * (1 - 0.8 * op), sk = d.h * 0.045 * op; s += F.path(`M ${hx} ${y0} L ${e} ${y0 + sk} L ${e} ${d.y + sk * 0.4} L ${hx} ${d.y} Z`, c0, { sw: 2.6 }) + F.path(`M ${hx + (e - hx) * 0.18} ${y0 + d.h * 0.1} L ${hx + (e - hx) * 0.82} ${y0 + d.h * 0.1 + sk * 0.7} L ${hx + (e - hx) * 0.82} ${y0 + d.h * 0.46} L ${hx + (e - hx) * 0.18} ${y0 + d.h * 0.46} Z`, 'none', { sw: 1.6, op: 0.5 }); }
+      return s;
+    }
     if (it.kind === 'door') {
       const op = sm((T - it.open) / 0.6), w = 92 * u, h = 250 * u, x = it.x - w / 2, pw = w * (1 - 0.72 * op);
       const hinge = it.dir > 0 ? x + w : x, sx = it.dir > 0 ? -1 : 1, sk = 26 * u * op;
@@ -315,15 +447,17 @@ function build(cfg) {
   }
   function computePose(b, id, st, c, lt) {
     const o = chars[id], s = st[id], a = b.anim, d = D(b), isSp = id === b.speaker;
-    let expr = (b.face && b.face[id]) ?? (a.find(x => x.id === id && EXPRS.includes(x.type === 'cry' ? 'crying' : x.type === 'smile' ? 'happy' : x.type))?.type) ?? null;
-    if (expr === 'cry') expr = 'crying'; if (expr === 'smile') expr = 'happy';
-    if (!expr) expr = isSp ? (b.emotion ?? 'neutral') : (b.sc.mood === 'sad' && !b.emotion ? 'sad' : REACT[b.emotion ?? 'neutral'] ?? 'neutral');
-    const ov = { expr };
+    const ex0 = exprAt(b, id, lt), expr = ex0.expr;
+    const ov = { expr, exprFrom: ex0.from ?? undefined, exprW: ex0.w };
     const lookTo = s.look ?? (b.speaker && !isSp && st[b.speaker]?.vis ? b.speaker : isSp && b.listener ? b.listener : null);
     ov.look = typeof lookTo === 'number' ? lookTo : lookTo && st[lookTo] ? Math.sign(st[lookTo].x - s.x) * 0.9 : (s.walking ? s.dir : 0);
     if (b.facing && b.facing[id]) ov.facing = b.facing[id];
-    else ov.faceTurn = s.faceK ? s.dir * 0.85 * s.faceK : s.fg ? 0 : clamp(ov.look * 0.42, -0.5, 0.5);
-    if (s.fg) ov.look = 0;
+    for (const x of a) if (x.type === 'lookat' && x.id === id && lt >= x.at) { const z = x.look === null ? 0 : typeof x.look === 'number' ? x.look : st[x.look] ? Math.sign(st[x.look].x - s.x) * 0.9 : 0; ov.look = nums(ov.look, z, sm((lt - x.at) / 0.32)); }
+    const calm = s.fg ? 1 - s.fg.k : 1, seated = s.post !== 'stand' || s.lift > 8, yaw0 = clamp(ov.look * (seated ? 0.3 : 0.46), -0.46, 0.46) * calm, turn0 = clamp(ov.look * 0.56, -0.56, 0.56) * calm;   // in talk the whole body opens towards the other: a 3/4 view
+    if (!ov.facing) { const fk = s.faceK ?? 0; ov.faceTurn = nums(turn0, s.dir * 0.9, fk); ov.yaw = nums(yaw0, s.dir * 0.92, fk); }
+    else if (ov.facing === '3/4R' || ov.facing === '3/4L') ov.yaw = ov.facing === '3/4R' ? 0.6 : -0.6;
+    if (s.fg) ov.look *= calm;
+    if (s.head34) ov.head34 = s.head34;
     const tm = b.sc.time ?? locs[b.sc.location].time ?? 'day';
     const fxS = b.stageFx ?? [];
     if (fxS.includes('lamp_on')) ov.rim = { col: '#ffcf7a', op: 0.68, dir: 1 };
@@ -331,16 +465,13 @@ function build(cfg) {
     else if (tm === 'dusk') ov.rim = { col: '#f2a47a', op: 0.45, dir: -1 };
     else if (tm === 'night' && !b.kit.indoor) ov.rim = { col: '#8eaee6', op: 0.48, dir: 1 };
     else if (tm === 'morning') ov.rim = { col: '#fff1b8', op: 0.35, dir: -1 };
-    if (expr === 'sad' || expr === 'crying') { ov.lookY = 0.5; ov.lidAdd = 0.15; }
-    if (expr === 'annoyed') { ov.look = ov.look || 0.7; }
-    if (expr === 'shy') { ov.headTilt = -5; ov.lookY = 0.35; }
-    if (expr === 'smug') { ov.headTilt = 4; }
-    if (expr === 'laughing') { ov.headDy = -Math.abs(Math.sin(c.T * 14)) * 4; ov.sqX = 1 + Math.sin(c.T * 14) * 0.025; }
-    if (expr === 'crying') { ov.headDx = Math.sin(c.T * 22) * 1.4; ov.headDy = Math.abs(Math.sin(c.T * 9)) * 2.5; }
-    if (expr === 'sleepy') { ov.headTilt = Math.sin(c.T * 1.6) * 7; ov.headDy = Math.max(0, Math.sin(c.T * 1.6)) * 5; }
-    if (expr === 'angry') { ov.lean = (ov.look || 1) * 3.5; }
-    if (expr === 'excited') { ov.headDy = -Math.abs(Math.sin(c.T * 8)) * 5; ov.sqX = 1 + Math.sin(c.T * 12) * 0.025; }
-    if (expr === 'shocked' || expr === 'scared') { ov.headDx = -4; ov.headDy = -3; if (lt < 0.35) { ov.lean = -4; ov.sqX = 0.96; ov.sqY = 1.05; } }
+    if (expr === 'annoyed') ov.look = ov.look || 0.7;
+    { // posture of the mood, sliding from the last mood to the new one
+      const lk = Math.sign(ov.look), m1 = moodOf(expr, c, lt, lk), m0 = ex0.from ? moodOf(ex0.from, c, lt, lk) : m1, m = {};
+      for (const n in m1) m[n] = nums(m0[n], m1[n], ex0.from ? ex0.w : 1);
+      for (const n of ['lookY', 'lidAdd', 'headTilt', 'headDx', 'headDy', 'lean']) if (Math.abs(m[n]) > 0.001) ov[n] = m[n];
+      if (Math.abs(m.sq) > 0.001) ov.sqX = 1 + m.sq;
+    }
     if (s.sleep) ov.exprOverride = { lid: 0.95, mouth: 'line' };
     if (b.fx && b.fx[id]) ov.fx = [...(ov.fx ?? []), ...[].concat(b.fx[id])];
     if (s.fg) { // walking towards / away from the camera: arms swing in depth, so they mostly bend and shorten
@@ -361,7 +492,7 @@ function build(cfg) {
         ov.poseR = [24, 152]; ov.poseL = 'down'; ov.propHand = 'R';
         ov.propSvg = g((PROPS.umbrella)(propOpts('umbrella', inHand.value)), 'translate(4 -152) scale(1.22)');
       } else {
-        ov.poseL = 'hold'; ov.poseR = 'hold'; ov.propHand = 'C';
+        ov.poseL = 'hold'; ov.poseR = 'hold'; ov.propHand = 'C'; ov.handL = 'grip'; ov.handR = 'grip';
         ov.propSvg = held(PROPS[inHand.name] ? inHand.name : 'money', propOpts(inHand.name, inHand.value));
       }
     }
@@ -369,14 +500,23 @@ function build(cfg) {
     talkGesture(b, id, s, c, ov, expr, isSp && !inHand && !s.headProp);
     for (const x of a) {
       if (x.id !== id && x.a !== id && x.b !== id) continue;
-      const gw = Math.min(sm((lt - (x.t0 ?? 0)) / 0.3), x.t1 === undefined ? 1 : sm((x.t1 - lt) / 0.25));      // gestures rise and settle, they never snap
+      if (['lookat', 'expr', 'react'].includes(x.type)) continue;
+      const q = lt - (x.t0 ?? 0), gw = Math.min(sm((lt - (x.t0 ?? 0)) / 0.3), x.t1 === undefined ? 1 : sm((x.t1 - lt) / 0.25));      // gestures rise and settle, they never snap
       if (lt < (x.t0 ?? 0) || gw <= 0) continue;
       const bf = gw < 1 ? { ...ov } : null;
       const toward = x.to && st[x.to] ? Math.sign(st[x.to].x - s.x) : 1;
       const arm = toward < 0 ? 'poseL' : 'poseR';
       if (x.type === 'point' || x.type === 'pointing') { ov[arm] = 'point'; ov[arm === 'poseL' ? 'handL' : 'handR'] = 'pointing'; }
       if (x.type === 'wave') { ov.poseR = [140 + 15 * Math.sin(c.T * 9), 168]; ov.handR = 'open_palm'; }
-      if (x.type === 'pray') { ov.poseL = 'pray'; ov.poseR = 'pray'; ov.lookY = -0.6; }
+      if (x.type === 'count') { const n = clamp(Math.round(+(x.arg ?? 3)) || 3, 1, 5); ov.poseR = [34, 160 + 3 * Math.sin(q * 9)]; ov.handR = 'count' + Math.min(n, 1 + Math.floor(q / 0.65)); }
+      if (x.type === 'fist') { ov.poseR = [36, 150 + 9 * Math.sin(c.T * 15) * sm((1.4 - q) / 0.5)]; ov.handR = 'fist'; }
+      if (x.type === 'thumbs_up') { ov.poseR = [24, 104]; ov.handR = 'thumbs_up'; }
+      if (x.type === 'gasp' || x.type === 'sigh') { react(x.type, q, ov, Math.sign(ov.look) || 1, c.T); continue; }
+      if (x.type === 'dance' && s.view === 'front') { // eight-count: wave, sway, open, clap
+        const w = 2 * Math.PI * 1.05, p = q * w, sw = Math.sin(p), up = Math.abs(Math.sin(p)), mv = Math.floor(q * 1.05 / 2) % 4, f1 = sm((q * 1.05 / 2 % 1) / 0.18), M4 = [[[132 + 14 * sw, 166], [132 - 14 * sw, 166]], [[40, -46], [148 + 16 * sw, 172]], [[78 + 10 * sw, 100 + 16 * sw], [78 - 10 * sw, 100 - 16 * sw]], [[24 + 12 * up, -86 - 5 * up], [24 + 12 * up, -86 - 5 * up]]], z = M4[mv], y = M4[(mv + 3) % 4], mixP = (i) => [nums(y[i][0], z[i][0], q > 1.9 ? f1 : 1), nums(y[i][1], z[i][1], q > 1.9 ? f1 : 1)];
+        ov.poseL = mixP(0); ov.poseR = mixP(1); ov.handL = ov.handR = mv === 3 ? 'flat' : 'open_palm'; ov.sitLift = (s.lift || 0) + 7 * up * gw; ov.yaw = 0.34 * Math.sin(p / 2) * gw; ov.faceTurn = 0.3 * Math.sin(p / 2) * gw; ov.look = 0; ov.headTilt = 6 * sw; ov.lean = 4.5 * sw * gw; ov.swing = 0.9 * Math.cos(p) * gw;
+      }
+      if (x.type === 'pray') { ov.poseL = 'pray'; ov.poseR = 'pray'; ov.handL = ov.handR = 'flat'; ov.lookY = -0.6; }
       if (x.type === 'phone') { ov.poseR = 'phone'; ov.propHand = 'R'; ov.propSvg = held('phone'); }
       if (x.type === 'scroll_phone') { ov.poseL = 'hold'; ov.poseR = [20, -90 + 6 * Math.sin(c.T * 6)]; ov.propHand = 'C'; ov.propSvg = held('smartphone', { lit: true }); ov.lookY = 0.55; }
       if (x.type === 'read') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'open_book'; ov.poseL = [20, -120]; ov.poseR = [20, -120]; ov.propHand = 'C'; ov.propSvg = held(pr, propOpts(pr)); ov.lookY = 0.35; }
@@ -408,17 +548,23 @@ function build(cfg) {
         else if (hp === 'holding_book') { ov.poseL = 'hold'; ov.poseR = 'hold'; ov.propHand = 'C'; ov.propSvg = ov.propSvg ?? held('open_book'); }
         else { ov.handL = hp; ov.handR = hp; if (hp === 'open_palm') ov.poseR = 'present'; if (hp === 'fist') ov.poseR = [28, -50]; }
       }
-      if (x.type === 'clap') { const q = Math.abs(Math.sin(c.T * 11)); ov.poseL = [26 + 14 * q, -84 - 6 * q]; ov.poseR = [26 + 14 * q, -84 - 6 * q]; }
+      if (x.type === 'clap') { const q = Math.abs(Math.sin(c.T * 11)); ov.poseL = [26 + 14 * q, -84 - 6 * q]; ov.poseR = [26 + 14 * q, -84 - 6 * q]; ov.handL = ov.handR = 'flat'; }
       if (x.type === 'raise_hand') { ov[arm] = [160, 174]; ov[arm === 'poseL' ? 'handL' : 'handR'] = 'open_palm'; }
       if (x.type === 'raise_hands') { ov.poseL = [150, 170]; ov.poseR = [150, 170]; }
       if (x.type === 'akimbo') { ov.poseL = 'akimbo'; ov.poseR = 'akimbo'; }
       if (x.type === 'shrug') { const q = Math.sin(Math.PI * clamp((lt - (x.t0 ?? 0)) / 1.3)); ov.poseL = [12 + 22 * q, 8 + 72 * q]; ov.poseR = [12 + 22 * q, 8 + 72 * q]; ov.headTilt = 6 * q; }
-      if (x.type === 'salam') { ov.poseR = [34, -152]; ov.headDy = 3; }
+      if (x.type === 'salam') { ov.poseR = [34, -152]; ov.handR = 'flat'; ov.headDy = 3; }
       if (bf) { // blend with what the body was doing before
         for (const p of ['poseL', 'poseR']) if (ov[p] !== bf[p]) { const p0 = angOf(bf[p]), p1 = angOf(ov[p]); ov[p] = [p0[0] + (p1[0] - p0[0]) * gw, p0[1] + (p1[1] - p0[1]) * gw]; }
         for (const n of ['headDx', 'headDy', 'headTilt', 'lookY', 'lidAdd']) if (ov[n] !== undefined && ov[n] !== bf[n]) ov[n] = (bf[n] ?? 0) + (ov[n] - (bf[n] ?? 0)) * gw;
         if (gw < 0.45) for (const n of ['propSvg', 'propHand', 'handL', 'handR']) ov[n] = bf[n];
       }
+    }
+    if (ov.propSvg && ov.propHand && s.view !== 'back') { if (ov.propHand !== 'L' && !ov.handR) ov.handR = 'grip'; if (ov.propHand !== 'R' && !ov.handL) ov.handL = 'grip'; }
+    { // reactions: the ones the screenplay asks for, otherwise small ones of a listener
+      const mine = a.filter(x => x.type === 'react' && x.id === id), dir = Math.sign(ov.look) || s.dir || 1;
+      for (const x of mine) { const t0 = x.at ?? x.t0 ?? 0; if (lt >= t0) react(x.kind, lt - t0, ov, dir, c.T); }
+      if (!mine.length && !isSp && b.speaker && st[b.speaker]?.vis && SPraw.reactions !== false && b.reactions !== false && !s.seg && !s.ride && !s.carried && !s.sleep && !inHand && !a.some(x => x.id === id && !x.expr) && ['stand', 'sit', 'floor'].includes(s.post) && s.view === 'front') listen(b, id, s, ov, lt, dir);
     }
     if (inHand && ov.propHand === 'C' && (ov.poseL === 'hold') !== (ov.poseR === 'hold')) ov.propHand = ov.poseL === 'hold' ? 'L' : 'R';   // one hand gestures, the other keeps the thing
     armsToTargets(b, id, st, s, lt, ov);
@@ -442,24 +588,25 @@ function build(cfg) {
     const expr = ov.expr;
     const lookTo = s.look ?? (b.speaker && !isSp && st[b.speaker]?.vis ? b.speaker : isSp && b.listener ? b.listener : null);
     const floorBlend = s.mat ?? (s.floor ? 1 : 0);
-    if (!b.newScene && b.prevBeat && b.prevBeat.s1[id]?.vis && lt < 0.3 && !s.seg && !s.walking) { // carry the pose over from the beat before
+    if (!b.newScene && b.prevBeat && b.prevBeat.s1[id]?.vis && lt < 0.3 && !s.seg && !s.walking && !s.ride && !s.carried) { // carry the pose over from the beat before
       const pb = b.prevBeat, prevLt = Math.max(0, D(pb) - 0.02), ps = stateAt(pb, prevLt);
       if (ps[id]?.vis && ps[id].view === s.view) {
         const pOv = computePose(pb, id, ps, { ...c, T: pb.T1 - 0.02, ta: -1 }, prevLt), tB = sm(lt / 0.3);
         for (const p of ['poseL', 'poseR']) { const l0 = angOf(pOv[p]), l1 = angOf(ov[p]); if (pOv[p] !== ov[p]) ov[p] = [l0[0] + (l1[0] - l0[0]) * tB, l0[1] + (l1[1] - l0[1]) * tB]; }
-        for (const n of ['headTilt', 'headDx', 'headDy', 'lean', 'faceTurn', 'look', 'lookY', 'lidAdd']) if (typeof (pOv[n] ?? 0) === 'number' && typeof (ov[n] ?? 0) === 'number' && (pOv[n] ?? 0) !== (ov[n] ?? 0)) ov[n] = (pOv[n] ?? 0) + ((ov[n] ?? 0) - (pOv[n] ?? 0)) * tB;
+        for (const n of ['headTilt', 'headDx', 'headDy', 'lean', 'faceTurn', 'yaw', 'look', 'lookY', 'lidAdd']) if (typeof (pOv[n] ?? 0) === 'number' && typeof (ov[n] ?? 0) === 'number' && (pOv[n] ?? 0) !== (ov[n] ?? 0)) ov[n] = (pOv[n] ?? 0) + ((ov[n] ?? 0) - (pOv[n] ?? 0)) * tB;
       }
     }
+    ov.drag = dragOf(b, id, lt) + (ov.swing ?? 0); delete ov.swing;
     // draw
     const ageScale = o.__scale ?? (o.age === 'toddler' ? 0.58 : (o.age === 'child' || ['boy', 'kid', 'child'].includes(o.role)) ? 0.76 : 1);
     const sc = k.sc * (s.zScale ?? 1);   // the age scale is applied exactly once, below
     const baseFloor = groundY(k, s);
     if (o.__animal) {
-      const mouth = isSp && P.mouthOf(spkOf(id), c.ta, c.gap); const fl = s.walking ? s.dir : (lookTo && st[lookTo] ? Math.sign(st[lookTo].x - s.x) : (s.x < k.bw / 2 ? 1 : -1));
+      const mouth = isSp && P.mouthOf(spkOf(id, b), c.ta, c.gap); const fl = s.walking ? s.dir : (lookTo && st[lookTo] ? Math.sign(st[lookTo].x - s.x) : (s.x < k.bw / 2 ? 1 : -1));
       return g(animal({ species: o.species, color: o.color, spots: o.spots, t: c.T, seed: id.length, flip: fl || 1, expr: ['happy', 'sad', 'angry', 'surprised', 'sleepy', 'worried', 'scared', 'crying'].includes(expr) ? expr : 'neutral', mouth: !!mouth && mouth !== 'line', walk: s.walking ? s.phase * 2 * Math.PI : undefined }), `translate(${s.x} ${baseFloor + 6}) scale(${sc * 0.8 * ageScale})`);
     }
     if (isSp) {
-      ov.spk = spkOf(id);
+      ov.spk = spkOf(id, b);
       const talk = P.mouthOf(ov.spk, c.ta, c.gap);
       if (talk && talk !== 'line') ov.headTilt = (ov.headTilt ?? 0) + Math.sin(c.T * 11.5) * 1.6;
     }
@@ -470,12 +617,12 @@ function build(cfg) {
       if (ov.facing === 'back') view = 'back';
       if (ov.facing === 'side_left' || ov.facing === 'side_right') { view = 'side'; vdir = ov.facing === 'side_left' ? -1 : 1; ov.rig = M.RIG[M.POST[s.post]]; }
     }
-    if (view === 'side' || view === 'back') { delete ov.facing; delete ov.faceTurn; }
-    if (view === 'side') { delete ov.look; delete ov.lean; }
+    if (view === 'side' || view === 'back') { delete ov.facing; delete ov.faceTurn; delete ov.yaw; }
+    if (view === 'side') { if (ov.lean && ov.rig && !s.walking && Math.abs(ov.rig.torso) < 40) ov.rig = { ...ov.rig, torso: ov.rig.torso + clamp(ov.lean * vdir, -8, 8) }; delete ov.look; delete ov.lean; }
     const drawFn = view === 'side' ? (oo) => L.characterSide(oo, vdir < 0 ? 'left' : 'right') : view === 'back' ? L.characterBack : F.character;
     const sq = (inner, px, py) => Math.abs((s.squash ?? 1) - 1) < 0.005 ? g(inner, `translate(${px.toFixed(2)} ${py.toFixed(2)})`) : g(inner, `translate(${px.toFixed(2)} ${py.toFixed(2)}) scale(${s.squash.toFixed(3)} 1)`);
     let svg = '';
-    if (k.reflect && !s.floor && !s.bedK && !s.elev) {
+    if (k.reflect && !s.floor && !s.bedK && !s.elev && !s.ride && !s.mounting) {
       const shx = k.reflect.water ? ` skewX(${(Math.sin(c.T * 4.2 + s.x * 0.04) * 2.4).toFixed(2)})` : '';
       const rcId = L.uid('rc');
       svg += `<clipPath id="${rcId}"><rect x="-300" y="${y - 2}" width="${k.bw + 600}" height="${H - y + 40}"/></clipPath>`;
@@ -491,7 +638,7 @@ function build(cfg) {
       }
     }
     if (s.floor || s.mat > 0.02) svg += g(ell(0, 14, 134, 16, '#2b211b', { stroke: 'none', op: 0.16 }) + rect(-120, -24, 240, 40, '#d9c38e', { sw: 2.6, rx: 4 }) + [...Array(10)].map((_, i) => line(-110 + i * 24, -22, -110 + i * 24, 14, { stroke: '#a88f58', sw: 1.4 })).join(''), `translate(${s.x} ${baseFloor + 4}) scale(${sc * ageScale})`, { op: s.mat !== undefined && s.mat < 1 ? +s.mat.toFixed(2) : undefined });
-    if ((s.sit || s.seat) && !s.floor) svg += g(ell(0, 2, 62, 12, '#2b211b', { stroke: 'none', op: 0.18 }) + rect(-48, -78, 96, 14, '#8a5634', { rx: 3 }) + line(-40, -64, -40, -4, { stroke: '#5e3820', sw: 6 }) + line(40, -64, 40, -4, { stroke: '#5e3820', sw: 6 }), `translate(${s.x} ${baseFloor}) scale(${sc * ageScale})`);
+    if ((s.sit || s.seat) && !s.floor && !s.seatOn && !(view === 'side' && s.carried)) svg += g(ell(0, 2, 62, 12, '#2b211b', { stroke: 'none', op: 0.18 }) + rect(-48, -78, 96, 14, '#8a5634', { rx: 3 }) + line(-40, -64, -40, -4, { stroke: '#5e3820', sw: 6 }) + line(40, -64, 40, -4, { stroke: '#5e3820', sw: 6 }), `translate(${s.x} ${baseFloor}) scale(${sc * ageScale})`);
     const shV = E.shadowVec(b.sc.time ?? locs[b.sc.location].time ?? 'day');
     if (s.floor && view !== 'side') { // cross-legged on the mat: the lap is part of the figure, so hands and props rest ON it
       ov.floorSit = true;
@@ -499,7 +646,7 @@ function build(cfg) {
       const c0 = [o.lungi, o.skirt, o.pajama, o.bottom === 'shorts' ? o.skin : null, o.top].find(x => typeof x === 'string' && x.startsWith('#')) ?? '#c9352b';
       ov.lapSvg = L.lap({ color: c0, border: o.border, skin: o.skin }) + (sewing ? L.drapedKantha() : '');
     }
-    svg += sq(P.actor(o, { ...ov, __draw: drawFn, shDx: shV.dx, shSc: shV.sc, shOp: shV.op, noShadow: s.floor || s.sit || s.seat || s.bedK > 0 }, c, 0, 0, sc * ageScale / (o.__scale ?? 1), (id.length * 7) % 11), s.x, y);
+    svg += sq(P.actor(o, { ...ov, __draw: drawFn, shDx: shV.dx, shSc: shV.sc, shOp: shV.op, noShadow: s.floor || s.sit || s.seat || s.bedK > 0 || !!s.ride || !!s.mounting || s.carried > 0.1 }, c, 0, 0, sc * ageScale / (o.__scale ?? 1), (id.length * 7) % 11), s.x, y);
     return svg;
   }
   function bubbleScreen(b, st, cm, c) {
@@ -511,21 +658,20 @@ function build(cfg) {
     const sents = voice ? (b.sent ? [...Array(b.sent[1] - b.sent[0] + 1)].map((_, i) => b.sent[0] + i) : []) : (si !== undefined ? [si] : []);
     let out = '';
     for (const i of sents) {
-      const S1 = P.SENTS[i]; if (!S1 || S1.tag || c.ta < S1.s - 0.05 || c.ta > S1.e + 0.5) continue;
+      const S1 = P.SENTS[i]; const al = !S1 || S1.tag ? 0 : P.sentAlpha(i, c.T, 0.5); if (!(al > 0)) continue;
       const lines = F.wrap(S1.t, VERT ? 24 : 30), size = VERT ? 34 : 36, w = Math.max(...lines.map(l => l.length)) * size * 0.5 + 60, h = lines.length * size * 1.32 + size * 0.62;
       const top = o.__animal ? k.floor - k.sc * 0.8 * 140 : headY(k, b.speaker, s) - 36 * unitOf(k, b.speaker, s);
       const hx = (headX(k, b.speaker, s) - cm.x) * cm.z + OUT_W / 2, hy = (top - cm.y) * cm.z + OUT_H / 2;
       let bx = clamp(hx, w / 2 + 24, OUT_W - w / 2 - 24), by = clamp(hy - 24, h + 30, OUT_H - (VERT ? 220 : 80)), tail = clamp(hx - bx, -w / 2 + 30, w / 2 - 30);
       if (by - h < 20) { by = h + 30; tail = clamp(hx - bx, -w / 2 + 30, w / 2 - 30); }
       if (hx < -80 || hx > OUT_W + 80) { by = h + 40; tail = 0; }
-      const p = back((c.ta - S1.s + 0.05) / 0.22), outA = clamp((S1.e + 0.5 - c.ta) / 0.15);
+      const p = back((c.T - A(S1.s) + 0.05) / 0.22), outA = al;
       const emo = (b.face && b.face[b.speaker]) ?? b.emotion ?? 'neutral';
       const style = b.bubbleStyle ?? b.style ?? (['angry', 'shocked'].includes(emo) ? 'angry' : b.anim.some(x => x.type === 'think') ? 'thought' : b.anim.some(x => ['phone', 'scroll_phone'].includes(x.type)) ? 'phone' : ['shy', 'scared'].includes(emo) ? 'whisper' : 'normal');
       out += g(F.bub(0, 0, lines, { size, w, tail, style }), `translate(${bx} ${by}) scale(${0.6 + 0.4 * p})`, { op: Math.min(clamp(p * 2), outA) });
     }
     return out;
   }
-  const subtitleText = (t, a = 1) => F.subtitleBox(t, a, OUT_W, OUT_H);
   function drawInsert(b, c) {
     const ins = b.insert, lt = c.T - b.T0, z = 1 + 0.08 * eio(lt / D(b));
     const cx = OUT_W / 2, cy = OUT_H / 2, scF = VERT ? 0.9 : 1;
@@ -543,9 +689,7 @@ function build(cfg) {
     const lt = c.T - b.T0;
     if (b.insert) {
       let s = drawInsert(b, c);
-      // the line spoken over an insert becomes a subtitle
-      const i = voice ? (b.sent ? b.sent[0] : null) : b.sentIdx;
-      if (i !== null && i !== undefined && P.SENTS[i] && b.speaker) { const S1 = P.SENTS[i]; if (c.ta >= S1.s - 0.05 && c.ta <= S1.e + 0.3) s += subtitleText(S1.t, Math.min(clamp((c.ta - S1.s + 0.05) / 0.12), clamp((S1.e + 0.3 - c.ta) / 0.12))); }
+      // the line spoken over an insert becomes a subtitle: P.subtitle below
       return s + (b.sc.memory ? memoryFX(1, OUT_W, OUT_H) : '');
     }
     const st = stateAt(b, lt), k = b.kit;
@@ -553,7 +697,8 @@ function build(cfg) {
       const [idA, idB] = b.split;
       const drawHalf = (id, locName, sideIdx) => {
         const lk = locName && locs[locName] ? kitFor({ location: locName, time: b.sc.time }) : k;
-        const charObj = { ...(st[id] || {}), x: lk.bw / 2, vis: true };
+        const sitting = ['sit', 'floor', 'lie', 'kneel', 'kneel_sit', 'ground_sit', 'squat', 'sit_up'].includes(st[id]?.post);   // on the phone the half picture shows the upper body, standing
+        const charObj = { ...(st[id] || {}), x: lk.bw / 2, vis: true, ...(sitting ? { post: 'stand', sit: false, floor: false, lie: false, seatOn: null, bed: null, bedK: 0, elev: 0, rig: undefined, seg: null, view: 'front', squash: 1, lift: 0, hu: 238, hx: 0 } : {}), yOff: 0, zScale: 1 };
         const fakeSt = { [id]: charObj };
         const cmH = { x: lk.bw / 2, y: headY(lk, id, charObj) + 120, z: (VERT ? 1.55 : 1.75) * (1.5 / lk.sc) };
         const halfSvg = lk.draw({ ...c, cx: cmH.x, cz: cmH.z }) + drawChar({ ...b, kit: lk, speaker: id, listener: null }, id, fakeSt, c, lt);
@@ -589,12 +734,24 @@ function build(cfg) {
     const bgSvg = k.draw({ ...c, cx: cm.x, cz: cm.z, particles: b.particles ?? b.sc.particles });
     scene += dofId ? g(bgSvg, null, { filter: `url(#${dofId})` }) : bgSvg;
     const otsId = (b.shot === 'ots' || b.ots) ? (b.ots ?? b.listener) : null;
-    const order = Object.keys(st).sort((p, q) => (st[p].zScale ?? 1) - (st[q].zScale ?? 1) || (chars[p].__animal ? 0 : 1) - (chars[q].__animal ? 0 : 1) || (st[p].lie ? -1 : 0));
+    const order = Object.keys(st).sort((p, q) => ((st[p].zScale ?? 1) + (st[p].carried > 0.3 ? 0.006 : 0)) - ((st[q].zScale ?? 1) + (st[q].carried > 0.3 ? 0.006 : 0)) || (chars[p].__animal ? 0 : 1) - (chars[q].__animal ? 0 : 1) || (st[p].lie ? -1 : 0));
     const here = items.filter(it => it.si === b.si && c.T >= it.t0 && c.T < it.t1);
-    for (const it of here) if (it.kind === 'stairs' || it.kind === 'door' || (it.zScale ?? 1) < 1) scene += drawItem(it, k, c.T);
+    for (const it of here) if (it.kind === 'veh') continue; else if (it.kind === 'stairs' || it.kind === 'door' || it.kind === 'envdoor' || (it.zScale ?? 1) < 1) scene += drawItem(it, k, c.T);
     for (const id of order) { const sg = st[id].seg; if (sg?.load) { const un = unitOf(k, id, st[id]); scene += drawItem({ ...sg.load, kind: 'load', u: un, yOff: st[id].yOff, x: st[id].x + st[id].dir * (sg.load.pull ? -1 : 1) * 130 * un }, k, c.T); } }
     for (const it of here) if (it.kind === 'load') scene += drawItem(it, k, c.T);
-    for (const id of order) if (id !== otsId || id === b.speaker) scene += drawChar(b, id, st, c, lt);
+    const cart = (it, half) => { // vehicles: one half behind the riders, one in front
+      const dv = st[it.riders.driver], on = dv && (dv.ride || dv.mounting), R0 = on || {}; if (dv?.ride && !dv.vis) return '';
+      const x = dv?.ride ? dv.x : it.x, dir = R0.dir ?? it.dir0 ?? it.dir, u = (it.zScale ?? 1) * k.sc * (chars[it.riders.driver]?.__scale ?? 1), y = k.floor + (it.yOff ?? 0) * k.sc;
+      const art = vehicle(it.veh, { q: dv?.ride ? dv.ride.q ?? 0 : it.q ?? 0, t: c.T, still: !dv?.ride, empty: !it.riders.passenger });
+      return g((half === 'back' && it.veh !== 'boat' ? ell(it.veh === 'rickshaw' ? -20 : 0, 0, it.veh === 'rickshaw' ? 130 : 88, 8, '#2b211b', { stroke: 'none', op: 0.17 }) : '') + art[half], `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(u * dir).toFixed(3)} ${u.toFixed(3)})`);
+    };
+    const drawn = new Set(), carts = here.filter(it => it.kind === 'veh').map(it => ({ it, on: Object.entries(it.riders).sort((p, q) => q[0].localeCompare(p[0])).map(e => e[1]).filter(i => st[i]?.ride || st[i]?.mounting) }));
+    for (const v of carts) if (!v.on.length) scene += cart(v.it, 'back') + cart(v.it, 'front');
+    for (const id of order) if ((id !== otsId || id === b.speaker) && !drawn.has(id)) {
+      const v = carts.find(w => w.on.includes(id));
+      if (!v) { scene += drawChar(b, id, st, c, lt); continue; }
+      scene += cart(v.it, 'back'); for (const r of v.on) { scene += drawChar(b, r, st, c, lt); drawn.add(r); } scene += cart(v.it, 'front');
+    }
     for (const it of here) if (!it.kind && (it.zScale ?? 1) >= 1) scene += drawItem(it, k, c.T);
     if (k.fg) {
       const fgSvg = k.fg({ ...c, cx: cm.x, cz: cm.z, st });
@@ -683,8 +840,9 @@ function build(cfg) {
   }
 
   // ---------------------------------------------------------------- shots, transitions, sound
-  if (ST.titleCard) { P.shot(0, A(0), (c) => F.card(c.lt, ST.titleCard.text, ST.titleCard.sub, OUT_W, OUT_H), undefined, 'title'); }
-  else P.shot(0, A(0), () => `<rect width="${OUT_W}" height="${OUT_H}" fill="#000"/>`, undefined, 'lead');
+  const openT = beats[0].T0;
+  if (ST.titleCard) { P.shot(0, openT, (c) => F.card(c.lt, ST.titleCard.text, ST.titleCard.sub, OUT_W, OUT_H), undefined, 'title'); }
+  else P.shot(0, openT, () => `<rect width="${OUT_W}" height="${OUT_H}" fill="#000"/>`, undefined, 'lead');
   beats.forEach((b, k) => {
     const pb = beats[k - 1];
     let tin;
@@ -774,7 +932,7 @@ function build(cfg) {
       if (AUTO && (b.sc.mood ?? b.sc.music) === 'tense') P.sfx('heartbeat', b.T0 + (end - b.T0) * 0.5, end, { vol: 0.8 });
     }
     // footsteps exactly when a heel touches the ground, with stereo pan
-    if (AUTO) for (const id of Object.keys(b.tl)) for (const sg of b.tl[id]) if (sg.kind === 'move' && !chars[id].__animal) {
+    if (AUTO) for (const id of Object.keys(b.tl)) for (const sg of b.tl[id]) if (sg.kind === 'move' && !sg.ride && !chars[id].__animal) {
       let last = null, si = 0;
       for (let t = sg.t0; t < sg.t1; t += 1 / 60) {
         const q = M.sample(b.s0[id], b.tl[id], t), h = Math.floor(q.phase * 2);
@@ -787,6 +945,22 @@ function build(cfg) {
     const pan = Math.max(-0.7, Math.min(0.7, (spX - b.kit.bw / 2) / (b.kit.bw * 0.45)));
     for (const n of [...(AUTO ? (b.autoSfx || []) : []), ...[].concat(b.sfx ?? [])]) { const [nm, at] = n.split('@'); P.sfx(nm, b.T0 + (at ? +at : D(b) * 0.45), b.T0 + D(b), { vol: 1, pan: +pan.toFixed(2) }); }
   });
+  // every line must be readable: whatever has no bubble (speaker outside the picture, on the phone, voice-over, over an insert) becomes a subtitle
+  const beatOfSent = {}; beats.forEach(b => { const [a, z] = voice ? (b.sent ?? [1, 0]) : b.sentIdx === undefined ? [1, 0] : [b.sentIdx, b.sentIdx]; for (let i = a; i <= z; i++) beatOfSent[i] = b; });
+  const skipLines = new Set((SPraw.skipLines ?? []).flatMap(x => Array.isArray(x) ? [...Array(x[1] - x[0] + 1)].map((_, i) => x[0] + i) : [x]));
+  const narratorSub = P.subtitle;
+  P.subtitle = (T) => {
+    const s0 = narratorSub(T); if (s0) return s0;
+    for (let i = 0; i < P.SENTS.length; i++) {
+      const q = P.SENTS[i], al = q.tag || skipLines.has(i) ? 0 : P.sentAlpha(i, T); if (!(al > 0)) continue;
+      const b = beatOfSent[i];
+      if (b?.speaker && !b.insert && T >= b.T0 && T < b.T1 && (Array.isArray(b.split) ? b.split.includes(b.speaker) : stateAt(b, T - b.T0)[b.speaker]?.vis)) continue;
+      if (b?.speaker && !b.insert && (T < b.T0 || T >= b.T1)) continue;
+      return F.subtitleBox(q.t, al, OUT_W, OUT_H);
+    }
+    return '';
+  };
+  P.beatOfSent = beatOfSent; P.skipLines = skipLines; P.hasVoice = !!voice; P.narratorSpeaker = voice && ST.narrator ? ST.narrator.speaker : null;
   P.audio.noWhoosh = true; P.audio.endStinger = SPraw.endStinger ?? false; P.audio.lufs = voice ? -16 : -18;
   P.beats = beats; P.story = ST;
   P.captions = P.SENTS.filter(s => !s.tag && s.t).map(s => ({ s: +A(s.s).toFixed(3), e: +A(s.e).toFixed(3), text: s.t }));
@@ -805,4 +979,4 @@ function build(cfg) {
   };
   return P;
 }
-module.exports = { build };
+module.exports = { build, SHOTS, SHOT_ALIAS, shotName };

@@ -1,0 +1,156 @@
+// =====================================================================================
+//  START — voice + transcript -> a draft screenplay with every line already in its place.
+//    node make.js --start my_folder                       finds the mp3, json, srt and guideline in the folder
+//    node make.js --start --voice v.mp3 --json t.json --srt s.srt --guide guide.md --out my_folder
+//  Writes  screenplay.json  (lines, speakers, guessed places, feelings and framing; marks "_todo" where a person or an AI must decide)
+//          lines.md         (all sentences with number, speaker and time)
+//          TASK.md          (what to do next, step by step, with the user's own guideline)
+//  Nothing that exists is overwritten: a second run writes screenplay.draft.json.
+// =====================================================================================
+const fs = require('fs'), path = require('path');
+const TR = require('./transcript');
+const { KW, has, emotionOf, EXPR_OF, MOOD_OF } = require('./auto');
+const ENGINE = __dirname;
+const AUDIO = /\.(mp3|wav|m4a|ogg|flac|aac|opus)$/i, OURS = /^(lines\.md|TASK\.md|README\.md)$/i;
+
+/** the voice, word times, subtitle and guideline files of a folder */
+function findFiles(dir) {
+  const out = { voice: null, json: null, srt: null, guides: [], notes: [] }, all = fs.readdirSync(dir).filter(f => fs.statSync(path.join(dir, f)).isFile()).sort();
+  const pick = (kind, l) => { if (l.length > 1) out.notes.push(`${l.length} ${kind} files in the folder, "${l[0]}" is used (choose another with --${kind === 'sound' ? 'voice' : kind})`); return l[0] ? path.join(dir, l[0]) : null; };
+  out.voice = pick('sound', all.filter(f => AUDIO.test(f)).sort((a, b) => /voice|audio|vo/i.test(b) - /voice|audio|vo/i.test(a)));
+  out.srt = pick('srt', all.filter(f => /\.(srt|vtt)$/i.test(f)));
+  out.json = pick('json', all.filter(f => {
+    if (!/\.json$/i.test(f) || /^(screenplay|story)/i.test(f)) return false;
+    try { const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); return !j.scenes && !j.characters?.[0]?.id && TR.loadWords(j).length > 0; } catch { return false; }
+  }));
+  out.guides = all.filter(f => /\.(md|txt|docx|pdf|rtf)$/i.test(f) && !OURS.test(f)).map(f => path.join(dir, f));
+  return out;
+}
+
+const LOOKS = { // different enough that nobody is mixed up before the real design is made
+  male: [['young', 'shirt_pants', 'blue', 'navy'], ['middle', 'panjabi_lungi', 'cream', 'green'], ['adult', 'suit', 'navy', 'black'], ['elder', 'panjabi_pajama', 'white', 'white'], ['adult', 'tshirt_pants', 'maroon', 'navy'], ['middle', 'lungi_shirt', 'orange', 'blue']],
+  child: [['child', 'frock', 'pink', 'white'], ['child', 'boy_kid', 'blue', 'navy'], ['child', 'school_girl', 'white', 'navy']],
+};
+const clock = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+
+function draft({ voice, json, srt, outDir, title }) {
+  const { WORDS, SENTS, info } = TR.resolve({ transcript: json ?? srt, srt: json ? srt : undefined });
+  if (!WORDS.length) throw new Error('no words found in ' + (json ?? srt));
+  const spoken = SENTS.map((s, i) => ({ ...s, i })).filter(s => !s.tag && s.t);
+  const letters = {}; for (const s of spoken) letters[s.spk] = (letters[s.spk] ?? 0) + s.t.length;
+  const speakers = [...new Set(spoken.map(s => s.spk))], total = Object.values(letters).reduce((a, b) => a + b, 0);
+  const top = +Object.entries(letters).sort((a, b) => b[1] - a[1])[0][0];
+  // a narrator speaks first or speaks most, and tells in long runs
+  const runs = {}; { let p = null; for (const s of spoken) { if (s.spk !== p) (runs[s.spk] = runs[s.spk] ?? []).push(0); runs[s.spk][runs[s.spk].length - 1]++; p = s.spk; } }
+  const narrator = speakers.length === 1 || (letters[top] > total * 0.38 && Math.max(...runs[top]) >= 3) ? top : null;
+
+  // ---- cast
+  const used = { male: 0, child: 0 }, chars = [], idOf = {};
+  for (const k of speakers) {
+    const lines = spoken.filter(s => s.spk === k), all = lines.map(s => s.t).join(' '), pg = /ভাইয়া|আপু|আব্বু|আম্মু/.test(all) && /স্কুল|ক্লাস|খেল|চকলেট|পুতুল/.test(all) ? 'child' : 'male', look = LOOKS[pg][used[pg]++ % LOOKS[pg].length];
+    const self = lines.map(s => s.t.match(/(?:আমার নাম|আমি হলাম|আমি হচ্ছি)\s+([^\s।,!?]+)/)).find(Boolean)?.[1];
+    const given = info.labels?.[k] && !/\d/.test(info.labels[k]) ? info.labels[k] : null;
+    const id = k === narrator ? 'narrator_char' : 'spk' + k; idOf[k] = id;
+    const female = pg === 'child' && look[1] !== 'boy_kid';
+    chars.push({ id, name: given ?? self ?? `বক্তা ${k}`, speaker: k, gender: female ? 'female' : 'male', age: look[0], outfit: { type: look[1], colors: { top: look[2], bottom: look[3] } },
+      _todo: [`WHO is speaker ${k}? Give a real id, name, age, gender, clothes and a short "description". Man or woman, young or old: read it from the story, the draft does not know`], _says: lines.slice(0, 3).map(s => s.t) });
+  }
+  // ---- beats: what one speaker says in one breath
+  const beats = [];
+  for (const s of spoken) {
+    const b = beats[beats.length - 1];
+    if (b && b.spk === s.spk && s.e - b.s < 6.5 && s.s - b.e < 0.9) { b.z = s.i; b.e = s.e; b.t += ' ' + s.t; } else beats.push({ spk: s.spk, a: s.i, z: s.i, s: s.s, e: s.e, t: s.t });
+  }
+  beats.forEach((b, i) => { // short lines of the narrator between other voices are said in the scene, not told
+    const p = beats[i - 1], n = beats[i + 1], other = (x) => x && x.spk !== narrator;
+    b.told = b.spk === narrator && !((other(p) || other(n)) && b.e - b.s < 2.8 && (b.t.trim().endsWith('?') || (other(p) && other(n))));
+  });
+  // ---- places
+  const { TYPES } = require('./envs');
+  let loc = null, time = 'day'; const scenes = [], locs = {};
+  const PLACES = Object.keys(KW).filter(k => TYPES.includes(k));
+  for (const b of beats) {
+    if (has(b.t, KW.morning)) time = 'morning'; else if (has(b.t, KW.night)) time = 'night'; else if (has(b.t, KW.dusk)) time = 'dusk';
+    let hit = null, at = 1e9; if (b.told || !loc) for (const ty of PLACES) for (const k of KW[ty]) { const i = b.t.indexOf(k); if (i >= 0 && i < at) { at = i; hit = ty; } }
+    const next = hit ?? loc ?? 'village_home', sc = scenes[scenes.length - 1];
+    if (!sc || next !== loc || (time !== sc.time && b.told)) scenes.push({ location: next, time, beats: [b] }); else sc.beats.push(b);
+    loc = next; locs[next] = locs[next] ?? { id: next, type: next, time };
+  }
+  for (let i = scenes.length - 1; i > 0; i--) if (scenes[i].location === scenes[i - 1].location && scenes[i].time === scenes[i - 1].time) { scenes[i - 1].beats.push(...scenes[i].beats); scenes.splice(i, 1); }
+
+  const SP = {
+    title: title ?? path.basename(outDir), titleCard: null, endCard: null,
+    _todo: ['Draft made by --start. Decide the places, acting and framing of every beat from what the line SAYS, then delete every "_todo". Fields that start with _ are notes, the engine ignores them.'],
+    voice: { audio: rel(outDir, voice), ...(json ? { transcript: rel(outDir, json) } : {}), ...(srt ? { srt: rel(outDir, srt) } : {}) },
+    narrator: narrator === null ? null : { speaker: narrator, character: idOf[narrator], onScreen: true },
+    characters: chars, locations: Object.values(locs),
+    scenes: scenes.map((sc, si) => {
+      const cast = [...new Set([...(narrator !== null ? [idOf[narrator]] : []), ...sc.beats.map(b => idOf[b.spk])])];
+      const gap = Math.min(300, 1000 / Math.max(1, cast.length - 1)), x0 = 960 - gap * (cast.length - 1) / 2, votes = {};
+      const out = sc.beats.map((b, k) => {
+        const emo = EXPR_OF[emotionOf(b.t)] ?? 'neutral', mood = MOOD_OF[emotionOf(b.t)]; if (mood) votes[mood] = (votes[mood] ?? 0) + (mood === 'theme' ? 0.4 : 1);
+        const ideas = [];
+        if (has(b.t, KW.phone)) ideas.push('phone: "do": ["phone:x"] or "split": ["a","b"], sound "phone"');
+        if (has(b.t, KW.money)) ideas.push('money: "insert": {"type":"money","value":"…"} or "give:a>b:money"');
+        const by = b.told ? 'narrator' : idOf[b.spk];
+        const shot = k === 0 ? 'wide' : emo === 'crying' ? 'close' : b.told ? ['full', 'medium', 'two'][k % 3] : k % 4 === 3 ? 'close' : 'medium';
+        const on = b.told ? (shot === 'medium' ? idOf[narrator] : undefined) : k === 0 ? undefined : idOf[b.spk];
+        return { by, lines: [b.a, b.z], _text: b.t, _time: `${clock(b.s)}-${clock(b.e)}`, ...(emo !== 'neutral' ? (b.told ? { face: { [idOf[narrator]]: emo } } : { emotion: emo }) : {}), shot: shot === 'two' && cast.length < 2 ? 'full' : shot, ...(on ? { on } : {}), do: [], ...(ideas.length ? { _idea: ideas } : {}) };
+      });
+      const mood = Object.entries(votes).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'theme';
+      return { location: sc.location, time: sc.time, mood, cast: cast.map((id, i) => `${id}@${Math.round(x0 + gap * i)}`), _todo: [`place, time, cast and mood of scene ${si} are guessed from single words: check them against the story`], beats: out };
+    }),
+  };
+  return { SP, SENTS, info, beats, narrator, speakers };
+}
+const rel = (dir, f) => f ? path.relative(dir, f).split(path.sep).join('/') : undefined;
+
+function start({ dir, voice, json, srt, guide, out, title, vertical }) {
+  const notes = []; let guides = guide ? [].concat(guide) : [];
+  if (dir) {
+    if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new Error('folder not found: ' + dir);
+    const f = findFiles(dir); notes.push(...f.notes); voice = voice ?? f.voice; if (!guides.length) guides = f.guides;
+    if (!json && !srt) { json = f.json; srt = f.srt; } else { json = json ?? f.json; srt = srt ?? f.srt; }
+  }
+  for (const [n, f] of [['voice', voice], ['json', json], ['srt', srt], ...guides.map(g => ['guide', g])]) if (f && !fs.existsSync(f)) throw new Error(`--${n} file not found: ${f}`);
+  if (!voice) throw new Error('no sound file found: give the folder that holds the mp3, or --voice voice.mp3');
+  if (!json && !srt) throw new Error('no word times found: a .json (ElevenLabs / Whisper) or a .srt file is needed');
+  const outDir = path.resolve(out ?? dir ?? path.join(process.cwd(), 'my_film')); fs.mkdirSync(outDir, { recursive: true });
+  const d = draft({ voice, json, srt, outDir, title });
+  const exists = fs.existsSync(path.join(outDir, 'screenplay.json')), name = exists ? 'screenplay.draft.json' : 'screenplay.json', spPath = path.join(outDir, name);
+  if (exists) notes.push('screenplay.json exists and is left alone, the new draft is screenplay.draft.json');
+  // one beat per line of the file, so it stays easy to read and edit
+  const { scenes, ...head } = d.SP;
+  const body = JSON.stringify(head, null, 2).replace(/\n}$/, ',\n  "scenes": [\n' + scenes.map(({ beats, ...s }) => '    ' + JSON.stringify(s).slice(0, -1) + ', "beats": [\n' + beats.map(b => '      ' + JSON.stringify(b)).join(',\n') + '\n    ] }').join(',\n') + '\n  ]\n}\n');
+  JSON.parse(body); fs.writeFileSync(spPath, body);
+
+  const beatNo = {}; scenes.forEach((sc, si) => sc.beats.forEach((b, bi) => { for (let i = b.lines[0]; i <= b.lines[1]; i++) beatNo[i] = `${si}.${bi}`; }));
+  const said = TR.describe(d.info);
+  fs.writeFileSync(path.join(outDir, 'lines.md'), `# সব বাক্য (${d.SENTS.length})\n\n\`"lines": [প্রথম, শেষ]\`-এ এই নম্বর বসে। ভয়েসের শব্দ-চিহ্নেরও ([…]) নম্বর আছে।\n${said ? `\n${said}\n` : ''}\n| # | speaker | শুরু | শেষ | কথা | scene.beat |\n|---|---|---|---|---|---|\n` +
+    d.SENTS.map((s, i) => `| ${i} | ${s.spk} | ${s.s.toFixed(2)} | ${s.e.toFixed(2)} | ${s.tag ? `*${s.tag}*` : s.t.replace(/\|/g, '/')} | ${beatNo[i] ?? ''} |`).join('\n') + '\n');
+
+  const text = guides.filter(g => /\.(md|txt)$/i.test(g)), other = guides.filter(g => !text.includes(g));
+  const mk = `node "${path.join(ENGINE, 'make.js')}"`, q = (f) => `"${f}"`, v = vertical ? ' --vertical' : '', outp = path.join(outDir, 'output');
+  fs.writeFileSync(path.join(outDir, 'TASK.md'), `# কাজ: ${name} সম্পূর্ণ করে ভিডিও বানাও
+
+**আগে পড়ো:** \`${path.join(path.dirname(ENGINE), 'SKILL.md')}\`, \`references/directing-playbook.md\`, \`references/screenplay.md\`, \`references/character-design.md\`, \`references/environment-design.md\`
+(শেষ চারটি একই ফোল্ডারে)। ক্রিয়া বাছার আগে ছবিতে দেখো: \`assets/motion_reference/actions/<নাম>.jpg\`।
+
+ভয়েস ${d.SENTS.length ? clock(d.SENTS[d.SENTS.length - 1].e) : ''}, বাক্য ${d.SENTS.filter(s => !s.tag).length}টি, বক্তা ${d.speakers.length} জন${d.narrator === null ? '' : `, বর্ণনাকারী (অনুমান) speaker ${d.narrator}`}। সব বাক্য: \`lines.md\`।
+${d.speakers.map(k => `- speaker ${k}: “${d.SENTS.find(s => s.spk === k && !s.tag).t}”`).join('\n')}
+
+## ধাপ
+1. **পুরো গল্প পড়ো** (\`lines.md\`)। কে কোন speaker, কার সাথে কার কী সম্পর্ক, কোথায় কখন ঘটছে তা ঠিক করো। খসড়ার জায়গা, সময়, আবেগ ও বর্ণনাকারী শুধু শব্দ দেখে **অনুমান করা**; গল্পের সাথে মিলিয়ে ঠিক করো।
+2. **চরিত্র ও লোকেশন**: \`characters\`-এ আসল id, নাম, বয়স, লিঙ্গ, পোশাক দাও; \`locations\` ঠিক করো। \`speaker\` নম্বর বদলাবে না। id বদলালে \`narrator\`, \`cast\`, \`by\`, \`on\`, \`face\`-এও বদলাও।
+   \`${mk} --design --play ${q(spPath)} --out ${q(outp)}\` → \`output/design/\`-এর ছবি দেখে ঠিক করো।
+3. **প্রতিটা বিটে অভিনয়**: কথাটা যা বলছে ছবিতে তা-ই দেখাও (\`do\`, \`insert\`, \`emotion\`, \`face\`, \`shot\`, \`on\`)। লম্বা বিট ভাগ করো, কিন্তু \`lines\`-এর নম্বর ক্রমে থাকবে এবং একটাও বাদ যাবে না। কথা ছাড়া দৃশ্য: \`{"do": […], "dur": 2}\`।
+4. শেষ হলে সব \`_todo\` মুছে **পরীক্ষা**: \`${mk} --check --play ${q(spPath)}${v}\`। ERROR একটাও থাকবে না, WARNING পড়ে ঠিক করো।
+5. **স্থির ছবি**: \`${mk} --play ${q(spPath)} --out ${q(outp)} --stills${v}\` → \`output/stills/\`-এর প্রতিটা ছবি দেখো, ভুল ঠিক করো।
+6. **রেন্ডার**: \`${mk} --play ${q(spPath)} --out ${q(outp)} --preview --qa --thumb${v}\`, তারপর \`_qa.jpg\` দেখো।
+${guides.length ? `\n## ব্যবহারকারীর নির্দেশনা (এটাই শেষ কথা, উপরের অনুমানের চেয়ে বড়)\n${other.map(g => `- এই ফাইলটাও পড়ো: \`${g}\`\n`).join('')}${text.map(g => `\n### ${path.basename(g)}\n\n${fs.readFileSync(g, 'utf8').trim()}\n`).join('')}` : '\n(ব্যবহারকারী কোনো চরিত্র বা ভিজ্যুয়াল নির্দেশনা ফাইল দেননি: কথোপকথনে বলা নির্দেশনা মানো।)\n'}`);
+  console.log(`voice      ${rel(process.cwd(), voice)}\ntimes      ${json ? rel(process.cwd(), json) : '(from the SRT)'}\nspelling   ${srt ? rel(process.cwd(), srt) : '(from the JSON)'}\nguideline  ${guides.length ? guides.map(g => rel(process.cwd(), g)).join(', ') : '(none)'}`);
+  if (said) console.log(said); notes.forEach(n => console.log('NOTE: ' + n));
+  console.log(`\n${d.SENTS.filter(s => !s.tag).length} lines, ${d.speakers.length} speakers -> ${scenes.length} scenes, ${d.beats.length} beats (places, feelings and framing are guesses)\n  ${spPath}\n  ${path.join(outDir, 'lines.md')}\n  ${path.join(outDir, 'TASK.md')}   <- read this next`);
+  return spPath;
+}
+module.exports = { start, draft, findFiles };

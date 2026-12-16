@@ -3,6 +3,8 @@
 //  Everything is pure SVG generated from code.
 // ============================================================================
 let UID = 0;
+/** while a location is drawn once with `list` on, its doors and seats write down where they stand (world coordinates) */
+const ANCHOR = { list: null, add(kind, o) { if (this.list) this.list.push({ kind, ...o }); } };
 const M = require('./motion');
 const uid = (p = 'u') => `${p}${++UID}`;
 const r = (n) => Math.round(n * 100) / 100;
@@ -75,6 +77,28 @@ const EXPR = {
   excited:    { brow: [6, 5],   lid: 0,    mouth: 'laugh', eye: 1.14, blush: 1, fx: ['eye_sparkle'] },
 };
 
+/** an expression on its way to another one (w = 0..1): brows, lids and eyes are numbers, the mouth morphs, eyes close before they turn into arcs or hearts */
+function mixExpr(from, to, w) {
+  const a = EXPR[from], z = EXPR[to] ?? EXPR.neutral;
+  if (!a || w >= 1 || from === to) return { ...z };
+  const n = (p, q, u = w) => p + (q - p) * u, o = { ...(w < 0.5 ? a : z) }, shut = (x) => (x.eyeStyle ? 0.95 : x.lid);
+  o.brow = [n(a.brow[0], z.brow[0]), n(a.brow[1], z.brow[1])]; o.eye = n(a.eye ?? 1, z.eye ?? 1);
+  o.lid = n(shut(a), shut(z)); if (a.eyeStyle !== z.eyeStyle) o.eyeStyle = w < 0.25 ? a.eyeStyle : w > 0.75 ? z.eyeStyle : undefined;
+  if (o.eyeStyle) o.lid = 0;
+  o.blush = a.blush || z.blush; o.blushW = n(a.blush ? 1 : 0, z.blush ? 1 : 0); o.asymBrow = z.asymBrow;
+  o.fx = w > 0.7 ? z.fx : w < 0.3 ? a.fx : []; o.tears = w > 0.6 ? z.tears : w < 0.3 ? a.tears : 0;
+  o.mouth = z.mouth; o.mouthFrom = a.mouth; o.mouthW = w;
+  return o;
+}
+const exprOf = (o) => { const ex = o.exprFrom && o.exprW < 1 ? mixExpr(o.exprFrom, o.expr, o.exprW) : { ...(EXPR[o.expr] ?? EXPR.neutral) }; if (o.exprOverride) { Object.assign(ex, o.exprOverride); if (o.exprOverride.mouth) ex.mouthW = 1; } return ex; };
+// every mouth as [half width, left corner, upper curve, lower curve, right corner]: only used while one mouth turns into another
+const MOUTHS = { line: [7, 0, 0, 0, 0], smile: [11, -3, 9, 9, -3], frown: [10, 3, -5, -5, 3], tight: [10, 2, -2, -2, 3], wavy: [10, 0, -1, 1, 0], smirk: [9, 1, 2, 2, -4], mid: [8, -2, -3, 10, -2], o: [5.5, 2, -11, 15, 2], open: [11, -3, -5, 24, -3], laugh: [14, -4, -1, 30, -4], jaw_drop: [8, 4, -18, 26, 4], wavy_open: [12, 2, -4, 15, 2], cry: [12, 6, -6, 3, 6] };
+function mouthMorph(ex, my, ink) {
+  const a = MOUTHS[ex.mouthFrom] ?? MOUTHS.line, z = MOUTHS[ex.mouth] ?? MOUTHS.line, m = z.map((v, i) => a[i] + (v - a[i]) * ex.mouthW), [w, l, u, d, q] = m;
+  if (d - u < 3) return path(`M ${r(-w)} ${r(my + l)} Q 0 ${r(my + (u + d) / 2)} ${r(w)} ${r(my + q)}`, 'none', { sw: 2.6, stroke: ink });
+  return path(`M ${r(-w)} ${r(my + l)} Q 0 ${r(my + u)} ${r(w)} ${r(my + q)} C ${r(w * 0.8)} ${r(my + d * 0.62)} ${r(w * 0.45)} ${r(my + d * 0.7)} 0 ${r(my + d * 0.7)} C ${r(-w * 0.45)} ${r(my + d * 0.7)} ${r(-w * 0.8)} ${r(my + d * 0.62)} ${r(-w)} ${r(my + l)} Z`, C.mouth, { sw: 2.4 });
+}
+
 // -------------------------------------------------------------- the head ---
 function headShape(R, shape) {
   if (shape === 'squircle') { // rounded-square head (member / dalal / cargo guy)
@@ -104,7 +128,7 @@ function face(o, R, ex) {
   const eyeY = o.eyeY ?? 2, ex0 = 20 * (R / 56), es = (ex.eye ?? 1) * (o.eyeSize ?? 1);
   // blush & sick/crying tints
   if (ex.sick) s += ell(fx, -18, 28, 12, '#8cb88a', { stroke: 'none', op: 0.32 });
-  if (o.blush || ex.blush) for (const sd of [-1, 1]) s += ell(fx + sd * 33 * (R / 56) * (sd * turn < 0 ? 0.85 : 1), 20, 11, 6.5, C.blush, { stroke: 'none', op: 0.55 });
+  if (o.blush || ex.blush) for (const sd of [-1, 1]) s += ell(fx + sd * 33 * (R / 56) * (sd * turn < 0 ? 0.85 : 1), 20, 11, 6.5, C.blush, { stroke: 'none', op: r(0.55 * (o.blush ? 1 : ex.blushW ?? 1)) });
   if (ex.redNose) s += ell(fx + look * 2, 18, 7, 5, '#e07a6e', { stroke: 'none', op: 0.55 });
   // old age wrinkles
   if (o.old) {
@@ -192,6 +216,7 @@ function face(o, R, ex) {
   const m = ex.mouth;
   const ms = { sw: 2.6, stroke: isMaleOrChild ? C.ink : (o.lips ?? C.ink) };
   let mouthSvg = '';
+  if (ex.mouthFrom && ex.mouthFrom !== m && ex.mouthW < 1) { mouthSvg = mouthMorph(ex, my, ms.stroke); return s + (mx ? g(mouthSvg, `translate(${r(mx)} 0)`) : mouthSvg); }
   if (m === 'mid') mouthSvg += path(`M -8 ${my - 2} Q 0 ${my - 3} 8 ${my - 2} Q 6 ${my + 5} 0 ${my + 5} Q -6 ${my + 5} -8 ${my - 2} Z`, C.mouth, { sw: 2.2 });
   if (m === 'line') mouthSvg += path(`M -7 ${my} L 7 ${my}`, 'none', ms);
   if (m === 'smile') mouthSvg += path(`M -11 ${my - 3} Q 0 ${my + 9} 11 ${my - 3}`, 'none', ms);
@@ -262,20 +287,19 @@ function hairBack(o, R) {
   let s = '';
   const h = o.hair, hw = o.headwear;
   if (o.__hairOnly) { return hairBack({ ...o, __hairOnly: false, headwear: null, __onlyHair: true }, R); }
-  const swCloth = Math.sin((o.t ?? 0) * 2.1) * 3 - (o.vel ?? 0) * 6.5;
+  const swCloth = Math.sin((o.t ?? 0) * 2.1) * 3 - (o.drag ?? o.vel ?? 0) * 6.5;
   if (o.__onlyHair) { /* skip cloth */ } else {
   if (hw === 'keffiyeh') s += path(`M ${-R * 1.18} ${-R * 0.2} Q ${-R * 1.25} ${-R * 1.34} 0 ${-R * 1.34} Q ${R * 1.25} ${-R * 1.34} ${R * 1.18} ${-R * 0.2} L ${r(R * 1.12 + swCloth)} ${R * 1.45} Q ${r(swCloth * 0.6)} ${R * 1.62} ${r(-R * 1.12 + swCloth)} ${R * 1.45} Z`, C.white, { sw: 3 });
   if (hw === 'hijab' || hw === 'hijabOld') {
     const col = o.hijabColor ?? C.white;
-    if (o.bun) s += circ(-R * 0.62, -R * 0.98, R * 0.26, o.bunColor ?? '#6b5444');
+    if (o.bun) s += circ(-R * 0.5, -R * 0.92, R * 0.26, o.hijabColor ?? o.bunColor ?? '#6b5444');
     s += path(`M ${-R * 1.14} ${R * 0.1} Q ${-R * 1.22} ${-R * 1.22} 0 ${-R * 1.24} Q ${R * 1.22} ${-R * 1.22} ${R * 1.14} ${R * 0.1} L ${r(R * 1.2 + swCloth * 0.8)} ${R * 1.1} Q ${r(R * 0.6 + swCloth * 0.4)} ${R * 1.25} ${R * 0.55} ${R * 0.85} L ${-R * 0.55} ${R * 0.85} Q ${r(-R * 0.6 + swCloth * 0.4)} ${R * 1.25} ${r(-R * 1.2 + swCloth * 0.8)} ${R * 1.1} Z`, col, { sw: 3 });
-    if (hw === 'hijabOld' && o.bun) s += circ(-R * 0.62, -R * 1.0, R * 0.24, o.bunColor ?? '#6b5444');
   }
   }
   if (o.__clothOnly) return s;
   const hcB = o.hairColor ?? C.hair;
   const covered = ['hijab', 'hijabOld', 'keffiyeh', 'burqa'].includes(hw);
-  const swHair = Math.sin((o.t ?? 0) * 2.2) * 3.5 - Math.sin(o.walk ?? 0) * 4.5 - (o.vel ?? 0) * 7.5;
+  const swHair = Math.sin((o.t ?? 0) * 2.2) * 3.5 - Math.sin(o.walk ?? 0) * 4.5 - (o.drag ?? o.vel ?? 0) * 7.5;
   if (!covered) {
     if (h === 'long') s += path(`M ${-R * 1.08} ${-R * 0.3} C ${-R * 1.2} ${-R * 1.25} ${R * 1.2} ${-R * 1.25} ${R * 1.08} ${-R * 0.3} L ${r(R * 1.16 + swHair)} ${R * (o.hairLen ?? 1.75)} Q ${r(swHair * 0.5)} ${R * ((o.hairLen ?? 1.75) + 0.12)} ${r(-R * 1.16 + swHair)} ${R * (o.hairLen ?? 1.75)} Z`, hcB, { sw: 2.6 });
     if (h === 'bob') s += path(`M ${-R * 1.1} ${-R * 0.3} C ${-R * 1.22} ${-R * 1.25} ${R * 1.22} ${-R * 1.25} ${R * 1.1} ${-R * 0.3} L ${R * 1.14} ${R * 0.62} Q ${R * 0.9} ${R * 0.75} ${R * 0.7} ${R * 0.6} L ${-R * 0.7} ${R * 0.6} Q ${-R * 0.9} ${R * 0.75} ${-R * 1.14} ${R * 0.62} Z`, hcB, { sw: 2.6 });
@@ -353,7 +377,7 @@ function hairFront(o, R) {
     s += g(path(`M ${-R - 4} ${-R * 0.66} Q 0 ${-R * 0.78} ${R + 4} ${-R * 0.66} L ${R + 4} ${-R * 0.38} Q 0 ${-R * 0.5} ${-R - 4} ${-R * 0.38} Z`, `url(#${pid})`, { sw: 2.6 }), null, { clip: `url(#${cid})` });
     s += path(`M ${-R - 1} ${-R * 0.66} Q 0 ${-R * 0.78} ${R + 1} ${-R * 0.66} M ${R + 1} ${-R * 0.38} Q 0 ${-R * 0.5} ${-R - 1} ${-R * 0.38}`, 'none', { sw: 2.6 });
     // knot tails (follow-through breeze/walk lag)
-    const kt = Math.sin((o.t ?? 0) * 2.8) * 3 - (o.vel ?? 0) * 7;
+    const kt = Math.sin((o.t ?? 0) * 2.8) * 3 - (o.drag ?? o.vel ?? 0) * 7;
     s += path(`M ${R * 0.92} ${-R * 0.55} L ${r(R * 1.32 + kt)} ${-R * 0.42} L ${r(R * 1.22 + kt)} ${-R * 0.28} Z`, `url(#${pid})`, { sw: 2.4 });
     s += path(`M ${R * 0.92} ${-R * 0.5} L ${r(R * 1.18 + kt * 1.2)} ${-R * 0.1} L ${r(R * 1.02 + kt * 1.2)} ${-R * 0.06} Z`, `url(#${pid})`, { sw: 2.4 });
   }
@@ -376,6 +400,16 @@ function hairFront(o, R) {
   return s;
 }
 
+const PF = require('./profile')({ path, circ, ell, line, rect, g, uid, r, clamp, C });
+/** the head exactly from the side; dir -1 | 1. Mirrored, except for the marks that must stay readable */
+function headProfile(o, R, ex, sd, mode) {
+  return g(withLW(1, () => {
+    const art = g(PF.head({ ...o, __sd: sd, __drag: -(o.drag ?? o.vel ?? 0) * 15 * sd }, ex, mode), `scale(${sd} 1)`);
+    if (mode === 'back') return art;
+    const fx = [...new Set([...(ex.fx ?? []), ...[].concat(o.fx ?? [])])].filter(x => x !== 'blush_glow');
+    return art + (fx.length ? drawFaceFX(fx, 56) : '');
+  }), `scale(${(R / 56).toFixed(4)})`);
+}
 function head(o, R, ex) {
   if (R !== 56) return g(withLW(1, () => head(o, 56, ex)), `scale(${(R / 56).toFixed(4)})`);
   let s = '';
@@ -414,20 +448,39 @@ const POSES = {
   watch: [26, -110], write: [24, -68], laptop: [18, -78],
 };
 
+/** a hand at the end of the forearm: the wrist is at (0,0), the fingers run towards +y. Every finger is its own rounded limb. */
+const FINGERS = { count1: [0, 1, 0, 0, 0], count2: [0, 1, 1, 0, 0], count3: [0, 1, 1, 1, 0], count4: [0, 1, 1, 1, 1], count5: [1, 1, 1, 1, 1], open_palm: [1, 1, 1, 1, 1], stop: [1, 1, 1, 1, 1], pointing: [0, 1, 0, 0, 0], thumbs_up: [1, 0, 0, 0, 0] };
 function drawHand(hx, hy, side, shape, skin, ang = 0) {
+  const t = -side, at = (i) => `translate(${r(hx)} ${r(hy)}) rotate(${r(i)})`;             // t: the thumb sits on the inner side
+  const F = FINGERS[shape], crease = (d, op = 0.55) => path(d, 'none', { sw: 1.3, op });
   let h = '';
-  if (shape === 'fist') {
-    h = ell(0, 3, 5.2, 5.0, skin, { sw: 1.8 }) + line(-2.5, 3, 2.5, 3, { sw: 1.2 });
-  } else if (shape === 'pointing') {
-    h = path(`M -3.2 -1 L ${side * 5} 0 L ${side * 12} -2 L ${side * 12} 1.5 L ${side * 4} 4 L -2.5 5.5 Z`, skin, { sw: 1.8 });
+  if (F) {
+    const flat = shape === 'open_palm' || shape === 'stop' || shape === 'count5', parts = [[[[0, 0.5], [0, 5.6]], skin, 7.6]];
+    const L = [0, 9.6, 10.8, 9.8, 7.6], X = [0, 3.5, 1.2, -1.15, -3.4], A = [0, 10, 3, -4, -12];
+    parts[0] = [[[0, 1], [0, 5]], skin, 9];
+    for (let i = 4; i >= 1; i--) if (F[i]) { const a = (flat ? A[i] * 1.5 : A[i]) * Math.PI / 180 * t, x = X[i] * t; parts.push([[[x, 7], [x + Math.sin(a) * L[i], 7 + Math.cos(a) * L[i]]], skin, 2.6]); }
+    if (F[0]) parts.push(shape === 'thumbs_up' ? [[[side * 2, 3], [side * 6, 2], [side * 12, 2.6]], skin, 3.2] : [[[t * 3, 3], [t * 7.4, 6.4], [t * 9.6, 10.4]], skin, 2.8]);
+    h = limbs(parts);
+    const folded = [1, 2, 3, 4].filter(i => !F[i]);
+    if (folded.length) h += path(folded.map(i => `M ${r(X[i] * t - 1)} 8.2 Q ${r(X[i] * t)} 9.2 ${r(X[i] * t + 1)} 8.2`).join(' '), 'none', { sw: 1.2, op: 0.7 });   // knuckles of the folded fingers
+    if (!F[0]) h += crease(`M ${r(t * 4.2)} 3.6 Q ${r(t * 1.4)} 4 ${r(t * -0.4)} 6`, 0.7);                                                                              // thumb folded over the palm
+    if (shape === 'thumbs_up') h += crease(`M ${-3 * side} 8.6 L ${0.5 * side} 8.6 M ${-3 * side} 6 L ${1 * side} 6`);
+  } else if (shape === 'fist') {
+    h = path(`M -4.4 0.6 Q -5.8 4 -5 8.2 Q -2.4 11.4 0.4 10.8 Q 4.4 11.2 5.2 7.4 Q 5.8 3.4 4.4 0.6 Z`, skin, { sw: 1.8 }) + crease('M -2.5 10.4 L -2.3 7.6 M 0 10.8 L 0.1 7.6 M 2.5 10.4 L 2.5 7.6') + limbs([[[[t * 4.4, 4], [t * -1.2, 6.2]], skin, 2.6]]);
+  } else if (shape === 'grip') {
+    h = path('M -4.6 0 Q -5.6 4 -4.8 8.4 L 4.8 8.4 Q 5.6 4 4.6 0 Z', skin, { sw: 1.8 }) + [-3.3, -1.1, 1.1, 3.3].map(x => ell(x, 8.2, 1.5, 2.5, skin, { sw: 1.4 })).join('') + limbs([[[[t * 4.2, 2.6], [t * 6, 6.4]], skin, 2.6]]);
+  } else if (shape === 'pinch') {
+    h = limbs([[[[0, 0.5], [0, 5]], skin, 7], [[[t * -2.6, 6], [t * -3, 11]], skin, 2.4], [[[t * -0.8, 6], [t * -0.6, 11.6]], skin, 2.4], [[[t * 1.6, 6], [t * 4.6, 10], [t * 4.2, 13]], skin, 2.5], [[[t * 3.2, 3], [t * 6.4, 8], [t * 4.8, 12.6]], skin, 2.6]]);
+  } else if (shape === 'flat') {
+    h = limbs([[[[0, 0.5], [0, 6]], skin, 6.4], [[[-1.5, 6], [-1.2, 13.5]], skin, 2.8], [[[1.5, 6], [1.2, 14]], skin, 2.8], [[[t * 2.6, 3], [t * 3.8, 8.4]], skin, 2.4]]) + crease('M 0 6 L 0 13');
   } else {
-    // Realistic flat-vector human hand: tapered palm, inner thumb, gently curved fingers
-    const t = -side; // thumb sits on the inner side toward body
     h = path(`M -3.2 0 L 3.2 0 L ${3.8 * -t} 4 Q ${4.2 * -t} 9 ${1.5 * -t} 12.5 Q 0 13.5 ${2.4 * t} 11.5 L ${3.2 * t} 7 Q ${5.4 * t} 7.5 ${5.2 * t} 4.5 Q ${4.2 * t} 2 ${3.2 * t} 0 Z`, skin, { sw: 1.7 }) +
-        path(`M ${0.5 * -t} 6.5 Q ${0.8 * -t} 9.5 ${0.2 * -t} 11.5`, 'none', { sw: 1.1, op: 0.45 });
+        crease(`M ${0.4 * -t} 7 Q ${0.8 * -t} 10 ${0.2 * -t} 12.2 M ${2.2 * -t} 7.4 Q ${2.4 * -t} 9.4 ${1.8 * -t} 11`, 0.42);
   }
-  return g(h, `translate(${r(hx)} ${r(hy)}) rotate(${r(ang)})`);
+  return g(F || shape === 'fist' || shape === 'grip' || shape === 'flat' || shape === 'pinch' ? g(h, `scale(${F ? 1.28 : 1.16})`) : h, at(ang));
 }
+/** thumb and fingertips that close over a thing held in one hand */
+const gripOver = (hand, side, skin, ang) => g(limbs([[[[side * -5, 2], [side * -1.5, 5.5]], skin, 2.6]]) + [0, 1, 2].map(i => ell(side * 5, 2 + i * 3, 2.3, 1.5, skin, { sw: 1.3 })).join(''), `translate(${r(hand[0])} ${r(hand[1])}) rotate(${r(ang)})`);
 
 function arm(side, pose, sx, sy, o) {
   const [a1, a2] = Array.isArray(pose) ? pose : (POSES[pose] ?? POSES.down);
@@ -438,7 +491,7 @@ function arm(side, pose, sx, sy, o) {
   const wx = ex + (hx - ex) * 0.80, wy = ey + (hy - ey) * 0.80; // sleeve ends cleanly at wrist
   const sleeve = o.sleeve === 'skin' ? o.skin : (o.sleeve ?? o.top);
   const handShape = side < 0 ? o.handL : o.handR;
-  let s = drawHand(hx, hy, side, handShape, o.skin, handShape === 'pointing' ? -side * (a2 - 90) : -side * a2); // the wrist covers the top of the hand: no seam
+  let s = drawHand(hx, hy, side, handShape, o.skin, -side * a2); // the wrist covers the top of the hand: no seam
   if (o.sleeveShort) {
     const mx = sx + (ex - sx) * 0.55, my = sy + (ey - sy) * 0.55;
     s += limbs([[[[sx, sy], [ex, ey]], o.skin, 8.6], [[[ex, ey], [hx, hy]], o.skin, 7]]) + limb([[sx, sy], [mx, my]], sleeve, 12);
@@ -447,8 +500,49 @@ function arm(side, pose, sx, sy, o) {
   } else {
     s += limb([[ex, ey], [hx, hy]], o.skin, 6.4) + limbs([[[[sx, sy], [ex, ey]], sleeve, 10.5], [[[ex, ey], [wx, wy]], sleeve, 9]]);
   }
-  return { svg: s, hand: [hx, hy] };
+  return { svg: s, hand: [hx, hy], ang: -side * a2 };
 }
+
+/** soft lower edge of a garment from (x1,y1) to (x2,y2): shallow scallops, one per fold */
+const hem = (x1, y1, x2, y2, n = 4, amp = 2.6) => { let d = ''; for (let i = 0; i < n; i++) { const a = (i + 0.5) / n, b = (i + 1) / n; d += ` Q ${r(x1 + (x2 - x1) * a)} ${r(y1 + (y2 - y1) * a + amp * (i % 2 ? 1.5 : 2.2))} ${r(x1 + (x2 - x1) * b)} ${r(y1 + (y2 - y1) * b)}`; } return d; };
+const tone = (c, a) => (typeof c === 'string' && c[0] === '#' ? shade(c, a) : C.ink);
+/** a skirt / saree / lungi seen from the front: hips, hanging sides, waved hem, folds, border. lag = sideways swing of the hem */
+function frontCloth({ w, top, wb, bot, lag, fill, color, border, amp = 2.6, folds = 3 }) {
+  const id = uid('fc'), xL = -wb + lag, xR = wb + lag, m = (top + bot) / 2;
+  const d = `M ${r(-w)} ${r(top)} L ${r(w)} ${r(top)} C ${r(w + 4)} ${r(top + 14)} ${r(xR * 0.96 + 1 - lag * 0.5)} ${r(m)} ${r(xR)} ${r(bot)}` + hem(xR, bot, xL, bot, 5, amp) + ` C ${r(xL * 0.96 - 1 - lag * 0.5)} ${r(m)} ${r(-w - 4)} ${r(top + 14)} ${r(-w)} ${r(top)} Z`;
+  let s = path(d, fill, { sw: 2.8 }), inn = '';
+  if (border) inn += path(`M ${r(xR)} ${r(bot)}` + hem(xR, bot, xL, bot, 5, amp), 'none', { stroke: border, sw: 18 });
+  for (let i = 0; i < folds; i++) { const u = (i + 1) / (folds + 1), x0 = -w + 2 * w * (0.5 + (u - 0.5) * 0.6), x1 = xL + (xR - xL) * (Math.round(u * 5) / 5); inn += path(`M ${r(x0)} ${r(top + 10 + (i % 2) * 8)} Q ${r((x0 + x1) / 2 - lag * 0.3)} ${r(m)} ${r(x1)} ${r(bot - (border ? 6 : 0))}`, 'none', { stroke: tone(color, -0.3), sw: 1.9, op: 0.55 }); }
+  return s + `<clipPath id="${id}"><path d="${d}"/></clipPath>` + g(inn, null, { clip: `url(#${id})` }) + path(d, 'none', { sw: 2.8 });
+}
+/** cloth over two legs in any pose, seen from the side: the convex outline with soft corners, a waved hem and a swing */
+function sideCloth(pts, fill, { color, border, lag = 0, sw = 2.8, folds = 2, waistY = -100, plain, soft = 13 } = {}) {
+  let H = hull(pts); const yB = Math.max(...H.map(p => p[1])), yT = Math.min(...H.map(p => p[1]), waistY), n = () => H.length;
+  H = H.map(([x, y]) => [x + lag * clamp((y - yT) / Math.max(20, yB - yT)) ** 1.6, y]);
+  const isHem = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]) > 16 && Math.abs(b[1] - a[1]) < Math.abs(b[0] - a[0]) * 0.75 && (a[1] + b[1]) / 2 > yT + (yB - yT) * 0.72 && yB - yT > 45;
+  const cut = (a, b, q) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = Math.min(q / d, 0.45); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
+  let d = '', hd = '';
+  for (let i = 0; i < n(); i++) {
+    const p = H[(i + n() - 1) % n()], c = H[i], q = H[(i + 1) % n()], top = c[1] < yT + 16, k = top ? 3 : soft, a = cut(c, p, k), b = cut(c, q, k);
+    d += (i ? ' L ' : 'M ') + `${r(a[0])} ${r(a[1])} Q ${r(c[0])} ${r(c[1])} ${r(b[0])} ${r(b[1])}`;
+    if (isHem(c, q)) { const e = cut(q, c, q[1] < yT + 16 ? 3 : soft), L0 = Math.hypot(e[0] - b[0], e[1] - b[1]), w = L0 < 14 ? ` L ${r(e[0])} ${r(e[1])}` : hem(b[0], b[1], e[0], e[1], Math.max(1, Math.round(L0 / 14)), 1.5); d += w; hd += `M ${r(a[0])} ${r(a[1])} Q ${r(c[0])} ${r(c[1])} ${r(b[0])} ${r(b[1])}${w} Q ${r(q[0])} ${r(q[1])} ${r(cut(q, H[(i + 2) % n()], soft)[0])} ${r(cut(q, H[(i + 2) % n()], soft)[1])} `; }
+  }
+  d += ' Z'; if (plain) return path(d, fill, { sw, ...(sw ? {} : { stroke: 'none' }) });
+  const id = uid('sc'); let inn = '';
+  if (border && hd) inn += path(hd, 'none', { stroke: border, sw: 17 });
+  const T = H.filter(p => p[1] < yT + 20), xT = T.length ? T.reduce((s, p) => s + p[0], 0) / T.length : H[0][0], low = H.filter(p => p[1] > yB - 30), x1 = Math.min(...low.map(p => p[0])), x2 = Math.max(...low.map(p => p[0]));
+  if (yB - yT > 45) for (let i = 0; i < folds; i++) { const u = (i + 1) / (folds + 1), xe = x1 + (x2 - x1) * u; inn += path(`M ${r(xT + (u - 0.5) * 14)} ${r(yT + 14)} Q ${r((xT + xe) / 2 - lag * 0.4)} ${r((yT + yB) / 2)} ${r(xe)} ${r(yB - 3)}`, 'none', { stroke: tone(color, -0.3), sw: 1.9, op: 0.5 }); }
+  return path(d, fill, { sw }) + `<clipPath id="${id}"><path d="${d}"/></clipPath>` + g(inn, null, { clip: `url(#${id})` }) + (border ? path(d, 'none', { sw }) : '');
+}
+/** loose end of a saree / orna: hangs from (x, y), bends with the swing, ends in a border and fringe */
+function tail(x, y, len, w, swing, col, border, t = 0) {
+  const b = Math.sin(t * 2.3) * 1.6, X = (u) => x + swing * u * u + b * Math.sin(u * 4), Y = (u) => y + len * u - Math.abs(swing) * 0.22 * u * u, e = r(X(1)), f = r(Y(1));
+  const d = `M ${r(x - w * 0.35)} ${r(y)} C ${r(X(0.4) - w * 0.5)} ${r(Y(0.35))} ${r(X(0.75) - w * 0.55)} ${r(Y(0.7))} ${r(X(1) - w * 0.6)} ${f}` + hem(X(1) - w * 0.6, Y(1), X(1) + w * 0.6, Y(1) - 2, 3, 1.6) + ` C ${r(X(0.75) + w * 0.55)} ${r(Y(0.68))} ${r(X(0.4) + w * 0.45)} ${r(Y(0.35))} ${r(x + w * 0.35)} ${r(y)} Z`, id = uid('tl');
+  let inn = path(`M ${r(x)} ${r(y + 6)} Q ${r(X(0.5) - 1)} ${r(Y(0.5))} ${r(X(1) - w * 0.15)} ${f}`, 'none', { stroke: tone(col, -0.3), sw: 1.8, op: 0.55 });
+  if (border) inn += path(`M ${r(X(1) - w)} ${r(Y(1) - 4)} L ${r(X(1) + w)} ${r(Y(1) - 6)}`, 'none', { stroke: border, sw: 13 });
+  return path(d, col, { sw: 2.4 }) + `<clipPath id="${id}"><path d="${d}"/></clipPath>` + g(inn, null, { clip: `url(#${id})` }) + path(d, 'none', { sw: 2.4 });
+}
+const isSaree = (o) => o.bottom === 'skirt' && o.topDetail === 'sash';
 
 function lungiPattern(o) {
   const id = uid('lg'); const b = o.lungi, d = shade(b, -0.35), l = shade(b, 0.35);
@@ -531,8 +625,7 @@ function characterSvg(o) {
   o = { skin: C.skin, top: '#d06c3b', expr: 'neutral', poseL: 'down', poseR: 'down', R: 30, ...o };
   if (o.gender === 'male' && (o.orna || o.bottom === 'skirt')) o = { ...o, orna: false, bottom: o.bottom === 'skirt' ? 'pajama' : o.bottom };
   if (o.gender === 'female' && o.bottom === 'lungi') o = { ...o, bottom: 'skirt' };
-  const ex = { ...EXPR[o.expr] };
-  if (o.exprOverride) Object.assign(ex, o.exprOverride);
+  const ex = exprOf(o);
   const R = o.R;
   const sit = !!o.sit;
   const isWalk = o.walk !== undefined && !sit;
@@ -540,21 +633,24 @@ function characterSvg(o) {
   const fg = !sit && o.fg ? o.fg : null;                        // walking towards (s = 1) or away from (s = -1) the camera
   const fgN = fg ? 2 * Math.PI * fg.p : 0, fgSway = fg ? Math.cos(fgN - 1.8) * -3.2 * fg.k : 0;
   const bounce = isWalk ? -Math.abs(Math.sin(o.walk)) * 6.5 : fg ? (2 + (fg.G.run ? 7 : 2.4) * Math.cos(2 * fgN)) * fg.k + (fg.G.crouch ?? 0) : 0; // natural passing-stride bounce
-  const tw = o.torsoW ?? 58, tbw = o.torsoBW ?? tw - 4;
+  // yaw: the body turned a little (0.4 = 3/4) towards the side it looks at; + = viewer's right
+  const yaw = clamp(o.yaw ?? 0, -1, 1), ay = Math.abs(yaw), qy = yaw < 0 ? -1 : 1, mx = yaw * (o.torsoW ?? 58) * 0.17;
+  const tw = (o.torsoW ?? 58) * (1 - 0.24 * ay), tbw = (o.torsoBW ?? (o.torsoW ?? 58) - 4) * (1 - 0.24 * ay);
   const shoulderY = -186 + lift + bounce, hipY = -96 + lift + bounce;
   const topBottom = (o.topLen ? -o.topLen : hipY) + (o.topLen ? 0 : 0);
   let back = '', legs = '', lower = '', torso = '', arms = '', hd = '', front = '';
 
   // legs + lower garment
   const isCloth = o.bottom === 'pajama', legCol = legColorOf(o), legW = isCloth ? 11.5 : (o.legW ?? 9.5);
-  const legX = o.legGap ?? 12;
+  const legX = (o.legGap ?? 12) * (1 - 0.3 * ay);
+  const toe = (sd) => { const v = sd + (qy - sd) * clamp(ay / 0.5); return Math.abs(v) < 0.5 ? (v < 0 ? -0.5 : 0.5) : v; };   // where the toes point
   const ft = (sd) => { if (!isWalk) return [0, 0]; const ph = o.walk + (sd > 0 ? Math.PI : 0); return [12 * Math.sin(ph), -8 * Math.max(0, Math.cos(ph))]; };
   let kneeY = 0;
   if (o.floorSit) { /* cross-legged on the floor: the lap (o.lapSvg) replaces legs and lower garment */ }
   else if (sit) { const sl = seatedLower(o, hipY, tbw, legX); lower += sl.svg; kneeY = sl.kneeY; }
   else {
-    for (const sd of [-1, 1]) {
-      let [fx, fy] = ft(sd);
+    for (const sd of qy > 0 ? [1, -1] : [-1, 1]) {                // the far leg first
+      let [fx, fy] = ft(sd); if (sd === qy) fy -= 4 * ay;
       const ph = (o.walk ?? 0) + (sd > 0 ? Math.PI : 0);
       let kneeLift = isWalk ? 4 * Math.max(0, Math.cos(ph)) : 0;
       if (fg) { // the stride is seen end-on: the forward foot is lower on screen, the swinging one lifts and folds
@@ -563,7 +659,7 @@ function characterSvg(o) {
       }
       const splay = isWalk ? 0 : lift * 0.36;                     // bending knees open outwards on the way down
       const kx = sd * (legX + splay) + fx * 0.52 + fgSway * 0.5, ky = (hipY + 6 - 16 + fy) * 0.5 - kneeLift;
-      legs += legWithFoot([[sd * legX + fgSway, hipY - 5], [kx, ky], [sd * legX + fx, -16 + fy]], legCol, legW, sd, o, isCloth);
+      legs += legWithFoot([[sd * legX + fgSway, hipY - 5], [kx, ky], [sd * legX + fx, -16 + fy]], legCol, legW, ay > 0.02 ? toe(sd) : sd, o, isCloth);
     }
     if (isCloth) { // seat of the trousers joins the two legs
       const ix = legX - legW / 2 + 1.5;
@@ -573,15 +669,12 @@ function characterSvg(o) {
     if (o.bottom === 'lungi') {
       const p = lungiPattern(o); lower += p.def;
       const bot = (o.lungiLen ? -o.lungiLen : -36) + bounce, wb = tbw / 2 + 5;
-      lower += path(`M ${-wTop} ${top} L ${wTop} ${top} L ${wb} ${bot} Q 0 ${bot + 3} ${-wb} ${bot} Z`, `url(#${p.id})`, { sw: 2.8 });
-      lower += path(`M ${-4} ${top + 4} Q ${2} ${(top + bot) / 2} ${-2} ${bot}`, 'none', { sw: 1.6, op: 0.45 });
+      lower += frontCloth({ w: wTop, top, wb, bot, lag: -(o.drag ?? o.vel ?? 0) * 4, fill: `url(#${p.id})`, color: o.lungi, amp: 1.8, folds: 2 });
     }
     if (o.bottom === 'shorts') lower += path(`M ${-wTop} ${top} L ${wTop} ${top} L ${tbw / 2 - 2} ${hipY + 26} L 3 ${hipY + 26} L 0 ${hipY + 14} L -3 ${hipY + 26} L ${-tbw / 2 + 2} ${hipY + 26} Z`, o.shorts ?? '#3b322d', { sw: 2.6 });
     if (o.bottom === 'skirt') {
-      const bot = -12 + bounce * 0.5, skLag = Math.sin((o.t ?? 0) * 2.0) * 2.5 - (o.vel ?? 0) * 6;
-      lower += path(`M ${-wTop} ${top} L ${wTop} ${top} L ${r(tbw / 2 + 8 + skLag)} ${bot} L ${r(-tbw / 2 - 8 + skLag)} ${bot} Z`, o.skirt ?? C.white, { sw: 2.8 });
-      if (o.border) lower += path(`M ${r(-tbw / 2 - 7.3 + skLag)} ${bot - 6} L ${r(tbw / 2 + 7.3 + skLag)} ${bot - 6} L ${r(tbw / 2 + 8 + skLag)} ${bot} L ${r(-tbw / 2 - 8 + skLag)} ${bot} Z`, o.border, { sw: 2 });
-      lower += line(6, top + 10, 9 + skLag * 0.7, bot - 10, { sw: 1.4, op: 0.4 });
+      const bot = -12 + bounce * 0.5, skLag = Math.sin((o.t ?? 0) * 2.0) * 1.6 - (o.drag ?? o.vel ?? 0) * 8 + fgSway * 0.8;
+      lower += frontCloth({ w: wTop, top, wb: tbw / 2 + 9, bot, lag: skLag, fill: o.skirt ?? C.white, color: o.skirt ?? C.white, border: o.border, folds: 4 });
     }
   }
 
@@ -589,42 +682,47 @@ function characterSvg(o) {
   const tBottom = o.topLen ? (-o.topLen + bounce) : hipY;
   const tb = sit && o.topLen ? Math.min(o.floorSit ? hipY + 8 : kneeY + 2, tBottom + lift) : o.topLen && lift ? Math.min(-6, tBottom + lift) : tBottom;
   const tw2 = o.flare ? tbw + o.flare : tbw;
+  const topLag = -(o.drag ?? o.vel ?? 0) * clamp((-hipY + tb) / 60) * 6 + Math.sin((o.t ?? 0) * 2) * 0.8;
+  if (isSaree(o) && !o.__back && !o.floorSit) back += tail(-tw / 2 + 13, shoulderY + 14, Math.min(sit ? 56 : 100, -18 - shoulderY), 24, -16 - (o.drag ?? o.vel ?? 0) * 26 + Math.sin((o.t ?? 0) * 1.7) * 3, o.sash ?? o.top, o.border, o.t ?? 0);
   // Neck connecting head & sloped shoulders (prevents shoulder-on-face overlap)
   torso += path(`M -9 ${shoulderY - 18} L 9 ${shoulderY - 18} L 10 ${shoulderY + 6} Q 0 ${shoulderY + 12} -10 ${shoulderY + 6} Z`, o.skin, { sw: 2.2 });
-  torso += path(`M -11 ${shoulderY + 2} Q -20 ${shoulderY + 2} ${-tw / 2} ${shoulderY + 12} L ${-tw2 / 2} ${tb} L ${tw2 / 2} ${tb} L ${tw / 2} ${shoulderY + 12} Q 20 ${shoulderY + 2} 11 ${shoulderY + 2} Q 0 ${shoulderY + 9} -11 ${shoulderY + 2} Z`, o.top, { sw: 2.8 });
+  torso += path(`M -11 ${shoulderY + 2} Q -20 ${shoulderY + 2} ${-tw / 2} ${shoulderY + 12} ${o.topLen && !sit ? `C ${-tw / 2} ${hipY - 30} ${r(-tw2 / 2 + topLag * 0.3)} ${r((hipY + tb) / 2)} ${r(-tw2 / 2 + topLag)} ${tb}${hem(-tw2 / 2 + topLag, tb, tw2 / 2 + topLag, tb, 4, 1.9)} C ${r(tw2 / 2 + topLag * 0.3)} ${r((hipY + tb) / 2)} ${tw / 2} ${hipY - 30} ${tw / 2} ${shoulderY + 12}` : `L ${-tw2 / 2} ${tb} L ${tw2 / 2} ${tb} L ${tw / 2} ${shoulderY + 12}`} Q 20 ${shoulderY + 2} 11 ${shoulderY + 2} Q 0 ${shoulderY + 9} -11 ${shoulderY + 2} Z`, o.top, { sw: 2.8 });
   torso += ell(0, shoulderY - 8, 8.5, 4, C.ink, { stroke: 'none', op: 0.14 }); // chin-neck soft contact shade
   if (o.rim && o.rim.col) {
     const rD = o.rim.dir ?? 1;
     torso += path(`M ${rD * (tw * 0.22)} ${shoulderY + 2} Q ${rD * (tw * 0.5)} ${shoulderY + 3} ${rD * (tw * 0.5)} ${shoulderY + 42}`, 'none', { stroke: o.rim.col, sw: 4.2, op: (o.rim.op ?? 0.55) * 0.85 });
   }
+  if (o.topLen && !sit && tb - hipY > 20) for (const u of [-0.3, 0.28]) torso += path(`M ${r(u * tw)} ${hipY + 6} Q ${r(u * tw2 * 1.05 + topLag * 0.3)} ${r((hipY + tb) / 2 + 4)} ${r(u * tw2 * 1.2 + topLag)} ${tb - 2}`, 'none', { stroke: tone(o.top, -0.3), sw: 1.8, op: 0.5 });
+  const torso0 = torso; torso = '';                              // details on the middle of the chest follow the turn of the body
   if (o.topDetail === 'buttons') for (let i = 0; i < 3; i++) torso += circ(0, shoulderY + 18 + i * 18, 1.8, C.ink, { stroke: 'none', op: 0.7 });
   if (o.topDetail === 'placket') torso += line(0, shoulderY + 6, 0, shoulderY + 42, { sw: 1.8, op: 0.7 }) + circ(0, shoulderY + 18, 1.8, C.ink, { stroke: 'none' }) + circ(0, shoulderY + 32, 1.8, C.ink, { stroke: 'none' });
   if (o.topDetail === 'collar' || o.tie) torso += path(`M -13 ${shoulderY} L 0 ${shoulderY + 14} L -4 ${shoulderY + 20} L -16 ${shoulderY + 8} Z M 13 ${shoulderY} L 0 ${shoulderY + 14} L 4 ${shoulderY + 20} L 16 ${shoulderY + 8} Z`, o.collar ?? shade(o.top, 0.25), { sw: 2 });
   if (o.topDetail === 'collar' && !o.tie) torso += circ(0, shoulderY + 28, 1.8, C.ink, { stroke: 'none' }) + circ(0, shoulderY + 46, 1.8, C.ink, { stroke: 'none' }) + circ(0, shoulderY + 64, 1.8, C.ink, { stroke: 'none' });
   if (o.tie) {
-    const tLag = -(o.vel ?? 0) * 6.5 - Math.sin(o.walk ?? 0) * 2;
+    const tLag = -(o.drag ?? o.vel ?? 0) * 6.5 - Math.sin(o.walk ?? 0) * 2;
     torso += path(`M -4 ${shoulderY + 13} L 4 ${shoulderY + 13} L 6 ${shoulderY + 20} L ${r(7 + tLag * 0.7)} ${shoulderY + 62} L ${r(tLag)} ${shoulderY + 72} L ${r(-7 + tLag * 0.7)} ${shoulderY + 62} L -6 ${shoulderY + 20} Z`, o.tie, { sw: 2 });
   }
   if (o.pocket) torso += path(`M ${tw / 2 - 20} ${shoulderY + 26} L ${tw / 2 - 8} ${shoulderY + 26} L ${tw / 2 - 8} ${shoulderY + 40} L ${tw / 2 - 20} ${shoulderY + 40} Z`, 'none', { sw: 1.6, op: 0.6 });
+  torso = torso0 + (mx ? g(torso, `translate(${r(mx)} 0)`) : torso);
   if (o.topDetail === 'ganji') torso += path(`M -12 ${shoulderY + 1} Q 0 ${shoulderY + 20} 12 ${shoulderY + 1}`, 'none', { sw: 2 });
   if (o.topDetail === 'sash') torso += path(`M ${-tw / 2 + 10} ${shoulderY + 6} L ${tw / 2 - 1} ${shoulderY + 58} L ${tw / 2 - 1.5} ${shoulderY + 76} L ${-tw / 2 + 1} ${shoulderY + 22} L ${-tw / 2 + 1} ${shoulderY + 11} Z`, o.sash ?? C.white, { sw: 2.2 });
   if (o.coat) {
-    const cLag = -(o.vel ?? 0) * 5;
-    for (const sd of [-1, 1]) torso += path(`M ${sd * (tw / 2 + 1)} ${shoulderY + 6} Q ${sd * (tw / 2)} ${shoulderY - 1} ${sd * (tw / 2 - 10)} ${shoulderY} L ${sd * 9} ${shoulderY} L ${r(sd * 7 + cLag * 0.6)} ${Math.min(sit ? -24 : 0, -(o.coatLen ?? 70) + lift + bounce)} L ${r(sd * (tw2 / 2 + 6) + cLag)} ${Math.min(sit ? -24 : 0, -(o.coatLen ?? 70) + lift + bounce)} Z`, o.coat, { sw: 2.6 });
+    const cLag = -(o.drag ?? o.vel ?? 0) * 5;
+    for (const sd of [-1, 1]) torso += path(`M ${sd * (tw / 2 + 1)} ${shoulderY + 6} Q ${sd * (tw / 2)} ${shoulderY - 1} ${sd * (tw / 2 - 10)} ${shoulderY} L ${r(sd * 9 + mx)} ${shoulderY} L ${r(sd * 7 + mx + cLag * 0.6)} ${Math.min(sit ? -24 : 0, -(o.coatLen ?? 70) + lift + bounce)} L ${r(sd * (tw2 / 2 + 6) + cLag)} ${Math.min(sit ? -24 : 0, -(o.coatLen ?? 70) + lift + bounce)} Z`, o.coat, { sw: 2.6 });
   }
   if (o.orna) { // scarf: U-shape across the chest, ends sway gently with breeze/walk/vel
-    const swO = Math.sin((o.t ?? 0) * 2.1) * 3.5 - Math.sin(o.walk ?? 0) * 4 - (o.vel ?? 0) * 7.5;
+    const swO = Math.sin((o.t ?? 0) * 2.1) * 3.5 - Math.sin(o.walk ?? 0) * 4 - (o.drag ?? o.vel ?? 0) * 7.5;
     torso += path(`M ${-tw / 2 + 13} ${shoulderY + 4} Q 0 ${shoulderY + 54} ${tw / 2 - 13} ${shoulderY + 4} L ${tw / 2 - 1} ${shoulderY + 11} L ${tw / 2 - 1} ${shoulderY + 24} Q 0 ${shoulderY + 78} ${-tw / 2 + 1} ${shoulderY + 24} L ${-tw / 2 + 1} ${shoulderY + 11} Z`, o.orna, { sw: 2.4 });
     torso += path(`M ${-tw / 2 + 1} ${shoulderY + 16} L ${r(-tw / 2 - 2 + swO)} ${shoulderY + 96} L ${r(-tw / 2 + 14 + swO)} ${shoulderY + 96} L ${-tw / 2 + 12} ${shoulderY + 34} Z`, o.orna, { sw: 2.2 });
   }
-  if (o.vest) for (const sd of [-1, 1]) torso += path(`M ${sd * (tw / 2 - 1)} ${shoulderY + 6} Q ${sd * (tw / 2 - 2)} ${shoulderY - 1} ${sd * (tw / 2 - 10)} ${shoulderY} L ${sd * 10} ${shoulderY} L ${sd * 6} ${shoulderY + 82} L ${sd * (tw / 2 - 1)} ${shoulderY + 82} Z`, o.vest, { sw: 2.6 });
+  if (o.vest) for (const sd of [-1, 1]) torso += path(`M ${sd * (tw / 2 - 1)} ${shoulderY + 6} Q ${sd * (tw / 2 - 2)} ${shoulderY - 1} ${sd * (tw / 2 - 10)} ${shoulderY} L ${r(sd * 10 + mx)} ${shoulderY} L ${r(sd * 6 + mx)} ${shoulderY + 82} L ${sd * (tw / 2 - 1)} ${shoulderY + 82} Z`, o.vest, { sw: 2.6 });
   if (o.belt) torso += line(-tbw / 2 + 2, hipY - 4, tbw / 2 - 2, hipY - 4, { sw: 2, op: 0.6 });
   if (o.badge) torso += rect(-9, shoulderY + 22, 18, 22, '#2f7a4a', { sw: 2 }) + circ(0, shoulderY + 33, 5, 'none', { stroke: '#e6d27a', sw: 1.8 });
 
   // arms (auto-swing naturally if walking and pose is 'down')
   const pL = isWalk && o.poseL === 'down' ? [6 + 18 * Math.sin(o.walk), 8 + 24 * Math.sin(o.walk)] : o.poseL;
   const pR = isWalk && o.poseR === 'down' ? [6 - 18 * Math.sin(o.walk), 8 - 24 * Math.sin(o.walk)] : o.poseR;
-  const sxL = -tw / 2 + 5, sxR = tw / 2 - 5, sy = shoulderY + 15;
+  const sxL = -tw / 2 + 5 + (qy < 0 ? 4 * ay : 0), sxR = tw / 2 - 5 - (qy > 0 ? 4 * ay : 0), sy = shoulderY + 15;
   const solve = (sd, pose, sx, to) => { // hand target [x, y, weight, elbow] in figure space: the joints are solved to reach it
     if (!to) return pose;
     const a = M.ikArm(sd, to[0] - sx, to[1] - sy, o.armScale ?? 1, to[3] ?? -1), p0 = Array.isArray(pose) ? pose : (POSES[pose] ?? POSES.down), w = to[2] ?? 1;
@@ -632,11 +730,12 @@ function characterSvg(o) {
   };
   const aL = arm(-1, solve(-1, pL, sxL, o.handToL), sxL, sy, o), aR = arm(1, solve(1, pR, sxR, o.handToR), sxR, sy, o);
   const armsBehind = o.poseL === 'down' && o.poseR === 'down';
-  arms = aL.svg + aR.svg;
+  const farP = Array.isArray(qy > 0 ? pR : pL) ? (qy > 0 ? pR : pL) : (POSES[qy > 0 ? pR : pL] ?? POSES.down), farBack = ay > 0.3 && !(qy > 0 ? o.handToR : o.handToL) && Math.abs(farP[1]) < 34 && Math.abs(farP[0]) < 40;
+  arms = farBack ? (qy > 0 ? aL : aR).svg : aL.svg + aR.svg; if (farBack) back += (qy > 0 ? aR : aL).svg;   // the far arm hangs behind the body
 
   // braid hanging in front (gentle sway + velocity drag)
   if (o.hair === 'braid') {
-    const by = shoulderY + 4, swB = Math.sin((o.t ?? 0) * 2.4) * 2.5 - Math.sin(o.walk ?? 0) * 2.5 - (o.vel ?? 0) * 6;
+    const by = shoulderY + 4, swB = Math.sin((o.t ?? 0) * 2.4) * 2.5 - Math.sin(o.walk ?? 0) * 2.5 - (o.drag ?? o.vel ?? 0) * 6;
     for (let i = 0; i < 6; i++) front += ell(13 + swB * (i / 5), by + i * 13, 7.5 - i * 0.4, 8, C.hair, { sw: 2 });
     front += path(`M ${r(9 + swB)} ${by + 70} L ${r(17 + swB)} ${by + 70} L ${r(15 + swB)} ${by + 82} L ${r(11 + swB)} ${by + 82} Z`, '#c9352b', { sw: 1.8 });
   }
@@ -644,14 +743,14 @@ function characterSvg(o) {
   // head (raised cleanly above neck for true 1:6 human proportion)
   const headY = shoulderY - R * 1.48 + (o.neck ?? 0);
   const hTilt = (o.headTilt ?? 0) + (isWalk ? Math.cos(o.walk) * 1.4 : Math.sin((o.t ?? 0) * 1.1) * 0.65);
-  hd = g(head(o, R, ex), `translate(${o.headDx ?? 0} ${headY + (o.headDy ?? 0)}) rotate(${r(hTilt)} 0 ${R * 0.9})`);
+  hd = g(head(o, R, ex), `translate(${r((o.headDx ?? 0) + yaw * 5)} ${headY + (o.headDy ?? 0)}) rotate(${r(hTilt)} 0 ${R * 0.9})`);
 
   // props in hand
   let props = '';
   const hc = [(aL.hand[0] + aR.hand[0]) / 2, (aL.hand[1] + aR.hand[1]) / 2];
   if (o.prop === 'passport') props += g(rect(-12, -16, 24, 32, '#2f6b45', { rx: 2, sw: 2.4 }) + circ(0, -2, 6, 'none', { stroke: '#e3cf73', sw: 1.8 }) + line(-6, 9, 6, 9, { stroke: '#e3cf73', sw: 1.4 }), `translate(${hc[0]} ${hc[1] + 6})`);
   if (o.prop === 'bag') {
-    const bSw = clamp(-(o.vel ?? 0) * 14 - Math.sin(o.walk ?? 0) * 5, -20, 20);
+    const bSw = clamp(-(o.drag ?? o.vel ?? 0) * 14 - Math.sin(o.walk ?? 0) * 5, -20, 20);
     props += g(rect(-30, -24, 60, 46, '#3e5f8f', { rx: 4, sw: 2.8 }) + path('M -10 -24 L -10 -32 L 10 -32 L 10 -24', 'none', { sw: 2.6 }) + line(-30, -6, 30, -6, { sw: 1.6, op: 0.5 }), `translate(${hc[0]} ${hc[1] + 12}) rotate(${r(bSw)} 0 -24)`);
   }
   if (o.prop === 'cloth') props += g(path('M -24 -8 Q 0 -14 24 -8 L 22 10 Q 0 4 -22 10 Z', C.white, { sw: 2.4 }), `translate(${hc[0]} ${hc[1] + 2})`);
@@ -659,17 +758,17 @@ function characterSvg(o) {
   if (o.prop === 'phone') props += g(rect(-6, -11, 12, 22, '#222', { rx: 2, sw: 2 }), `translate(${o.poseR === 'phone' ? aR.hand[0] : aL.hand[0]} ${o.poseR === 'phone' ? aR.hand[1] : aL.hand[1]})`);
   if (o.prop === 'stick') props += line(aR.hand[0] + 2, aR.hand[1] - 30, aR.hand[0] + 6, -4, { stroke: '#7a5232', sw: 5 });
 
-  if (o.propSvg) { const hp = o.propHand === 'L' ? aL.hand : o.propHand === 'C' ? hc : aR.hand; props += g(o.propSvg, `translate(${hp[0]} ${hp[1]})`); }
+  if (o.propSvg) { const A1 = o.propHand === 'L' ? aL : aR, hp = o.propHand === 'C' ? hc : A1.hand; props += g(o.propSvg, `translate(${hp[0]} ${hp[1]})`); if (o.propHand !== 'C' && !o.noGrip) props += gripOver(A1.hand, o.propHand === 'L' ? -1 : 1, o.skin, A1.ang); }
   if (o.headProp) props += g(o.headProp, `translate(${o.headDx ?? 0} ${headY + (o.headDy ?? 0) - R * 1.02})`);
   const shadowRx = (isWalk ? 46 - Math.abs(Math.sin(o.walk)) * 5 : 46) * (o.shSc ?? 1);
   const shCol = o.shCol ?? `rgba(43,33,27,${(o.shOp ?? 0.19).toFixed(2)})`;
   const shadow = o.noShadow ? '' : ell(o.shDx ?? 0, -3, shadowRx, 7.5, shCol, { stroke: 'none' });
   const holding = ['hold', 'fold', 'pray'].includes(o.poseL);
-  const hairBehind = (['hijab', 'hijabOld', 'keffiyeh'].includes(o.headwear)) ? '' : g(hairBack({ ...o, __hairOnly: true }, R), `translate(${o.headDx ?? 0} ${headY + (o.headDy ?? 0)}) rotate(${r(hTilt)} 0 ${R * 0.9})`);
-  const lean = o.lean ?? (isWalk ? (o.vel ?? 0) * 4.5 : 0);
+  const hairBehind = (['hijab', 'hijabOld', 'keffiyeh'].includes(o.headwear)) ? '' : g(hairBack({ ...o, __hairOnly: true }, R), `translate(${r((o.headDx ?? 0) + yaw * 5)} ${headY + (o.headDy ?? 0)}) rotate(${r(hTilt)} 0 ${R * 0.9})`);
+  const lean = o.lean ?? (isWalk ? (o.drag ?? o.vel ?? 0) * 4.5 : 0);
   const sqX = o.sqX ?? (isWalk ? (Math.abs(Math.sin(o.walk)) < 0.25 ? 1.025 : 0.988) : 1);
   const sqY = o.sqY ?? (2 - sqX);
-  let upper = hairBehind + torso + (o.lapSvg ?? '') + (armsBehind ? arms + hd : hd + arms) + front + props;
+  let upper = hairBehind + back + torso + (o.lapSvg ?? '') + (armsBehind ? arms + hd : hd + arms) + front + props;
   if (Math.abs(lean) > 0.1 || Math.abs(sqX - 1) > 0.002) upper = g(upper, `translate(0 -92) rotate(${r(lean)}) scale(${sqX.toFixed(3)} ${sqY.toFixed(3)}) translate(0 92)`);
   const body = shadow + legs + lower + upper;
   return g(body, o.tf);
@@ -684,7 +783,7 @@ function characterBackSvg(o) {
   const bounce = isWalk ? -Math.abs(Math.sin(o.walk)) * 6.5 : 0;
   // draw body normally but replace the face with a back-of-head
   const wornTop = o.vest ?? null;
-  let s = character({ ...o2, topDetail: ['sash'].includes(o.topDetail) ? o.topDetail : null, pocket: false, badge: false, tie: null, vest: null, ...(wornTop ? { top: wornTop } : {}), poseL: 'down', poseR: 'down', ...(o.poseL ? { poseL: o.poseL } : {}), ...(o.poseR ? { poseR: o.poseR } : {}), prop: null, beard: null, mustache: null, glasses: false, blush: false, hair: o.hair === 'braid' ? null : o.hair });
+  let s = character({ ...o2, yaw: 0, __back: true, topDetail: ['sash'].includes(o.topDetail) ? o.topDetail : null, pocket: false, badge: false, tie: null, vest: null, ...(wornTop ? { top: wornTop } : {}), poseL: 'down', poseR: 'down', ...(o.poseL ? { poseL: o.poseL } : {}), ...(o.poseR ? { poseR: o.poseR } : {}), prop: null, beard: null, mustache: null, glasses: false, blush: false, hair: o.hair === 'braid' ? null : o.hair });
   const shoulderY = -186 + (o.sitLift ?? (o.sit ? 58 : 0)) + bounce, headY = shoulderY - R0 * 1.48 + (o.neck ?? 0);
   // cover face with back-of-head
   const lw0 = LW; LW = 1;
@@ -742,12 +841,11 @@ function characterSideSvg(o, dir) {
   o = { skin: C.skin, top: '#d06c3b', expr: 'neutral', poseL: 'down', poseR: 'down', R: 30, ...o };
   if (o.gender === 'male' && (o.orna || o.bottom === 'skirt')) o = { ...o, orna: false, bottom: o.bottom === 'skirt' ? 'pajama' : o.bottom };
   if (o.gender === 'female' && o.bottom === 'lungi') o = { ...o, bottom: 'skirt' };
-  const ex = { ...EXPR[o.expr] };
-  if (o.exprOverride) Object.assign(ex, o.exprOverride);
+  const ex = exprOf(o);
   // the pose: an explicit rig (screenplay director), or one derived from the simple sit / walk parameters
   const rig = o.rig ?? (o.sit ? M.RIG.sit : o.walk !== undefined ? M.gait(o.walk / (2 * Math.PI) + 0.25, 110, M.GAITS.normal) : M.RIG.stand);
   const R = o.R, moving = o.walk !== undefined || !!o.vel;
-  const clothLag = Math.sin((o.t ?? 0) * 2.2) * 2.0 - (o.vel ?? 0) * 5.5 * sd;
+  const clothLag = Math.sin((o.t ?? 0) * 2.2) * 2.0 - (o.drag ?? o.vel ?? 0) * 6;
   const tw = Math.round((o.torsoW ?? 54) * 0.60), tbw = Math.round((o.torsoBW ?? o.torsoW ?? 54) * 0.62);
   const shoulderY = -186, hipY = -96, JY = M.JY;
   const J = [rig.jx * sd, JY + rig.drop];
@@ -780,42 +878,52 @@ function characterSideSvg(o, dir) {
   // ---- upper body, drawn upright and tilted as one piece
   const headY = shoulderY - R * 1.48 + (o.neck ?? 0) + (o.headDy ?? 0), hx = sd * 4 + (o.headDx ?? 0);
   const hRot = `rotate(${r(rig.head * sd + (o.headTilt ?? 0))} 0 ${R * 0.9})`;
-  const hairB = ['hijab', 'hijabOld', 'keffiyeh'].includes(o.headwear) ? '' : g(hairBack({ ...o, __hairOnly: true, facing: dir, faceTurn: sd * 0.86 }, R), `translate(${r(hx - sd * 10)} ${r(headY)}) ${hRot}`);
+  const prof = !o.head34, hairB = prof ? g(headProfile(o, R, ex, sd, 'back'), `translate(${r(hx)} ${r(headY)}) ${hRot}`) : ['hijab', 'hijabOld', 'keffiyeh'].includes(o.headwear) ? '' : g(hairBack({ ...o, __hairOnly: true, facing: dir, faceTurn: sd * 0.86 }, R), `translate(${r(hx - sd * 10)} ${r(headY)}) ${hRot}`);
   s += g(hairB + aF.svg, tf);
   // ---- legs, then the cloth over them
   s += drawLeg('f') + drawLeg('n');
   const both = (len, w0, w1) => [...along(chains.f, len, w0, w1), ...along(chains.n, len, w0, w1)];
   const waist = [[-tbw / 2 + 1, hipY - 6], [tbw / 2 - 1, hipY - 6]].map(([x, y]) => { const a = rig.torso * sd * Math.PI / 180, dy = y - JY; return [J[0] + x * Math.cos(a) - dy * Math.sin(a), JY + rig.drop + x * Math.sin(a) + dy * Math.cos(a)]; });
   const flat = (pts) => pts.map(p => [p[0], Math.min(p[1], Math.max(lowest + 13, -4))]);        // cloth never sinks into the ground
-  const poly = (pts) => 'M' + hull(flat(pts)).map(p => `${r(p[0])} ${r(p[1])}`).join(' L') + ' Z';
+  const lag = -(o.drag ?? o.vel ?? 0) * 13 + Math.sin((o.t ?? 0) * 1.9) * 0.8;
+  // cloth falls straight down from the knee or the hip, it does not close again below it
+  const fall = (pts) => { if (rig.drop > 34 || Math.abs(rig.torso) > 40) return pts; const yb = Math.max(...pts.map(p => p[1])), xs = pts.filter(p => p[1] > yb - 60).map(p => p[0]), a = Math.min(...xs), b = Math.max(...xs); return [...pts, [a + 2, yb - 1], [b - 2, yb - 1]]; };
+  const cloth = (pts, fill, opt) => sideCloth(flat(opt?.soft === 5 ? pts : fall(pts)), fill, { waistY: waist[0][1], lag, ...opt });
   if (o.bottom === 'skirt') {
-    s += path(poly([...waist, ...both(89, tbw / 2 - 1, 14)]), o.skirt ?? C.white, { sw: 2.8 });
-    if (o.border) { const hem = (c) => { const p = along(c, 89, 14, 14), n = p.length; return [p[n - 2], p[n - 1]]; }, H4 = [...hem(chains.f), ...hem(chains.n)].sort((a, b) => a[0] - b[0]); const m = flat([H4[0], H4[3]]); if (lowest > -22 && rig.drop < 40) s += line(m[0][0] + 2, m[0][1] - 3, m[1][0] - 2, m[1][1] - 3, { stroke: o.border, sw: 5 }); }
+    s += cloth([...waist, ...both(89, tbw / 2 - 1, 14)], o.skirt ?? C.white, { color: o.skirt ?? C.white, border: o.border, folds: 3, soft: 8 });
   } else if (o.bottom === 'lungi') {
     const p = lungiPattern(o); s += p.def;
-    s += path(poly([...waist, ...both(101 - (o.lungiLen ?? 36), tbw / 2 - 1, 12)]), `url(#${p.id})`, { sw: 2.8 });
+    s += cloth([...waist, ...both(101 - (o.lungiLen ?? 36), tbw / 2 - 1, 12)], `url(#${p.id})`, { color: o.lungi, lag: lag * 0.6 });
   } else if (o.bottom === 'shorts') {
-    for (const f of ['f', 'n']) s += path(poly([...waist, ...along(chains[f], 32, tbw / 2 - 3, 9)]), o.shorts ?? '#3b322d', { sw: 2.6 });
+    for (const f of ['f', 'n']) s += cloth([...waist, ...along(chains[f], 32, tbw / 2 - 3, 9)], o.shorts ?? '#3b322d', { sw: 2.6, plain: true, lag: 0, soft: 5 });
   }
   // ---- torso: one shape with the tail of a long shirt / dress, so there is no seam at the waist
-  const tail = (len, w0, w1) => poly([...waist.map(p => [p[0], p[1]]), ...both(len, w0, w1)]);
+  const skirts = (len, w0, w1, fill, opt) => cloth([...waist, ...both(len, w0, w1)], fill, { color: fill, ...opt });
   const body = `M ${-tw / 2 + 4} ${shoulderY + 2} Q ${-tw / 2} ${shoulderY + 4} ${-tw / 2} ${shoulderY + 12} L ${-tbw / 2} ${hipY} L ${tbw / 2} ${hipY} L ${tw / 2} ${shoulderY + 12} Q ${tw / 2} ${shoulderY + 4} ${tw / 2 - 4} ${shoulderY + 2} Z`;
-  const neck = path(`M -7 ${shoulderY - 18} L 7 ${shoulderY - 18} L 8 ${shoulderY + 5} L -8 ${shoulderY + 5} Z`, o.skin, { sw: 2.2 });
+  const neck = path(`M ${-11 * sd} ${shoulderY - 34} L ${8 * sd} ${shoulderY - 24} Q ${6 * sd} ${shoulderY - 8} ${9 * sd} ${shoulderY + 5} L ${-9 * sd} ${shoulderY + 5} Q ${-7 * sd} ${shoulderY - 12} ${-11 * sd} ${shoulderY - 34} Z`, o.skin, { sw: 2.2 });
+  const wing = (col, border, len, w, back) => { // hangs from the shoulder by gravity, whatever the body does
+    const p = M.fromTorso(rig, back, shoulderY + 12), n = Math.min(len, -6 - p[1]); if (n < 26 || Math.abs(rig.torso) > 70) return '';
+    const away = -sd * (6 + Math.max(0, rig.torso) * 0.25) - (o.drag ?? o.vel ?? 0) * 34 + Math.sin((o.t ?? 0) * 1.7) * 3;
+    return tail(p[0] * sd, p[1], n, w, away, col, border, o.t ?? 0);
+  };
+  if (isSaree(o)) s += wing(o.sash ?? o.top, o.border, 112, 26, -tw / 2 + 3);
   if (o.topLen) {
-    const t = tail(Math.max(8, JY * -1 - o.topLen), tbw / 2 + 1, tbw / 2 - 3 + (o.flare ?? 0) * 0.35);
-    s += g(neck, tf) + path(t, o.top, { sw: 2.8 }) + g(path(body, o.top, { sw: 2.8 }), tf) + path(t, o.top, { stroke: 'none', sw: 0 }) + g(path(body, o.top, { stroke: 'none', sw: 0 }), tf);
+    const L0 = [Math.max(8, JY * -1 - o.topLen), tbw / 2 + 1, tbw / 2 - 3 + (o.flare ?? 0) * 0.35, o.top];
+    s += g(neck, tf) + skirts(...L0, { plain: true }) + g(path(body, o.top, { sw: 2.8 }), tf) + skirts(...L0, { plain: true, sw: 0 }) + g(path(body, o.top, { stroke: 'none', sw: 0 }), tf);
+    if (rig.drop < 40) { const e = L0[0], mid = (c, u) => { const p = along(c, e * u, 0, 0); return p[p.length - 1]; }; for (const c of [chains.n, chains.f]) { const p = mid(c, 0.35), q = mid(c, 0.95); if (e > 30) s += path(`M ${r(p[0] + lag * 0.1)} ${r(p[1])} L ${r(q[0] + lag * 0.8)} ${r(q[1])}`, 'none', { stroke: tone(o.top, -0.3), sw: 1.8, op: 0.45 }); } }
   } else s += g(neck + path(body, o.top, { sw: 2.8 }), tf);
   let up = '';
-  if (o.topDetail === 'sash') up += path(`M ${-tw / 2 + 2} ${shoulderY + 6} L ${tw / 2 - 1} ${shoulderY + 58} L ${tw / 2 - 1} ${shoulderY + 74} L ${-tw / 2 + 2} ${shoulderY + 22} Z`, o.sash ?? C.white, { sw: 2.2 });
+  if (o.topDetail === 'sash') up += path(`M ${-sd * (tw / 2 - 2)} ${shoulderY + 4} Q ${sd * 2} ${shoulderY + 30} ${sd * (tw / 2 - 1)} ${shoulderY + 56} L ${sd * (tw / 2 - 1)} ${shoulderY + 76} Q ${-sd * 2} ${shoulderY + 46} ${-sd * (tw / 2 - 1)} ${shoulderY + 24} Z`, o.sash ?? C.white, { sw: 2.2 });
   if (o.vest) up += path(`M ${-tw / 2 + 2} ${shoulderY + 2} L ${tw / 2 - 2} ${shoulderY + 2} L ${tw / 2 - 1} ${shoulderY + 82} L ${-tw / 2 + 2} ${shoulderY + 82} Z`, o.vest, { sw: 2.4 });
   if (o.coat) {
-    const t = tail(Math.max(8, 101 - (o.coatLen ?? 70)), tbw / 2 + 2, tbw / 2 + 1), cb = `M ${-tw / 2 - 1} ${shoulderY + 4} L ${tw / 2 + 1} ${shoulderY + 4} L ${tbw / 2 + 2} ${hipY} L ${-tbw / 2 - 2} ${hipY} Z`;
-    s += path(t, o.coat, { sw: 2.6 }) + g(path(cb, o.coat, { sw: 2.6 }), tf) + path(t, o.coat, { stroke: 'none', sw: 0 }) + g(path(cb, o.coat, { stroke: 'none', sw: 0 }), tf);
+    const L0 = [Math.max(8, 101 - (o.coatLen ?? 70)), tbw / 2 + 2, tbw / 2 + 1, o.coat], cb = `M ${-tw / 2 - 1} ${shoulderY + 4} L ${tw / 2 + 1} ${shoulderY + 4} L ${tbw / 2 + 2} ${hipY} L ${-tbw / 2 - 2} ${hipY} Z`;
+    s += skirts(...L0, { plain: true, sw: 2.6 }) + g(path(cb, o.coat, { sw: 2.6 }), tf) + skirts(...L0, { plain: true, sw: 0 }) + g(path(cb, o.coat, { stroke: 'none', sw: 0 }), tf);
   }
+  if (o.orna) s += wing(o.orna, null, 96, 17, -tw / 2 + 2);
   if (o.orna) up += path(`M ${-tw / 2 + 1} ${shoulderY + 9} Q ${sd * 5} ${shoulderY + 46} ${tw / 2 - 1} ${shoulderY + 9} L ${tw / 2 - 1} ${shoulderY + 26} Q ${sd * 5} ${shoulderY + 66} ${-tw / 2 + 1} ${shoulderY + 26} Z`, o.orna, { sw: 2.2 });
   if (o.tie) up += path(`M ${sd * (tw / 2 - 2)} ${shoulderY + 14} L ${sd * (tw / 2 + 5) + clothLag * 0.7} ${shoulderY + 62} L ${sd * (tw / 2) + clothLag * 0.8} ${shoulderY + 70} L ${sd * (tw / 2 - 5) + clothLag * 0.6} ${shoulderY + 58} Z`, o.tie, { sw: 1.8 });
   // ---- head turned strongly in `dir`, near arm and whatever the hands hold
-  up += g(head({ ...o, facing: dir, faceTurn: sd * 0.88, look: o.rig ? (o.look ?? sd * 0.35) : sd * 0.35 }, R, ex), `translate(${r(hx)} ${r(headY)}) ${hRot}`);
+  up += g(prof ? headProfile({ ...o, look: (o.look ?? 0) * sd }, R, ex, sd) : head({ ...o, facing: dir, faceTurn: sd * o.head34, look: o.look ?? sd * 0.35 }, R, ex), `translate(${r(hx)} ${r(headY)}) ${hRot}`);
   if (o.headProp) up += g(o.headProp, `translate(${r(hx)} ${r(headY - R * 1.02)}) rotate(${r(-rig.torso * sd * 0.7)})`);
   const C2 = [(aN.hand[0] + aF.hand[0]) / 2, (aN.hand[1] + aF.hand[1]) / 2], level = `rotate(${r(-rig.torso * sd)})`;
   const held = (svg, at) => g(svg, `translate(${r(at[0])} ${r(at[1])}) ${level}`);
@@ -827,7 +935,7 @@ function characterSideSvg(o, dir) {
   const two = o.propHand === 'C';
   if (o.propSvg && two) up += held(o.propSvg, C2);
   up += aN.svg;
-  if (o.propSvg && !two) up += held(o.propSvg, o.handToN && o.propHand !== 'N' && !o.handToF && ['L', 'R'].includes(o.propHand) && (o.propHand === 'R') !== (sd > 0) ? aF.hand : aN.hand);
+  if (o.propSvg && !two) { const far = o.handToN && o.propHand !== 'N' && !o.handToF && ['L', 'R'].includes(o.propHand) && (o.propHand === 'R') !== (sd > 0), q = far ? aF : aN; up += held(o.propSvg, q.hand) + (far || o.noGrip ? '' : gripOver(q.hand, sd, o.skin, q.ang)); }
   s += g(up, tf);
   if (rig.y) s = g(s, `translate(0 ${r(rig.y)})`);
   return g(shadow + s, o.tf);
@@ -907,7 +1015,7 @@ function mudHouse(cx, gy, sc = 1, o = {}) {
   const rnd = mulberry(7);
   for (let i = 0; i < 26; i++) s += ell(x0 + 90 * sc + rnd() * (W - 180 * sc), wallTop + 20 * sc + rnd() * (Hw - 40 * sc), (18 + rnd() * 18) * sc, (6 + rnd() * 4) * sc, o.wallSpot ?? E.wallSpot, { stroke: 'none', op: 0.55 });
   // door
-  const dw = 150 * sc, dh = 230 * sc;
+  const dw = 150 * sc, dh = 230 * sc; ANCHOR.add('door', { x: cx, y: gy - 70 * sc, w: dw, h: dh, col: o.door ?? E.door, leaves: 2 });
   s += rect(cx - dw / 2, gy - 70 * sc - dh, dw, dh, o.door ?? E.door, { sw: 3 }) + line(cx, gy - 70 * sc - dh, cx, gy - 70 * sc, { sw: 2.6 });
   // windows
   for (const sd of [-1, 1]) s += barWindow(cx + sd * 260 * sc - 62 * sc, wallTop + 70 * sc, 124 * sc, 105 * sc, 4);
@@ -937,6 +1045,7 @@ function tinHouse(cx, gy, sc = 1, sign) {
   const pid = uid('tin');
   let s = `<defs><pattern id="${pid}" width="${26 * sc}" height="10" patternUnits="userSpaceOnUse"><rect width="${26 * sc}" height="10" fill="#8fb0d8"/><rect width="${3 * sc}" height="10" fill="#6b8fbf"/><rect x="${13 * sc}" width="${1.5 * sc}" height="10" fill="#b5cdea"/></pattern></defs>`;
   s += rect(x0, wallTop, W, Hw, `url(#${pid})`, { sw: 3 });
+  ANCHOR.add('door', { x: cx, y: gy - 60 * sc, w: 140 * sc, h: 250 * sc, col: '#7c4a30', leaves: 2 });
   s += rect(cx - 70 * sc, gy - 60 * sc - 250 * sc, 140 * sc, 250 * sc, '#7c4a30', { sw: 3 }) + line(cx, gy - 310 * sc, cx, gy - 60 * sc, { sw: 2.6 });
   for (const sd of [-1, 1]) s += barWindow(cx + sd * 240 * sc - 55 * sc, wallTop + 60 * sc, 110 * sc, 100 * sc, 4, E.win, '#f0ece0');
   s += rect(x0 - 10 * sc, gy - 62 * sc, W + 20 * sc, 40 * sc, E.plinth, { sw: 3 });
@@ -1072,6 +1181,6 @@ function postFX(w = W, h = H, o = {}) {
   <rect width="${w}" height="${h}" fill="url(#vig)" opacity="${o.vig ?? 1}"/>`;
 }
 
-module.exports = { lap, drapedKantha, limbPublic: (...a) => limb(...a), C, E, EXPR, POSES, uid, resetUid: () => { UID = 0; }, el, path, circ, ell, rect, line, g, text, character, characterBack, characterSide, head, shade,
+module.exports = { withLW, ANCHOR, hull, lap, drapedKantha, limbPublic: (...a) => limb(...a), C, E, EXPR, POSES, uid, resetUid: () => { UID = 0; }, el, path, circ, ell, rect, line, g, text, character, characterBack, characterSide, head, shade,
   sceneVillage, sceneInteriorNight, sceneDesert, sceneCargo, sceneField, sceneMember, sceneHospital, bubble, defsCommon, postFX,
   coconut, banana, haystack, goat, lantern, mudHouse, tinHouse, barWindow, W, H };

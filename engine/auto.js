@@ -12,6 +12,7 @@ const { L, S, K, C, g, rect, text, line, ell, circ, kf, cam, sm, eout, clamp, po
 const E = require('./envs');
 const { animal } = require('./animals');
 const { loadStory } = require('./story');
+const M = require('./motion');
 
 // ---------------------------------------------------------------- keyword tables
 const KW = {
@@ -54,7 +55,7 @@ function defaultStory(probe) {
 // ---------------------------------------------------------------- build
 function build(cfg) {
   const base = cfg.baseDir ?? process.cwd();
-  const probe = F.project({ transcript: cfg.transcript, baseDir: base, gaps: [[0, 0]] });
+  const probe = F.project({ transcript: cfg.transcript, srt: cfg.srt ?? undefined, baseDir: base, gaps: [[0, 0]] });
   let rawStory = cfg.story ? (typeof cfg.story === 'string' ? JSON.parse(fs.readFileSync(path.resolve(base, cfg.story), 'utf8')) : cfg.story) : null;
   if (!rawStory) rawStory = defaultStory(probe);
   if (cfg.title && rawStory.titleCard === undefined) rawStory.titleCard = { text: cfg.title, sub: cfg.episode ?? null };
@@ -133,7 +134,7 @@ function build(cfg) {
   if (ST.titleCard) gaps.push([0, 3]); else gaps.push([0, 0.4]);
   if (rawStory.autoGaps !== false) beats.forEach((b, i) => { const n = beats[i + 1]; if (n && (n.emo === 'tense' || n.emo === 'crying' || b.loc !== n.loc && n.time === 'night') && n.s - b.e < 1.0 && !gaps.some(g => Math.abs(g[0] - (b.e + n.s) / 2) < 3)) gaps.push([+(((b.e + n.s) / 2).toFixed(2)), 0.9]); });
 
-  const P = F.project({ transcript: cfg.transcript, voice: cfg.voice, baseDir: base, vertical: !!cfg.vertical, gaps, narrator: narSpk, dialogue: [...dialogue], fix: rawStory.fix, tail: rawStory.tail ?? 1.4, card: ST.endCard ? 3.6 : 0.6 });
+  const P = F.project({ transcript: cfg.transcript, srt: cfg.srt ?? undefined, voice: cfg.voice, baseDir: base, vertical: !!cfg.vertical, gaps, narrator: narSpk, dialogue: [...dialogue], fix: rawStory.fix, tail: rawStory.tail ?? 1.4, card: ST.endCard ? 3.6 : 0.6 });
   const A = P.A;
   P.story = ST; P.beats = beats;
   // ---- shots
@@ -191,24 +192,39 @@ function build(cfg) {
     const D = insertSplit - s0;
     const establishing = newScene && D > 1.6;
     const closeEmo = ['crying', 'surprised', 'tense'].includes(b.emo);
+    // one walk plan for as long as the same people stay in the same place
+    const pr = beats[bi - 1], cast = humans.join(), same = !newScene && pr?.__walk?.cast === cast;
+    if (same) b.__walk = pr.__walk;
+    else {
+      let j = bi; while (beats[j + 1] && b.run.includes(beats[j + 1]) && beats[j + 1].onStage.filter(id => chars[id] && !chars[id].__animal).join() === cast) j++;
+      const end = beats[j + 1] ? A((beats[j].e + beats[j + 1].s) / 2) : A(P.AUDIO_END) + P.TAIL;
+      b.__walk = { cast, t0: s0, plan: humans.length ? planWalks({ k, b, humans, xs, chars, dur: end - s0, shotD: D, prevCast: pr && pr.memory === b.memory && pr.loc === b.loc ? pr.onStage : [], speaker: speakerId }) : {} };
+    }
+    const walks = b.__walk.plan, walk0 = b.__walk.t0;
     const shotDraw = (c) => {
-      const walk = k.walk ? c.T * 6 : undefined, walkDx = k.walk ? -38 * (c.T - b.__s0) : 0;
+      const st = {}; for (const id of humans) if (walks[id]) st[id] = M.sample(walks[id].from, [walks[id]], c.T - walk0);
+      const lead = k.walk && humans.length ? humans[0] : null, walkDx = lead ? st[lead].x - xs[lead] : 0, strolling = !!(lead && st[lead].walking);
       let body = k.draw(c);
       // classroom / exam: desks with extras
       if (k.classroom) body += classRows(P, c, humans.length ? chars[humans[0]] : K.RAKIB, EXPR_OF[b.emo]);
       // animals
-      for (const id of beasts) { const a = chars[id], isSp = id === speakerId; body += g(animal({ species: a.species, color: a.color, spots: a.spots, t: c.T, seed: id.length, flip: ax[id] < 960 ? 1 : -1, expr: isSp ? (b.emo === 'angry' ? 'angry' : b.emo === 'sad' ? 'sad' : 'neutral') : 'neutral', mouth: isSp && !!P.mouthOf(b.spk, c.ta, c.gap) && P.mouthOf(b.spk, c.ta, c.gap) !== 'line', walk: k.walk ? c.T * 6 : undefined }), `translate(${ax[id] + walkDx} ${k.floor + 6}) scale(${k.sc * 0.8 * (a.__scale ?? 1)})`); }
+      for (const id of beasts) { const a = chars[id], isSp = id === speakerId; body += g(animal({ species: a.species, color: a.color, spots: a.spots, t: c.T, seed: id.length, flip: ax[id] < 960 ? 1 : -1, expr: isSp ? (b.emo === 'angry' ? 'angry' : b.emo === 'sad' ? 'sad' : 'neutral') : 'neutral', mouth: isSp && !!P.mouthOf(b.spk, c.ta, c.gap) && P.mouthOf(b.spk, c.ta, c.gap) !== 'line', walk: strolling ? c.T * 6 : undefined }), `translate(${ax[id] + walkDx} ${k.floor + 6}) scale(${k.sc * 0.8 * (a.__scale ?? 1)})`); }
       // humans
       humans.forEach((id, i) => {
-        const o = chars[id], x = xs[id] + walkDx, isSp = id === speakerId, isFocus = id === focusId;
+        const o = chars[id], w = st[id], x = w ? w.x : xs[id], isSp = id === speakerId, isFocus = id === focusId;
         const look = speakerId && !isSp ? Math.sign((xs[speakerId] ?? groupMid) - xs[id]) : (isSp && listenerId ? Math.sign(xs[listenerId] - xs[id]) : 0);
         const expr = isSp ? EXPR_OF[b.emo] : (id === narId && !speakerId ? EXPR_OF[b.emo] : REACT[b.emo]);
         const pose = {};
-        if (k.walk) Object.assign(pose, { walk, poseL: [8 + 10 * Math.sin(walk), 4], poseR: [8 - 10 * Math.sin(walk), 4] });
+        if (w?.walking) { // the motion engine walks them; in the turn the front figure leads into the profile
+          if (w.view === 'side') Object.assign(pose, { __draw: (oo) => L.characterSide(oo, w.dir < 0 ? 'left' : 'right'), rig: w.rig, head34: w.head34 });
+          else Object.assign(pose, { faceTurn: w.dir * 0.9 * (w.faceK ?? 0), yaw: w.dir * 0.92 * (w.faceK ?? 0), sitLift: w.lift });
+          pose.drag = w.vel * 0.8;
+        }
         else if (isSp && b.emo === 'angry' && listenerId) pose[(xs[listenerId] < xs[id]) ? 'poseL' : 'poseR'] = 'point';
         else if (expr === 'crying') Object.assign(pose, { poseL: 'fold', poseR: 'fold' });
         else if (isSp && b.emo === 'happy') pose.poseR = [40, 70];
-        if (o.prop === 'stick' && !k.walk) pose.poseR = pose.poseR ?? [14, 4];
+        if (!w?.walking && look) Object.assign(pose, { yaw: look * 0.42, faceTurn: look * 0.5 });      // in talk the body opens towards the other
+        if (o.prop === 'stick' && !w?.walking) pose.poseR = pose.poseR ?? [14, 4];
         body += P.actor(o, { spk: isSp || (id === narId && b.spk === narSpk && b.dialogue) ? b.spk : undefined, expr, look, lookY: expr === 'sad' ? 0.5 : 0, lidAdd: expr === 'sad' ? 0.2 : undefined, ...pose }, c, x, k.floor, k.sc, i + 1);
       });
       if (k.desk && humans.length > 1) body += S.deskFront(xs[humans[1]] + walkDx, 760, 520);
@@ -246,6 +262,32 @@ function build(cfg) {
   return P;
 }
 
+// ---------------------------------------------------------------- walking
+const GAIT_OF = { angry: 'angry', tense: 'sneak', happy: 'happy', sad: 'tired', crying: 'tired', worried: 'tired' };
+const gaitOf = (o, emo) => M.GAITS[o.age === 'elder' || o.old || o.prop === 'stick' ? 'old' : ['child', 'toddler'].includes(o.age) ? 'child' : GAIT_OF[emo] ?? 'normal'];
+/** one walk of the motion engine from x0 to x1 (T seconds), feet planted on the ground */
+function walkSeg(o, G, x0, x1, t0, T, unit, stop) {
+  const st = (x) => M.flags({ x, vis: true, post: 'stand', fdir: Math.sign(x1 - x0) || 1, yOff: 0, zScale: 1 });
+  const dist = Math.abs(x1 - x0) / unit, g0 = { ...G, speed: dist / T }, cyc0 = Math.min(94 / G.duty, 2 * G.A / G.duty * Math.sqrt(Math.max(0.5, g0.speed / G.speed)));
+  const n = Math.max(0.5, Math.round(dist / cyc0 * 2) / 2);
+  return { kind: 'move', view: 'side', G: g0, dir: Math.sign(x1 - x0) || 1, turnIn: false, turnOut: stop, from: st(x0), to: st(x1), t0, t1: t0 + T, n, cyc: dist / n, ph0: G.duty / 2 };
+}
+/** who walks in this scene: everybody along a road (then they stop and talk), or somebody who has just arrived. `prevCast` = people of the scene before */
+function planWalks({ k, b, humans, xs, chars, dur, shotD, prevCast, speaker }) {
+  const plan = {}, uOf = (id) => k.sc * (chars[id].__scale ?? 1);
+  if (k.walk) {
+    const v = Math.min(...humans.map(id => gaitOf(chars[id], b.emo).speed * uOf(id))), lo = Math.min(...humans.map(id => xs[id])), hi = Math.max(...humans.map(id => xs[id]));
+    const room = Math.max(300, 2 * Math.min(lo - 420, k.bw - 420 - hi)), full = v * (dur + 0.4), stop = full > room + v * 1.2, dist = stop ? room : full;
+    for (const id of humans) plan[id] = walkSeg(chars[id], gaitOf(chars[id], b.emo), xs[id] + dist / 2, xs[id] - dist / 2, 0, dist / v, uOf(id), stop);
+    return plan;
+  }
+  if (k.desk || k.classroom || shotD < 2.6) return plan;
+  const lo = Math.min(...humans.map(id => xs[id])), hi = Math.max(...humans.map(id => xs[id]));
+  const id = [...humans].reverse().find(i => i !== speaker && !prevCast.includes(i) && (xs[i] === lo || xs[i] === hi)); if (!id) return plan;
+  const G = gaitOf(chars[id], b.emo), side = humans.length > 1 ? (xs[id] === hi ? 1 : -1) : (xs[id] < k.bw / 2 ? -1 : 1), T = Math.min(2.6, shotD * 0.7);
+  plan[id] = walkSeg(chars[id], G, xs[id] + side * G.speed * uOf(id) * T, xs[id], 0, T, uOf(id), true); return plan;
+}
+
 // ---------------------------------------------------------------- helper visuals
 function classRows(P, c, hero, expr) {
   let s = '';
@@ -262,4 +304,4 @@ function wallet(lt, val, sk) {
   for (const sd of [-1, 1]) s += ell(960 + sd * 318, 500, 34, 54, sk, { sw: 3.5 });
   return s;
 }
-module.exports = { build, KW, emotionOf };
+module.exports = { KW, has, emotionOf, EXPR_OF, MOOD_OF, AMBIENCE, build, KW, emotionOf };

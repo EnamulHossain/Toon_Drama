@@ -3,7 +3,12 @@
 A screenplay = story bible (characters, locations, cards) + **scenes made of beats**. Each beat is one line
 of the script (or a silent action) **plus its visual plan**. The engine (`engine/play.js`) animates exactly
 what the plan says, so *what is said always matches what is seen*.
-Full example: `examples/salma/screenplay.json` (widow story, 10 scenes, 42 beats, no voice-over).
+Full examples: `examples/salma/screenplay.json` (widow story, no voice-over) and `examples/voice_episode/screenplay.json` (with a voice).
+
+**Check before rendering:** `node <SKILL>/engine/make.js --check --play screenplay.json` reports skipped or repeated voice lines, a wrong speaker, unknown names, people on the same spot and dull framing. `--play` runs it too and stops on errors (`--force` renders anyway).
+A key starting with `_` is a note and is ignored.
+
+**Voice:** with both `transcript` (JSON) and `srt`, times and speakers come from the JSON and spelling from the SRT. A beat without words (`do` + `dur`) pauses the voice while it plays; `pause` holds the voice after the line. A line with no visible speaker is shown as a subtitle.
 
 ```jsonc
 {
@@ -13,7 +18,8 @@ Full example: `examples/salma/screenplay.json` (widow story, 10 scenes, 42 beats
   "endMusic": "happy",                                                // music under the end card
   "characters": [ ...same as the story bible (character-design.md)... ],
   "locations":  [ ...same as the story bible (environment-design.md)... ],
-  "voice": { "audio": "voice.mp3", "transcript": "voice.json" },     // OPTIONAL — omit for a silent (bubbles + subtitles) film
+  "voice": { "audio": "voice.mp3", "transcript": "voice.json", "srt": "voice.srt" },  // OPTIONAL; json and/or srt
+  "skipLines": [6],                                                   // only with voice: lines deliberately shown by no beat (no text either)
   "narrator": { "speaker": 0 },                                       // only with voice: transcript speaker id of the narrator
   "scenes": [
     { "location": "ghor", "time": "night", "weather": "rain", "mood": "sparse", "memory": false, "transition": "dip",
@@ -28,6 +34,10 @@ Full example: `examples/salma/screenplay.json` (widow story, 10 scenes, 42 beats
   ]
 }
 ```
+
+<!-- AUTO:counts -->
+181 location types · 138 props · 42 moving stage props · 114 animal species · 30 ready characters · 21 outfits
+<!-- /AUTO:counts -->
 
 ## Scene fields
 | field | meaning |
@@ -52,7 +62,7 @@ Full example: `examples/salma/screenplay.json` (widow story, 10 scenes, 42 beats
 | `facing` | per-character head/body turn `{ "salma": "3/4L", "rafi": "right" }` — `front` · `left` · `right` · `3/4L` · `3/4R` · `back` (auto-inferred from walking/looking if omitted) |
 | `split` | split-screen phone call `[idA, idB]` (with optional `splitLoc: [locA, locB]` or `character.phoneLocation`) |
 | `fx` | extra face FX tags per character `{ "salma": ["sweat_drop", "blush_glow"] }` — tags: `sweat_drop eye_sparkle anger_vein question_mark heart_pop blush_glow bang_mark zzz sigh_wave` |
-| `shot` | `wide` (whole set) · `full` / `two` (the `on` group) · `ots` (over-the-shoulder using `ots: "listenerId"`, blurred background & shoulder) · `medium` (waist-up, soft background separation) · `close` (face, DoF blur) · `extreme` (eyes) |
+| `shot` | (`med` = `medium`, `cu` = `close`, `ecu` = `extreme`) `wide` (whole set) · `full` / `two` (the `on` group) · `ots` (over-the-shoulder using `ots: "listenerId"`, blurred background & shoulder) · `medium` (waist-up, soft background separation) · `close` (face, DoF blur) · `extreme` (eyes) |
 | `dof` | Depth-of-field blur override on beat/scene: `"off"` · `"soft"` · `"strong"` (automatic by `shot` if omitted) |
 | `particles` | Atmospheric particle override on beat/scene/location: `["dust", "leaves", "petals", "smoke", "embers", "fireflies", "snow", "steam"]` or `false` |
 | `ease` | Motion/camera easing curve: `"sm"` · `"eio"` · `"eout"` · `"ein"` · `"lin"` · `"back"` · `"snappish"` · `"gentle"` · `"dramatic"` · `"overshoot"` or `[x1, y1, x2, y2]` cubic Bezier |
@@ -71,6 +81,18 @@ Full example: `examples/salma/screenplay.json` (widow story, 10 scenes, 42 beats
 | `transition` | `cut`/`fade`/`dip` inside a scene (rarely needed) |
 
 ## Actions (`do`)
+Every word the engine knows (from the code):
+
+<!-- AUTO:verbs -->
+- **Movement, posture and two people:** `enter` `enter_left` `enter_right` `exit` `exit_left` `exit_right` `walk` `run` `run_left` `run_right` `pace` `come` `away` `backstep` `walk_with` `walk_hand` `climb` `push` `pull` `jump` `fall` `pick` `put` `give` `hug` `open_door` `face` `headload` `unload` `hold` `carry` `drop` `look` `turn` `prop` `then` `wait` `ride` `get_off` `hold_child` `put_down` `shove` `slap` `fight` `console` `support` `close_door` `sit` `sit_down` `floor` `stand` `stand_up` `lie` `sleep` `wake` `sit_up` `kneel` `kneel_one` `kneel_sit` `squat` `sajda` `ruku`
+- **Gestures and small acting:** `point` `pointing` `wave` `pray` `phone` `scroll_phone` `read` `cook` `sew` `sip` `pour` `stir` `laptop` `write` `present` `think` `rub_eyes` `stretch` `check_watch` `take_medicine` `nod` `shake` `shake_head` `bow` `shame` `wipe` `eat` `fx` `hand` `clap` `raise_hand` `raise_hands` `akimbo` `shrug` `salam` `count` `fist` `thumbs_up` `gasp` `sigh` `dance` `react`
+- **Reactions (`react:a:<name>`):** `startle` `flinch` `eyes_down` `look_away` `lean_in` `gasp` `sigh` `freeze` `recoil`
+- **Expressions:** `neutral` `happy` `sad` `angry` `talking` `surprised` `crying` `smug` `worried` `sleepy` `scared` `laughing` `shy` `confused` `sick` `love` `shocked` `determined` `relieved` `annoyed` `excited` `cry` `smile`
+- **Camera and light:** `cam_zoom_in` `cam_zoom_out` `cam_pan_left` `cam_pan_right` `cam_shake` `lamp_on` `lamp_off` `day_to_night` `steam_rise` `screen_glow` `page_flip` `door_open` `curtain_sway`
+- **Walking styles:** `normal` `old` `child` `tired` `angry` `happy` `limp` `sneak`
+- **Vehicles:** `cycle` `rickshaw` `boat`
+<!-- /AUTO:verbs -->
+
 `a`, `b` = character ids. Positions can be ids (stop beside them), numbers, or `left/center/right…`,
 each with an optional depth: `walk:a>900@back` (`@back` `@mid` `@front` `@d0.7`…`@d1.3`).
 
@@ -82,11 +104,12 @@ sits down, then waves. A gesture listed *before* a walk overlaps it (waving whil
   opens. Put `wait:a:0.2` before it to show the movement.
 - Misspelled actions are ignored with a "Did you mean …?" warning in the terminal. Read the warnings.
 
-Pictures of every pose and walking style: `assets/motion_reference/`. Film that shows all of them: `examples/motion_test/screenplay.json`.
+Pictures of every pose, face, hand shape and walking style: `assets/motion_reference/sheets/`; **every action in 6 steps**: `assets/motion_reference/actions/<name>.jpg` (look there before choosing an action). Film of the acting, vehicles and two-person actions: `examples/acting_test/screenplay.json`. Film that shows all of them: `examples/motion_test/screenplay.json`.
 | action | effect |
 |---|---|
 | `enter:a:left>700` / `enter_left:a` / `enter_right:a` | walks in from left/right to x (or to cast position) |
 | `exit:a:left` / `exit_left:a` / `exit_right:a` | walks out of frame |
+| `enter:a:door>700` / `exit:a:door` | comes out of / leaves through the door that is drawn in the location; it opens and closes by itself (locations without a door: from the side) |
 | `walk:a>b` / `walk:a>900[@back][:style]` | walks in profile with planted feet, turns back to the audience on arrival |
 | walking styles | `normal happy angry tired old child limp sneak`. Chosen automatically from age, stick and the emotion/`face` of the beat; force one with `walk:a>900:limp`, or for the whole film with `"gait": "limp"` on the character |
 | `come:a` / `away:a` (`come:a:d1.3`) | walks towards the camera / away from it, growing / shrinking |
@@ -94,19 +117,27 @@ Pictures of every pose and walking style: `assets/motion_reference/`. Film that 
 | `backstep:a[>x]` | walks backwards |
 | `run:a>900` / `run_left:a` / `run_right:a` / `pace:a` | runs to x or off screen / walks up and down until the beat ends |
 | `climb:a>900` / `climb:a:down` | climbs a flight of steps (drawn for you) to x / comes back down |
-| `sit:a` / `floor:a` / `squat:a` / `stand:a` | stool · cross-legged on a mat · on the heels · stand up |
+| `sit:a` (`sit_down`) / `floor:a` / `squat:a` / `stand:a` (`stand_up`) | stool · cross-legged on a mat · on the heels · stand up |
+| `sit:a:sofa` (`chair` `bench` `bed` `seat` `stool`) | walks to that seat of the location and sits on it. Plain `sit:a` uses a seat that is close by, otherwise a stool; `stool` forces the stool |
 | `kneel:a` / `kneel_one:a` / `kneel_sit:a` / `ruku:a` / `sajda:a` | on both knees · one knee · sitting on folded legs · prayer positions. Direction: `kneel_one:a>b`, `sajda:a>left` |
-| `lie:a[:floor]` / `sleep:a[:floor]` / `wake:a` | lies down (walks to the bed if the room has one, otherwise on the ground) · asleep · sits up |
+| `lie:a[:floor]` / `sleep:a[:floor]` / `wake:a` (`sit_up`) | lies down (walks to the bed if the room has one, otherwise on the ground) · asleep · sits up |
 | `jump:a[>x]` / `fall:a[:left]` | jumps (to x) · falls backwards and stays down; what was in the hand drops. `stand:a` gets up |
 | `face:a>left` (`right` `back` `front` `b`) | turns the whole body and stays so |
 | `hold:a:prop[:value]` / `drop:a` | hold any prop from `PROPS` (`umbrella` automatically lifts overhead with rain-splash tilt in rain) |
 | `pick:a:prop` / `put:a[>x]` | bends down and picks a thing up from the ground / puts down what is in the hands; it stays there for the rest of the scene |
 | `headload:a:prop` / `unload:a` | carries something on the head, one hand up |
 | `push:a>900[:prop]` / `pull:a>500[:prop]` | pushes / drags a big object (default `cardboard_box`); it stays where it was left |
-| `open_door:a[:right]` | a door stands beside a, who opens it |
+| `open_door:a` / `close_door:a` | goes to the location's own door and opens / closes it. No door in the location, or `open_door:a:right`: a door stands beside a |
 | `give:a>b:prop[:value]` | a walks close enough, both reach, the hands meet, b keeps the prop. Works sitting too. Needs about 2 s |
 | `hug:a,b` | a goes to b (kneels if b sits on the floor) and they embrace until the beat ends |
+| `console:a:b` / `support:a,b>900` | a hand on b's shoulder with soft pats / a holds up b (sick, old) and they walk slowly together |
+| `hold_child:a:c` / `put_down:a` | a lifts the child c into the arms (on the lap when a sits); the child goes everywhere with a until put down |
+| `shove:a:b[:fall]` `slap:a:b` `fight:a:b` | b staggers back (or falls and stays down) / a slap / they grapple until the beat ends |
+| `ride:a,b:rickshaw>1400` `ride:a:cycle>off` `ride:a,b:boat>1000` | first name = driver, then up to two passengers (cycle: one rider). They get on if they stand there, ride in if they are `@off`; `>off` rides out of the picture. Boat: use a location with water (`river`) |
+| `get_off:a[,b]` | gets off; the parked vehicle stays in the scene and can be taken again |
 | `point:a>b` `present:a` `look:a>b` `turn:a>left` | point at / present open-palm / look at / face |
+| `count:a:3` `fist:a` `thumbs_up:a` `dance:a` `sigh:a` `gasp:a` | counts on the fingers (1–5), clenched fist, thumb up, dance until the beat ends (steps aside for room) |
+| `shame:a` | lowers the head in shame |
 | `clap:a` `raise_hand:a` `raise_hands:a` `akimbo:a` `shrug:a` `salam:a` | gestures |
 | `wave:a` `pray:a` `nod:a` `shake:a` (`shake_head:a`) `bow:a` `wipe:a` `eat:a` | gestures |
 | `think:a` `rub_eyes:a` `stretch:a` `check_watch:a` `take_medicine:a` | everyday & emotional actions |
@@ -117,8 +148,11 @@ Pictures of every pose and walking style: `assets/motion_reference/`. Film that 
 | `prop:steam_rise` `screen_glow` `page_flip` `door_open` `curtain_sway` (+42 `prop:<name>`) | stage & 42 animated scene props: `candle_flicker`, `pot_boil`, `tap_drip`, `tv_flicker`, `wall_clock_tick`, `ac_breeze`, `washing_spin`, `fridge_hum`, `printer_paper`, `server_blink`, `coffee_brew`, `neon_open`, `elevator_arrow`, `cctv_pan`, `monitor_code`, `traffic_signal`, `headlight_sweep`, `neon_billboard`, `train_pass`, `street_lamp_moths`, `train_signal`, `fountain_spray`, `flag_wave`, `lantern_swing`, `wind_chime`, `kite_fly`, `water_wheel`, `dhiki_pound`, `paper_boat`, `scarecrow_sway`, `well_pulley`, `fire_crackers`, `lightning_flash`, `butterfly_orbit`, `floating_lotus`, `falling_star`, `rainbow_arc`, `fire_flies_jar`, `iv_drip`, `ecg_monitor`, `magic_sparkles`, `hourglass_sand` |
 | `cam_zoom_in` `cam_zoom_out` `cam_pan_left` `cam_pan_right` `cam_shake` `lamp_on` `lamp_off` `day_to_night` | camera & lighting controls inside a beat |
 | `cry:a` `smile:a` `angry:a` `sad:a` `surprised:a` `worried:a` `scared:a` `laughing:a` `shy:a` `confused:a` `sick:a` `love:a` `shocked:a` `determined:a` `relieved:a` `annoyed:a` `excited:a` | expression for the whole beat |
+| `shocked:b:0.5` / `"face": {"b": "happy>sad@0.5"}` | the expression **changes** in the middle of the beat (0–1 = part of the beat, more than 1 = seconds) and blends smoothly |
+| `react:b:startle[:0.4]` | a short reaction while somebody else speaks: `startle flinch eyes_down look_away lean_in gasp sigh freeze recoil` |
+| `look:b>a:0.5` | turns the head towards a at that moment |
 
-Props (`engine/props.js`, 138 total — usable in `hold`, `give`, and `insert: { type: "object", prop }`):
+Props (`engine/props.js` — usable in `hold`, `give`, and `insert: { type: "object", prop }`):
 - **Core:** `money kantha kantha_folded needle letter phone bag file baby sweets pot plate umbrella flower book glass roti_plate claw_plate floating_roti lantern`
 - **Tea & Beverages:** `tea_cup tea_pot clay_cup porcelain_cup brass_kettle iced_coffee green_tea iced_tea breakfast_tea tea_leaf`
 - **Mobile & Tech:** `smartphone smartphone_charging smartphone_call smartphone_camera smartphone_map button_phone earbuds laptop laptop_code laptop_closed monitor headphones desk_lamp smartwatch keyboard_mouse tablet_stylus headset coffee_maker`
@@ -127,6 +161,14 @@ Props (`engine/props.js`, 138 total — usable in `hold`, `give`, and `insert: {
 - **Food & Kitchen:** `mango pizza_slice milk_biscuit roti_tawa biryani_pot ice_cream honey_jar egg_pan soup_bowl cake watermelon noodles pancakes juice_glass samosa_plate fruit_basket chocolate_bar popcorn mortar_pestle coconut_drink hot_chocolate kitchen_knife spice_jars water_jug`
 - **Everyday, Travel & Business:** `keys eyeglasses sunglasses wristwatch candle water_bottle backpack spice_pot flower_vase wallet sneakers perfume suitcase traffic_light street_sign boat_oar motorcycle airplane train_window cardboard_box shopping_bag gift_box potted_plant coins cleaning_spray paint_palette guitar watering_can alarm_clock trophy toy_blocks`
 - **Nature & Sci-Fi Inserts:** `sunrise_card rain_window dew_leaf night_sky butterfly water_lily planet prism crystal robot_hand magic_lantern hologram magic_book`
+
+## Voice-over: how to work
+1. `node <SKILL>/engine/make.js --start <folder>` (mp3 + json/srt + optional guideline) writes the draft `screenplay.json`, `lines.md`, `TASK.md`.
+2. Sentence numbers: `lines.md`, or `node <SKILL>/engine/tools/inspect.js voice.json voice.srt`. Sound tags like `[দীর্ঘশ্বাস]` have their own number and need no beat.
+3. Every spoken sentence belongs to exactly one beat, in order, with `by` = whoever's voice it is (`narrator` for narration). Lines deliberately left out: `"skipLines": [6, [10, 12]]`.
+4. An SRT can name speakers (`আব্বা: …` or `[speaker 1] …`). A transcript without punctuation is cut at pauses.
+
+Without a voice each `say` line lasts by its length (about 1.8–8.5 s); `pause` and `dur` add time.
 
 ## Inserts
 | type | fields |
@@ -137,6 +179,11 @@ Props (`engine/props.js`, 138 total — usable in `hold`, `give`, and `insert: {
 | `object` | `prop` (any prop name), `scale`, `value`, `full:false` (empty pot) |
 | `clock` | `from` hour, `speed` (hours per second) — time passing |
 | `card` | black card with `value` text ("কয়েকদিন পর…") |
+
+### What the engine does by itself
+- Listeners react on their own to the emotion of the line (startled, eyes down, leaning in). Give your own with `react:`; switch it off with `"reactions": false` in the screenplay or in one beat.
+- People walk around each other and do not stop on top of somebody: an occupied place becomes the free place beside it.
+- In talk the bodies open towards each other (3/4 view); hair, anchal, orna and hems follow the movement with a delay.
 
 ## Directing checklist (do this for every line)
 1. **What does the line say? Show it.** A noun → insert or prop; an action → `do`; a feeling → `emotion`/`face` + `close`.
@@ -181,4 +228,4 @@ without re-rendering the picture: `node <SKILL>/engine/make.js --play screenplay
 ## Studio Rendering, Cache & Outputs (`engine/make.js`)
 - **Shot-Level Cache (`cache/shots/*.mp4`):** Every shot hashes its exact per-frame SVG strings + audio `visemes.json` + settings; re-rendering after editing 1–2 beats reuses all unchanged shots instantly (`--no-cache` or `--fresh` forces a full re-render).
 - **Auto Studio Outputs:** Builds `<name>.mp4`, `<name>.srt`, `<name>.vtt`, `<name>_chapters.txt`, `<out>/review.html` (click-to-seek shot timeline + cache status), plus `--thumb` (`<name>_thumb.jpg`), `--qa` (`<name>_qa.jpg`), `--preview` (`_preview.mp4`), and `--vertical` / `--aspect 9:16`.
-- **Interactive Storyboard Editor UI:** `node <SKILL>/engine/make.js --editor --play screenplay.json --out output` opens a live browser studio to drag characters on canvas, scrub the audio waveform, edit beats/scenes/grades, save JSON, and trigger cached renders.
+- **Interactive Storyboard Editor UI:** `node <SKILL>/engine/make.js --editor --play screenplay.json --out output` opens a live browser studio to pick actions from moving pictures (**+ ছবি দেখে ক্রিয়া যোগ করুন**), drag characters on canvas, scrub the audio waveform, edit beats/scenes/grades, save JSON, and trigger cached renders.
