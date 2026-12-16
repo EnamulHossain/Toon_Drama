@@ -36,7 +36,7 @@ A key starting with `_` is a note and is ignored.
 ```
 
 <!-- AUTO:counts -->
-181 location types · 138 props · 42 moving stage props · 114 animal species · 30 ready characters · 21 outfits
+186 location types · 138 props · 42 moving stage props · 114 animal species · 30 ready characters · 21 outfits
 <!-- /AUTO:counts -->
 
 ## Scene fields

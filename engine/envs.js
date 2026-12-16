@@ -150,7 +150,7 @@ function extras(list, c, zone) { // zone = {y, xs:[...]} background band behind 
   return s;
 }
 
-const FIREFLY_TYPES = new Set(['village_home', 'tin_house', 'courtyard', 'river', 'pond', 'field', 'bamboo_grove', 'rooftop_terrace', 'village_yard', 'garden_villa', 'tea_garden', 'village_paddy_path', 'kashful_riverbank', 'deep_forest', 'city_park', 'lakeside_walkway', 'pond_ghat', 'waterfall', 'camping_site', 'flower_nursery', 'bamboo_bridge', 'banyan_square', 'veranda_90s', 'ferry_ghat', 'cattle_shed', 'rail_crossing_village', 'mango_orchard', 'khejur_ras_dawn', 'potter_yard', 'palm_tree_path', 'tulsi_courtyard', 'rainy_pond_lotus', 'paddy_harvest_field', 'village_graveyard_edge', 'jute_drying_yard', 'mustard_field', 'metho_path', 'fish_farming_ghat', 'gher_embankment', 'kids_play_afternoon']);
+const FIREFLY_TYPES = new Set(['village_home', 'tin_house', 'courtyard', 'courtyard_bloom', 'pond_ghat_home', 'village_veranda_cozy', 'modern_duplex_garden', 'golden_paddy_path', 'river', 'pond', 'field', 'bamboo_grove', 'rooftop_terrace', 'village_yard', 'garden_villa', 'tea_garden', 'village_paddy_path', 'kashful_riverbank', 'deep_forest', 'city_park', 'lakeside_walkway', 'pond_ghat', 'waterfall', 'camping_site', 'flower_nursery', 'bamboo_bridge', 'banyan_square', 'veranda_90s', 'ferry_ghat', 'cattle_shed', 'rail_crossing_village', 'mango_orchard', 'khejur_ras_dawn', 'potter_yard', 'palm_tree_path', 'tulsi_courtyard', 'rainy_pond_lotus', 'paddy_harvest_field', 'village_graveyard_edge', 'jute_drying_yard', 'mustard_field', 'metho_path', 'fish_farming_ghat', 'gher_embankment', 'kids_play_afternoon']);
 
 const LEAF_TYPES = new Set(['bamboo_grove', 'mango_orchard', 'deep_forest', 'city_park', 'banyan_square', 'metho_path', 'palm_tree_path', 'village_paddy_path', 'village_home', 'kashful_riverbank', 'lakeside_walkway']);
 const PETAL_TYPES = new Set(['flower_nursery', 'university_campus', 'garden_villa', 'eid_gah_field']);
@@ -301,15 +301,54 @@ function overlay(spec, c, w = W) {
 // ---------------------------------------------------------------- location builders
 const B = {};
 B.village_home = (sp) => ({ draw: (c) => {
-  const skyCol = SKY[sp.time] ?? SKY.day;
-  let s = L.sceneVillage({ sky: { sky1: skyCol[0], sky2: skyCol[1] } });
-  const canopy = P.tree(-120, 720, 0.72, '#517a36') + P.tree(2040, 720, 0.74, '#517a36');
-  return s + midParallax(canopy, { bw: W }, c, 0.14) + extras(sp.extras, c, { y: 760, xs: [1300, 260, 1600, 480], s: 0.9 });
+  const T = c?.T ?? c?.t ?? 0, nt = isNight(sp), sw = Math.sin(T * 1.9) * 5;
+  let s = sky(sp.time, W, 640, c) + ground(640, '#cfa96e', '#b68c52');
+  // Distant lush tree belt (parallax depth)
+  let mid = rect(-120, 520, W + 240, 125, nt ? '#253d24' : '#659445', { stroke: 'none', op: 0.92 });
+  mid += L.coconut(180, 560, 320, 0.95, 16 + sw * 0.6) + L.coconut(1740, 560, 340, 1.0, -18 + sw * 0.6);
+  s += midParallax(mid, { bw: W }, c, 0.16);
+  // Detailed mud & thatch/tin home + shaded veranda + bamboo fence + haystack + courtyard greenery
+  s += L.mudHouse(920, 650, 0.95, sp.house);
+  s += rect(1480, 600, 360, 12, '#9a753e', { sw: 1.8 }) + rect(1480, 635, 360, 12, '#9a753e', { sw: 1.8 });
+  for (let x = 1490; x <= 1830; x += 48) s += rect(x, 565, 11, 105, '#b68e54', { sw: 1.6 });
+  s += P.haystack(1660, 660, 0.95) + P.banana(120, 645, 0.95) + P.tree(1840, 660, 0.85, nt ? '#244225' : '#4d8236');
+  s += g(P.tree(-80, 710, 0.72, '#517a36') + P.tree(2000, 710, 0.74, '#517a36'), `translate(${(sw * 0.5).toFixed(1)} 0)`);
+  if (nt) s += circ(920, 520, 14, '#ffe280', { stroke: 'none', op: 0.85 });
+  return s + extras(sp.extras, c, { y: 760, xs: [1300, 260, 1600, 480], s: 0.9 });
 }, floor: 965, sc: 1.5, slots: [820, 1080, 600, 1300] });
-B.tin_house = (sp) => ({ draw: (c) => L.sceneMember().replace('মেম্বার কামাল', sp.sign ?? '') + extras(sp.extras, c, { y: 760, xs: [1500, 300, 1700, 520], s: 0.9 }), floor: 965, sc: 1.5, slots: [820, 1080, 600, 1300] });
-B.courtyard = (sp) => ({ draw: (c) => { let s = sky(sp.time) + rect(-5, 160, W + 10, 480, sp.wall ?? '#c98a52', { sw: 3 }); const r = rng(3); for (let i = 0; i < 22; i++) s += ell(r() * W, 200 + r() * 400, 30, 8, '#b37143', { stroke: 'none', op: 0.5 });
-  s += door(860, 260, 200, 380, '#3f8ea2') + rect(-5, 130, W + 10, 40, '#d9b35c', { sw: 3 }) + ground(640) + P.tube_well(1500, 860, 1) + P.clothesline(420, 720, 1) + extras(sp.extras, c, { y: 790, xs: [1250, 300, 1650, 650], s: 0.9 }); return s; }, floor: 970, sc: 1.55, slots: [800, 1100, 560, 1340] });
-B.room = (sp) => ({ draw: (c) => S.room({ night: sp.time === 'night', clock: sp.clock ?? (sp.time === 'night' ? [23, 0] : [9, 15]), doorOpen: sp.doorOpen ?? 1, lantern: sp.lantern ?? true }) + extras(sp.extras, c, { y: 860, xs: [1000, 1400], s: 0.9 }), post: () => sp.time === 'night' ? (sp.lantern === false ? `<rect width="1920" height="1080" fill="#070a14" opacity="0.72" style="mix-blend-mode:multiply"/>` : S.nightTint(sp.darkness ?? 1, sp.lx ?? 1250, sp.ly ?? 640)) : '', floor: 1000, sc: 1.6, slots: [700, 1050, 1350, 420], indoor: true });
+B.tin_house = (sp) => ({ draw: (c) => {
+  const T = c?.T ?? c?.t ?? 0, nt = isNight(sp), sw = Math.sin(T * 1.8) * 5;
+  let s = sky(sp.time, W, 640, c) + ground(640, '#cbb082', '#ae8f5e');
+  let mid = rect(-120, 525, W + 240, 120, nt ? '#243c24' : '#5e8c42', { stroke: 'none' });
+  mid += L.coconut(110, 565, 350, 1.0, 18 + sw * 0.5) + L.coconut(1810, 565, 350, 1.0, -20 + sw * 0.5);
+  s += midParallax(mid, { bw: W }, c, 0.16);
+  s += L.tinHouse(960, 660, 1.0, sp.sign ?? '');
+  s += P.banana(210, 660, 0.95) + P.banana(1710, 660, 0.95);
+  if (nt) s += circ(960, 470, 15, '#ffe280', { stroke: 'none', op: 0.85 });
+  return s + extras(sp.extras, c, { y: 760, xs: [1500, 300, 1700, 520], s: 0.9 });
+}, floor: 965, sc: 1.5, slots: [820, 1080, 600, 1300] });
+B.courtyard = (sp) => ({ draw: (c) => {
+  const T = c?.T ?? c?.t ?? 0, nt = isNight(sp), sw = Math.sin(T * 2.2) * 6;
+  let s = sky(sp.time, W, 640, c) + lg('cyW', nt ? '#61432d' : '#d49a62', nt ? '#493120' : '#b87a45');
+  s += rect(-5, 165, W + 10, 475, 'url(#cyW)', { sw: 2 });
+  // Roof overhang & shaded eaves + wooden pillars + mud plinth
+  s += path('M -20 120 L 1940 120 L 1940 175 L -20 175 Z', '#c9a148', { sw: 2.2 }) + rect(-5, 175, W + 10, 18, '#2b211b', { stroke: 'none', op: 0.18 });
+  for (const px of [180, 640, 1280, 1740]) s += rect(px, 175, 22, 465, '#7a4d2c', { sw: 1.8 });
+  s += door(860, 260, 200, 380, '#3f8ea2') + rect(120, 600, 1680, 40, '#9e6d43', { sw: 2 });
+  s += ground(640, '#cfb280', '#b59460');
+  s += P.tube_well(1520, 860, 1) + g(P.clothesline(420, 720, 1), `rotate(${(sw * 0.2).toFixed(2)} 420 580)`);
+  // Courtyard detail (background only: door, floor and character slots are unchanged)
+  s += rect(1330, 470, 200, 14, '#6d4a2a', { sw: 1.6 }) + rect(1338, 484, 184, 110, '#5b3b22', { stroke: 'none', op: 0.25 });   // low bamboo fence rail behind the right side
+  for (let x = 1340; x <= 1510; x += 22) s += rect(x, 484, 8, 110, '#8ea55a', { sw: 1.2 });
+  s += rect(250, 690, 170, 62, '#c3714d', { sw: 2 }) + rect(246, 684, 178, 12, '#a85a3a', { sw: 1.6 });    // tulsi mancha (brick plinth)
+  s += path('M 335 684 Q 312 600 335 548 Q 358 600 335 684 Z', '#3f8a4d', { sw: 1.6 }) + path('M 335 626 Q 292 596 282 556 Q 322 580 335 626 Z', '#4f9a58', { sw: 1.4 }) + path('M 335 626 Q 378 596 388 556 Q 348 580 335 626 Z', '#4f9a58', { sw: 1.4 });
+  for (let i = 0; i < 10; i++) { const x = (i * 197 + T * 22) % (W + 60) - 30, y = 180 + ((i * 73) % 520); s += circ(x, y, 1.8 + (i % 3), '#fff6dc', { stroke: 'none', op: nt ? 0.25 : 0.55 }); }   // drifting dust, moves with time
+  if (nt) s += indoorNight(W, [[960, 260, 460, '#ffd480', 0.45]]);
+  return s + extras(sp.extras, c, { y: 790, xs: [1250, 300, 1650, 650], s: 0.9 });
+}, floor: 970, sc: 1.55, slots: [800, 1100, 560, 1340] });
+// drifting dust in the air of an indoor scene (moves with time, a few motes only)
+const dustMotes = (c, day) => { const T = c?.T ?? c?.t ?? 0; let s = ''; for (let i = 0; i < 14; i++) { const x = 1150 + ((i * 131 + T * 18) % 520), y = 230 + ((i * 97) % 560); s += circ(x, y, 2 + (i % 3) * 0.6, '#fff8e0', { stroke: 'none', op: day ? 0.6 : 0.3 }); } return s; };
+B.room = (sp) => ({ draw: (c) => S.room({ night: sp.time === 'night', clock: sp.clock ?? (sp.time === 'night' ? [23, 0] : [9, 15]), doorOpen: sp.doorOpen ?? 1, lantern: sp.lantern ?? true }) + dustMotes(c, sp.time !== 'night') + extras(sp.extras, c, { y: 860, xs: [1000, 1400], s: 0.9 }), post: () => sp.time === 'night' ? (sp.lantern === false ? `<rect width="1920" height="1080" fill="#070a14" opacity="0.72" style="mix-blend-mode:multiply"/>` : S.nightTint(sp.darkness ?? 1, sp.lx ?? 1250, sp.ly ?? 640)) : '', floor: 1000, sc: 1.6, slots: [700, 1050, 1350, 420], indoor: true });
 B.north_room = (sp) => ({
   draw: (c) => {
     const lit = sp.lantern !== false;
@@ -356,16 +395,46 @@ B.north_room = (sp) => ({
   post: () => sp.time === 'morning' ? '' : (sp.lantern === false ? `<rect width="1920" height="1080" fill="#090d1c" opacity="0.65" style="mix-blend-mode:multiply"/>` : S.nightTint(1.15, 1290, 650)),
   floor: 1000, sc: 1.6, slots: [680, 1020, 1380, 420], indoor: true
 });
-B.kitchen = (sp) => ({ draw: (c) => { let s = rect(-5, -5, W + 10, 820, sp.wall ?? '#a8784e', { sw: 0, stroke: 'none' }); const r = rng(8); for (let i = 0; i < 30; i++) s += ell(r() * W, r() * 760, 26, 7, '#7a5236', { stroke: 'none', op: 0.45 });
-  s += rect(120, 140, 220, 180, '#2a1c14', { sw: 3 }) + [1, 2, 3].map(i => rect(120 + i * 55 - 4, 140, 8, 180, '#7b4d2f', { sw: 1.4 })).join('');
-  s += rect(1200, 220, 520, 14, '#6a4428', { sw: 2.4 }) + rect(1200, 380, 520, 14, '#6a4428', { sw: 2.4 }) + [[1240, 220], [1330, 220], [1440, 220], [1560, 220], [1260, 380], [1400, 380], [1540, 380], [1640, 380]].map(([x, y], i) => i % 2 ? path(`M ${x - 30} ${y} Q ${x - 34} ${y - 60} ${x} ${y - 64} Q ${x + 34} ${y - 60} ${x + 30} ${y} Z`, '#b0683c', { sw: 2.4 }) : rect(x - 26, y - 44, 52, 44, '#9aa3a8', { sw: 2.4, rx: 6 })).join('');
-  s += rect(-5, 800, W + 10, 290, '#8a6444', { sw: 3 });
-  // mud stove (chula) with fire + pot
-  const fl = 0.8 + 0.2 * Math.sin(c.T * 17) * Math.sin(c.T * 5);
-  s += `<circle cx="760" cy="820" r="${220 * fl}" fill="url(#glow)" opacity=".9"/>` + path('M 640 860 L 650 760 Q 760 720 870 760 L 880 860 Z', '#b07a4e', { sw: 3 }) + path('M 720 860 Q 760 800 800 860 Z', '#2a1408', { sw: 2.4 }) + path(`M 735 856 Q ${745 + 6 * fl} ${815 - 10 * fl} 760 830 Q ${770 - 4 * fl} ${805 - 14 * fl} 785 856 Z`, '#f0902a', { sw: 1.6 });
-  s += path('M 690 760 Q 690 680 760 676 Q 830 680 830 760 Z', '#3a3a3a', { sw: 3 }) + ell(760, 680, 70, 12, '#4a4a4a', { sw: 2.4 }) + [0, 1, 2].map(k => path(`M ${740 + k * 20} 660 q 10 -20 0 -40`, 'none', { stroke: '#e8e8e8', sw: 3, op: 0.5 + 0.3 * Math.sin(c.T * 3 + k) })).join('');
-  s += [0, 1, 2, 3, 4].map(k => rect(980 + k * 10, 830 - k * 14, 160, 14, '#8a5a32', { sw: 2, rx: 6 })).join('') + extras(sp.extras, c, { y: 900, xs: [1500, 300], s: 0.9 });
-  return s; }, floor: 1010, sc: 1.6, slots: [480, 1300, 1600, 250], indoor: true });
+B.kitchen = (sp) => ({ draw: (c) => {
+  const T = c?.T ?? c?.t ?? 0, nt = isNight(sp);
+  let s = roomShell(W, sp.wall ?? '#c69362', '#9e6b3f', '#926b48', '#6f4e32', 810);
+  // Woven bamboo upper gable & wooden ceiling rafters
+  s += rect(-10, 0, W + 20, 125, '#8c6138', { sw: 2 });
+  for (let x = 20; x < W; x += 44) s += line(x, 0, x + 22, 125, { stroke: '#634124', sw: 2, op: 0.45 });
+  for (const rx of [220, 680, 1140, 1600]) s += rect(rx, 0, 26, 132, '#5c3b20', { sw: 2 });
+  // Bamboo-barred window looking out to green banana leaves + daylight shaft
+  s += rect(110, 165, 290, 220, nt ? '#141c30' : '#9ad4f5', { sw: 3, rx: 4 });
+  if (!nt) s += path('M 110 385 Q 190 295 290 340 L 290 385 Z', '#4d8a3a', { stroke: 'none' }) + path('M 230 385 Q 320 265 400 325 L 400 385 Z', '#63a348', { stroke: 'none' });
+  for (let i = 1; i < 4; i++) s += rect(110 + i * 72 - 4, 165, 8, 220, '#6e4526', { sw: 1.4 });
+  if (!nt) s += `<polygon points="110,165 400,165 760,860 180,860" fill="#fff6d6" opacity="0.10" style="mix-blend-mode:screen"/>`;
+  // Hanging hand-fan (hatpakha) & shika rope basket on left wall
+  s += circ(510, 275, 42, '#e3be68', { sw: 2 }) + line(510, 275, 510, 355, { stroke: '#6e4526', sw: 5 });
+  s += line(590, 125, 570, 250, { stroke: '#8c6e4a', sw: 2 }) + line(590, 125, 610, 250, { stroke: '#8c6e4a', sw: 2 }) + ell(590, 262, 34, 18, '#b55635', { sw: 2 });
+  // Right wall bamboo & wooden racks with earthen jars, spice tins & brass plates (kansa)
+  s += rect(1220, 210, 560, 16, '#6a4428', { sw: 2 }) + rect(1220, 390, 560, 16, '#6a4428', { sw: 2 });
+  s += [[1270, 210], [1370, 210], [1485, 210], [1600, 210], [1705, 210], [1285, 390], [1425, 390], [1560, 390], [1690, 390]].map(([x, y], i) =>
+    i % 3 === 0 ? path(`M ${x - 28} ${y} Q ${x - 32} ${y - 54} ${x} ${y - 58} Q ${x + 32} ${y - 54} ${x + 28} ${y} Z`, '#b3663a', { sw: 2 })
+    : i % 3 === 1 ? rect(x - 24, y - 46, 48, 46, ['#c89b3c', '#8fa3ad', '#d47448'][i % 3], { sw: 2, rx: 5 })
+    : ell(x, y - 10, 32, 10, '#d9ab50', { sw: 1.8 })
+  ).join('');
+  // Earthen water pitcher (matir kolosh) + brass lota on floor right
+  s += ell(1650, 775, 48, 56, '#a85634', { sw: 2.2 }) + ell(1650, 720, 24, 9, '#8c4224', { sw: 2 }) + ell(1735, 800, 24, 24, '#d4a348', { sw: 2 });
+  // Double clay stove (matir chula) with glowing fire, firewood & steaming earthen hari
+  const fl = 0.85 + 0.15 * Math.sin(T * 17) * Math.sin(T * 5);
+  s += `<circle cx="780" cy="825" r="${240 * fl}" fill="url(#glow)" opacity=".88"/>`;
+  s += path('M 610 865 L 625 755 Q 780 715 945 755 L 960 865 Z', '#b57f52', { sw: 2.4 });
+  s += path('M 710 865 Q 755 800 800 865 Z', '#2a1408', { sw: 2 }) + path(`M 726 860 Q ${740 + 6 * fl} ${812 - 12 * fl} 755 830 Q ${770 - 4 * fl} ${804 - 14 * fl} 784 860 Z`, '#ff8826', { stroke: 'none' });
+  s += line(755, 855, 845, 875, { stroke: '#6e4526', sw: 7 }) + line(745, 862, 825, 882, { stroke: '#54331a', sw: 6 });
+  s += path('M 675 755 Q 675 675 755 670 Q 835 675 835 755 Z', '#383432', { sw: 2.4 }) + ell(755, 675, 72, 12, '#4f4a48', { sw: 2 });
+  s += path('M 845 755 Q 848 705 895 702 Q 942 705 945 755 Z', '#b85c38', { sw: 2.2 }) + ell(895, 704, 42, 8, '#9c4828', { sw: 1.8 });
+  s += [0, 1, 2].map(k => path(`M ${735 + k * 20} 655 q 10 -22 0 -44`, 'none', { stroke: '#f4f0e8', sw: 2.6, op: (0.45 + 0.25 * Math.sin(T * 3 + k)).toFixed(2) })).join('');
+  // Woven sitting mat (piri), shil-pata (grinding stone), bamboo vegetable basket & stacked firewood
+  s += rect(455, 845, 130, 18, '#c79b52', { sw: 1.8, rx: 3 }) + ell(1060, 865, 58, 18, '#7c7e80', { sw: 2 }) + ell(1060, 852, 26, 11, '#5d6062', { sw: 1.8 });
+  s += path('M 230 855 L 250 785 L 365 785 L 385 855 Z', '#c49652', { sw: 2 }) + circ(285, 782, 22, '#e08632', { sw: 1.8 }) + ell(330, 784, 24, 14, '#4e8c3a', { sw: 1.8 });
+  s += [0, 1, 2, 3, 4].map(k => rect(1170 + k * 9, 832 - k * 14, 155, 13, '#8a5a32', { sw: 1.8, rx: 5 })).join('');
+  if (nt) s += indoorNight(W, [[755, 820, 480, '#ff9838', 0.58], [250, 260, 320, '#6280b5', 0.22]]);
+  return s + extras(sp.extras, c, { y: 900, xs: [1500, 300], s: 0.9 });
+}, floor: 1010, sc: 1.6, slots: [480, 1300, 1600, 250], indoor: true });
 B.classroom = (sp) => ({ draw: (c) => { let s = S.examHall(c.T).replace('নিয়োগ পরীক্ষা', sp.board ?? 'বাংলা').replace('সময়: ২ ঘণ্টা  ·  পূর্ণমান: ১০০', sp.board2 ?? 'আজকের পড়া'); return s; }, floor: 1060, sc: 1.3, slots: [960, 1300, 620, 1560], indoor: true, classroom: true });
 B.exam_hall = (sp) => ({ draw: (c) => S.examHall(c.T), floor: 1060, sc: 1.12, slots: [960, 560, 1360], indoor: true, classroom: true });
 B.office = (sp) => ({ draw: (c) => S.office() + P.ceiling_fan(960, 62, 1.05) + P.wall_clock_tick(960, 220, 0.85) + P.monitor_code(1320, 650, 0.82), floor: 1000, sc: 1.6, slots: [700, 1150, 1450], indoor: true, desk: true });
@@ -747,13 +816,16 @@ B.guest_room = inScene(W, 995, 1.55, [760, 1140, 480, 1460], (sp) => {
 }, () => [[620, 320, 460, '#ffd478', 0.72]]);
 
 B.village_yard = outScene(3840, 975, 1.48, [1900, 2220, 1580, 2540], (sp, c) => {
-  const nt = isNight(sp);
-  let s = sky(sp.time, 3840, 660) + ground(660, '#c6a674', '#b49260', 3840);
+  const T = c?.T ?? c?.t ?? 0, nt = isNight(sp), sw = Math.sin(T * 1.9) * 5;
+  let s = sky(sp.time, 3840, 660, c) + ground(660, '#cda96f', '#b28d57', 3840);
+  let mid = rect(-120, 540, 4080, 125, nt ? '#223821' : '#5e8c40', { stroke: 'none', op: 0.9 });
+  for (let px = 200; px < 3700; px += 620) mid += L.coconut(px, 580, 280, 0.85, (px % 2 ? 12 : -12) + sw * 0.4);
+  s += midParallax(mid, { bw: 3840 }, c, 0.16);
   s += L.mudHouse(420, 680) + L.tinHouse(2300, 680);
-  for (let x = 1100; x < 2100; x += 60) s += rect(x, 560, 14, 120, '#b8945a', { sw: 2 });
-  s += rect(1100, 585, 1000, 12, '#9a763e', { sw: 2 }) + rect(1100, 635, 1000, 12, '#9a763e', { sw: 2 });
+  for (let x = 1100; x < 2100; x += 60) s += rect(x, 560, 14, 120, '#b8945a', { sw: 1.8 });
+  s += rect(1100, 585, 1000, 12, '#9a763e', { sw: 1.8 }) + rect(1100, 635, 1000, 12, '#9a763e', { sw: 1.8 });
   s += P.haystack(1620, 700, 1) + P.banana(3200, 700, 1) + P.tree(3560, 700, 1.1);
-  if (nt) for (let i = 0; i < 16; i++) s += circ(400 + i * 210, 480 + (i % 3) * 60, 4.5, '#e8ff7a', { stroke: 'none', op: 0.85 });
+  if (nt) for (let i = 0; i < 16; i++) s += circ(400 + i * 210, 480 + (i % 3) * 60 + Math.sin(T * 2 + i) * 10, 4.5, '#e8ff7a', { stroke: 'none', op: 0.85 });
   return s + extras(sp.extras, c, { y: 780, xs: [1900, 2900, 900], s: 0.9 });
 });
 
@@ -2100,7 +2172,7 @@ B.kids_play_afternoon = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp,
   return s + extras(sp.extras, c, { y: 800, xs: [600, 3100], s: 0.9 });
 });
 
-const FG_LEAF_TYPES = new Set(['village_home', 'tin_house', 'courtyard', 'river', 'pond', 'field', 'bamboo_grove', 'road', 'tea_garden', 'village_paddy_path', 'kashful_riverbank', 'deep_forest', 'city_park', 'lakeside_walkway', 'pond_ghat', 'waterfall', 'camping_site', 'flower_nursery', 'garden_villa', 'village_yard', 'university_campus', 'magic_forest', 'bamboo_bridge', 'banyan_square', 'ferry_ghat', 'mango_orchard', 'khejur_ras_dawn', 'potter_yard', 'palm_tree_path', 'tulsi_courtyard', 'rainy_pond_lotus', 'paddy_harvest_field', 'jute_drying_yard', 'village_graveyard_edge', 'open_field_football', 'eid_gah_field', 'mustard_field', 'village_mela_day', 'metho_path', 'fish_farming_ghat', 'gher_embankment', 'kids_play_afternoon']);
+const FG_LEAF_TYPES = new Set(['village_home', 'tin_house', 'courtyard', 'courtyard_bloom', 'pond_ghat_home', 'village_veranda_cozy', 'modern_duplex_garden', 'golden_paddy_path', 'river', 'pond', 'field', 'bamboo_grove', 'road', 'tea_garden', 'village_paddy_path', 'kashful_riverbank', 'deep_forest', 'city_park', 'lakeside_walkway', 'pond_ghat', 'waterfall', 'camping_site', 'flower_nursery', 'garden_villa', 'village_yard', 'university_campus', 'magic_forest', 'bamboo_bridge', 'banyan_square', 'ferry_ghat', 'mango_orchard', 'khejur_ras_dawn', 'potter_yard', 'palm_tree_path', 'tulsi_courtyard', 'rainy_pond_lotus', 'paddy_harvest_field', 'jute_drying_yard', 'village_graveyard_edge', 'open_field_football', 'eid_gah_field', 'mustard_field', 'village_mela_day', 'metho_path', 'fish_farming_ghat', 'gher_embankment', 'kids_play_afternoon']);
 const DESK_FG = {
   boss_cabin: [740, 520, '#5a3820'],
   doctor_chamber: [680, 420, '#7b4d2f'],
@@ -2314,20 +2386,11 @@ Object.assign(B, {
       floor: fl, sc, bw: W, indoor: false,
       slots: { left: 460, mid: 960, right: 1460 },
       draw: (c) => {
-        const t = (c?.T ?? c?.t ?? 0), ng = spec.time === 'night';
-        let s = sky(spec.time ?? 'golden', W, 410, c) + lg('dpg', ng ? '#242412' : '#d9a426', ng ? '#19190c' : '#a87814');
-        s += path('M 0 390 Q 480 340 960 375 T 1920 360 L 1920 430 L 0 430 Z', ng ? '#1c2b1e' : '#6c9442', { stroke: 'none' });
+        const T = (c?.T ?? c?.t ?? 0), nt = spec.time === 'night';
+        let s = sky(spec.time ?? 'golden', W, 410, c) + lg('dpg', nt ? '#262b14' : '#c89b24', nt ? '#181c0c' : '#966d14');
+        s += path('M 0 390 Q 480 340 960 375 T 1920 360 L 1920 430 L 0 430 Z', nt ? '#1c2b1e' : '#6c9442', { stroke: 'none' });
         s += `<rect y="390" width="${W}" height="${H - 390}" fill="url(#dpg)"/>`;
-        const cols = ng ? ['#4a471e', '#5e5826', '#70682d'] : ['#b88214', '#d9a426', '#f2c84b'];
-        for (let row = 0; row < 5; row++) {
-          const y0 = 425 + row * 125, step = 34 - row * 2;
-          for (let x = 16; x < W; x += step) {
-            const sway = Math.sin(t * 2.4 + x * 0.014 + row * 0.9) * (7 + row * 1.5);
-            const tipX = x + sway, tipY = y0 - 18 - row * 4;
-            s += path(`M ${x} ${y0 + 75} Q ${x + sway * 0.4} ${y0 + 25} ${tipX} ${tipY}`, 'none', { stroke: ng ? '#3b4a24' : '#7a942e', sw: 2.6 });
-            s += `<ellipse cx="${tipX + 4}" cy="${tipY + 5}" rx="5.5" ry="12" transform="rotate(${(18 + sway * 0.6).toFixed(1)} ${tipX + 4} ${tipY + 5})" fill="${cols[(x + row) % cols.length]}" stroke="#5c3d0e" stroke-width="0.9"/>`;
-          }
-        }
+        s += paddyField(395, H - 395, T, nt);
         return s;
       },
     };
@@ -2409,6 +2472,160 @@ const EXTRA = {
   winter_pitha_hearth: { seats: [['chair', 657, 732, 62], ['chair', 1157, 732, 62]] }, living_city: { seats: [['sofa', 400, 790, 104], ['sofa', 680, 790, 104]] }, living_90s: { seats: [['sofa', 380, 790, 104], ['sofa', 660, 790, 104]] },
   bedroom_village: { seats: [['bed', 640, 790, 126]] }, bedroom_city: { seats: [['bed', 640, 800, 134]] }, bedroom_90s: { seats: [['bed', 620, 790, 130]] },
 };
+// ---- 4 Rich Dynamic Home & Courtyard Environments (Real 2D Vector) ----
+Object.assign(B, {
+  courtyard_bloom: (spec) => {
+    const fl = 960, sc = 1.5;
+    return {
+      floor: fl, sc, bw: W, indoor: false,
+      slots: { left: 520, mid: 960, right: 1400 },
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec), sw = Math.sin(T * 2.1) * 6;
+        let s = sky(spec.time ?? 'morning', W, 640, c) + ground(640, '#cfb282', '#b3905c');
+        s += L.mudHouse(980, 648, 0.92, spec.house);
+        // Flower garden beds + terracotta pots + swaying clothesline + butterflies
+        for (const fx of [220, 340, 1540, 1680]) {
+          s += rect(fx - 36, 610, 72, 34, '#8d5d3c', { sw: 1.8, rx: 4 }) + ell(fx, 598, 42, 20, nt ? '#244a28' : '#4f8c43', { sw: 1.6 });
+          for (let k = -1; k <= 1; k++) s += circ(fx + k * 18, 592 + Math.abs(k) * 4, 6, k === 0 ? '#e65142' : '#f5b82e', { sw: 1 });
+        }
+        s += g(P.clothesline(380, 710, 0.95), `rotate(${(sw * 0.25).toFixed(2)} 380 570)`);
+        if (!nt) s += P.butterfly_orbit(1520, 560, 0.9);
+        return s + extras(spec.extras, c, { y: 780, xs: [1300, 260], s: 0.9 });
+      },
+    };
+  },
+  pond_ghat_home: (spec) => {
+    const fl = 975, sc = 1.48;
+    return {
+      floor: fl, sc, bw: W, indoor: false,
+      slots: { left: 500, mid: 960, right: 1420 },
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec), sw = Math.sin(T * 1.9) * 5;
+        let s = sky(spec.time ?? 'day', W, 600, c) + ground(600, '#729e52', '#5f8a42');
+        let mid = L.coconut(180, 600, 260, 0.82, 12 + sw * 0.5) + L.coconut(1740, 600, 260, 0.82, -12 + sw * 0.5);
+        s += midParallax(mid, { bw: W }, c, 0.16);
+        s += L.tinHouse(420, 620, 0.75, spec.sign ?? '');
+        s += ell(1320, 770, 560, 145, nt ? '#1b2c44' : '#4f8fad', { sw: 2 });
+        for (let i = 0; i < 10; i++) {
+          const rx = 920 + ((i * 77 + T * 24) % 760), ry = 710 + (i % 4) * 32;
+          s += path(`M ${rx} ${ry} q 18 -5 36 0`, 'none', { stroke: '#d8eef7', sw: 2, op: 0.65 });
+        }
+        s += P.floating_lotus(1220, 755, 0.9) + P.floating_lotus(1480, 795, 0.85);
+        for (let k = 0; k < 4; k++) s += rect(740 + k * 24, 680 + k * 26, 200 - k * 24, 24, '#a69888', { sw: 1.8 });
+        s += rect(-5, 890, W + 10, 195, '#c9ab78', { sw: 2 });
+        return s;
+      },
+    };
+  },
+  village_veranda_cozy: (spec) => {
+    const fl = 940, sc = 1.55;
+    return {
+      floor: fl, sc, bw: W, indoor: true,
+      slots: { left: 480, mid: 960, right: 1440 },
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec), sw = Math.sin(T * 2.0) * 4;
+        let s = sky(spec.time ?? 'golden', W, 560, c) + roomShell(W, '#e2ceb0', '#c7ae88', '#b89468', '#92704a', fl - 120);
+        // Open scenic courtyard archway + wooden veranda pillars + hanging vines & lantern
+        s += rect(1080, 160, 520, 440, nt ? '#141e30' : '#a8dbf7', { sw: 3, rx: 6 });
+        s += L.coconut(1460, 560, 220, 0.65, 10 + sw * 0.4);
+        for (const px of [180, 980, 1700]) s += rect(px, 0, 28, fl - 120, '#784b2a', { sw: 2 });
+        s += rect(260, fl - 150, 460, 30, '#8d5e3a', { sw: 2, rx: 4 }) + ell(1320, fl - 145, 32, 38, '#b55635', { sw: 2 });
+        if (nt) s += indoorNight(W, [[1000, 280, 520, '#ffd47a', 0.58]]);
+        return s;
+      },
+    };
+  },
+  modern_duplex_garden: (spec) => {
+    const fl = 965, sc = 1.48;
+    return {
+      floor: fl, sc, bw: W, indoor: false,
+      slots: { left: 480, mid: 960, right: 1440 },
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec), sw = Math.sin(T * 1.8) * 5;
+        let s = sky(spec.time ?? 'day', W, 660, c) + ground(660, '#71b35d', '#589647');
+        // Contemporary two-story duplex house + glass balcony + stone walkway + garden lamps
+        s += rect(360, 210, 1180, 450, '#f3efe6', { sw: 2.2 }) + rect(330, 190, 1240, 32, '#3d4a5a', { sw: 2 });
+        s += rect(460, 260, 340, 160, nt ? '#ffe699' : '#8ac4e6', { sw: 2 }) + rect(1040, 260, 400, 160, nt ? '#ffe699' : '#8ac4e6', { sw: 2 });
+        s += rect(780, 440, 240, 220, '#5c402c', { sw: 2.2 }) + rect(1020, 390, 440, 52, '#5a6e82', { sw: 2, op: 0.7 });
+        s += path('M 760 660 L 1040 660 L 1240 1080 L 580 1080 Z', '#cbbba2', { stroke: 'none' });
+        s += g(P.tree(190, 680, 0.9, nt ? '#224024' : '#4a8c44') + P.tree(1740, 680, 0.9, nt ? '#224024' : '#4a8c44'), `translate(${(sw * 0.4).toFixed(1)} 0)`);
+        if (nt) s += circ(480, 620, 16, '#ffe699', { stroke: 'none' }) + circ(1440, 620, 16, '#ffe699', { stroke: 'none' });
+        return s;
+      },
+    };
+  },
+});
+
+function paddyField(yTop, height, T, nt, pathFn = null) {
+  let s = '';
+  const bandCols = nt ? ['#282d16', '#33381b', '#3e4220', '#484a24'] : ['#9c8622', '#b99928', '#d4ad30', '#e3be3c'];
+  const leafC = nt ? '#2f3d1d' : '#6e8c30', grainC = nt ? ['#524f24', '#635d2b'] : ['#e4b632', '#f3cf56'];
+  const rows = 7;
+  for (let row = 0; row < rows; row++) {
+    const u = row / (rows - 1), y0 = yTop + u * height * 0.88;
+    const waveOff = Math.sin(T * 1.9 + row) * 6;
+    // Continuous soft undulating ridge of dense rice crop (eliminates bare empty dirt look)
+    let ridge = `M -20 ${y0 + 18}`;
+    for (let wx = 0; wx <= W + 160; wx += 160) {
+      const wy = y0 + Math.sin(wx * 0.008 + row * 1.3 + T * 1.2) * (6 + u * 5);
+      ridge += ` Q ${wx - 80} ${wy - 10} ${wx} ${wy}`;
+    }
+    ridge += ` L ${W + 160} ${y0 + 140} L -20 ${y0 + 140} Z`;
+    s += path(ridge, bandCols[row % bandCols.length], { stroke: 'none', op: 0.92 });
+    // Travelling golden wind highlight across the field
+    s += path(`M 0 ${y0 + 24} Q 480 ${y0 + 10 + waveOff} 960 ${y0 + 24} T 1920 ${y0 + 20}`, 'none', { stroke: nt ? '#565c28' : '#f7db72', sw: 3 + u * 3, op: 0.22 });
+    // Natural arching rice leaf tufts & drooping segmented panicles (ধানের পাতা ও ছড়া)
+    const step = 30 - Math.round(u * 6), sc = 0.65 + u * 0.65;
+    const [pL, pR] = pathFn ? pathFn(u) : [0, 0];
+    for (let x = 10 + (row % 2) * 14; x < W; x += step) {
+      if (pathFn && x > pL - 8 && x < pR + 8) continue;
+      const sway = Math.sin(T * 2.2 - x * 0.009 + row * 0.7) * (8 * sc);
+      const h = (38 + ((x * 7 + row * 13) % 14)) * sc;
+      const tipX = x + sway + 8 * sc, tipY = y0 - h;
+      // 2 slender arching leaves + curved golden panicle stem
+      s += path(`M ${x} ${y0 + 18 * sc} Q ${x - 10 * sc} ${y0 - h * 0.4} ${x - 16 * sc + sway * 0.6} ${y0 - h * 0.65}`, 'none', { stroke: leafC, sw: 1.6 * sc, op: 0.85 });
+      s += path(`M ${x + 2} ${y0 + 18 * sc} Q ${x + 12 * sc} ${y0 - h * 0.45} ${x + 18 * sc + sway * 0.6} ${y0 - h * 0.6}`, 'none', { stroke: leafC, sw: 1.5 * sc, op: 0.8 });
+      s += path(`M ${x} ${y0 + 18 * sc} Q ${x + sway * 0.4} ${y0 - h * 0.55} ${tipX} ${tipY} Q ${tipX + 9 * sc} ${tipY + 5 * sc} ${tipX + 11 * sc} ${tipY + 14 * sc}`, 'none', { stroke: nt ? '#495222' : '#96a632', sw: 1.7 * sc });
+      // Drooping cluster of tiny rice grains along the curved panicle tip (no heavy outline!)
+      const gc = grainC[(x + row) % 2];
+      for (let g0 = 0; g0 < 3; g0++) {
+        const gx = tipX + (4 + g0 * 3.2) * sc, gy = tipY + (3 + g0 * 4.2) * sc;
+        s += `<ellipse cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" rx="${(2.1 * sc).toFixed(1)}" ry="${(4.3 * sc).toFixed(1)}" transform="rotate(${(24 + g0 * 10 + sway * 0.5).toFixed(1)} ${gx.toFixed(1)} ${gy.toFixed(1)})" fill="${gc}"/>`;
+      }
+    }
+  }
+  return s;
+}
+
+Object.assign(B, {
+  golden_paddy_path: (spec) => {
+    const fl = 965, sc = 1.48;
+    return {
+      floor: fl, sc, bw: W, indoor: false,
+      slots: { left: 720, mid: 960, right: 1200 },
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, tm = spec.time ?? 'golden', nt = tm === 'night';
+        let s = sky(tm, W, 560, c) + lg('gppF', nt ? '#242914' : '#b89426', nt ? '#181c0d' : '#947018');
+        // Distant village horizon: tree belt, swaying palms, small rural houses
+        let mid = path('M -120 555 Q 320 490 760 535 Q 1240 480 1680 530 Q 1860 510 2040 540 L 2040 570 L -120 570 Z', nt ? '#1c2b1e' : '#5f8744', { stroke: 'none' });
+        for (const [hx, hy, scH, roof] of [[240, 548, 0.42, '#b35c44'], [430, 544, 0.36, '#8a99a8'], [780, 542, 0.32, '#c99b44'], [1380, 544, 0.38, '#b35c44'], [1580, 548, 0.44, '#8c9aa8']]) {
+          const hw = 110 * scH, hh = 56 * scH;
+          mid += rect(hx, hy - hh, hw, hh, '#e3ceb0', { sw: 1.2 }) + path(`M ${hx - 10 * scH} ${hy - hh} L ${hx + hw / 2} ${hy - hh - 32 * scH} L ${hx + hw + 10 * scH} ${hy - hh} Z`, roof, { sw: 1.2 });
+        }
+        const pSw = Math.sin(T * 1.7) * 5;
+        for (const [px, ph] of [[150, 190], [640, 150], [1220, 165], [1750, 200]]) mid += L.coconut(px, 556, ph, 0.55, 8 + pSw * 0.5);
+        s += midParallax(mid, { bw: W }, c, 0.16);
+        // Natural dense swaying golden paddy fields on BOTH sides + central winding metho path
+        s += `<rect y="552" width="${W}" height="${H - 552}" fill="url(#gppF)"/>`;
+        s += paddyField(560, H - 560, T, nt, (u) => [905 - u * 315, 1005 + u * 355]);
+        s += path('M 915 552 Q 875 680 760 820 Q 670 940 560 1080 L 1380 1080 Q 1240 930 1135 810 Q 1030 675 995 552 Z', nt ? '#3d3326' : '#cfa872', { sw: 1.8 });
+        s += path('M 935 552 Q 910 720 820 1080 L 1120 1080 Q 1020 720 975 552 Z', nt ? '#4d4132' : '#dfc08e', { stroke: 'none', op: 0.45 });
+        return s + extras(spec.extras, c, { y: 840, xs: [840, 1080], s: 0.9 });
+      },
+    };
+  },
+});
+
 /** kit(spec) -> {draw(c) (scene incl. weather/time overlay), fg(c), floor, sc, slots, bw, indoor, walk, desk} */
 function kit(spec) {
   const b = (B[spec.type] ?? B.village_home)(spec);
