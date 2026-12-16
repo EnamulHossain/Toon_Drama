@@ -1,0 +1,45 @@
+{
+ "title": "মুভমেন্ট টেস্ট", "autoSound": true,
+ "titleCard": { "text": "মুভমেন্ট টেস্ট", "sub": "সব ধরনের নড়াচড়া একসাথে" }, "endCard": { "text": "সমাপ্ত" },
+ "characters": [
+  { "id": "rafi", "name": "রাফি", "gender": "male", "age": "adult" },
+  { "id": "salma", "name": "সালমা", "gender": "female", "age": "young" },
+  { "id": "dada", "name": "দাদা", "gender": "male", "age": "elder" },
+  { "id": "mim", "name": "মিম", "gender": "female", "age": "child" },
+  { "id": "rahima", "name": "রহিমা", "gender": "female", "age": "adult", "headwear": "ghomta", "outfit": { "type": "saree", "colors": { "top": "#e9c24c", "accent": "maroon" } } }
+ ],
+ "locations": [{ "id": "uthan", "type": "courtyard" }, { "id": "math", "type": "field" }, { "id": "ghor", "type": "room" }],
+ "scenes": [
+  { "location": "uthan", "title": "হাঁটা", "cast": ["rafi@300", "salma@1400"], "mood": "happy", "beats": [
+    { "by": "narrator", "say": "স্বাভাবিক হাঁটা: পা মাটিতে আটকে থাকে", "do": ["walk:rafi>1050"], "shot": "wide", "pause": 1.5 },
+    { "by": "narrator", "say": "রাগী হাঁটা ও ক্লান্ত হাঁটা", "do": ["walk:rafi>500:angry", "walk:salma>1050:tired"], "shot": "wide", "pause": 1.6 },
+    { "by": "narrator", "say": "ক্যামেরার দিকে আসা, দূরে যাওয়া", "do": ["come:rafi", "away:salma"], "shot": "wide", "pause": 0.8 },
+    { "by": "narrator", "say": "কোনাকুনি হাঁটা, তারপর পিছিয়ে যাওয়া", "do": ["walk:rafi>800@back", "walk:salma>1300@mid", "then", "backstep:salma>1500"], "shot": "wide", "pause": 2 },
+    { "by": "narrator", "say": "দৌড়", "do": ["run:rafi>1450@mid"], "shot": "wide", "pause": 1 } ] },
+  { "location": "uthan", "title": "চরিত্রভেদে হাঁটা", "cast": ["dada@300", "mim@560", "rahima@1500"], "beats": [
+    { "by": "narrator", "say": "বৃদ্ধ, শিশু, আর মাথায় বোঝা নিয়ে হাঁটা", "do": ["headload:rahima:fruit_basket", "walk:dada>620", "walk:mim>1000", "walk:rahima>1250"], "shot": "wide", "pause": 1.6 },
+    { "by": "narrator", "say": "হাত ধরে পাশাপাশি হাঁটা", "do": ["walk_hand:dada,mim>1000"], "shot": "wide", "pause": 3.4 } ] },
+  { "location": "math", "title": "ওঠা বসা", "cast": ["rafi@700", "salma@1200"], "beats": [
+    { "by": "narrator", "say": "টুলে বসা আর ওঠা", "do": ["wait:rafi:0.4", "sit:rafi", "wait:rafi:0.6", "stand:rafi"], "shot": "full", "pause": 0.6 },
+    { "by": "narrator", "say": "মাটিতে বসা, উবু হয়ে বসা", "do": ["floor:rafi", "squat:salma"], "shot": "full", "pause": 0.4 },
+    { "by": "narrator", "say": "হাঁটু গেড়ে বসা, সেজদা", "do": ["kneel_one:rafi", "sajda:salma"], "shot": "full", "pause": 1.2 },
+    { "do": ["stand:rafi", "stand:salma"], "shot": "full", "dur": 1.8 } ] },
+  { "location": "ghor", "title": "শোয়া", "cast": ["rahima@1000"], "beats": [
+    { "by": "narrator", "say": "হেঁটে গিয়ে খাটে শোয়া", "shot": "wide", "do": ["wait:rahima:0.2", "sleep:rahima"], "pause": 3.6 },
+    { "by": "narrator", "say": "ঘুম থেকে ওঠা", "shot": "wide", "do": ["wake:rahima", "wait:rahima:0.5", "stand:rahima", "stretch:rahima"], "pause": 2.6 } ] },
+  { "location": "uthan", "title": "হাতের কাজ", "cast": ["rafi@500", "salma@1250"], "beats": [
+    { "by": "narrator", "say": "মাটি থেকে ব্যাগ তোলা, হেঁটে গিয়ে হাতে দেওয়া", "shot": "wide", "do": ["pick:rafi:bag", "give:rafi>salma:bag"], "pause": 3.4 },
+    { "by": "narrator", "say": "জিনিস নামিয়ে রাখা", "shot": "full", "do": ["put:salma"], "pause": 0.3 },
+    { "by": "salma", "say": "ধন্যবাদ ভাই, অনেক উপকার করলেন!", "emotion": "happy", "shot": "two", "on": ["rafi", "salma"] },
+    { "by": "rafi", "say": "এটা আর কখনো করবে না! বুঝতে পেরেছ?", "emotion": "angry", "shot": "two", "on": ["rafi", "salma"] },
+    { "by": "narrator", "say": "কোলাকুলি", "shot": "two", "on": ["rafi", "salma"], "do": ["hug:rafi,salma"], "pause": 1.6 } ] },
+  { "location": "uthan", "title": "জোরের কাজ", "cast": ["rafi@300", "mim@1300"], "beats": [
+    { "by": "narrator", "say": "ঠেলা", "shot": "wide", "do": ["push:rafi>800"], "pause": 2.2 },
+    { "by": "narrator", "say": "টানা, আর লাফানো", "shot": "wide", "do": ["pull:rafi>400", "jump:mim", "jump:mim>1450"], "pause": 2.6 },
+    { "by": "narrator", "say": "পড়ে যাওয়া, আবার উঠে দাঁড়ানো", "shot": "wide", "do": ["fall:mim", "wait:mim:0.6", "stand:mim"], "pause": 1.6 },
+    { "by": "narrator", "say": "পায়চারি", "shot": "wide", "do": ["pace:mim"], "pause": 2.5 } ] },
+  { "location": "math", "title": "সিঁড়ি ও দরজা", "cast": ["rafi@500", "salma@1250"], "beats": [
+    { "by": "narrator", "say": "সিঁড়ি বেয়ে ওঠা, দরজা খোলা", "shot": "wide", "do": ["climb:rafi>850", "open_door:salma:right"], "pause": 2.2 },
+    { "by": "narrator", "say": "সিঁড়ি বেয়ে নামা", "shot": "wide", "do": ["climb:rafi:down", "then", "wave:rafi", "salam:salma"], "pause": 3 } ] }
+ ]
+}

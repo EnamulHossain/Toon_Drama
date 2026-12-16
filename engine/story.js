@@ -3,6 +3,10 @@ const fs = require('fs'), path = require('path');
 const K = require('./cast_presets');
 const { design } = require('./designer');
 
+// names people naturally write -> the five lighting presets of envs.js
+const TIMES = { evening: 'dusk', sunset: 'golden', afternoon: 'golden', noon: 'day', dawn: 'morning', midnight: 'night' };
+const withTime = (x) => (x && TIMES[x.time] ? { ...x, time: TIMES[x.time] } : x);
+
 function loadStory(story, base = process.cwd()) {
   const raw = typeof story === 'string' ? JSON.parse(fs.readFileSync(path.resolve(base, story), 'utf8')) : (story || {});
   const chars = {}, bySpeaker = {};
@@ -17,7 +21,10 @@ function loadStory(story, base = process.cwd()) {
     for (const s of [].concat(c.speaker ?? [])) bySpeaker[s] = c.id;
   }
   const locations = {};
-  for (const l of raw.locations || []) locations[l.id] = { time: 'day', ...l };
+  // locations: [{ id, type, ... }]  or  { id: { type, ... } }
+  const locList = Array.isArray(raw.locations) ? raw.locations : Object.entries(raw.locations || {}).map(([id, l]) => ({ id, ...l }));
+  for (const l of locList) locations[l.id] = withTime({ time: 'day', ...l });
+  if (Array.isArray(raw.scenes)) raw.scenes = raw.scenes.map(withTime);
   const nar = raw.narrator === undefined ? null : raw.narrator;
   return {
     raw, chars, bySpeaker, locations,

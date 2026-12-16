@@ -196,7 +196,8 @@ function project(opts) {
     oo.exprOverride = ex; oo.headDy = headDy;
     const br = 1 + 0.007 * Math.sin(ctx.T * 2.3 + seed * 2);
     const s2 = sc * (base.__scale ?? 1);
-    const svg = g(character(oo), `translate(${x} ${y}) scale(${s2} ${s2 * br})`);
+    const draw = oo.__draw ?? character; delete oo.__draw;
+    const svg = g(draw(oo), `translate(${x} ${y}) scale(${s2} ${s2 * br})`);
     return (base.__silhouette && !o.noSilhouette) ? silhouette(svg) : svg;
   }
   /** speech bubble for sentence i; appears while spoken (+hold), pops in. o: {lines:[..], size, tail, hold, w} */
@@ -315,6 +316,11 @@ function gradeFX(preset, w = W, h = H) {
     case 'golden_drama':  return `<rect width="${w}" height="${h}" fill="#e69b3a" opacity=".18" style="mix-blend-mode:multiply"/><rect width="${w}" height="${h}" fill="#ffe29a" opacity=".10" style="mix-blend-mode:screen"/>`;
     case 'noir_mono':     return `<rect width="${w}" height="${h}" fill="#1a1d24" opacity=".52" style="mix-blend-mode:color"/><rect width="${w}" height="${h}" fill="#121620" opacity=".22" style="mix-blend-mode:multiply"/>`;
     case 'vibrant_morning': return `<rect width="${w}" height="${h}" fill="#fff4d4" opacity=".12" style="mix-blend-mode:screen"/><rect width="${w}" height="${h}" fill="#5cc8d8" opacity=".07" style="mix-blend-mode:multiply"/>`;
+    // subtle grades that automatic mood selection uses
+    case 'cool': return `<rect width="${w}" height="${h}" fill="#7fa3c4" opacity=".16" style="mix-blend-mode:multiply"/>`;
+    case 'tense': return `<rect width="${w}" height="${h}" fill="#56708c" opacity=".20" style="mix-blend-mode:multiply"/>`;
+    case 'warm': return `<rect width="${w}" height="${h}" fill="#ffd79a" opacity=".16" style="mix-blend-mode:multiply"/>`;
+    case 'memory': return `<rect width="${w}" height="${h}" fill="#d8b27a" opacity=".16" style="mix-blend-mode:multiply"/>`;
     default: return '';
   }
 }

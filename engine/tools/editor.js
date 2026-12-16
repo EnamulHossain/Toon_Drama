@@ -251,7 +251,7 @@ function renderInspector() {
   bind('bDur', v => { if (v !== '') b.dur = +v; else delete b.dur; });
   bind('bPause', v => { if (v !== '') b.pause = +v; else delete b.pause; });
   document.getElementById('bSay').oninput = e => { if (e.target.value) b.say = e.target.value; else delete b.say; schedulePreview(); };
-  bind('bDo', v => { const arr=v.split(',').map(s=>s.trim()).filter(Boolean); if (arr.length) b.do = arr; else delete b.do; });
+  bind('bDo', v => { const arr=v.split(/,\s+/).map(s=>s.trim()).filter(Boolean); if (arr.length) b.do = arr; else delete b.do; });
   bind('bFace', v => { try { if (v.trim()) b.facing = JSON.parse(v); else delete b.facing; document.getElementById('errBox').textContent=''; } catch { document.getElementById('errBox').textContent='Invalid JSON in facing'; } });
   bind('bSplit', v => { const a=v.split(',').map(s=>s.trim()).filter(Boolean); if (a.length>=2) b.split=a; else delete b.split; });
   document.getElementById('btnUp').onclick = () => { if (curBi > 0) { const a=sc.beats; [a[curBi-1], a[curBi]]=[a[curBi], a[curBi-1]]; curBi--; renderSidebar(); renderInspector(); schedulePreview(); } };
@@ -302,7 +302,7 @@ function renderActorPins(d) {
         window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
         if (lastX !== origX && sc) {
           const mvIdx = (b.do || []).findIndex(s => /^(walk|run):/.test(s) && s.split(':')[1].split('>')[0] === a.id);
-          if (mvIdx >= 0) { const verb = b.do[mvIdx].split(':')[0]; b.do[mvIdx] = verb + ':' + a.id + '>' + lastX; }
+          if (mvIdx >= 0) { const verb = b.do[mvIdx].split(':')[0]; const old = b.do[mvIdx], tail = (old.split('>')[1] || '').replace(/^[^@:]*/, ''); b.do[mvIdx] = verb + ':' + a.id + '>' + lastX + tail; }
           else {
             const idx = (sc.cast || []).findIndex(c => c.split('@')[0] === a.id);
             if (idx >= 0) { const toks = sc.cast[idx].split('@'); sc.cast[idx] = [a.id, lastX, ...toks.slice(2)].join('@'); }

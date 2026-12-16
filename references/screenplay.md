@@ -58,6 +58,7 @@ Full example: `examples/salma/screenplay.json` (widow story, 10 scenes, 42 beats
 | `ease` | Motion/camera easing curve: `"sm"` · `"eio"` · `"eout"` · `"ein"` · `"lin"` · `"back"` · `"snappish"` · `"gentle"` · `"dramatic"` · `"overshoot"` or `[x1, y1, x2, y2]` cubic Bezier |
 | `ots` | optional listener id for over-the-shoulder foreground framing when `shot: "ots"` |
 | `style` | bubble shape override (`normal`, `thought`, `angry`, `phone`, `whisper`) — auto-picked from emotion/action if omitted |
+| `gesture` | `false` = no automatic hand gestures while this line is spoken (`"gestures": false` at the top level switches them off for the film) |
 | `on` | focus character id, or list for `two`/`full` |
 | `move` | `push` (default slow push-in) · `pull` · `still` · `pan` · `follow` · `cam_zoom_in` · `cam_zoom_out` · `cam_pan_left` · `cam_pan_right` · `cam_shake` |
 | `do` | list of actions (below) — animated during the beat |
@@ -70,18 +71,43 @@ Full example: `examples/salma/screenplay.json` (widow story, 10 scenes, 42 beats
 | `transition` | `cut`/`fade`/`dip` inside a scene (rarely needed) |
 
 ## Actions (`do`)
-`a`, `b` = character ids. Positions can be ids (stop beside them), numbers, or `left/center/right…`.
+`a`, `b` = character ids. Positions can be ids (stop beside them), numbers, or `left/center/right…`,
+each with an optional depth: `walk:a>900@back` (`@back` `@mid` `@front` `@d0.7`…`@d1.3`).
+
+**Order matters.** Each character does their body actions in the order listed: `["walk:a>700", "sit:a", "wave:a"]` = walks there,
+sits down, then waves. A gesture listed *before* a walk overlaps it (waving while walking). Different characters act at the same time.
+- `"then"` = everybody waits until everything listed so far is finished. `"wait:a:0.5"` = one person waits, `"wait:0.5"` = all wait.
+- Not enough time in the beat → all actions speed up evenly, with a warning when it gets unnatural. Give the beat a longer `dur` / `pause`.
+- In the **first beat of a scene**, a posture that is a character's first action (`floor:a`, `sleep:a` …) is already true when the scene
+  opens. Put `wait:a:0.2` before it to show the movement.
+- Misspelled actions are ignored with a "Did you mean …?" warning in the terminal. Read the warnings.
+
+Pictures of every pose and walking style: `assets/motion_reference/`. Film that shows all of them: `examples/motion_test/screenplay.json`.
 | action | effect |
 |---|---|
 | `enter:a:left>700` / `enter_left:a` / `enter_right:a` | walks in from left/right to x (or to cast position) |
 | `exit:a:left` / `exit_left:a` / `exit_right:a` | walks out of frame |
-| `walk:a>b` / `walk:a>900` / `run:a>900` / `run_left:a` / `run_right:a` / `pace:a` | walks / runs to x or offscreen / paces back and forth while thinking |
-| `sit:a` (`sit_down:a`) / `floor:a` / `stand:a` (`stand_up:a`) | sit on stool · sit cross-legged on mat · stand up |
-| `lie:a` / `sleep:a` / `wake:a` | lie on the bed (room) · asleep (eyes closed) · sit up |
+| `walk:a>b` / `walk:a>900[@back][:style]` | walks in profile with planted feet, turns back to the audience on arrival |
+| walking styles | `normal happy angry tired old child limp sneak`. Chosen automatically from age, stick and the emotion/`face` of the beat; force one with `walk:a>900:limp`, or for the whole film with `"gait": "limp"` on the character |
+| `come:a` / `away:a` (`come:a:d1.3`) | walks towards the camera / away from it, growing / shrinking |
+| `walk_with:a,b>900` / `walk_hand:a,b>900` | side by side in step / holding hands |
+| `backstep:a[>x]` | walks backwards |
+| `run:a>900` / `run_left:a` / `run_right:a` / `pace:a` | runs to x or off screen / walks up and down until the beat ends |
+| `climb:a>900` / `climb:a:down` | climbs a flight of steps (drawn for you) to x / comes back down |
+| `sit:a` / `floor:a` / `squat:a` / `stand:a` | stool · cross-legged on a mat · on the heels · stand up |
+| `kneel:a` / `kneel_one:a` / `kneel_sit:a` / `ruku:a` / `sajda:a` | on both knees · one knee · sitting on folded legs · prayer positions. Direction: `kneel_one:a>b`, `sajda:a>left` |
+| `lie:a[:floor]` / `sleep:a[:floor]` / `wake:a` | lies down (walks to the bed if the room has one, otherwise on the ground) · asleep · sits up |
+| `jump:a[>x]` / `fall:a[:left]` | jumps (to x) · falls backwards and stays down; what was in the hand drops. `stand:a` gets up |
+| `face:a>left` (`right` `back` `front` `b`) | turns the whole body and stays so |
 | `hold:a:prop[:value]` / `drop:a` | hold any prop from `PROPS` (`umbrella` automatically lifts overhead with rain-splash tilt in rain) |
-| `give:a>b:prop[:value]` | a hands the prop to b (arms reach, prop travels, b keeps it). Money adds a coin sound |
-| `hug:a,b` | a walks to b and they embrace |
+| `pick:a:prop` / `put:a[>x]` | bends down and picks a thing up from the ground / puts down what is in the hands; it stays there for the rest of the scene |
+| `headload:a:prop` / `unload:a` | carries something on the head, one hand up |
+| `push:a>900[:prop]` / `pull:a>500[:prop]` | pushes / drags a big object (default `cardboard_box`); it stays where it was left |
+| `open_door:a[:right]` | a door stands beside a, who opens it |
+| `give:a>b:prop[:value]` | a walks close enough, both reach, the hands meet, b keeps the prop. Works sitting too. Needs about 2 s |
+| `hug:a,b` | a goes to b (kneels if b sits on the floor) and they embrace until the beat ends |
 | `point:a>b` `present:a` `look:a>b` `turn:a>left` | point at / present open-palm / look at / face |
+| `clap:a` `raise_hand:a` `raise_hands:a` `akimbo:a` `shrug:a` `salam:a` | gestures |
 | `wave:a` `pray:a` `nod:a` `shake:a` (`shake_head:a`) `bow:a` `wipe:a` `eat:a` | gestures |
 | `think:a` `rub_eyes:a` `stretch:a` `check_watch:a` `take_medicine:a` | everyday & emotional actions |
 | `sip:a[:prop]` `pour:a[:prop]` `stir:a[:prop]` `scroll_phone:a` | cafe & drink actions (`tea_cup`, `brass_kettle`, `porcelain_cup`, `smartphone`) |

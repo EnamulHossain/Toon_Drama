@@ -78,7 +78,7 @@ function locSheet(id, loc) {
   s += plate({ ...loc }, 40, 140, 1240) + text(660, 870, `${loc.time ?? 'day'} (main)`, { size: 26 });
   s += plate({ ...loc, time: alt }, 1320, 140, 560) + text(1600, 480, alt, { size: 24 });
   const k = E.kit(loc);
-  s += box(1320, 530, 560, 510, 'STAGING') + text(1340, 590, `actor feet y = ${k.floor}`, { anchor: 'start', size: 22, w: 500 }) + text(1340, 630, `actor scale = ${k.sc}`, { anchor: 'start', size: 22, w: 500 }) + text(1340, 670, `slots x = ${k.slots.join(', ')}`, { anchor: 'start', size: 22, w: 500 }) + text(1340, 710, `scene width = ${k.bw}${k.walk ? ' (walking scene)' : ''}`, { anchor: 'start', size: 22, w: 500 });
+  s += box(1320, 530, 560, 510, 'STAGING') + text(1340, 590, `actor feet y = ${k.floor}`, { anchor: 'start', size: 22, w: 500 }) + text(1340, 630, `actor scale = ${k.sc}`, { anchor: 'start', size: 22, w: 500 }) + text(1340, 670, `slots x = ${Object.values(k.slots ?? {}).join(', ')}`, { anchor: 'start', size: 22, w: 500 }) + text(1340, 710, `scene width = ${k.bw}${k.walk ? ' (walking scene)' : ''}`, { anchor: 'start', size: 22, w: 500 });
   return s;
 }
 const jobs = [];
@@ -88,7 +88,8 @@ jobs.push(['lineup', lineup(Object.keys(ST.chars), firstLoc)]);
 for (const [id, l] of Object.entries(ST.locations)) jobs.push([`loc_${id}`, locSheet(id, l)]);
 const tmp = path.join(out, '_design_frames.js');
 fs.writeFileSync(tmp, `const S=${JSON.stringify(jobs.map(j => j[1]))};const F=require(${JSON.stringify(path.join(__dirname, '../framework'))});module.exports={frame:(T)=>F.L.defsCommon()+F.DEFS+S[Math.round(T)]};`);
-spawnSync('node', [path.join(__dirname, '../render.js'), '--stills', tmp, jobs.map((_, i) => i).join(','), out], { stdio: 'inherit', env: process.env });
+const rr = spawnSync('node', [path.join(__dirname, '../render.js'), '--stills', tmp, jobs.map((_, i) => i).join(','), out], { stdio: 'inherit', env: process.env });
 jobs.forEach(([name], i) => { const f = path.join(out, `still_${i.toFixed(2).padStart(7, '0')}.jpg`); if (fs.existsSync(f)) fs.renameSync(f, path.join(out, `${name}.jpg`)); });
-fs.unlinkSync(tmp); for (const f of fs.readdirSync(out)) if (/^(grain.*\\.png|_page.*\\.html)$/.test(f)) fs.unlinkSync(path.join(out, f));
+if (rr.status !== 0) { fs.unlinkSync(tmp); console.error('rendering the sheets failed'); process.exit(1); }
+fs.unlinkSync(tmp); for (const f of fs.readdirSync(out)) if (/^(grain.*\.png|_page.*\.html)$/.test(f)) fs.unlinkSync(path.join(out, f));
 console.log(`design sheets -> ${out}  (${jobs.length} images)`);

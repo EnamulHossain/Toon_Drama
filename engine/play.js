@@ -14,8 +14,10 @@ const { L, S, K, C, g, rect, text, line, ell, circ, kf, clamp, sm, eio, eout, ba
 const E = require('./envs');
 const { animal } = require('./animals');
 const { loadStory } = require('./story');
-const { PROPS, portrait } = require('./props');
+const { PROPS, held, portrait } = require('./props');
 const { DYN } = require('./anim_props');
+const M = require('./motion');
+const { resolveActions } = require('./actions');
 const W = 1920, H = 1080;
 
 const REACT = {
@@ -39,6 +41,11 @@ function build(cfg) {
   // ---------------------------------------------------------------- voice / timing
   const voice = SPraw.voice ?? (cfg.voice ? { audio: cfg.voice, transcript: cfg.transcript ?? cfg.srt } : null);
   if (voice && !voice.transcript && voice.srt) voice.transcript = voice.srt;
+  if (!Array.isArray(SPraw.scenes) || !SPraw.scenes.length) err('no "scenes" found: add at least one scene with beats');
+  if (voice) for (const k of ['audio', 'transcript']) {
+    if (typeof voice[k] === 'string' && !fs.existsSync(path.resolve(base, voice[k]))) err(`voice.${k} file not found: ${path.resolve(base, voice[k])}`);
+    if (!voice[k]) err(`voice.${k} is missing`);
+  }
   const charNum = {}; ids.forEach((id, i) => { charNum[id] = i + 1; });
   const beats = [];
   SPraw.scenes.forEach((sc, si) => {
@@ -54,7 +61,9 @@ function build(cfg) {
     probe = F.project({ transcript: voice.transcript, baseDir: base, gaps: [[0, 0]] });
     let cursor = 0;
     beats.forEach((b, k) => {
-      if (b.lines) { const [a, z] = [].concat(b.lines, b.lines).slice(0, 2); b.vs = probe.SENTS[a].s; b.ve = probe.SENTS[z].e; b.sent = [a, z]; }
+      if (b.lines) { const [a, z] = [].concat(b.lines, b.lines).slice(0, 2);
+        if (!probe.SENTS[a] || !probe.SENTS[z]) err(`scene ${b.si} beat ${b.bi}: lines [${a}, ${z}] do not exist, the transcript has lines 0-${probe.SENTS.length - 1}`);
+        b.vs = probe.SENTS[a].s; b.ve = probe.SENTS[z].e; b.sent = [a, z]; }
       else { b.vs = cursor; b.ve = cursor + (b.dur ?? 2); gaps.push([+cursor.toFixed(3), b.dur ?? 2]); b.silentGap = true; }
       cursor = b.ve;
       if (b.pause) gaps.push([+(b.ve + 0.05).toFixed(3), b.pause]);
@@ -72,7 +81,9 @@ function build(cfg) {
     });
     gaps.push([0, lead]);
   }
-  const P = F.project({ baseDir: base, vertical: !!cfg.vertical, sentences: sentences ?? undefined, transcript: voice ? voice.transcript : undefined, voice: voice ? voice.audio : undefined,
+  // a film may end on a silent beat: the picture then lasts as long as that beat, not only as long as the last line
+  const lastB = beats[beats.length - 1], silentEnd = !voice && !(lastB.say ?? '').trim();
+  const P = F.project({ ...(silentEnd ? { audioEnd: lastB.ve2 } : {}), baseDir: base, vertical: !!cfg.vertical, sentences: sentences ?? undefined, transcript: voice ? voice.transcript : undefined, voice: voice ? voice.audio : undefined,
     gaps, narrator: 0, dialogue: [], tail: SPraw.tail ?? 1.2, card: ST.endCard ? 3.6 : 0.8, fix: SPraw.fix });
   const OUT_W = P.OUT_W, OUT_H = P.OUT_H, VERT = P.vertical;
   const A = P.A;
@@ -100,128 +111,48 @@ function build(cfg) {
   const kitFor = (sc) => { const key = sc.location + (sc.time ?? '') + (sc.weather ?? ''); return kits[key] ?? (kits[key] = E.kit({ ...locs[sc.location], ...(sc.time ? { time: sc.time } : {}), ...(sc.weather ? { weather: sc.weather } : {}) })); };
   const posX = (k, p, i) => {
     if (typeof p === 'number') return p;
-    const off = k.bw > W ? (k.bw - W) / 2 : 0;
+    const off = k.bw > W ? (k.bw - W) / 2 : 0, slots = Array.isArray(k.slots) ? k.slots : Object.values(k.slots ?? { c: W / 2 });
     if (p && POS[p] !== undefined) return off + POS[p] * W;
-    if (p && /^slot\d$/.test(p)) return k.slots[+p.slice(4)];
-    return k.slots[i % k.slots.length];
+    if (p && /^slot\d$/.test(p)) return slots[+p.slice(4) % slots.length];
+    return slots[i % slots.length];
   };
   let state = null, curScene = -1, kitCur = null;
+  const depthOf = (tk) => {
+    if (tk === 'back') return { depth: 0, zScale: 0.84, yOff: -48 };
+    if (tk === 'front') return { depth: 2, zScale: 1.08, yOff: 22 };
+    if (tk === 'mid') return { depth: 1, zScale: 1, yOff: 0 };
+    if (/^d\d/.test(tk ?? '')) { const z = clamp(+tk.slice(1), 0.5, 1.5); return { zScale: z, yOff: (z - 1) * 160, depth: z < 0.95 ? 0 : z > 1.04 ? 2 : 1 }; }
+    return null;
+  };
   const parseCast = (sc, k) => {
     const st = {};
     (sc.cast || []).forEach((c, i) => {
       const toks = c.split('@'), id = toks[0];
       if (!chars[id]) err(`scene ${sc.location}: unknown cast "${id}"`);
-      let p, depth = 1, zScale = 1, yOff = 0;
-      for (const tk of toks.slice(1)) {
-        if (tk === 'back') { depth = 0; zScale = 0.84; yOff = -48; }
-        else if (tk === 'front') { depth = 2; zScale = 1.08; yOff = 22; }
-        else if (tk === 'mid') { depth = 1; zScale = 1; yOff = 0; }
-        else if (/^d\d/.test(tk)) { zScale = clamp(+tk.slice(1), 0.5, 1.5); yOff = (zScale - 1) * 160; depth = zScale < 0.95 ? 0 : zScale > 1.04 ? 2 : 1; }
-        else p = tk;
-      }
+      let p, dl = {};
+      for (const tk of toks.slice(1)) { const d = depthOf(tk); if (d) dl = d; else p = tk; }
+      const { depth = 1, zScale = 1, yOff = 0 } = dl;
       const pos = p === undefined ? undefined : isNaN(+p) ? p : +p;
-      st[id] = { x: pos === 'off' ? -400 : posX(k, pos, i), vis: pos !== 'off', sit: false, floor: false, lie: false, prop: null, look: null, depth, zScale, yOff, home: posX(k, pos === 'off' ? undefined : pos, i) };
+      st[id] = { x: pos === 'off' ? -400 : posX(k, pos, i), vis: pos !== 'off', post: 'stand', sit: false, floor: false, lie: false, fdir: null, vset: null, elev: 0, bed: null, headProp: null, prop: null, look: null, depth, zScale, yOff, home: posX(k, pos === 'off' ? undefined : pos, i) };
     });
     return st;
   };
   const clone = (st) => JSON.parse(JSON.stringify(st));
-  const sideOf = (st, a, b) => Math.sign((st[b]?.x ?? W / 2) - (st[a]?.x ?? W / 2)) || 1;
+  const D = (b) => b.T1 - b.T0;
+  const items = [];                                        // things standing on the stage: put down, pushed, stairs, doors
   beats.forEach((b) => {
     if (b.si !== curScene) { curScene = b.si; kitCur = kitFor(b.sc); state = parseCast(b.sc, kitCur); b.newScene = true; }
     b.kit = kitCur;
-    const s0 = clone(state), anim = [], stageFx = [];
-    const k = kitCur, sc = k.sc;
-    for (const raw of [].concat(b.do ?? [])) {
-      const [verb, ...rest] = raw.split(':');
-      const [lhs, rhs] = (rest[0] ?? '').split('>'); const parts = (lhs ?? '').split(','); const id = parts[0];
-      const need = (x) => { if (!state[x]) err(`beat "${b.say ?? raw}": "${x}" is not in the scene cast (add it to cast, use @off to enter later)`); return state[x]; };
-      const target = (spec, who) => { if (spec === undefined) return state[who].home; if (state[spec]) return state[spec].x - sideOf(state, who, spec) * 0 - Math.sign(state[spec].x - state[who].x || 1) * 190 * sc; if (!isNaN(+spec)) return +spec; return posX(k, spec, 0); };
-      switch (verb) {
-        case 'enter': case 'enter_left': case 'enter_right': {
-          const st = need(id);
-          const from = verb === 'enter_left' ? 'left' : verb === 'enter_right' ? 'right' : (rhs ?? rest[1] ?? 'left').split('>')[0];
-          const startX = from === 'right' ? k.bw + 220 : -220;
-          s0[id].x = startX; s0[id].vis = true; st.vis = true;
-          st.x = (rest[1] && rest[1].includes('>')) ? target(rest[1].split('>')[1], id) : st.home;
-          if (st.x < 0 || st.x > k.bw) st.x = st.home;
-          anim.push({ type: 'move', id }); break;
-        }
-        case 'exit': case 'exit_left': case 'exit_right': {
-          const st = need(id);
-          const dir = verb === 'exit_left' ? 'left' : verb === 'exit_right' ? 'right' : (rest[1] ?? 'right');
-          st.x = dir === 'left' ? -260 : k.bw + 260;
-          anim.push({ type: 'move', id, hideAfter: true }); break;
-        }
-        case 'walk': { const st = need(id); st.x = target(rhs, id); anim.push({ type: 'move', id }); break; }
-        case 'run': case 'run_left': case 'run_right': {
-          const st = need(id);
-          if (verb === 'run_left') st.x = -240;
-          else if (verb === 'run_right') st.x = k.bw + 240;
-          else st.x = target(rhs, id);
-          anim.push({ type: 'move', id, run: true, hideAfter: verb !== 'run' }); break;
-        }
-        case 'sit': case 'sit_down': need(id).sit = true; need(id).floor = false; break;
-        case 'floor': need(id).floor = true; need(id).sit = false; break;
-        case 'stand': case 'stand_up': Object.assign(need(id), { sit: false, floor: false, lie: false }); break;
-        case 'lie': case 'sleep': Object.assign(need(id), { lie: true, sit: false, floor: false, sleep: verb === 'sleep' }); break;
-        case 'wake': Object.assign(need(id), { lie: false, sleep: false, sit: true }); break;
-        case 'hold': case 'carry': need(id).prop = { name: rest[1] ?? 'money', value: rest[2] }; break;
-        case 'drop': need(id).prop = null; break;
-        case 'give': { const a = id, bb = (rhs ?? '').split(':')[0]; need(a); need(bb); const pr = { name: rest[1] ?? state[a].prop?.name ?? 'money', value: rest[2] ?? state[a].prop?.value }; anim.push({ type: 'give', a, b: bb, prop: pr }); state[a].prop = null; state[bb].prop = pr; if (pr.name === 'money') b.autoSfx = (b.autoSfx || []).concat('coins'); break; }
-        case 'hug': { const [a, bb] = parts; need(a); need(bb); const dir = Math.sign(state[bb].x - state[a].x) || 1; state[a].x = state[bb].x - dir * 88 * sc; anim.push({ type: 'move', id: a }); anim.push({ type: 'hug', a, b: bb }); break; }
-        case 'look': case 'turn': { const st = need(id); st.look = rhs ? (state[rhs] ? rhs : rhs === 'left' ? -1 : rhs === 'right' ? 1 : null) : null; break; }
-        case 'cam_zoom_in': case 'cam_zoom_out': case 'cam_pan_left': case 'cam_pan_right': case 'cam_shake': case 'lamp_on': case 'lamp_off': case 'day_to_night':
-          stageFx.push(verb); if (verb === 'cam_shake') b.shake = true; break;
-        case 'prop':
-          stageFx.push(id || rest[1] || 'steam_rise'); break;
-        case 'steam_rise': case 'screen_glow': case 'page_flip': case 'door_open': case 'curtain_sway':
-          stageFx.push(verb); break;
-        default: anim.push({ type: verb, id, to: rhs, arg: rest[1], arg2: rest[2] });
-      }
-    }
-    b.s0 = s0; b.s1 = clone(state); b.anim = anim; b.stageFx = stageFx;
-    for (const a of anim) if (a.hideAfter) b.s1[a.id].vis = false;
-    if (b.s1) for (const a of anim) if (a.hideAfter) state[a.id].vis = false;
+    resolveActions({ b, state, k: kitCur, D: D(b), chars, items, posX, depthOf, clone, err, PROPS });
   });
-
   // ---------------------------------------------------------------- per-frame character state
-  const D = (b) => b.T1 - b.T0;
-  const moveDur = (b, id) => {
-    const mv = b.anim.find(x => x.type === 'move' && x.id === id);
-    const spd = mv?.run ? 440 : 230;
-    return clamp(Math.abs(b.s1[id].x - b.s0[id].x) / (spd * b.kit.sc), mv?.run ? 0.35 : 0.6, Math.min(3.2, D(b) * 0.85));
-  };
-  const stateAt = (b, lt) => {
-    const out = {};
-    const easeFn = b.ease ? F.easeBy(b.ease) : eio;
-    for (const id of Object.keys(b.s1)) {
-      const a0 = b.s0[id] ?? b.s1[id], a1 = b.s1[id];
-      const mv = b.anim.find(x => x.type === 'move' && x.id === id);
-      const moving = !!mv;
-      const isRun = !!mv?.run;
-      const md = moving ? moveDur(b, id) : 0;
-      const u = moving ? clamp(lt / md) : 1;
-      const x = a0.x + (a1.x - a0.x) * easeFn(u);
-      const settleDt = moving ? (lt - md) : -1;
-      const stopSpring = (moving && u >= 1 && settleDt >= 0 && settleDt < 0.55)
-        ? Math.sign(a1.x - a0.x) * (isRun ? 0.72 : 0.48) * Math.exp(-settleDt * 7.5) * Math.sin(settleDt * 18)
-        : 0;
-      const vel = (moving && u < 1)
-        ? clamp((a1.x - a0.x) / Math.max(220, Math.abs(a1.x - a0.x) + 120) * Math.sin(Math.PI * u) * (isRun ? 1.45 : 1), -1.4, 1.4)
-        : stopSpring;
-      const paceAnim = b.anim.find(x => x.type === 'pace' && x.id === id);
-      if (paceAnim) {
-        const span = 90 * b.kit.sc, ph = lt * 2.1;
-        out[id] = { ...a1, x: a1.x + Math.sin(ph) * span, walking: true, running: false, dir: Math.cos(ph) >= 0 ? 1 : -1, vel: Math.cos(ph) * 0.85, vis: true };
-      } else {
-        out[id] = { ...a1, x, walking: moving && u < 1, running: moving && u < 1 && isRun, dir: Math.sign(a1.x - a0.x), vel, vis: a1.vis || (moving && u < 1) || (a0.vis && moving) };
-      }
-      if (moving && mv.hideAfter && u >= 1) out[id].vis = false;
-    }
-    return out;
-  };
+  const stateAt = (b, lt) => { const out = {}; for (const id of Object.keys(b.s1)) out[id] = M.sample(b.s0[id], b.tl[id] ?? [], lt); return out; };
+  const unitOf = (k, id, s) => k.sc * (s.zScale ?? 1) * (chars[id].__scale ?? 1);
+  /** y of the surface a character stands / lies on */
+  const groundY = (k, s) => { const y = k.floor + (s.yOff ?? 0) * k.sc - (s.elev ?? 0); return s.bedK ? y + (s.bed.y - y) * s.bedK : y; };
   // ---------------------------------------------------------------- framing
-  const headY = (k, id, st) => { const o = chars[id]; const s = k.sc * (o.__scale ?? 1); if (o.__animal) return k.floor - s * 0.8 * 90; return st.floor ? k.floor - 116 * s : st.sit ? k.floor - 180 * s : k.floor - 238 * s; };
+  const headY = (k, id, st) => { const o = chars[id], u = unitOf(k, id, st); if (o.__animal) return k.floor - u * 0.8 * 90; return groundY(k, st) - (st.hu ?? 238) * u; };
+  const headX = (k, id, st) => st.x + (st.hx ?? 0) * unitOf(k, id, st);
   const frame = (b, st, shot, on) => {
     const k = b.kit; const visIds = Object.keys(st).filter(i => st[i].vis);
     const list = (on ? [].concat(on) : []).filter(i => st[i]);
@@ -234,19 +165,19 @@ function build(cfg) {
       switch (shot) {
         case 'wide': { const z = clamp(1020 / (span + 340), 1.24, 1.78); return { x: mid, y: 560, z }; }
         case 'full': case 'two': { const z = clamp(980 / (span + 320 * k.sc / 1.5), 1.22, 1.88); return { x: mid, y: k.floor - 430 / z, z }; }
-        case 'medium': { const z = clamp(1.75 / sN * (1.5 / k.sc), 1.45, 2.7); const lk = b.listener && st[b.listener] ? Math.sign(st[b.listener].x - st[one].x) * 80 / z : 0; return { x: st[one].x + lk, y: headY(k, one, st[one]) + 180 / z, z }; }
-        case 'close': { const z = clamp(2.25 / sN * (1.5 / k.sc), 1.85, 3.4); return { x: st[one].x, y: headY(k, one, st[one]) + 100 / z, z }; }
-        case 'extreme': { const z = clamp(3.0 / sN * (1.5 / k.sc), 2.5, 4.4); return { x: st[one].x, y: headY(k, one, st[one]) + 50 / z, z }; }
+        case 'medium': { const z = clamp(1.75 / sN * (1.5 / k.sc), 1.45, 2.7); const lk = b.listener && st[b.listener] ? Math.sign(st[b.listener].x - st[one].x) * 80 / z : 0; return { x: headX(k, one, st[one]) + lk, y: headY(k, one, st[one]) + 180 / z, z }; }
+        case 'close': { const z = clamp(2.25 / sN * (1.5 / k.sc), 1.85, 3.4); return { x: headX(k, one, st[one]), y: headY(k, one, st[one]) + 100 / z, z }; }
+        case 'extreme': { const z = clamp(3.0 / sN * (1.5 / k.sc), 2.5, 4.4); return { x: headX(k, one, st[one]), y: headY(k, one, st[one]) + 50 / z, z }; }
         default: return { x: mid, y: 560, z: 1.35 };
       }
     }
     switch (shot) {
       case 'wide': return { x: k.bw > W ? mid : W / 2, y: 540, z: 1.0 };
       case 'full': case 'two': { const z = clamp(1650 / (span + 640 * k.sc / 1.5), 1.02, 1.9); return { x: mid, y: k.floor - 470 / z, z }; }
-      case 'medium': { const z = clamp(1.6 / sN * (1.5 / k.sc), 1.3, 2.9); const lk = b.listener && st[b.listener] ? Math.sign(st[b.listener].x - st[one].x) * 110 / z : 0; return { x: st[one].x + lk, y: headY(k, one, st[one]) + 200 / z, z }; }
-      case 'ots': { const z = clamp(1.75 / sN * (1.5 / k.sc), 1.4, 2.8); const otsId = b.ots ?? b.listener; const lk = otsId && st[otsId] ? Math.sign(st[otsId].x - st[one].x) * 145 / z : 0; return { x: st[one].x + lk, y: headY(k, one, st[one]) + 185 / z, z }; }
-      case 'close': { const z = clamp(2.25 / sN * (1.5 / k.sc), 1.9, 3.6); return { x: st[one].x, y: headY(k, one, st[one]) + 120 / z, z }; }
-      case 'extreme': { const z = clamp(3.2 / sN * (1.5 / k.sc), 2.6, 4.6); return { x: st[one].x, y: headY(k, one, st[one]) + 60 / z, z }; }
+      case 'medium': { const z = clamp(1.6 / sN * (1.5 / k.sc), 1.3, 2.9); const lk = b.listener && st[b.listener] ? Math.sign(st[b.listener].x - st[one].x) * 110 / z : 0; return { x: headX(k, one, st[one]) + lk, y: headY(k, one, st[one]) + 200 / z, z }; }
+      case 'ots': { const z = clamp(1.75 / sN * (1.5 / k.sc), 1.4, 2.8); const otsId = b.ots ?? b.listener; const lk = otsId && st[otsId] ? Math.sign(st[otsId].x - st[one].x) * 145 / z : 0; return { x: headX(k, one, st[one]) + lk, y: headY(k, one, st[one]) + 185 / z, z }; }
+      case 'close': { const z = clamp(2.25 / sN * (1.5 / k.sc), 1.9, 3.6); return { x: headX(k, one, st[one]), y: headY(k, one, st[one]) + 120 / z, z }; }
+      case 'extreme': { const z = clamp(3.2 / sN * (1.5 / k.sc), 2.6, 4.6); return { x: headX(k, one, st[one]), y: headY(k, one, st[one]) + 60 / z, z }; }
       default: return { x: mid, y: 540, z: 1.0 };
     }
   };
@@ -274,7 +205,7 @@ function build(cfg) {
     b.cut = !prev || prev.si !== b.si || prev.key !== b.key || prev.shot === 'insert' || b.shot === 'insert';
     b.move = b.move ?? (b.shot === 'wide' ? 'push' : b.cut ? (k % 3 === 2 ? 'pull' : 'push') : 'push');
     b.camStart = frame(b, st, b.shot, b.on);
-    if (!b.cut && prev && prev.camEnd) b.camStart = prev.camEnd;
+    if (!b.cut && prev && prev.camEnd) { b.camStart = prev.camEnd; b.heldFrom = prev; }
     if (b.move === 'pan' && prev && prev.camEnd && prev.si === b.si) { b.panFrom = prev.camEnd; b.cut = false; }
     if (b.move === 'cam_zoom_in' || b.stageFx?.includes('cam_zoom_in')) b.camEnd = { ...b.camStart, z: b.camStart.z * 1.18 };
     else if (b.move === 'cam_zoom_out' || b.stageFx?.includes('cam_zoom_out')) { b.camStart = { ...b.camStart, z: b.camStart.z * 1.18 }; b.camEnd = { ...b.camStart, z: Math.max(1, b.camStart.z / 1.18) }; }
@@ -283,8 +214,10 @@ function build(cfg) {
     else {
       if (b.move === 'pull' && b.cut) b.camStart = { ...b.camStart, z: b.camStart.z * 1.06 };
       const zEnd = b.move === 'still' ? b.camStart.z : b.move === 'pull' ? Math.max(1, b.camStart.z / 1.06) : b.camStart.z * 1.06;
-      b.camEnd = { ...b.camStart, z: zEnd };
+      const zMax = Math.max(frame(b, st, b.shot, b.on).z * 1.1, b.cut ? 0 : Math.min(b.camStart.z, frame(b, st, b.shot, b.on).z * 1.1));   // a framing held over many beats must not creep in for ever
+      b.camEnd = { ...b.camStart, z: Math.min(zEnd, zMax) };
     }
+    b.zK = b.camStart.z / frame(b, st, b.shot, b.on).z;
     b.prevBeat = prev;
     if (b.move === 'cam_shake') b.shake = true;
     prev = b;
@@ -293,14 +226,18 @@ function build(cfg) {
     const d = D(b);
     const camEase = b.ease ? F.easeBy(b.ease) : eio;
     let target = b.camStart;
-    const follow = Object.keys(st).filter(i => st[i].walking && [].concat(b.on ?? []).includes(i));
-    if (follow.length || b.move === 'follow') { const f = frame(b, st, b.shot, b.on); target = { ...f, z: b.camStart.z }; }
+    const follow = Object.keys(st).filter(i => (b.tl[i] ?? []).length && ([].concat(b.on ?? []).includes(i) || !b.on));
+    if (follow.length || b.move === 'follow') { const f = frame(b, st, b.shot, b.on); target = { ...f, z: f.z * b.zK }; }
     const u = camEase(lt / Math.max(1, d));
     let c = {
       x: target.x + (b.camEnd.x - b.camStart.x) * u,
       y: target.y + (b.camEnd.y - b.camStart.y) * u,
       z: target.z + (b.camEnd.z - b.camStart.z) * u,
     };
+    if (b.heldFrom && b.heldFrom.kit === b.kit && lt < 0.8) { // same framing as the beat before: glide on from where its camera stopped
+      const h = b.heldFrom, l = h.camLast ?? (h.camLast = camAt(h, D(h), stateAt(h, D(h) - 0.001), true)), v = sm(lt / 0.8);
+      c = { x: l.x + (c.x - l.x) * v, y: l.y + (c.y - l.y) * v, z: l.z + (c.z - l.z) * v };
+    }
     if ((b.shake || b.emotion === 'shocked' || b.bubbleStyle === 'shout') && lt < 0.45) {
       c.z *= 1 + Math.sin((lt / 0.45) * Math.PI) * 0.065;
     }
@@ -318,6 +255,64 @@ function build(cfg) {
 
   // ---------------------------------------------------------------- drawing one beat
   const angOf = (p) => Array.isArray(p) ? p : (L.POSES[p ?? 'down'] ?? L.POSES.down);
+  const hash = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
+  /** hands of someone speaking: one soft stroke every ~1.5 s, its shape chosen by the emotion */
+  const TALK = {
+    neutral: [[[8, 4], [22, 58]], [[16, 42], [22, 58]]], happy: [[[26, 66], [26, 66]], [[8, 4], [34, 84]]], excited: [[[40, 110], [40, 110]], [[26, 70], [26, 70]]],
+    angry: [[[8, 4], [58, 96]], [[30, -50], [30, -50]]], sad: [[[8, 4], [26, -112]], [[12, 14], [14, 22]]], crying: [[[8, 4], [26, -118]]], worried: [[[18, -62], [18, -62]], [[8, 4], [24, -100]]],
+    surprised: [[[30, 84], [30, 84]]], confused: [[[30, 72], [30, 72]], [[8, 4], [18, -148]]], determined: [[[8, 4], [30, -60]], [[8, 4], [50, 84]]], love: [[[22, -100], [22, -100]]], shy: [[[16, -58], [16, -58]]],
+  };
+  TALK.laughing = TALK.happy; TALK.shocked = TALK.surprised; TALK.scared = TALK.worried; TALK.annoyed = TALK.angry; TALK.relieved = TALK.happy; TALK.talking = TALK.neutral; TALK.smug = TALK.determined; TALK.sick = TALK.sad;
+  function talkGesture(b, id, s, c, ov, expr, on) {
+    if (!on || b.gesture === false || SPraw.gestures === false || s.walking || s.seg || !['stand', 'sit', 'floor'].includes(s.post) || s.view === 'back') return;
+    const idx = voice ? b.sent : [b.sentIdx, b.sentIdx]; if (!idx || idx[0] === undefined) return;
+    const a0 = P.SENTS[idx[0]]?.s, a1 = P.SENTS[idx[1]]?.e; if (a0 === undefined || c.ta < a0 || c.ta > a1) return;
+    const per = ['angry', 'excited'].includes(expr) ? 1.1 : ['sad', 'crying', 'shy'].includes(expr) ? 2.4 : 1.6, n = Math.floor((c.ta - a0) / per), u = ((c.ta - a0) / per) % 1;
+    const set = TALK[expr] ?? TALK.neutral, h = hash(b.si * 31 + b.bi * 7 + n * 3 + id.length), [p, q] = set[Math.floor(h * set.length)], flip = hash(h * 91 + n) > 0.5;
+    const w = sm(u / 0.28) * sm((1 - u) / 0.3) * sm((a1 - c.ta) / 0.3) * (0.7 + 0.3 * hash(n + 5)), beat = Math.sin(c.T * 7) * 4 * w;
+    const go = (z) => [8 + (z[0] - 8) * w, 4 + (z[1] - 4) * w + (Math.abs(z[1]) > 20 ? beat : 0)];
+    if (ov.poseL === undefined) ov.poseL = go(flip ? q : p);
+    if (ov.poseR === undefined) ov.poseR = go(flip ? p : q);
+  }
+  /** hands that must meet something in the world: another hand, a box, a door handle, a friend's back */
+  function armsToTargets(b, id, st, s, lt, ov) {
+    const k = b.kit, u = unitOf(k, id, s), gy = groundY(k, s), sg = s.seg;
+    const at = (wx, wy, w = 1, bend) => [(wx - s.x) / u, (wy - gy) / u, w, bend];
+    if (sg?.act === 'give' || sg?.act === 'take') {
+      const o2 = st[sg.other], u2 = unitOf(k, sg.other, o2), sh = (z, uu, gg) => gg - (171 - (M.RIG[M.POST[z.post]]?.drop ?? 0)) * uu * 0.74;
+      const wy = (sh(s, u, gy) + sh(o2, u2, groundY(k, o2))) / 2, wx = (s.x * u2 + o2.x * u) / (u + u2), late = sg.act === 'take' ? 0.1 : 0;
+      const w = sm((s.hold - 0.12 - late) / 0.26) * (1 - sm((s.hold - 0.66) / 0.26));
+      ov.handToN = at(wx - s.dir * 5 * u, wy - 6, w); ov.propHand = 'N';
+    }
+    if (sg?.act === 'hug') {
+      const o2 = st[sg.other], u2 = unitOf(k, sg.other, o2), w = sm(s.ht / 0.5) * sm((s.hT - s.ht) / 0.35), top = (z, uu) => (171 - (M.RIG[M.POST[z.post]]?.drop ?? 0)) * uu, h = Math.min(top(s, u), top(o2, u2)) / 171;
+      ov.handToN = at(o2.x + s.dir * 12 * u2, gy - 142 * h, w); ov.handToF = at(o2.x + s.dir * 10 * u2, gy - 118 * h, w); ov.lidAdd = 0.45 * w;
+    }
+    if (sg?.act === 'door') { const w = sm(s.hold / 0.3) * (1 - sm((s.hold - 0.75) / 0.25)); ov.handToN = at(s.x + s.dir * (66 - 26 * sm((s.hold - 0.3) / 0.4)) * u, gy - 108 * u, w); }
+    if (sg?.load && s.view === 'side') { const d = sg.load.pull ? -1 : 1, w = sm(Math.min(lt - sg.t0, sg.t1 - lt) / 0.3); ov.handToN = at(s.x + s.dir * d * 66 * u, gy - 92 * u, w, d > 0 ? -1 : 1); ov.handToF = at(s.x + s.dir * d * 66 * u, gy - 100 * u, w, d > 0 ? -1 : 1); }
+    if (sg?.hand && st[sg.hand]?.vis) {
+      const o2 = st[sg.hand], u2 = unitOf(k, sg.hand, o2), w = sm(Math.min(lt - sg.t0, sg.t1 - lt) / 0.35), wx = (s.x + o2.x) / 2, t = at(wx, gy - 104 * Math.min(u, u2) - 6, w, 1);
+      if (ov.propHand === 'C') { ov.propHand = o2.x > s.x ? 'L' : 'R'; ov[o2.x > s.x ? 'poseR' : 'poseL'] = 'down'; }   // carry things in the free hand
+      if (s.view === 'side') { if ((o2.x - s.x) * s.dir > 0) ov.handToN = t; else ov.handToF = t; } else ov[o2.x > s.x ? 'handToR' : 'handToL'] = [t[0], t[1], w, -1];
+    }
+  }
+  function drawItem(it, k, T) {
+    const u = it.u, y = k.floor + (it.yOff ?? 0) * k.sc;
+    if (it.kind === 'stairs') {
+      let s = '', d = `M ${it.x0 + it.dir * it.half * 0.5} ${y}`;
+      for (let j = 1; j <= it.n; j++) { const yy = y - j * it.rise, xe = j === it.n ? it.x0 + it.dir * (it.half * it.n + 150 * u) : it.x0 + it.dir * it.half * (j + 0.5); d += ` L ${it.x0 + it.dir * it.half * (j - 0.5)} ${yy} L ${xe} ${yy}`; s += line(it.x0 + it.dir * it.half * (j - 0.5), yy + 6, xe, yy + 6, { stroke: '#8d7a64', sw: 2, op: 0.5 }); }
+      return F.path(d + ` L ${it.x0 + it.dir * (it.half * it.n + 150 * u)} ${y} Z`, '#c4b196', { sw: 3 }) + s;
+    }
+    if (it.kind === 'door') {
+      const op = sm((T - it.open) / 0.6), w = 92 * u, h = 250 * u, x = it.x - w / 2, pw = w * (1 - 0.72 * op);
+      const hinge = it.dir > 0 ? x + w : x, sx = it.dir > 0 ? -1 : 1, sk = 26 * u * op;
+      return rect(x - 10, y - h - 10, w + 20, h + 10, '#6a4428', { sw: 3 }) + rect(x, y - h, w, h, '#33261e', { sw: 2.4 }) +
+        F.path(`M ${hinge} ${y - h} L ${hinge + sx * pw} ${y - h + sk * 0.4} L ${hinge + sx * pw} ${y + sk * 0.35} L ${hinge} ${y} Z`, '#3f8ea2', { sw: 2.8 }) + circ(hinge + sx * pw * 0.84, y - h * 0.43, 5 * u, '#e3c26a', { sw: 2 });
+    }
+    const big = it.kind === 'load', o = { value: it.value, t: T, lit: true };
+    const art = big ? g((PROPS[it.name] ?? PROPS.cardboard_box)(o), `translate(0 ${-26 * 2.1}) scale(2.1)`) : g(held(PROPS[it.name] ? it.name : 'bag', o), 'translate(0 -15)');
+    return g(ell(0, 0, big ? 72 : 24, big ? 8 : 4, '#2b211b', { stroke: 'none', op: 0.16 }) + art, `translate(${it.x.toFixed(1)} ${y.toFixed(1)}) scale(${u})`);
+  }
   function computePose(b, id, st, c, lt) {
     const o = chars[id], s = st[id], a = b.anim, d = D(b), isSp = id === b.speaker;
     let expr = (b.face && b.face[id]) ?? (a.find(x => x.id === id && EXPRS.includes(x.type === 'cry' ? 'crying' : x.type === 'smile' ? 'happy' : x.type))?.type) ?? null;
@@ -327,7 +322,8 @@ function build(cfg) {
     const lookTo = s.look ?? (b.speaker && !isSp && st[b.speaker]?.vis ? b.speaker : isSp && b.listener ? b.listener : null);
     ov.look = typeof lookTo === 'number' ? lookTo : lookTo && st[lookTo] ? Math.sign(st[lookTo].x - s.x) * 0.9 : (s.walking ? s.dir : 0);
     if (b.facing && b.facing[id]) ov.facing = b.facing[id];
-    else ov.faceTurn = s.walking ? clamp(s.dir * 0.52, -0.55, 0.55) : clamp(ov.look * 0.42, -0.5, 0.5);
+    else ov.faceTurn = s.faceK ? s.dir * 0.85 * s.faceK : s.fg ? 0 : clamp(ov.look * 0.42, -0.5, 0.5);
+    if (s.fg) ov.look = 0;
     const tm = b.sc.time ?? locs[b.sc.location].time ?? 'day';
     const fxS = b.stageFx ?? [];
     if (fxS.includes('lamp_on')) ov.rim = { col: '#ffcf7a', op: 0.68, dir: 1 };
@@ -347,49 +343,56 @@ function build(cfg) {
     if (expr === 'shocked' || expr === 'scared') { ov.headDx = -4; ov.headDy = -3; if (lt < 0.35) { ov.lean = -4; ov.sqX = 0.96; ov.sqY = 1.05; } }
     if (s.sleep) ov.exprOverride = { lid: 0.95, mouth: 'line' };
     if (b.fx && b.fx[id]) ov.fx = [...(ov.fx ?? []), ...[].concat(b.fx[id])];
-    if (s.running) {
-      const ph = c.T * 13.5;
-      Object.assign(ov, { walk: ph, poseL: [32 + 34 * Math.sin(ph), -78 + 22 * Math.sin(ph)], poseR: [32 - 34 * Math.sin(ph), -78 - 22 * Math.sin(ph)], lean: (s.dir || 1) * 10, sqX: 1 + Math.sin(ph * 2) * 0.035 });
-    } else if (s.walking) {
-      const ph = c.T * 7.2;
-      Object.assign(ov, { walk: ph, poseL: [6 + 18 * Math.sin(ph), 8 + 24 * Math.sin(ph)], poseR: [6 - 18 * Math.sin(ph), 8 - 24 * Math.sin(ph)] });
+    if (s.fg) { // walking towards / away from the camera: arms swing in depth, so they mostly bend and shorten
+      const q = Math.cos(2 * Math.PI * s.fg.p) * s.fg.k, e = s.fg.G.run ? 60 : 0;
+      ov.fg = s.fg; ov.poseL = [11 - 3 * q + e * 0.2, 3 - 13 * Math.max(0, q) - e]; ov.poseR = [11 + 3 * q + e * 0.2, 3 - 13 * Math.max(0, -q) - e];
+      ov.headTilt = (ov.headTilt ?? 0) + q * 1.3;
     }
+    if (s.view === 'side') { ov.rig = s.rig; if (s.G?.fist) { ov.handL = 'fist'; ov.handR = 'fist'; } }
+    if (s.post === 'sajda') ov.exprOverride = { lid: 0.95, mouth: 'line' };
     if (s.vel) ov.vel = s.vel;
-    if (s.sit || s.floor) ov.sit = true;
+    if (s.view !== 'side') { if (s.sit || s.floor) ov.sit = true; if (s.lift) ov.sitLift = s.lift; if (s.nod) { ov.headDy = s.nod * 0.8; ov.lookY = 0.3; } }
     const wth = b.sc.weather ?? locs[b.sc.location].weather;
     const propOpts = (name, val) => ({ value: val, skin: o.skin, t: c.T, lit: true, rain: wth === 'rain', held: name === 'umbrella' });
-    if (s.prop) {
-      if (s.prop.name === 'umbrella') {
+    const sg = s.seg, swap = sg?.kind === 'act' && s.hold > 0.52;      // a pick / put / give changes hands half-way
+    const inHand = sg?.act === 'pick' || sg?.act === 'take' ? (swap ? sg.prop : s.prop) : (sg?.act === 'put' || sg?.act === 'give') ? (swap ? null : sg.prop) : s.prop;
+    if (inHand && !s.lie && sg?.act !== 'hug' && sg?.act !== 'fall') {
+      if (inHand.name === 'umbrella') {
         ov.poseR = [24, 152]; ov.poseL = 'down'; ov.propHand = 'R';
-        ov.propSvg = g((PROPS.umbrella)(propOpts('umbrella', s.prop.value)), 'translate(4 -152) scale(1.22)');
+        ov.propSvg = g((PROPS.umbrella)(propOpts('umbrella', inHand.value)), 'translate(4 -152) scale(1.22)');
       } else {
         ov.poseL = 'hold'; ov.poseR = 'hold'; ov.propHand = 'C';
-        ov.propSvg = (PROPS[s.prop.name] ?? PROPS.money)(propOpts(s.prop.name, s.prop.value));
+        ov.propSvg = held(PROPS[inHand.name] ? inHand.name : 'money', propOpts(inHand.name, inHand.value));
       }
     }
+    if (s.headProp) { const n = s.headProp.name; ov.headProp = g((PROPS[n] ?? PROPS.cardboard_box)(propOpts(n, s.headProp.value)), 'translate(0 -22) scale(0.9)'); if (!inHand) ov.poseR = [158, 176]; }
+    talkGesture(b, id, s, c, ov, expr, isSp && !inHand && !s.headProp);
     for (const x of a) {
       if (x.id !== id && x.a !== id && x.b !== id) continue;
+      const gw = Math.min(sm((lt - (x.t0 ?? 0)) / 0.3), x.t1 === undefined ? 1 : sm((x.t1 - lt) / 0.25));      // gestures rise and settle, they never snap
+      if (lt < (x.t0 ?? 0) || gw <= 0) continue;
+      const bf = gw < 1 ? { ...ov } : null;
       const toward = x.to && st[x.to] ? Math.sign(st[x.to].x - s.x) : 1;
       const arm = toward < 0 ? 'poseL' : 'poseR';
       if (x.type === 'point' || x.type === 'pointing') { ov[arm] = 'point'; ov[arm === 'poseL' ? 'handL' : 'handR'] = 'pointing'; }
       if (x.type === 'wave') { ov.poseR = [140 + 15 * Math.sin(c.T * 9), 168]; ov.handR = 'open_palm'; }
       if (x.type === 'pray') { ov.poseL = 'pray'; ov.poseR = 'pray'; ov.lookY = -0.6; }
-      if (x.type === 'phone') { ov.poseR = 'phone'; ov.propHand = 'R'; ov.propSvg = PROPS.phone(); }
-      if (x.type === 'scroll_phone') { ov.poseL = 'hold'; ov.poseR = [20, -90 + 6 * Math.sin(c.T * 6)]; ov.propHand = 'C'; ov.propSvg = PROPS.smartphone({ lit: true }); ov.lookY = 0.55; }
-      if (x.type === 'read') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'open_book'; ov.poseL = [20, -120]; ov.poseR = [20, -120]; ov.propHand = 'C'; ov.propSvg = PROPS[pr](propOpts(pr)); ov.lookY = 0.35; }
+      if (x.type === 'phone') { ov.poseR = 'phone'; ov.propHand = 'R'; ov.propSvg = held('phone'); }
+      if (x.type === 'scroll_phone') { ov.poseL = 'hold'; ov.poseR = [20, -90 + 6 * Math.sin(c.T * 6)]; ov.propHand = 'C'; ov.propSvg = held('smartphone', { lit: true }); ov.lookY = 0.55; }
+      if (x.type === 'read') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'open_book'; ov.poseL = [20, -120]; ov.poseR = [20, -120]; ov.propHand = 'C'; ov.propSvg = held(pr, propOpts(pr)); ov.lookY = 0.35; }
       if (x.type === 'cook') { ov.poseR = [55, -20 + 25 * Math.sin(c.T * 5)]; ov.look = toward; }
-      if (x.type === 'sew') { ov.poseL = [10, -75]; ov.poseR = [14, -70 + 14 * Math.sin(c.T * 6)]; ov.lookY = 0.9; ov.propHand = 'R'; ov.propSvg = PROPS.needle(); }
-      if (x.type === 'sip') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'tea_cup'; ov.poseR = [18, -148 + 10 * Math.sin(c.T * 3.5)]; ov.propHand = 'R'; ov.propSvg = PROPS[pr](propOpts(pr)); ov.headTilt = -4; }
-      if (x.type === 'pour') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'brass_kettle'; ov.poseR = [44, -40 + 14 * Math.sin(c.T * 4)]; ov.propHand = 'R'; ov.propSvg = g(PROPS[pr](propOpts(pr)), 'rotate(-24)'); }
-      if (x.type === 'stir') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'porcelain_cup'; ov.poseL = 'hold'; ov.poseR = [18 + 8 * Math.sin(c.T * 7), -78 + 8 * Math.cos(c.T * 7)]; ov.propHand = 'C'; ov.propSvg = PROPS[pr](propOpts(pr)); ov.lookY = 0.5; }
-      if (x.type === 'laptop') { ov.poseR = [18, -78 + 6 * Math.sin(c.T * 11)]; ov.poseL = [18, -78 - 6 * Math.sin(c.T * 11)]; ov.propHand = 'C'; ov.propSvg = PROPS.laptop_code(); ov.lookY = 0.45; }
-      if (x.type === 'write') { ov.poseL = 'hold'; ov.poseR = [24 + 5 * Math.sin(c.T * 9), -68]; ov.propHand = 'C'; ov.propSvg = PROPS.notebook(); ov.lookY = 0.55; }
+      if (x.type === 'sew') { ov.poseL = [10, -75]; ov.poseR = [14, -70 + 14 * Math.sin(c.T * 6)]; ov.lookY = 0.9; ov.propHand = 'R'; ov.propSvg = held('needle'); }
+      if (x.type === 'sip') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'tea_cup'; ov.poseR = [18, -148 + 10 * Math.sin(c.T * 3.5)]; ov.propHand = 'R'; ov.propSvg = held(pr, propOpts(pr)); ov.headTilt = -4; }
+      if (x.type === 'pour') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'brass_kettle'; ov.poseR = [44, -40 + 14 * Math.sin(c.T * 4)]; ov.propHand = 'R'; ov.propSvg = g(held(pr, propOpts(pr)), 'rotate(-24)'); }
+      if (x.type === 'stir') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'porcelain_cup'; ov.poseL = 'hold'; ov.poseR = [18 + 8 * Math.sin(c.T * 7), -78 + 8 * Math.cos(c.T * 7)]; ov.propHand = 'C'; ov.propSvg = held(pr, propOpts(pr)); ov.lookY = 0.5; }
+      if (x.type === 'laptop') { ov.poseR = [18, -78 + 6 * Math.sin(c.T * 11)]; ov.poseL = [18, -78 - 6 * Math.sin(c.T * 11)]; ov.propHand = 'C'; ov.propSvg = held('laptop_code'); ov.lookY = 0.45; }
+      if (x.type === 'write') { ov.poseL = 'hold'; ov.poseR = [24 + 5 * Math.sin(c.T * 9), -68]; ov.propHand = 'C'; ov.propSvg = held('notebook'); ov.lookY = 0.55; }
       if (x.type === 'present') { ov[arm] = 'present'; ov[arm === 'poseL' ? 'handL' : 'handR'] = 'open_palm'; }
       if (x.type === 'think') { ov.poseR = 'chin'; ov.headTilt = -5; ov.lookY = -0.35; }
       if (x.type === 'rub_eyes') { ov.poseR = [20, -155 + 6 * Math.sin(c.T * 8)]; ov.lidAdd = 0.5; }
       if (x.type === 'stretch') { ov.poseL = 'stretch'; ov.poseR = 'stretch'; ov.headDy = -4; ov.lidAdd = 0.35; }
-      if (x.type === 'check_watch') { ov.poseL = 'watch'; ov.propHand = 'L'; ov.propSvg = PROPS.wristwatch({ t: c.T }); ov.look = -0.7; ov.lookY = 0.5; }
-      if (x.type === 'take_medicine') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'medicine_bottle'; ov.poseL = 'hold'; ov.poseR = [20, -145]; ov.propHand = 'R'; ov.propSvg = PROPS[pr](propOpts(pr)); }
+      if (x.type === 'check_watch') { ov.poseL = 'watch'; ov.propHand = 'L'; ov.propSvg = held('wristwatch', { t: c.T }); ov.look = -0.7; ov.lookY = 0.5; }
+      if (x.type === 'take_medicine') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'medicine_bottle'; ov.poseL = 'hold'; ov.poseR = [20, -145]; ov.propHand = 'R'; ov.propSvg = held(pr, propOpts(pr)); }
       if (x.type === 'nod') ov.headDy = Math.abs(Math.sin(c.T * 6)) * 4;
       if (x.type === 'shake' || x.type === 'shake_head') ov.headDx = Math.sin(c.T * 10) * 4;
       if (x.type === 'bow' || x.type === 'shame') { ov.headDy = 7; ov.lookY = 1; ov.lidAdd = 0.35; }
@@ -400,24 +403,31 @@ function build(cfg) {
         const hp = x.arg;
         if (hp === 'crossed_arms') { ov.poseL = 'crossed_arms'; ov.poseR = 'crossed_arms'; }
         else if (hp === 'pointing') { ov[arm] = 'point'; ov[arm === 'poseL' ? 'handL' : 'handR'] = 'pointing'; }
-        else if (hp === 'holding_cup') { ov.poseL = 'hold'; ov.poseR = 'hold'; ov.propHand = 'C'; ov.propSvg = ov.propSvg ?? PROPS.tea_cup(propOpts('tea_cup')); }
-        else if (hp === 'holding_phone') { ov.poseR = 'hold'; ov.propHand = 'R'; ov.propSvg = ov.propSvg ?? PROPS.smartphone({ lit: true }); }
-        else if (hp === 'holding_book') { ov.poseL = 'hold'; ov.poseR = 'hold'; ov.propHand = 'C'; ov.propSvg = ov.propSvg ?? PROPS.open_book(); }
+        else if (hp === 'holding_cup') { ov.poseL = 'hold'; ov.poseR = 'hold'; ov.propHand = 'C'; ov.propSvg = ov.propSvg ?? held('tea_cup', propOpts('tea_cup')); }
+        else if (hp === 'holding_phone') { ov.poseR = 'hold'; ov.propHand = 'R'; ov.propSvg = ov.propSvg ?? held('smartphone', { lit: true }); }
+        else if (hp === 'holding_book') { ov.poseL = 'hold'; ov.poseR = 'hold'; ov.propHand = 'C'; ov.propSvg = ov.propSvg ?? held('open_book'); }
         else { ov.handL = hp; ov.handR = hp; if (hp === 'open_palm') ov.poseR = 'present'; if (hp === 'fist') ov.poseR = [28, -50]; }
       }
-      if (x.type === 'hug') { const u = sm((lt - 0.4) / 0.6); ov.poseL = [10 + 50 * u, -10 - 60 * u]; ov.poseR = [10 + 50 * u, -10 - 60 * u]; ov.lidAdd = 0.4 * u; }
-      if (x.type === 'give') {
-        const u1 = sm(lt / (d * 0.35)), u2 = sm((lt - d * 0.25) / (d * 0.3)), dirG = Math.sign((st[x.b]?.x ?? 0) - (st[x.a]?.x ?? 0)) || 1;
-        if (id === x.a) { const armA = dirG < 0 ? 'poseL' : 'poseR'; ov[armA] = [10 + 55 * (lt < d * 0.7 ? u1 : 1 - sm((lt - d * 0.7) / (d * 0.2))), 4 + 76 * u1]; if (lt < d * 0.55) { delete ov.propSvg; } }
-        if (id === x.b) { const armB = dirG < 0 ? 'poseR' : 'poseL'; if (lt < d * 0.6) { ov[armB] = [10 + 55 * u2, 4 + 76 * u2]; delete ov.propSvg; ov.poseL = ov.poseL === 'hold' ? 'down' : ov.poseL; ov.poseR = ov.poseR === 'hold' ? 'down' : ov.poseR; ov[armB] = [10 + 55 * u2, 4 + 76 * u2]; } }
+      if (x.type === 'clap') { const q = Math.abs(Math.sin(c.T * 11)); ov.poseL = [26 + 14 * q, -84 - 6 * q]; ov.poseR = [26 + 14 * q, -84 - 6 * q]; }
+      if (x.type === 'raise_hand') { ov[arm] = [160, 174]; ov[arm === 'poseL' ? 'handL' : 'handR'] = 'open_palm'; }
+      if (x.type === 'raise_hands') { ov.poseL = [150, 170]; ov.poseR = [150, 170]; }
+      if (x.type === 'akimbo') { ov.poseL = 'akimbo'; ov.poseR = 'akimbo'; }
+      if (x.type === 'shrug') { const q = Math.sin(Math.PI * clamp((lt - (x.t0 ?? 0)) / 1.3)); ov.poseL = [12 + 22 * q, 8 + 72 * q]; ov.poseR = [12 + 22 * q, 8 + 72 * q]; ov.headTilt = 6 * q; }
+      if (x.type === 'salam') { ov.poseR = [34, -152]; ov.headDy = 3; }
+      if (bf) { // blend with what the body was doing before
+        for (const p of ['poseL', 'poseR']) if (ov[p] !== bf[p]) { const p0 = angOf(bf[p]), p1 = angOf(ov[p]); ov[p] = [p0[0] + (p1[0] - p0[0]) * gw, p0[1] + (p1[1] - p0[1]) * gw]; }
+        for (const n of ['headDx', 'headDy', 'headTilt', 'lookY', 'lidAdd']) if (ov[n] !== undefined && ov[n] !== bf[n]) ov[n] = (bf[n] ?? 0) + (ov[n] - (bf[n] ?? 0)) * gw;
+        if (gw < 0.45) for (const n of ['propSvg', 'propHand', 'handL', 'handR']) ov[n] = bf[n];
       }
     }
+    if (inHand && ov.propHand === 'C' && (ov.poseL === 'hold') !== (ov.poseR === 'hold')) ov.propHand = ov.poseL === 'hold' ? 'L' : 'R';   // one hand gestures, the other keeps the thing
+    armsToTargets(b, id, st, s, lt, ov);
     if (o.prop === 'stick' && !ov.poseR && !s.walking) ov.poseR = [14, 4];
     if (!isSp && b.speaker && st[b.speaker]?.vis && !s.sleep && !s.walking && !['angry', 'shocked', 'sad', 'crying'].includes(expr) && ov.headDy == null) {
       const phN = (c.T + id.length * 0.7) % 3.4;
       if (phN < 0.65) ov.headDy = Math.sin(phN * Math.PI / 0.65) * 3.0;
     }
-    if (!s.walking && !s.running && !s.lie && ov.sqX == null) {
+    if (s.view !== 'side' && !s.walking && ov.sqX == null) {
       const br = Math.sin(c.T * 2.2 + id.length) * 0.014;
       ov.sqX = +(1 + br).toFixed(4);
       ov.sqY = +(1 - br * 0.7).toFixed(4);
@@ -431,81 +441,65 @@ function build(cfg) {
     const ov = computePose(b, id, st, c, lt);
     const expr = ov.expr;
     const lookTo = s.look ?? (b.speaker && !isSp && st[b.speaker]?.vis ? b.speaker : isSp && b.listener ? b.listener : null);
-    let floorBlend = s.floor ? 1 : 0;
-    if (!b.newScene && !s.walking && b.prevBeat && lt < 0.40) {
-      const prevLt = Math.max(0, D(b.prevBeat) - 0.02);
-      const prevSt = stateAt(b.prevBeat, prevLt);
-      if (prevSt[id]?.vis && !prevSt[id]?.lie) {
-        const tSit = sm(lt / 0.40);
-        const l0s = prevSt[id].sit || prevSt[id].floor ? 58 : 0, l1s = s.sit || s.floor ? 58 : 0;
-        if (l0s !== l1s) {
-          const over = Math.sin(tSit * Math.PI) * (l1s > l0s ? 5.5 : -4.5);
-          ov.sitLift = Math.max(0, l0s + (l1s - l0s) * tSit + over);
-        }
-        const f0 = prevSt[id].floor ? 1 : 0, f1 = s.floor ? 1 : 0;
-        floorBlend = f0 + (f1 - f0) * tSit;
-        if (lt < 0.28) {
-          const pOv = computePose(b.prevBeat, id, prevSt, { ...c, T: b.prevBeat.T1 - 0.02 }, prevLt);
-          const tB = sm(lt / 0.28);
-          const l0 = angOf(pOv.poseL), l1 = angOf(ov.poseL);
-          const r0 = angOf(pOv.poseR), r1 = angOf(ov.poseR);
-          ov.poseL = [l0[0] + (l1[0] - l0[0]) * tB, l0[1] + (l1[1] - l0[1]) * tB];
-          ov.poseR = [r0[0] + (r1[0] - r0[0]) * tB, r0[1] + (r1[1] - r0[1]) * tB];
-          ov.headTilt = (pOv.headTilt ?? 0) + ((ov.headTilt ?? 0) - (pOv.headTilt ?? 0)) * tB;
-        }
+    const floorBlend = s.mat ?? (s.floor ? 1 : 0);
+    if (!b.newScene && b.prevBeat && b.prevBeat.s1[id]?.vis && lt < 0.3 && !s.seg && !s.walking) { // carry the pose over from the beat before
+      const pb = b.prevBeat, prevLt = Math.max(0, D(pb) - 0.02), ps = stateAt(pb, prevLt);
+      if (ps[id]?.vis && ps[id].view === s.view) {
+        const pOv = computePose(pb, id, ps, { ...c, T: pb.T1 - 0.02, ta: -1 }, prevLt), tB = sm(lt / 0.3);
+        for (const p of ['poseL', 'poseR']) { const l0 = angOf(pOv[p]), l1 = angOf(ov[p]); if (pOv[p] !== ov[p]) ov[p] = [l0[0] + (l1[0] - l0[0]) * tB, l0[1] + (l1[1] - l0[1]) * tB]; }
+        for (const n of ['headTilt', 'headDx', 'headDy', 'lean', 'faceTurn', 'look', 'lookY', 'lidAdd']) if (typeof (pOv[n] ?? 0) === 'number' && typeof (ov[n] ?? 0) === 'number' && (pOv[n] ?? 0) !== (ov[n] ?? 0)) ov[n] = (pOv[n] ?? 0) + ((ov[n] ?? 0) - (pOv[n] ?? 0)) * tB;
       }
     }
     // draw
     const ageScale = o.__scale ?? (o.age === 'toddler' ? 0.58 : (o.age === 'child' || ['boy', 'kid', 'child'].includes(o.role)) ? 0.76 : 1);
-    const sc = k.sc * (s.zScale ?? 1) * ageScale;
-    const baseFloor = k.floor + (s.yOff ?? 0) * k.sc;
+    const sc = k.sc * (s.zScale ?? 1);   // the age scale is applied exactly once, below
+    const baseFloor = groundY(k, s);
     if (o.__animal) {
       const mouth = isSp && P.mouthOf(spkOf(id), c.ta, c.gap); const fl = s.walking ? s.dir : (lookTo && st[lookTo] ? Math.sign(st[lookTo].x - s.x) : (s.x < k.bw / 2 ? 1 : -1));
-      return g(animal({ species: o.species, color: o.color, spots: o.spots, t: c.T, seed: id.length, flip: fl || 1, expr: ['happy', 'sad', 'angry', 'surprised', 'sleepy', 'worried', 'scared', 'crying'].includes(expr) ? expr : 'neutral', mouth: !!mouth && mouth !== 'line', walk: s.walking ? c.T * (s.running ? 13.5 : 7) : undefined }), `translate(${s.x} ${baseFloor + 6}) scale(${sc * 0.8 * (o.__scale ?? 1)})`);
+      return g(animal({ species: o.species, color: o.color, spots: o.spots, t: c.T, seed: id.length, flip: fl || 1, expr: ['happy', 'sad', 'angry', 'surprised', 'sleepy', 'worried', 'scared', 'crying'].includes(expr) ? expr : 'neutral', mouth: !!mouth && mouth !== 'line', walk: s.walking ? s.phase * 2 * Math.PI : undefined }), `translate(${s.x} ${baseFloor + 6}) scale(${sc * 0.8 * ageScale})`);
     }
     if (isSp) {
       ov.spk = spkOf(id);
-      if (ov.mouth && ov.mouth !== 'line') ov.headTilt = (ov.headTilt ?? 0) + Math.sin(c.T * 11.5) * 1.6;
+      const talk = P.mouthOf(ov.spk, c.ta, c.gap);
+      if (talk && talk !== 'line') ov.headTilt = (ov.headTilt ?? 0) + Math.sin(c.T * 11.5) * 1.6;
     }
-    const rackDim = !isSp && b.say && (b.shot === 'cu' || b.shot === 'close') ? ' opacity="0.86"' : '';
-    if (s.lie) { // lying on the bed (room) or mat
-      const bedY = baseFloor - 300;
-      return g(F.character({ ...F.K.clean(o), ...ov, noShadow: true, exprOverride: s.sleep ? { lid: 0.95 } : ov.exprOverride }), `translate(${s.x + 150 * sc * (o.__scale ?? 1)} ${bedY}) rotate(-90) scale(${sc * (o.__scale ?? 1)})`);
+    if (s.sleep && s.lie) ov.exprOverride = { ...ov.exprOverride, lid: 0.95 };
+    const y = baseFloor + floorBlend * 34 * sc * ageScale;
+    let view = s.view, vdir = s.dir;
+    if (view === 'front' && !s.seg) { // "facing" of the beat turns the whole body
+      if (ov.facing === 'back') view = 'back';
+      if (ov.facing === 'side_left' || ov.facing === 'side_right') { view = 'side'; vdir = ov.facing === 'side_left' ? -1 : 1; ov.rig = M.RIG[M.POST[s.post]]; }
     }
-    let y = baseFloor + floorBlend * 64 * sc * (o.__scale ?? 1);
-    if (ov.facing === 'back') {
-      const bSvg = L.characterBack({ ...F.K.clean(o), ...ov, noShadow: s.floor || s.sit });
-      return g(bSvg, `translate(${s.x} ${y}) scale(${sc * (o.__scale ?? 1)})`);
-    }
-    if (ov.facing === 'side_left' || ov.facing === 'side_right') {
-      const sSvg = L.characterSide({ ...F.K.clean(o), ...ov, noShadow: s.floor || s.sit }, ov.facing === 'side_left' ? 'left' : 'right');
-      return g(sSvg, `translate(${s.x} ${y}) scale(${sc * (o.__scale ?? 1)})`, rackDim);
-    }
+    if (view === 'side' || view === 'back') { delete ov.facing; delete ov.faceTurn; }
+    if (view === 'side') { delete ov.look; delete ov.lean; }
+    const drawFn = view === 'side' ? (oo) => L.characterSide(oo, vdir < 0 ? 'left' : 'right') : view === 'back' ? L.characterBack : F.character;
+    const sq = (inner, px, py) => Math.abs((s.squash ?? 1) - 1) < 0.005 ? g(inner, `translate(${px.toFixed(2)} ${py.toFixed(2)})`) : g(inner, `translate(${px.toFixed(2)} ${py.toFixed(2)}) scale(${s.squash.toFixed(3)} 1)`);
     let svg = '';
-    if (k.reflect && !s.floor) {
+    if (k.reflect && !s.floor && !s.bedK && !s.elev) {
       const shx = k.reflect.water ? ` skewX(${(Math.sin(c.T * 4.2 + s.x * 0.04) * 2.4).toFixed(2)})` : '';
       const rcId = L.uid('rc');
       svg += `<clipPath id="${rcId}"><rect x="-300" y="${y - 2}" width="${k.bw + 600}" height="${H - y + 40}"/></clipPath>`;
       if (k.reflect.water) svg += ell(s.x, y + 8, 62 * sc, 10 * sc, '#dff0f8', { stroke: 'none', op: 0.15 });
-      svg += g(g(F.character({ ...F.K.clean(o), ...ov, noShadow: true, exprOverride: ov.exprOverride }), `translate(${s.x} ${y + 2}) scale(${sc * (o.__scale ?? 1)} ${(-sc * 0.42 * (o.__scale ?? 1)).toFixed(3)})${shx}`, { op: k.reflect.op }), null, { clip: `url(#${rcId})` });
+      svg += g(g(drawFn({ ...F.K.clean(o), ...ov, noShadow: true, t: c.T, exprOverride: ov.exprOverride }), `translate(${s.x} ${y + 2}) scale(${sc * ageScale} ${(-sc * 0.42 * ageScale).toFixed(3)})${shx}`, { op: k.reflect.op }), null, { clip: `url(#${rcId})` });
     }
-    if (s.walking && !k.indoor) {
-      const stepPh = (c.T * (s.running ? 13.5 : 7.2)) % Math.PI;
+    if (s.walking && !k.indoor && s.view === 'side' && !s.elev) {
+      const stepPh = ((s.phase * 2) % 1 + 1) % 1 * Math.PI;                  // dust puffs at every heel strike
       if (stepPh < 0.55) {
         const dp = stepPh / 0.55;
-        const dx = s.x - (s.dir || 1) * (14 + dp * 16) * sc;
+        const dx = s.x + (s.dir || 1) * (26 - dp * 30) * sc;
         svg += ell(dx, baseFloor - 4 - dp * 9, (6 + dp * 7) * sc, (3.2 + dp * 3) * sc, '#d8c5a0', { stroke: 'none', op: +(0.32 * (1 - dp)).toFixed(2) });
       }
     }
-    if (s.floor) svg += g(ell(0, 14, 134, 16, '#2b211b', { stroke: 'none', op: 0.16 }) + rect(-120, -24, 240, 40, '#d9c38e', { sw: 2.6, rx: 4 }) + [...Array(10)].map((_, i) => line(-110 + i * 24, -22, -110 + i * 24, 14, { stroke: '#a88f58', sw: 1.4 })).join(''), `translate(${s.x} ${baseFloor + 4}) scale(${sc * (o.__scale ?? 1)})`);
-    if (s.sit && !s.floor) svg += g(ell(0, 2, 62, 12, '#2b211b', { stroke: 'none', op: 0.18 }) + rect(-48, -78, 96, 14, '#8a5634', { rx: 3 }) + line(-40, -64, -40, -4, { stroke: '#5e3820', sw: 6 }) + line(40, -64, 40, -4, { stroke: '#5e3820', sw: 6 }), `translate(${s.x} ${baseFloor}) scale(${sc * (o.__scale ?? 1)})`);
+    if (s.floor || s.mat > 0.02) svg += g(ell(0, 14, 134, 16, '#2b211b', { stroke: 'none', op: 0.16 }) + rect(-120, -24, 240, 40, '#d9c38e', { sw: 2.6, rx: 4 }) + [...Array(10)].map((_, i) => line(-110 + i * 24, -22, -110 + i * 24, 14, { stroke: '#a88f58', sw: 1.4 })).join(''), `translate(${s.x} ${baseFloor + 4}) scale(${sc * ageScale})`, { op: s.mat !== undefined && s.mat < 1 ? +s.mat.toFixed(2) : undefined });
+    if ((s.sit || s.seat) && !s.floor) svg += g(ell(0, 2, 62, 12, '#2b211b', { stroke: 'none', op: 0.18 }) + rect(-48, -78, 96, 14, '#8a5634', { rx: 3 }) + line(-40, -64, -40, -4, { stroke: '#5e3820', sw: 6 }) + line(40, -64, 40, -4, { stroke: '#5e3820', sw: 6 }), `translate(${s.x} ${baseFloor}) scale(${sc * ageScale})`);
     const shV = E.shadowVec(b.sc.time ?? locs[b.sc.location].time ?? 'day');
-    svg += P.actor(o, { ...ov, shDx: shV.dx, shSc: shV.sc, shOp: shV.op, noShadow: s.floor || s.sit }, c, s.x, y, sc, (id.length * 7) % 11);
-    if (s.floor) { // lap cloth hides crossed legs (kantha if sewing)
+    if (s.floor && view !== 'side') { // cross-legged on the mat: the lap is part of the figure, so hands and props rest ON it
+      ov.floorSit = true;
       const sewing = a.some(x => x.type === 'sew' && x.id === id);
-      const cloth = o.lungi ? o.lungi : (o.skirt ?? o.pajama ?? o.top ?? '#c9352b'); const lap = F.path('M -78 6 Q -84 -30 -40 -34 L 40 -34 Q 84 -30 78 6 Q 60 18 0 16 Q -60 18 -78 6 Z', String(cloth).startsWith('#') ? cloth : '#c9352b', { sw: 2.6 }) + (o.border ? F.path('M -76 2 Q 0 14 76 2', 'none', { stroke: o.border, sw: 5 }) : '') + ell(-62, 10, 13, 7, o.skin, { sw: 2 }) + ell(62, 10, 13, 7, o.skin, { sw: 2 });
-      svg += g(lap + (sewing ? g(PROPS.kantha({ w: 150, h: 46 }), 'translate(0 -22)') : ''), `translate(${s.x} ${baseFloor - 4}) scale(${sc * (o.__scale ?? 1)})`);
+      const c0 = [o.lungi, o.skirt, o.pajama, o.bottom === 'shorts' ? o.skin : null, o.top].find(x => typeof x === 'string' && x.startsWith('#')) ?? '#c9352b';
+      ov.lapSvg = L.lap({ color: c0, border: o.border, skin: o.skin }) + (sewing ? L.drapedKantha() : '');
     }
+    svg += sq(P.actor(o, { ...ov, __draw: drawFn, shDx: shV.dx, shSc: shV.sc, shOp: shV.op, noShadow: s.floor || s.sit || s.seat || s.bedK > 0 }, c, 0, 0, sc * ageScale / (o.__scale ?? 1), (id.length * 7) % 11), s.x, y);
     return svg;
   }
   function bubbleScreen(b, st, cm, c) {
@@ -519,8 +513,8 @@ function build(cfg) {
     for (const i of sents) {
       const S1 = P.SENTS[i]; if (!S1 || S1.tag || c.ta < S1.s - 0.05 || c.ta > S1.e + 0.5) continue;
       const lines = F.wrap(S1.t, VERT ? 24 : 30), size = VERT ? 34 : 36, w = Math.max(...lines.map(l => l.length)) * size * 0.5 + 60, h = lines.length * size * 1.32 + size * 0.62;
-      const top = o.__animal ? k.floor - k.sc * 0.8 * 140 : (s.floor ? k.floor - 160 * k.sc * (o.__scale ?? 1) : s.sit ? k.floor - 240 * k.sc * (o.__scale ?? 1) : k.floor - 305 * k.sc * (o.__scale ?? 1));
-      const hx = (s.x - cm.x) * cm.z + OUT_W / 2, hy = (top - cm.y) * cm.z + OUT_H / 2;
+      const top = o.__animal ? k.floor - k.sc * 0.8 * 140 : headY(k, b.speaker, s) - 36 * unitOf(k, b.speaker, s);
+      const hx = (headX(k, b.speaker, s) - cm.x) * cm.z + OUT_W / 2, hy = (top - cm.y) * cm.z + OUT_H / 2;
       let bx = clamp(hx, w / 2 + 24, OUT_W - w / 2 - 24), by = clamp(hy - 24, h + 30, OUT_H - (VERT ? 220 : 80)), tail = clamp(hx - bx, -w / 2 + 30, w / 2 - 30);
       if (by - h < 20) { by = h + 30; tail = clamp(hx - bx, -w / 2 + 30, w / 2 - 30); }
       if (hx < -80 || hx > OUT_W + 80) { by = h + 40; tail = 0; }
@@ -595,8 +589,13 @@ function build(cfg) {
     const bgSvg = k.draw({ ...c, cx: cm.x, cz: cm.z, particles: b.particles ?? b.sc.particles });
     scene += dofId ? g(bgSvg, null, { filter: `url(#${dofId})` }) : bgSvg;
     const otsId = (b.shot === 'ots' || b.ots) ? (b.ots ?? b.listener) : null;
-    const order = Object.keys(st).sort((p, q) => (st[p].depth ?? 1) - (st[q].depth ?? 1) || (chars[p].__animal ? 0 : 1) - (chars[q].__animal ? 0 : 1) || (st[p].lie ? -1 : 0));
+    const order = Object.keys(st).sort((p, q) => (st[p].zScale ?? 1) - (st[q].zScale ?? 1) || (chars[p].__animal ? 0 : 1) - (chars[q].__animal ? 0 : 1) || (st[p].lie ? -1 : 0));
+    const here = items.filter(it => it.si === b.si && c.T >= it.t0 && c.T < it.t1);
+    for (const it of here) if (it.kind === 'stairs' || it.kind === 'door' || (it.zScale ?? 1) < 1) scene += drawItem(it, k, c.T);
+    for (const id of order) { const sg = st[id].seg; if (sg?.load) { const un = unitOf(k, id, st[id]); scene += drawItem({ ...sg.load, kind: 'load', u: un, yOff: st[id].yOff, x: st[id].x + st[id].dir * (sg.load.pull ? -1 : 1) * 130 * un }, k, c.T); } }
+    for (const it of here) if (it.kind === 'load') scene += drawItem(it, k, c.T);
     for (const id of order) if (id !== otsId || id === b.speaker) scene += drawChar(b, id, st, c, lt);
+    for (const it of here) if (!it.kind && (it.zScale ?? 1) >= 1) scene += drawItem(it, k, c.T);
     if (k.fg) {
       const fgSvg = k.fg({ ...c, cx: cm.x, cz: cm.z, st });
       scene += (dofId === 'dof2' && !k.indoor && fgSvg) ? g(fgSvg, null, { filter: 'url(#fgSoft)' }) : fgSvg;
@@ -610,7 +609,7 @@ function build(cfg) {
       scene += g(L.characterBack({ ...F.K.clean(chars[otsId]), sit: st[otsId].sit, t: c.T }), `translate(${ox.toFixed(1)} ${oy.toFixed(1)}) scale(${osc.toFixed(3)})`, { op: 0.96, filter: 'url(#fgSoft)' });
     }
     // stage & prop micro-animations (steam_rise, screen_glow, page_flip, door_open, curtain_sway)
-    const fx = b.stageFx ?? [];
+    const fx = [...(b.stageFx ?? []), ...(locs[b.sc.location].fx ?? [])];
     if (fx.includes('steam_rise')) {
       for (let i = 0; i < 3; i++) { const x = k.bw * 0.5 + (i - 1) * 18, dy = ((c.T * 24 + i * 12) % 36); scene += F.path(`M ${x} ${k.floor - 180 - dy} q 8 -14 0 -28`, 'none', { stroke: '#f8f5ec', sw: 3, op: 0.6 }); }
     }
@@ -661,11 +660,6 @@ function build(cfg) {
         const by = 110 + i * 36 + Math.sin(c.T * 3 + i) * 8, fl = Math.sin(c.T * 8 + i * 1.3) * 5;
         scene += F.path(`M ${(bx - 12).toFixed(1)} ${(by + fl).toFixed(1)} Q ${bx.toFixed(1)} ${(by - 6).toFixed(1)} ${(bx + 12).toFixed(1)} ${(by + fl).toFixed(1)}`, 'none', { stroke: '#3a322c', sw: 2.2, op: 0.48 });
       }
-    }
-    // moving give-prop (smooth parabolic arc)
-    for (const x of b.anim.filter(x => x.type === 'give')) {
-      const d = D(b), u = sm((lt - d * 0.3) / (d * 0.3));
-      if (lt > d * 0.3 && lt < d * 0.62) { const xa = st[x.a].x, xb = st[x.b].x, dir = Math.sign(xb - xa) || 1, sa = k.sc * (chars[x.a].__scale ?? 1), sb = k.sc * (chars[x.b].__scale ?? 1); const px = (xa + dir * 75 * sa) + ((xb - dir * 75 * sb) - (xa + dir * 75 * sa)) * u, py = k.floor - 160 * (sa + (sb - sa) * u) - Math.sin(u * Math.PI) * 55 * k.sc; scene += g((PROPS[x.prop.name] ?? PROPS.money)({ value: x.prop.value, t: c.T }), `translate(${px.toFixed(1)} ${py.toFixed(1)}) scale(${k.sc})`); }
     }
     let s = F.cam(scene, cm, b.shake ? 6 * Math.max(0, 1 - lt / 0.8) : 0, c.T, k.bw, H, OUT_W, OUT_H);
     s += bubbleScreen(b, st, cm, c);
@@ -779,25 +773,13 @@ function build(cfg) {
       }
       if (AUTO && (b.sc.mood ?? b.sc.music) === 'tense') P.sfx('heartbeat', b.T0 + (end - b.T0) * 0.5, end, { vol: 0.8 });
     }
-    // frame-synced footsteps at exact leg walk/run phase (k * PI / freq) with stereo pan
-    if (AUTO) for (const x of b.anim) if (x.type === 'move' || x.type === 'pace') {
-      const md = x.type === 'pace' ? D(b) : moveDur(b, x.id);
-      const freq = x.run ? 13.5 : 7.2;
-      if (md > (x.run ? 0.45 : 0.7)) {
-        const stepPeriod = Math.PI / freq;
-        const k0 = Math.ceil((b.T0 * freq) / Math.PI);
-        let si = 0;
-        while (true) {
-          const ts = (k0 + si) * stepPeriod;
-          if (ts >= b.T0 + md - 0.08) break;
-          if (ts >= b.T0 + 0.05) {
-            const stAt = stateAt(b, ts - b.T0)[x.id];
-            const spanX = stAt ? stAt.x : b.kit.bw / 2;
-            const stPan = clamp((spanX - b.kit.bw / 2) / (b.kit.bw * 0.45), -0.7, 0.7);
-            P.sfx('step_hit', ts, ts + 0.1, { vol: (x.run ? 0.65 : 0.5) + 0.15 * (si % 2), pan: +stPan.toFixed(2) });
-          }
-          si++;
-        }
+    // footsteps exactly when a heel touches the ground, with stereo pan
+    if (AUTO) for (const id of Object.keys(b.tl)) for (const sg of b.tl[id]) if (sg.kind === 'move' && !chars[id].__animal) {
+      let last = null, si = 0;
+      for (let t = sg.t0; t < sg.t1; t += 1 / 60) {
+        const q = M.sample(b.s0[id], b.tl[id], t), h = Math.floor(q.phase * 2);
+        if (last !== null && h !== last) { const stPan = clamp((q.x - b.kit.bw / 2) / (b.kit.bw * 0.45), -0.7, 0.7); P.sfx('step_hit', b.T0 + t, b.T0 + t + 0.1, { vol: (q.running ? 0.65 : 0.5) + 0.15 * (si++ % 2), pan: +stPan.toFixed(2) }); }
+        last = h;
       }
     }
     const sfxSt = stateAt(b, 0);
@@ -815,7 +797,7 @@ function build(cfg) {
     const lt = T - b.T0, st = stateAt(b, lt), cm = camAt(b, lt, st);
     return Object.keys(st).filter(id => st[id].vis).map(id => {
       const s = st[id];
-      const footY = b.kit.floor + (s.yOff ?? 0) * b.kit.sc;
+      const footY = groundY(b.kit, s);
       const sx = (s.x - cm.x) * cm.z + OUT_W / 2;
       const sy = (footY - cm.y) * cm.z + OUT_H / 2;
       return { id, worldX: Math.round(s.x), sx: +sx.toFixed(1), sy: +sy.toFixed(1), h: +(290 * b.kit.sc * (s.zScale ?? 1) * cm.z).toFixed(1) };

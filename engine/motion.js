@@ -1,0 +1,210 @@
+// =====================================================================================
+//  MOTION — how bodies move. Pure numbers, no SVG.
+//   · RIG: full side-view poses (every field is a number, so any two poses can be blended)
+//   · gait(): planted-foot walk / run cycle driven by DISTANCE, never by the clock
+//   · compile(): turns the ordered action list of a beat into a timeline per character
+//   · sample(): the state of one character at any moment of that timeline
+//  Units: figure space (adult ≈ 290 high, ground y = 0, forward = +x). Angles: degrees.
+// =====================================================================================
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const sm = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
+const mix = (a, b, u) => a + (b - a) * u;
+const RAD = Math.PI / 180;
+const JY = -101, L1 = 44, L2 = 43, ANK = -16;      // hip joint height, thigh, shin, ankle above ground
+const SHY = -171, A1 = 42, A2 = 38;                // shoulder pivot height, upper arm, forearm
+
+/** two-bone arm: angles [upper, fore] (0 = down, + = outward/forward) that put the hand at (dx, dy) from the shoulder */
+function ikArm(side, dx, dy, k = 1, bend = -1) {
+  const l1 = A1 * k, l2 = A2 * k, d = clamp(Math.hypot(dx, dy), Math.abs(l1 - l2) + 4, l1 + l2 - 0.5);
+  const base = Math.atan2(side * dx, dy), al = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+  const a1 = base + bend * al, ex = Math.sin(a1) * l1, ey = Math.cos(a1) * l1;
+  return [a1 / RAD, Math.atan2(Math.sin(base) * d - ex, Math.cos(base) * d - ey) / RAD];
+}
+/** knee of a leg from the hip joint to the ankle, bending forward; a leg that cannot reach stays straight */
+function knee(jx, jy, ax, ay) {
+  const dx = ax - jx, dy = ay - jy, d0 = Math.hypot(dx, dy) || 1, d = clamp(d0, 6, L1 + L2 - 0.01);
+  if (d0 >= L1 + L2) return [jx + dx * L1 / (L1 + L2), jy + dy * L1 / (L1 + L2)];
+  const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - a * a)), ux = dx / d0, uy = dy / d0;
+  return [jx + ux * a + uy * h, Math.min(-6, jy + uy * a - ux * h)];
+}
+/** a point given in ground space -> the un-leaned torso space of a rig */
+const toTorso = (r, x, y) => { const a = -r.torso * RAD, dx = x - r.jx, dy = y - (JY + r.drop); return [dx * Math.cos(a) - dy * Math.sin(a), JY + dx * Math.sin(a) + dy * Math.cos(a)]; };
+const fromTorso = (r, x, y) => { const a = r.torso * RAD, dx = x, dy = y - JY; return [r.jx + dx * Math.cos(a) - dy * Math.sin(a), JY + r.drop + dx * Math.sin(a) + dy * Math.cos(a)]; };
+const reach = (r, x, y, bend = -1) => { const p = toTorso(r, x, y); return ikArm(1, p[0], p[1] - SHY, 1, bend); };
+
+// ---------------------------------------------------------------- poses (n = near side, f = far side)
+const base = { jx: 0, drop: 0, torso: 0, head: 0, nx: 5, ny: ANK, na: 0, fx: -5, fy: ANK, fa: 0, n1: 8, n2: 12, f1: 2, f2: 8, y: 0 };
+const R = (o) => ({ ...base, ...o });
+const hands = (r, n, f = n) => { const a = reach(r, ...n), b = reach(r, ...f); return { ...r, n1: a[0], n2: a[1], f1: b[0], f2: b[1] }; };
+const RIG = {
+  stand: R({}),
+  crouch: R({ jx: -9, drop: 20, torso: 20, head: -8, n1: -18, n2: 22, f1: -10, f2: 30 }),
+  sit: R({ jx: 0, drop: 30, nx: 37, fx: 31, torso: 2, n1: 18, n2: 62, f1: 22, f2: 66 }),
+  squat: hands(R({ jx: -17, drop: 57, torso: 30, head: -18, nx: 6, fx: -4 }), [32, -48], [26, -46]),
+  kneel: hands(R({ jx: 0, drop: 47, nx: -42, ny: -14, na: 72, fx: -46, fy: -14, fa: 72 }), [20, -72], [16, -70]),
+  kneel_one: hands(R({ jx: 0, drop: 45, torso: 6, nx: 38, ny: ANK, fx: -43, fy: -14, fa: 72 }), [36, -66], [14, -62]),
+  kneel_sit: hands(R({ jx: -32, drop: 72, torso: 4, nx: -40, ny: -14, na: 76, fx: -44, fy: -14, fa: 76 }), [4, -40], [0, -40]),
+  sajda: hands(R({ jx: -20, drop: 46, torso: 92, head: 24, nx: -60, ny: -14, na: 66, fx: -64, fy: -14, fa: 66 }), [50, -8], [46, -8]),
+  ruku: hands(R({ jx: -16, drop: 3, torso: 82, head: -6, nx: 3, fx: -3 }), [8, -62], [2, -62]),
+  ground_sit: hands(R({ jx: -20, drop: 80, torso: -6, nx: 42, fx: 36 }), [18, -50], [-42, -8]),
+  lie: R({ jx: 0, drop: 81, torso: -87, head: 4, nx: 85, ny: -19, na: -62, fx: 83, fy: -22, fa: -66, n1: 6, n2: 14, f1: 4, f2: 8 }),
+  bend: hands(R({ jx: -18, drop: 34, torso: 58, head: -4, nx: 8, fx: -6 }), [40, -10], [30, -24]),
+  sway: R({ jx: -4, drop: 4, torso: -24, head: -8, nx: 26, ny: -34, na: -24, n1: 120, n2: 150, f1: -70, f2: -40 }),
+  tumble: R({ jx: -8, drop: 52, torso: -58, head: 14, nx: 58, ny: -52, na: -30, fx: 48, fy: -34, fa: -20, n1: 80, n2: 130, f1: -60, f2: -30 }),
+  air: R({ jx: 0, drop: -2, torso: 4, head: -4, nx: 10, ny: -30, na: 26, fx: -14, fy: -26, fa: 34, n1: 128, n2: 154, f1: 110, f2: 140 }),
+};
+const rigMix = (a, b, u) => { const o = {}; for (const k in a) o[k] = typeof a[k] === 'number' ? mix(a[k], b[k] ?? a[k], u) : a[k]; return o; };
+/** keyframed poses: keys = [[time 0..1, rig], …] */
+const rigKeys = (u, keys) => { for (let i = 1; i < keys.length; i++) if (u <= keys[i][0]) return rigMix(keys[i - 1][1], keys[i][1], sm((u - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]))); return keys[keys.length - 1][1]; };
+/** height of the head centre above the ground and its forward offset, for camera and bubbles */
+const headOf = (r) => { const p = fromTorso(r, 4, -230); return { hu: -p[1] - r.y, hx: p[0] }; };
+
+// ---------------------------------------------------------------- gaits
+const GAITS = {
+  normal: { speed: 170, A: 36, duty: 0.58, lift: 9, torso: 3, head: 0, arm: 24 },
+  old: { speed: 92, A: 22, duty: 0.64, lift: 4, torso: 17, head: -12, arm: 9 },
+  child: { speed: 185, A: 35, duty: 0.55, lift: 14, torso: 4, head: 0, arm: 33, bob: 1.5 },
+  tired: { speed: 98, A: 25, duty: 0.64, lift: 4, torso: 13, head: 13, arm: 9 },
+  angry: { speed: 215, A: 40, duty: 0.55, lift: 11, torso: 10, head: -2, arm: 36, fist: true },
+  happy: { speed: 190, A: 36, duty: 0.55, lift: 14, torso: -1, head: -3, arm: 32, bob: 1.5 },
+  limp: { speed: 92, A: 24, duty: 0.6, lift: 6, torso: 8, head: 0, arm: 12, limp: 1 },
+  sneak: { speed: 80, A: 31, duty: 0.62, lift: 20, torso: 20, head: -14, arm: 8, crouch: 12 },
+  load: { speed: 130, A: 29, duty: 0.6, lift: 7, torso: 2, head: 0, arm: 12 },
+  push: { speed: 95, A: 33, duty: 0.64, lift: 6, torso: 26, head: -14, arm: 0, crouch: 8 },
+  pull: { speed: 95, A: 33, duty: 0.64, lift: 6, torso: 24, head: -10, arm: 0, crouch: 8 },
+  back: { speed: 110, A: 25, duty: 0.62, lift: 7, torso: -4, head: 2, arm: 12 },
+  climb: { speed: 70, A: 25, duty: 0.62, lift: 10, torso: 12, head: -4, arm: 16 },
+  run: { speed: 430, A: 46, duty: 0.34, lift: 26, torso: 15, head: -6, arm: 46, run: true },
+};
+/** one foot: x forward of the hip, y (ankle), a (foot angle, + = toe down) at phase p (0 = heel strike) */
+function footAt(p, A, G) {
+  p -= Math.floor(p);
+  if (p < G.duty) {
+    const s = p / G.duty, off = sm((s - 0.62) / 0.38), strike = 1 - sm(s / 0.16);
+    return { x: A - 2 * A * s + 3 * off, y: ANK - 10 * off, a: 36 * off - 17 * strike };
+  }
+  const s = (p - G.duty) / (1 - G.duty), kick = G.run ? Math.sin(Math.PI * clamp(s * 1.25)) : 0;
+  return { x: mix(-A + 3, A, sm(s)) - kick * 12, y: ANK - 10 * (1 - sm(s * 2)) - G.lift * Math.sin(Math.PI * s) - kick * 10, a: mix(36, -17, sm(s)) + kick * 24 };
+}
+/** side-view walking rig. phase in cycles; k = 0..1 how much of the stride is on (starts and stops) */
+function gait(phase, cyc, G, k = 1) {
+  const A = cyc * G.duty / 2, n = footAt(phase, A, G), f = footAt(phase + 0.5, A, G), c = Math.cos(4 * Math.PI * phase);
+  const A2c = Math.min(A, 60) * 0.95, low = 85 - Math.sqrt(Math.max(400, 87 * 87 - A2c * A2c));
+  let drop = G.run ? 7 + 7 * Math.cos(4 * Math.PI * (phase - G.duty / 2)) : mix(1.2, Math.max(low, 4), 0.5 + 0.5 * c) * (G.bob ?? 1);
+  drop += G.crouch ?? 0;
+  let torso = G.torso + (G.run ? 2 * c : 1.2 * c);
+  if (G.limp) { const st = Math.max(0, Math.sin(2 * Math.PI * (phase + 0.02))); drop += 7 * st; torso += 9 * st; }
+  const sw = Math.cos(2 * Math.PI * phase), el = G.run ? 78 : 14;
+  const g = R({ drop, torso, head: G.head, nx: n.x, ny: n.y, na: n.a, fx: f.x, fy: f.y, fa: f.a,
+    n1: -G.arm * sw, n2: -G.arm * 0.8 * sw + el + (G.run ? 0 : 6), f1: G.arm * sw, f2: G.arm * 0.8 * sw + el + (G.run ? 0 : 6) });
+  return k >= 1 ? g : rigMix(RIG.stand, g, k);
+}
+/** accelerate – cruise – brake: position 0..1 at time lt of a move lasting T seconds */
+function travel(lt, T) {
+  const a = Math.min(0.32, T * 0.3), v = 1 / (T - a); lt = clamp(lt, 0, T);
+  if (lt < a) return v * lt * lt / (2 * a);
+  if (lt > T - a) return 1 - v * (T - lt) ** 2 / (2 * a);
+  return v * (lt - a / 2);
+}
+
+// ---------------------------------------------------------------- timeline
+/** side-view rig that corresponds to a resting posture */
+const POST = { stand: 'stand', sit: 'sit', floor: 'ground_sit', kneel: 'kneel', kneel_one: 'kneel_one', kneel_sit: 'kneel_sit', squat: 'squat', sit_up: 'ground_sit', sajda: 'sajda', ruku: 'ruku', lie: 'lie' };
+const FRONT = new Set(['stand', 'sit', 'floor']);            // postures that rest facing the audience
+const LIFT = { stand: 0, sit: 30, floor: 58 };
+const HU = { stand: 238, sit: 200, floor: 138 };
+const TURN = 0.2;
+const flags = (s) => { s.sit = s.post === 'sit'; s.floor = s.post === 'floor'; s.lie = s.post === 'lie'; return s; };
+/** poses passed through when the body changes posture, as [time, rig] keys, and how long it takes */
+function bodyPath(from, to) {
+  const a = RIG[POST[from]], z = RIG[POST[to]], low = (p) => ['kneel', 'kneel_sit', 'sajda'].includes(p);
+  const down = (q) => q === 'floor' || q === 'sit_up';
+  if (to === 'lie') return { d: down(from) ? 0.9 : 1.6, keys: down(from) ? [[0, a], [1, z]] : [[0, a], [0.3, RIG.squat], [0.58, RIG.ground_sit], [1, z]] };
+  if (from === 'lie') return down(to) ? { d: 0.9, keys: [[0, a], [1, z]] } : { d: 1.5, keys: [[0, a], [0.42, RIG.ground_sit], [0.7, RIG.squat], [1, z]] };
+  if (low(from) && low(to)) return { d: 0.75, keys: [[0, a], [1, z]] };
+  if (low(to)) { const p = to === 'kneel' ? [] : [[0.7, RIG.kneel]]; return { d: to === 'kneel' ? 0.8 : 1.25, keys: [[0, a], [0.4, RIG.kneel_one], ...p, [1, z]] }; }
+  if (low(from)) { const p = from === 'kneel' ? [] : [[0.3, RIG.kneel]]; return { d: from === 'kneel' ? 0.8 : 1.2, keys: [[0, a], ...p, [0.62, RIG.kneel_one], [1, z]] }; }
+  return { d: to === 'squat' || from === 'squat' ? 0.6 : 0.75, keys: [[0, a], [1, z]] };
+}
+const JUMP = [[0, RIG.stand], [0.26, RIG.crouch], [0.4, RIG.air], [0.66, RIG.air], [0.78, RIG.crouch], [1, RIG.stand]];
+const FALL = [[0, RIG.stand], [0.24, RIG.sway], [0.6, RIG.tumble], [0.82, RIG.lie], [1, RIG.lie]];
+const PICK = [[0, RIG.stand], [0.42, RIG.bend], [0.58, RIG.bend], [1, RIG.stand]];
+
+/** state of a character at time lt of its timeline. start = state at the beginning of the beat, segs = ordered segments */
+function sample(start, segs, lt) {
+  let seg = null, st = start;
+  for (const s of segs) { if (lt >= s.t0 && lt < s.t1) { seg = s; break; } if (lt >= s.t1) st = s.to; else break; }
+  const rest = (s0) => {
+    const s = { ...s0, bedK: s0.bed ? 1 : 0, walking: false, running: false, vel: 0, dir: s0.fdir ?? 1, squash: 1, faceK: 0 };
+    s.view = FRONT.has(s.post) ? 'front' : 'side';
+    if (s.view === 'front' && s0.vset === 'back') s.view = 'back'; else if (s.view === 'front' && s0.vset === 'side') s.view = 'side';
+    if (s.view === 'side') { s.rig = RIG[POST[s.post]]; Object.assign(s, headOf(s.rig)); s.hx *= s.dir; } else { s.lift = LIFT[s.post]; s.hu = HU[s.post]; s.hx = 0; }
+    return s;
+  };
+  if (!seg) return rest(st);
+  const t = lt - seg.t0, T = seg.t1 - seg.t0, u = clamp(t / T), s = { ...rest(seg.from), dir: seg.dir ?? seg.from.fdir ?? 1, seg };
+  // turning towards / away from the profile: front -> 3/4 -> side
+  const side = (rig, turnIn = seg.turnIn, turnOut = seg.turnOut) => {
+    const tn = Math.min(TURN, T * 0.25), k = Math.min(turnIn ? t / tn : 1, turnOut ? (T - t) / tn : 1);
+    s.rig = rig;
+    if (k < 0.5 && (rig.drop < 70)) { s.view = 'front'; s.faceK = k * 2; s.squash = 1 - 0.3 * k * 2; s.lift = clamp(rig.drop, 0, 58); s.hu = 238 - s.lift; s.hx = 0; }
+    else { s.view = 'side'; s.squash = k < 1 ? 0.78 + 0.22 * (k * 2 - 1) : 1; Object.assign(s, headOf(rig)); s.hx *= s.dir; }
+    return s;
+  };
+  if (seg.kind === 'move') {
+    const p = seg.ease ? seg.ease(u) : travel(t, T), a = seg.from, z = seg.to, trav = Math.sign(z.x - a.x) || 1;
+    s.vset = null; s.x = mix(a.x, z.x, p); s.zScale = mix(a.zScale, z.zScale, p); s.yOff = mix(a.yOff, z.yOff, p); s.depth = p < 0.5 ? a.depth : z.depth;
+    s.walking = true; s.running = !!seg.G.run; s.vis = true; s.phase = seg.ph0 + seg.n * p * (seg.back ? -1 : 1); s.G = seg.G;
+    s.vel = clamp((seg.G.run ? 1.3 : 0.75) * Math.min(1, t / 0.3, (T - t) / 0.25), 0, 1.4) * trav;
+    const on = sm(Math.min(1, t / 0.16, (T - t) / 0.16));
+    s.elev = mix(a.elev ?? 0, z.elev ?? 0, p);
+    if (seg.view === 'side') {
+      const rig = gait(s.phase, seg.cyc, seg.G, on);
+      if (seg.stairs) { // feet stand on the steps, not on the slope
+        const S = seg.stairs, u1 = S.unit, hAt = (wx) => S.y(wx);
+        for (const f of ['n', 'f']) {
+          const wx = s.x + s.dir * rig[f + 'x'] * u1, g0 = (s.elev - hAt(wx)) / u1;   // + = the step is below the body line
+          rig[f + 'y'] += g0;
+        }
+        rig.drop += 4 + 7 * Math.abs(Math.sin(2 * Math.PI * s.phase));
+      }
+      return side(rig);
+    }
+    s.view = seg.view; s.fg = { p: s.phase, k: on, s: seg.view === 'back' ? -1 : 1, G: seg.G, A: seg.cyc * seg.G.duty / 2 }; s.lift = 0; s.hu = 238; s.hx = 0;
+    if (seg.view === 'back') { const tn = Math.min(TURN, T * 0.25), k = Math.min(seg.turnIn ? t / tn : 1, seg.turnOut ? (T - t) / tn : 1); if (k < 0.5) { s.view = 'front'; s.fg.s = 1; s.faceK = k * 2; s.squash = 1 - 0.35 * k * 2; } else s.squash = 0.65 + 0.35 * (k * 2 - 1); }
+    return s;
+  }
+  if (seg.kind === 'post') {
+    const f = seg.from.post, z = seg.to.post;
+    if (!seg.from.bed !== !seg.to.bed) { s.bed = seg.to.bed ?? seg.from.bed; s.bedK = seg.to.bed ? sm((u - 0.2) / 0.36) : 1 - sm((u - 0.45) / 0.35); }
+    if (FRONT.has(f) && FRONT.has(z)) { // facing the audience: lean, fold the knees, settle
+      const e = sm((u - 0.12) / 0.76), down = LIFT[z] > LIFT[f];
+      s.view = 'front'; s.lift = mix(LIFT[f], LIFT[z], e) + (down ? 5 : -3) * Math.sin(Math.PI * clamp((u - 0.6) / 0.4)) * (T > 0.3 ? 1 : 0);
+      s.nod = Math.sin(Math.PI * clamp(u / 0.85)) * 9; s.hu = mix(HU[f], HU[z], e); s.hx = 0; s.knees = Math.sin(Math.PI * u);
+      s.post = e < 0.5 && f !== 'stand' ? f : z !== 'stand' && e > 0.72 ? z : 'stand';
+      if (f !== 'stand' && z !== 'stand') s.post = e < 0.5 ? f : z;
+      s.seat = z === 'sit' || f === 'sit'; s.mat = f === 'floor' ? 1 - sm(u * 2) : z === 'floor' ? sm(u * 2) : 0;
+      return flags(s);
+    }
+    s.mat = f === 'floor' ? 1 - sm(u * 2) : 0; s.post = 'stand'; flags(s);
+    return side(rigKeys(u, seg.keys));
+  }
+  if (seg.kind === 'act') {
+    let rig;
+    if (seg.act === 'jump') {
+      rig = { ...rigKeys(u, JUMP) }; const a = clamp((u - 0.32) / 0.42); rig.y = -(seg.h ?? 46) * 4 * a * (1 - a);
+      s.x = mix(seg.from.x, seg.to.x, a); s.yOff = mix(seg.from.yOff, seg.to.yOff, a); s.zScale = mix(seg.from.zScale, seg.to.zScale, a);
+    } else if (seg.act === 'fall') rig = rigKeys(u, FALL);
+    else if (seg.act === 'pick' || seg.act === 'put') rig = rigKeys(u, PICK);
+    else if (seg.act === 'turn') { // change of view in place: the figure narrows, swaps, widens
+      const w = rest(u < 0.5 ? seg.from : seg.to); return { ...w, seg, squash: 1 - 0.34 * Math.sin(Math.PI * u) };
+    } else { // give / take / hug / door: the arms are solved by the director
+      rig = RIG[POST[seg.from.post]]; if (seg.lean) rig = { ...rig, torso: rig.torso + seg.lean * sm(Math.min(1, t / 0.45, (T - t) / 0.35)) };
+    }
+    if (seg.act === 'hug') s.x = mix(seg.from.x, seg.to.x, sm((t - (T - 0.4)) / 0.4));   // they part again
+    s.hold = u; s.ht = t; s.hT = T; return side(rig);
+  }
+  return s;
+}
+
+module.exports = { footAt, ANK, RIG, GAITS, POST, FRONT, LIFT, HU, TURN, JY, SHY, ikArm, knee, toTorso, fromTorso, reach, rigMix, rigKeys, gait, travel, sample, bodyPath, headOf, flags, mix };

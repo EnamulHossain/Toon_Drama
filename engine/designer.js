@@ -108,6 +108,7 @@ function design(spec) {
   o.__scale = (spec.scale ?? 1) * A.sc;
   o.__desc = spec.description ?? `${spec.name ?? spec.id}: ${age} ${spec.gender ?? ''} ${ot}`;
   o.__name = spec.name ?? spec.id; o.__id = spec.id; o.__female = female; o.__age = age;
+  if (spec.gait) o.gait = spec.gait;                // how this person walks: normal old child tired angry happy limp sneak
   if (spec.silhouette) o.__silhouette = true;
   if (spec.params) Object.assign(o, spec.params);   // raw lib params win (fine-tuning)
   return o;

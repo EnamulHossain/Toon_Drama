@@ -154,11 +154,12 @@ const run = (cmd, args, opts = {}) => new Promise((res, rej) => { const p = spaw
   // Export SRT & VTT captions + YouTube chapters
   const caps = (P.captions && P.captions.length) ? P.captions : P.SENTS.filter(s => !s.tag && s.t).map(s => ({ s: P.A(s.s), e: P.A(s.e), text: s.t }));
   if (caps.length) {
-    const fmtTs = (sec, sep) => {
+    const fmtTs = (t, sep) => {
+      const total = Math.round(t * 1000), sec = Math.floor(total / 1000);   // round once, so 1.9996 s becomes 2.000 and not 1.000
       const h = String(Math.floor(sec / 3600)).padStart(2, '0');
       const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
       const s = String(Math.floor(sec % 60)).padStart(2, '0');
-      const ms = String(Math.round((sec % 1) * 1000) % 1000).padStart(3, '0');
+      const ms = String(total % 1000).padStart(3, '0');
       return `${h}:${m}:${s}${sep}${ms}`;
     };
     fs.writeFileSync(final.replace(/\.mp4$/, '.srt'), caps.map((c, i) => `${i + 1}\n${fmtTs(c.s, ',')} --> ${fmtTs(c.e, ',')}\n${c.text}\n`).join('\n'));

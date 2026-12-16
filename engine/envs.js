@@ -301,7 +301,7 @@ function overlay(spec, c, w = W) {
 // ---------------------------------------------------------------- location builders
 const B = {};
 B.village_home = (sp) => ({ draw: (c) => {
-  const skyCol = SKY[sp.time === 'night' ? 'night' : sp.time ?? 'day'];
+  const skyCol = SKY[sp.time] ?? SKY.day;
   let s = L.sceneVillage({ sky: { sky1: skyCol[0], sky2: skyCol[1] } });
   const canopy = P.tree(-120, 720, 0.72, '#517a36') + P.tree(2040, 720, 0.74, '#517a36');
   return s + midParallax(canopy, { bw: W }, c, 0.14) + extras(sp.extras, c, { y: 760, xs: [1300, 260, 1600, 480], s: 0.9 });

@@ -15,7 +15,11 @@ function fontDir() { // Hind Siliguri (OFL) is bundled in engine/fonts
 const ff = (FD, pkg, file, fam, wt) => `@font-face{font-family:'${fam}';font-weight:${wt};src:url('file://${FD}/${file}') format('woff2');}`;
 
 async function launch() { // set CHROMIUM_PATH to use a specific Chrome/Chromium binary
-  const exe = process.env.CHROMIUM_PATH;
+  let exe = process.env.CHROMIUM_PATH;
+  if (!exe && !fs.existsSync(chromium.executablePath())) { // Playwright's own browser is not installed: use the system one
+    exe = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/snap/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find(p => fs.existsSync(p));
+    if (!exe) throw new Error('no browser found: run "npx playwright install chromium" in engine/, or set CHROMIUM_PATH');
+  }
   return chromium.launch(exe ? { executablePath: exe, args: ['--no-sandbox'] } : {});
 }
 async function setup(cacheDir, outW = 1920, outH = 1080) {

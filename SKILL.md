@@ -88,10 +88,12 @@ Other modes: `--auto --story story.json --voice --json` (fast, keyword-based, lo
 SKILL.md · README.md (Bangla) · AGENTS.md / GEMINI.md · setup.sh
 engine/make.js        --design | --play | --auto | --storyboard | --editor  [--stills] [--preview] [--qa] [--thumb] [--fast] [--fps N] [--no-cache] [--vertical|--aspect 9:16] [--audio-only] [--voice --json|--srt] [--sounds dir]
 engine/play.js        screenplay director (staging, actions, camera grammar, bubbles, inserts, sound cues)
+engine/actions.js     `do` list -> timeline per character     engine/motion.js  poses, walking styles, joint solving
 engine/designer.js    character spec -> drawing     engine/envs.js  locations (165)  engine/animals.js  animals (114 + motion/calls)
 engine/props.js       props (138) + portraits      engine/story.js  bible loader   engine/auto.js     keyword auto-director
 engine/framework.js · lib.js · scenes.js · render.js · audio.py · cast_presets.js · tools/{inspect,design,sheet,editor,analyze_voice}.js
 references/screenplay.md  character-design.md  environment-design.md  story-bible.md  api.md  directing-playbook.md  style-guide.md
+assets/motion_reference/  pictures of every pose, walk and gesture (rebuild: node engine/tools/poses.js)
 examples/salma/       widow story — screenplay mode, no voice (recommended reference)
 examples/episode1/    hand-coded storyboard with a voice-over       examples/mitu/  auto mode with a story bible
 assets/               style frames, design sheets, overviews (envs/chars/114 animals/138 props/42 anim_props), templates (screenplay/voice_srt/modern/thriller/health)

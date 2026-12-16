@@ -41,7 +41,8 @@ fs.mkdirSync(out, { recursive: true });
 const tmp = path.join(out, '_sheets.js');
 const svgs = keys.map(sheet);
 fs.writeFileSync(tmp, `const S=${JSON.stringify(svgs)};module.exports={frame:(T)=>S[Math.round(T)]};`);
-spawnSync('node', [path.join(__dirname, '../render.js'), '--stills', tmp, keys.map((_, i) => i).join(','), out], { stdio: 'inherit', env: process.env });
+const rr = spawnSync('node', [path.join(__dirname, '../render.js'), '--stills', tmp, keys.map((_, i) => i).join(','), out], { stdio: 'inherit', env: process.env });
 keys.forEach((k, i) => { const f = path.join(out, `still_${i.toFixed(2).padStart(7, '0')}.jpg`); if (fs.existsSync(f)) fs.renameSync(f, path.join(out, `sheet_${k}.jpg`)); });
+if (rr.status !== 0) { fs.unlinkSync(tmp); console.error('rendering the sheets failed'); process.exit(1); }
 fs.unlinkSync(tmp); const gp = path.join(out, 'grain_1920x1080.png'); if (fs.existsSync(gp)) fs.unlinkSync(gp);
 console.log('sheets ->', out);
