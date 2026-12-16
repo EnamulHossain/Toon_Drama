@@ -437,7 +437,7 @@ B.kitchen = (sp) => ({ draw: (c) => {
 }, floor: 1010, sc: 1.6, slots: [480, 1300, 1600, 250], indoor: true });
 B.classroom = (sp) => ({ draw: (c) => { let s = S.examHall(c.T).replace('নিয়োগ পরীক্ষা', sp.board ?? 'বাংলা').replace('সময়: ২ ঘণ্টা  ·  পূর্ণমান: ১০০', sp.board2 ?? 'আজকের পড়া'); return s; }, floor: 1060, sc: 1.3, slots: [960, 1300, 620, 1560], indoor: true, classroom: true });
 B.exam_hall = (sp) => ({ draw: (c) => S.examHall(c.T), floor: 1060, sc: 1.12, slots: [960, 560, 1360], indoor: true, classroom: true });
-B.office = (sp) => ({ draw: (c) => S.office() + P.ceiling_fan(960, 62, 1.05) + P.wall_clock_tick(960, 220, 0.85) + P.monitor_code(1320, 650, 0.82), floor: 1000, sc: 1.6, slots: [700, 1150, 1450], indoor: true, desk: true });
+B.office = (sp) => ({ draw: (c) => S.office() + P.ceiling_fan(960, 62, 1.05) + P.wall_clock_tick(1830, 200, 0.85) + P.monitor_code(1320, 650, 0.82), floor: 1000, sc: 1.6, slots: [700, 1150, 1450], indoor: true, desk: true });
 B.corridor = (sp) => ({ draw: () => S.corridor({ clock: [11, 0] }).replace('ইন্টারভিউ কক্ষ', sp.sign ?? 'অফিস'), floor: 960, sc: 1.4, slots: [700, 1050, 400, 1300], indoor: true });
 B.hospital = (sp) => ({ draw: () => L.sceneHospital().replace('প্রসূতি বিভাগ', sp.sign ?? 'হাসপাতাল'), floor: 960, sc: 1.4, slots: [820, 1100, 560, 1350], indoor: true });
 B.field = (sp) => ({ draw: (c) => L.sceneField() + extras(sp.extras, c, { y: 820, xs: [1400, 300, 1650], s: 0.9 }), floor: 960, sc: 1.4, slots: [820, 1100, 560, 1350] });
