@@ -2627,14 +2627,55 @@ Object.assign(B, {
 });
 
 /** kit(spec) -> {draw(c) (scene incl. weather/time overlay), fg(c), floor, sc, slots, bw, indoor, walk, desk} */
+// Extra set dressing for a first batch of locations. Drawn on top of the existing scene, only in the wall / background area
+// so the characters' floor and slots are not touched.
+const DECOR = {
+  classroom: (c) => rect(560, 110, 210, 160, '#fbf7ec', { sw: 3 }) + rect(600, 140, 130, 16, '#c9574a', { sw: 1.5 }) + rect(600, 166, 110, 10, '#7aa6c9', { sw: 1 }) + rect(600, 186, 90, 10, '#7aa6c9', { sw: 1 }) + rect(1420, 120, 150, 180, '#f6efe0', { sw: 3 }) + circ(1495, 180, 28, '#e3a56d', { sw: 2 }) + path('M 1460 260 Q 1495 230 1530 260 L 1530 290 L 1460 290 Z', '#3f8a4d', { sw: 2 }),
+  exam_hall: (c) => rect(140, 130, 180, 120, '#fbf7ec', { sw: 3 }) + rect(170, 160, 120, 10, '#8a8f99', { sw: 1 }) + rect(170, 180, 90, 10, '#8a8f99', { sw: 1 }) + rect(1600, 120, 170, 150, '#fbf7ec', { sw: 3 }) + ell(1685, 195, 40, 40, '#e3a56d', { sw: 2 }),
+  hospital: (c) => rect(260, 220, 180, 240, '#fbfdfd', { sw: 3 }) + rect(290, 250, 120, 12, '#c9574a', { sw: 1 }) + rect(290, 275, 120, 8, '#8fbcd4', { sw: 1 }) + rect(290, 295, 100, 8, '#8fbcd4', { sw: 1 }) + rect(1560, 240, 210, 160, '#dbeff5', { sw: 3 }) + rect(1640, 260, 50, 120, '#c9574a', { sw: 2 }) + rect(1600, 310, 130, 30, '#c9574a', { sw: 2 }),
+  corridor: (c) => rect(330, 180, 160, 200, '#fff7e4', { sw: 3 }) + rect(350, 205, 120, 12, '#3f7fc4', { sw: 1 }) + rect(350, 230, 90, 8, '#8a8f99', { sw: 1 }) + rect(360, 250, 100, 8, '#8a8f99', { sw: 1 }) + rect(1100, 260, 140, 100, '#d9e5ea', { sw: 2 }) + rect(1100, 360, 140, 12, '#8c6a3d', { sw: 1.5 }),
+  field: (c) => [[260, 900], [420, 930], [700, 960], [1100, 940], [1420, 900], [1700, 930]].map(([x, y], i) => circ(x, y, 9, i % 2 ? '#fff3a3' : '#f7a8c4', { sw: 1, stroke: 'none' }) + line(x, y, x, y + 40, { sw: 2, stroke: '#4f8a3a' })).join('') + path('M 0 1000 Q 600 960 960 1000 T 1920 980 L 1920 1080 L 0 1080 Z', '#d7b27a', { sw: 0, op: 0.7 }),
+  mosque: (c) => [[150, 780], [1770, 780]].map(([x, y]) => rect(x - 4, y - 150, 8, 150, '#7a4d2c', { sw: 1.5 }) + rect(x - 22, y - 170, 44, 30, '#f2c94c', { sw: 2 }) + circ(x, y - 155, 14, '#ffd27a', { stroke: 'none', op: 0.5 })).join(''),
+  bathroom: (c) => [0, 1, 2, 3, 4].map(i => rect(120 + i * 110, 230, 100, 130, '#e8f4f7', { sw: 2 })).join('') + rect(1500, 280, 260, 12, '#9aa3ab', { sw: 2 }) + rect(1530, 292, 10, 60, '#9aa3ab', { sw: 1 }) + rect(1740, 292, 10, 60, '#9aa3ab', { sw: 1 }),
+  home_hallway: (c) => rect(260, 190, 150, 110, '#f2e6c8', { sw: 4 }) + rect(280, 210, 110, 70, '#8fbcd4', { sw: 1.5 }) + rect(1500, 210, 130, 90, '#f2e6c8', { sw: 4 }) + rect(1520, 228, 90, 54, '#c9574a', { sw: 1.5 }),
+  doctor_chamber: (c) => rect(260, 200, 170, 180, '#fbfdfd', { sw: 3 }) + rect(280, 225, 130, 10, '#3f7fc4', { sw: 1 }) + rect(280, 250, 130, 10, '#3f7fc4', { sw: 1 }) + rect(280, 275, 130, 10, '#3f7fc4', { sw: 1 }) + rect(1580, 200, 220, 110, '#f6efe0', { sw: 3 }),
+};
+// Generic set dressing for every other indoor location: one framed picture on the back wall and a potted plant on the floor at the edge.
+// Shared set dressing for plain indoor rooms: a framed picture, a potted plant, a woven rug on the floor and a small wall shelf with jars. Drawn behind characters.
+const GENERIC_INDOOR = (c) => rect(1150, 170, 130, 96, '#f6efe0', { sw: 3 }) + rect(1162, 182, 106, 72, '#9fd0e0', { sw: 1.5 }) + rect(40, 780, 60, 60, '#c3714d', { sw: 2.5 }) + path('M 70 780 Q 40 700 60 640 Q 90 700 70 780 Z', '#3f8a4d', { sw: 2 }) + path('M 70 740 Q 30 720 20 680 Q 56 700 70 740 Z', '#4f9a58', { sw: 1.6 })
+  + ell(680, 1010, 150, 26, '#b5523b', { sw: 2.5 }) + ell(680, 1010, 118, 16, '#e0a24a', { sw: 1.5 }) + ell(680, 1010, 70, 9, '#7a3b2a', { sw: 1 })
+  + rect(230, 330, 190, 12, '#8a5a3c', { sw: 2.5 }) + rect(250, 262, 22, 58, '#d9c9a3', { sw: 2 }) + rect(290, 276, 26, 44, '#c9824f', { sw: 2 }) + rect(330, 266, 20, 54, '#8fb3c9', { sw: 2 }) + rect(366, 282, 30, 38, '#e8d7b0', { sw: 2 });
+function decorate(spec, c) {
+  const f = DECOR[spec.type];
+  if (f) return f(c);
+  const k = E_INDOOR.has(spec.type) ? GENERIC_INDOOR(c) : '';
+  return k;
+}
+const E_INDOOR = new Set();
+// Living sky and air for every outdoor location: slow drifting clouds and a few leaves that fall and sway. Moves with the timeline T.
+function ambientOutdoor(spec, c, bw) {
+  const T = c?.T ?? c?.t ?? 0, night = spec.time === 'night' || spec.time === 'dusk';
+  const cloudCol = night ? '#5b6378' : '#ffffff', op = night ? 0.22 : 0.7;
+  let s = '';
+  for (let i = 0; i < 4; i++) {
+    const span = bw + 500, x = ((i * 497 + T * (14 + i * 3)) % span) - 250, y = 110 + (i * 53) % 110, k = 0.7 + (i % 2) * 0.35;
+    s += g(ell(0, 0, 62 * k, 20 * k, cloudCol, { stroke: 'none', op }) + ell(-38 * k, 6 * k, 34 * k, 16 * k, cloudCol, { stroke: 'none', op }) + ell(40 * k, 8 * k, 40 * k, 17 * k, cloudCol, { stroke: 'none', op }), `translate(${x.toFixed(1)} ${y})`);
+  }
+  for (let i = 0; i < 6; i++) {
+    const fall = ((T * 40 + i * 170) % 620), x = 200 + ((i * 331 + Math.sin(T * 1.3 + i) * 40) % (bw - 400)), y = 260 + fall;
+    s += g(ell(0, 0, 6, 3, i % 2 ? '#7fae4e' : '#c98a3c', { stroke: 'none', op: night ? 0.35 : 0.8 }), `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(Math.sin(T * 2 + i) * 40).toFixed(1)})`);
+  }
+  return s;
+}
 function kit(spec) {
   const b = (B[spec.type] ?? B.village_home)(spec);
+  if (b.indoor) E_INDOOR.add(spec.type);
   const refl = spec.weather === 'rain' && !b.indoor ? { op: 0.18, water: true } : (REFLECT_TYPES[spec.type] ?? null);
   const k = { ...b, bw: b.bw ?? W, spec, reflect: refl, waterY: WATER_Y[spec.type] };
   const post = b.post ?? (() => '');
   k.draw = (c) => {
     _drawCtx = { ...(c || {}), time: spec.time ?? 'day' };
-    try { return b.draw(c) + post(c) + overlay({ ...spec, indoor: b.indoor }, _drawCtx, k.bw); }
+    try { return b.draw(c) + (b.indoor ? '' : ambientOutdoor(spec, c, k.bw)) + decorate(spec, c) + post(c) + overlay({ ...spec, indoor: b.indoor }, _drawCtx, k.bw); }
     finally { _drawCtx = null; }
   };
   k.fg = (c) => fgFrame(spec, k, c);
