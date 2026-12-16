@@ -28,7 +28,7 @@ function sheet(key) {
   s += cardBox(664, 640, 840, 405, 'EXPRESSIONS (12)');
   EXPR.forEach(([ex, bn], i) => {
     const x = 770 + (i % 4) * 210, y = 720 + Math.floor(i / 4) * 124;
-    s += circ(x, y, 42, '#e9dcbf', { stroke: 'none' }) + g(L.head({ skin: C.skin, R: 61, ...o, __withHairBack: true }, o.R ?? 61, { ...L.EXPR[ex] }), `translate(${x} ${y - 3}) scale(.58)`) + rect(x - 52, y + 36, 104, 24, CARD, { rx: 6, sw: 1.5 }) + text(x, y + 54, bn, { size: 16 });
+    s += circ(x, y, 42, '#e9dcbf', { stroke: 'none' }) + g(L.head({ skin: C.skin, R: 30, ...o, __withHairBack: true }, o.R ?? 30, { ...L.EXPR[ex] }), `translate(${x} ${y - 3}) scale(1.12)`) + rect(x - 52, y + 36, 104, 24, CARD, { rx: 6, sw: 1.5 }) + text(x, y + 54, bn, { size: 16 });
   });
   s += cardBox(1532, 140, 352, 905, 'PALETTE · PARAMS');
   const pal = [['skin', o.skin], ['top', o.top], ['sleeve', o.sleeve], ['lungi', o.lungi], ['pajama', o.pajama], ['hair', o.hairColor ?? (o.hair ? C.hair : null)], ['hijab', o.hijabColor], ['vest', o.vest], ['tie', o.tie]].filter(p => p[1] && p[1].startsWith && p[1].startsWith('#'));

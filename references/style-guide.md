@@ -1,7 +1,7 @@
 # Style guide — Bangla Toon Drama
 
 ## Proportions (adult, scale 1)
-- Total height ≈ 300 units: feet 0, hips −96, shoulders −186, head centre ≈ −238, head radius 61.
+- Total height ≈ 280 units: feet 0, hips −96, sloped shoulders −186, visible neck, head centre ≈ −230, realistic oval head radius 30.
 - Head : body ≈ 0.4. Legs are 5.5-unit sticks (dark `#2b211b`) with 21×11 oval shoes.
 - Arms: two segments (38 + 34), 9 units thick with outline, round 6.5-unit hands.
 - Children: head radius 56–58 and the whole character scaled 0.82–0.9. Big men: R 63–65, torso 64–66.

@@ -1,7 +1,7 @@
 # API reference (engine/)
 
 All coordinates are in a **1920×1080 scene** (road/city/wide scenes are 3840 wide; `--vertical` renders a cropped **1080×1920** 9:16 portrait frame). Characters stand with their
-**feet at (x, y)**; an adult at scale 1 is ~300 units tall, head radius 61. Typical scales: 1.3–1.6 for
+**feet at (x, y)**; an adult at scale 1 is ~280 units tall, realistic oval head radius 30 (1:6 human proportion with visible neck, sloped shoulders, and human-shaped limbs). Typical scales: 1.3–1.6 for
 full-body shots (feet at y≈960–1000), 2.2–2.5 with feet off-screen (y≈1200–1320) for close-ups.
 
 ## framework.js
@@ -62,7 +62,7 @@ Body & head
 | param | values |
 |---|---|
 | `skin` | hex. Presets: `C.skin #f0c38e`, `C.skinOld #e7b985`, darker `#e3ad78`, `#d9a06c` |
-| `R` | head radius (61 adult, 56–58 child, 63–65 big man) |
+| `R` | head radius (30 adult, 26–28 child, 32–34 big man; `headShape: 'circle'` optional) |
 | `headShape` | `round` (default) · `squircle` (rounded square) · `egg` |
 | `torsoW`, `torsoBW` | shoulder / hip width (46 child … 64 heavy) |
 | `old` | wrinkles |

@@ -36,7 +36,7 @@ function humanSheet(id, o) {
   s += box(664, 640, 840, 405, 'EXPRESSIONS');
   EXPR.forEach(([ex, bn], i) => {
     const x = 770 + (i % 4) * 210, y = 720 + Math.floor(i / 4) * 124;
-    s += circ(x, y, 42, '#e9dcbf', { stroke: 'none' }) + g(L.head({ skin: C.skin, R: 61, ...clean, __withHairBack: true }, clean.R ?? 61, { ...L.EXPR[ex] }), `translate(${x} ${y - 3}) scale(.58)`) + rect(x - 52, y + 36, 104, 24, CARD, { rx: 6, sw: 1.5 }) + text(x, y + 54, bn, { size: 16 });
+    s += circ(x, y, 42, '#e9dcbf', { stroke: 'none' }) + g(L.head({ skin: C.skin, R: 30, ...clean, __withHairBack: true }, clean.R ?? 30, { ...L.EXPR[ex] }), `translate(${x} ${y - 3}) scale(1.12)`) + rect(x - 52, y + 36, 104, 24, CARD, { rx: 6, sw: 1.5 }) + text(x, y + 54, bn, { size: 16 });
   });
   s += box(1532, 140, 352, 905, 'PALETTE · DESIGN');
   const pal = [['skin', clean.skin], ['top', clean.top], ['bottom', clean.lungi ?? clean.pajama ?? clean.skirt ?? clean.shorts], ['accent', clean.border ?? clean.sash ?? clean.vest ?? clean.tie ?? clean.orna ?? clean.coat], ['hair', clean.hairColor ?? (clean.hair ? C.hair : null)], ['headwear', clean.hijabColor ?? clean.capColor]].filter(p => p[1] && String(p[1]).startsWith('#'));

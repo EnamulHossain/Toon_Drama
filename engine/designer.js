@@ -21,9 +21,9 @@ const { C } = require('./lib');
 
 const SKIN = { fair: '#f4caa0', wheat: '#f0c38e', tan: '#ecb886', brown: '#e3ad78', dark: '#d39c68', deep: '#c38a5a' };
 const HAIRC = { black: C.hair, darkbrown: '#3d2a1e', brown: '#5a3d28', grey: '#cfc9bd', white: '#ebe7df', salt: '#8f8a82', henna: '#9a3d1e' };
-const AGE = { // scale of the whole figure, head radius, torso width, eye size
-  baby: { sc: 0.52, R: 64, tw: 40, eye: 1.15 }, child: { sc: 0.74, R: 60, tw: 44, eye: 1.1 }, teen: { sc: 0.9, R: 59, tw: 48, eye: 1.05 },
-  young: { sc: 1, R: 61, tw: 52, eye: 1 }, adult: { sc: 1, R: 61, tw: 54, eye: 1 }, middle: { sc: 1, R: 62, tw: 58, eye: 1 }, elder: { sc: 0.97, R: 61, tw: 52, eye: 1 },
+const AGE = { // scale of the whole figure, realistic 1:6 head radius, torso width, eye size
+  baby: { sc: 0.54, R: 32, tw: 44, eye: 1.12 }, child: { sc: 0.76, R: 29, tw: 48, eye: 1.06 }, teen: { sc: 0.92, R: 29, tw: 52, eye: 1.02 },
+  young: { sc: 1, R: 30, tw: 56, eye: 1 }, adult: { sc: 1, R: 30, tw: 58, eye: 1 }, middle: { sc: 1, R: 31, tw: 62, eye: 1 }, elder: { sc: 0.97, R: 30, tw: 56, eye: 1 },
 };
 const hex = (c, map, d) => !c ? d : c.startsWith('#') ? c : (map[c] ?? d);
 const NAMED = { white: '#f4efe3', offwhite: '#f1ece0', cream: '#e9d9b0', black: '#1f1d22', navy: '#2c3e66', blue: '#5b86b5', skyblue: '#8fb8de', red: '#b5323a', maroon: '#7d3a2c', pink: '#d06b8f', magenta: '#c0396b', orange: '#e0703a', yellow: '#e9c24c', green: '#3b7a5a', olive: '#7a7a45', teal: '#2f8a8a', purple: '#7a4c8a', brown: '#7b4d2f', grey: '#8a8f96', khaki: '#b9a57a' };
@@ -59,7 +59,7 @@ function design(spec) {
   const female = spec.gender === 'female';
   const age = AGE[spec.age] ? spec.age : 'adult', A = AGE[age];
   const old = age === 'elder';
-  const o = { expr: 'neutral' };
+  const o = { expr: 'neutral', gender: spec.gender, age };
   o.skin = hex(spec.skin, SKIN, old ? '#e7b985' : '#f0c38e');
   o.R = spec.headRadius ?? A.R;
   o.torsoW = A.tw + (spec.build === 'heavy' ? 12 : spec.build === 'thin' ? -4 : 0) + (female && age !== 'child' && age !== 'baby' ? -4 : 0);

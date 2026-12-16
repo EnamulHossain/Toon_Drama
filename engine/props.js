@@ -1093,9 +1093,9 @@ const PROPS = {
 };
 /** framed portrait of a character head; deceased:true adds a flower garland and dark frame */
 function portrait(L2, o, opts = {}) {
-  const head = L2.head({ skin: C.skin, R: 61, ...o, __withHairBack: true }, o.R ?? 61, { ...L2.EXPR[opts.expr ?? 'neutral'] });
+  const head = L2.head({ skin: C.skin, R: 30, ...o, __withHairBack: true }, o.R ?? 30, { ...L2.EXPR[opts.expr ?? 'neutral'] });
   let s = rect(-120, -150, 240, 300, opts.deceased ? '#3a2a20' : '#7b4d2f', { sw: 4, rx: 6 }) + rect(-100, -130, 200, 260, '#d9cdb4', { sw: 2.4 });
-  s += `<defs><clipPath id="pf${opts.id ?? 'x'}"><rect x="-100" y="-130" width="200" height="260"/></clipPath></defs>` + g(g(head, 'translate(0 -10) scale(1.25)') + rect(-60, 70, 120, 80, o.top ?? '#f4efe3', { sw: 2.4 }), null, { clip: `url(#pf${opts.id ?? 'x'})` });
+  s += `<defs><clipPath id="pf${opts.id ?? 'x'}"><rect x="-100" y="-130" width="200" height="260"/></clipPath></defs>` + g(g(head, 'translate(0 -15) scale(2.15)') + rect(-60, 70, 120, 80, o.top ?? '#f4efe3', { sw: 2.4 }), null, { clip: `url(#pf${opts.id ?? 'x'})` });
   if (opts.deceased) { // garland of marigolds draped over the frame
     let d = ''; for (let i = 0; i <= 16; i++) { const t = i / 16, x = -118 + t * 236, y = -150 + Math.sin(t * Math.PI) * 120; d += circ(x, y, 13, i % 2 ? '#f2a33a' : '#f6c94c', { sw: 1.6 }); }
     s += d + circ(0, -24, 15, '#f4efe3', { sw: 1.6 }) + circ(-22, -36, 12, '#f2a33a', { sw: 1.4 }) + circ(22, -36, 12, '#f6c94c', { sw: 1.4 });

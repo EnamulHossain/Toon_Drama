@@ -2135,168 +2135,155 @@ function fgFrame(spec, k, c) {
   return out + sprig(leftEdge, 1) + sprig(rightEdge, -1);
 }
 
-// ---- Era & Setting Variants: Village / Modern City / 90s Retro ----
+// ---- Era & Setting Variants: Village / Modern City / 90s Retro (Real 2D Vector) ----
 Object.assign(B, {
   kitchen_village: (spec) => {
-    const fl = 900, sc = 1.65;
+    const fl = 840, sc = 1.55;
     return {
       floor: fl, sc, bw: W, indoor: true,
-      slots: { left: 460, mid: 960, right: 1460 },
+      slots: { left: 480, mid: 960, right: 1440 },
       draw: (c) => {
         const ng = spec.time === 'night';
-        let s = `<rect width="${W}" height="${fl}" fill="${ng ? '#3e3026' : '#d8c2a3'}"/>`;
-        s += `<rect y="${fl}" width="${W}" height="${H - fl}" fill="${ng ? '#2c2119' : '#9c7b56'}"/>`;
-        // Bamboo/mud wall texture + clay stove (matir chula) + firewood + clay pots
-        for (let x = 80; x < W; x += 140) s += `<line x1="${x}" y1="0" x2="${x}" y2="${fl}" stroke="#5c432d" stroke-width="4" opacity="0.22"/>`;
-        s += `<rect x="180" y="${fl - 150}" width="300" height="150" rx="14" fill="#8b6548" stroke="#3a281c" stroke-width="3"/>`;
-        s += `<ellipse cx="330" cy="${fl - 150}" rx="90" ry="20" fill="#4a3324"/>`;
-        s += `<ellipse cx="330" cy="${fl - 165}" rx="56" ry="34" fill="#a84c2c" stroke="#2c1a10" stroke-width="2.5"/>`;
-        if (ng || c?.t >= 0) s += `<ellipse cx="330" cy="${fl - 45}" rx="34" ry="18" fill="#ff7b29" opacity="0.85"/>`;
-        s += `<rect x="1280" y="180" width="260" height="220" fill="${ng ? '#1b263b' : '#b8e0f6'}" stroke="#4a3324" stroke-width="6"/>`;
+        let s = roomShell(W, '#e2ceb0', '#cbb08a', '#b39068', '#8d6b47', fl);
+        for (let x = 90; x < W; x += 150) s += line(x, 0, x, fl - 22, { stroke: '#7a593a', sw: 3, op: 0.16 });
+        // Bamboo window + matir chula (clay stove) + earthen pot + glowing embers
+        s += rect(1260, 170, 280, 230, ng ? '#192238' : '#b8e0f6', { sw: 3, rx: 4 }) + line(1400, 170, 1400, 400, { sw: 2 }) + line(1260, 285, 1540, 285, { sw: 2 });
+        s += rect(170, fl - 145, 310, 145, '#926c4c', { sw: 2.2, rx: 14 }) + ell(325, fl - 145, 92, 18, '#4a3324', { sw: 1.8 });
+        s += ell(325, fl - 165, 58, 34, '#b55233', { sw: 2 }) + ell(325, fl - 42, 36, 16, '#ff7b29', { stroke: 'none', op: 0.88 });
+        if (ng) s += indoorNight(W, [[325, fl - 42, 420, '#ff923b', 0.55], [1400, 285, 360, '#809ec7', 0.25]]);
         return s;
       },
     };
   },
   kitchen_city: (spec) => {
-    const fl = 900, sc = 1.65;
+    const fl = 840, sc = 1.55;
     return {
       floor: fl, sc, bw: W, indoor: true,
-      slots: { left: 460, mid: 960, right: 1460 },
+      slots: { left: 480, mid: 960, right: 1440 },
       draw: (c) => {
         const ng = spec.time === 'night';
-        let s = `<rect width="${W}" height="${fl}" fill="${ng ? '#26303d' : '#eef3f7'}"/>`;
-        s += `<rect y="${fl}" width="${W}" height="${H - fl}" fill="${ng ? '#1c232d' : '#cfd8e3'}"/>`;
-        // Modular upper cabinets, fridge, marble counter, gas stove
-        s += `<rect x="120" y="120" width="760" height="210" rx="8" fill="#3b526b" stroke="#1e2a38" stroke-width="3"/>`;
-        s += `<rect x="120" y="${fl - 260}" width="1020" height="260" fill="#4f6d8a" stroke="#1e2a38" stroke-width="3"/>`;
-        s += `<rect x="110" y="${fl - 275}" width="1040" height="24" rx="4" fill="#f8fafc" stroke="#1e2a38" stroke-width="2.5"/>`;
-        s += `<rect x="1360" y="${fl - 560}" width="310" height="560" rx="12" fill="#d9e2ec" stroke="#1e2a38" stroke-width="3.5"/>`;
-        s += `<line x1="1360" y1="${fl - 340}" x2="1670" y2="${fl - 340}" stroke="#1e2a38" stroke-width="3"/>`;
+        let s = roomShell(W, '#f3f6f9', '#dce4ec', '#d5dde6', '#b8c4d0', fl);
+        // Tile backsplash + modular cabinets + marble counter + double-door fridge
+        for (let y = 350; y < fl - 270; y += 45) s += line(120, y, 1140, y, { stroke: '#9aa8b8', sw: 1, op: 0.28 });
+        s += rect(120, 110, 780, 210, '#3e5873', { sw: 2, rx: 6 }) + line(380, 110, 380, 320, { sw: 1.6 }) + line(640, 110, 640, 320, { sw: 1.6 });
+        s += rect(120, fl - 260, 1020, 260, '#506f8f', { sw: 2 }) + rect(110, fl - 276, 1040, 22, '#fbfcfd', { sw: 1.8, rx: 4 });
+        s += rect(1350, fl - 560, 320, 560, '#dce4ec', { sw: 2.2, rx: 10 }) + line(1350, fl - 335, 1670, fl - 335, { sw: 2 });
+        if (ng) s += indoorNight(W, [[520, 340, 520, '#fff2d6', 0.45]]);
         return s;
       },
     };
   },
   kitchen_90s: (spec) => {
-    const fl = 900, sc = 1.65;
+    const fl = 840, sc = 1.55;
     return {
       floor: fl, sc, bw: W, indoor: true,
-      slots: { left: 460, mid: 960, right: 1460 },
+      slots: { left: 480, mid: 960, right: 1440 },
       draw: (c) => {
         const ng = spec.time === 'night';
-        let s = `<rect width="${W}" height="${fl}" fill="${ng ? '#363228' : '#e6dec5'}"/>`;
-        s += `<rect y="${fl}" width="${W}" height="${H - fl}" fill="${ng ? '#25211a' : '#b09e7e'}"/>`;
-        // 90s wooden meat-safe (mitsef), kerosene stove, brass pots
-        s += `<rect x="160" y="${fl - 440}" width="280" height="440" rx="6" fill="#7c5234" stroke="#2c1a10" stroke-width="3"/>`;
-        s += `<rect x="185" y="${fl - 400}" width="230" height="150" fill="#b8c4b8" stroke="#2c1a10" stroke-width="2"/>`;
-        s += `<rect x="640" y="${fl - 220}" width="460" height="220" fill="#9e7652" stroke="#2c1a10" stroke-width="3"/>`;
-        s += `<rect x="760" y="${fl - 290}" width="110" height="70" rx="6" fill="#4b6b5c" stroke="#2c1a10" stroke-width="2.5"/>`;
+        let s = roomShell(W, '#ebe3cc', '#d4c8a8', '#b8a686', '#948262', fl);
+        // 90s wooden meat-safe (mitsef), brass pots, kerosene stove
+        s += rect(160, fl - 440, 280, 440, '#855836', { sw: 2.2, rx: 5 }) + rect(185, fl - 405, 230, 150, '#bfc9bd', { sw: 1.8 });
+        s += rect(630, fl - 220, 480, 220, '#a37b56', { sw: 2.2 }) + rect(760, fl - 285, 115, 65, '#4b6b5c', { sw: 2, rx: 5 });
+        s += ell(980, fl - 242, 34, 22, '#c89b3c', { sw: 1.8 });
+        if (ng) s += indoorNight(W, [[960, 220, 560, '#ffdf9e', 0.52]]);
         return s;
       },
     };
   },
   bedroom_village: (spec) => {
-    const fl = 900, sc = 1.65;
+    const fl = 840, sc = 1.55;
     return {
       floor: fl, sc, bw: W, indoor: true,
-      slots: { left: 460, mid: 960, right: 1460 },
+      slots: { left: 480, mid: 960, right: 1440 },
       draw: (c) => {
         const ng = spec.time === 'night';
-        let s = `<rect width="${W}" height="${fl}" fill="${ng ? '#2c2620' : '#d6c1a3'}"/>`;
-        s += `<rect y="${fl}" width="${W}" height="${H - fl}" fill="${ng ? '#1e1914' : '#8c6d4f'}"/>`;
-        // Wooden chouki bed + mosquito net posts + tin/bamboo wall
-        s += `<rect x="220" y="${fl - 180}" width="580" height="120" rx="6" fill="#7a4e2d" stroke="#2c1a10" stroke-width="3"/>`;
-        s += `<rect x="235" y="${fl - 210}" width="550" height="40" rx="8" fill="#e8b4a8" stroke="#2c1a10" stroke-width="2.5"/>`;
-        s += `<rect x="1220" y="160" width="260" height="240" fill="${ng ? '#162033' : '#a8d5ef'}" stroke="#4a3324" stroke-width="6"/>`;
+        let s = roomShell(W, '#dfd0b8', '#c6b090', '#a68662', '#826444', fl);
+        s += rect(210, fl - 180, 600, 120, '#7a4e2d', { sw: 2.2, rx: 6 }) + rect(225, fl - 208, 570, 38, '#e8b4a8', { sw: 1.8, rx: 8 });
+        s += rect(235, fl - 235, 110, 32, '#fff8ef', { sw: 1.6, rx: 10 });
+        s += rect(1220, 160, 260, 240, ng ? '#162033' : '#a8d5ef', { sw: 3, rx: 4 }) + line(1350, 160, 1350, 400, { sw: 2 });
+        if (ng) s += indoorNight(W, [[920, 320, 480, '#ffd480', 0.48]]);
         return s;
       },
     };
   },
   bedroom_city: (spec) => {
-    const fl = 900, sc = 1.65;
+    const fl = 840, sc = 1.55;
     return {
       floor: fl, sc, bw: W, indoor: true,
-      slots: { left: 460, mid: 960, right: 1460 },
+      slots: { left: 480, mid: 960, right: 1440 },
       draw: (c) => {
         const ng = spec.time === 'night';
-        let s = `<rect width="${W}" height="${fl}" fill="${ng ? '#212936' : '#f2ede4'}"/>`;
-        s += `<rect y="${fl}" width="${W}" height="${H - fl}" fill="${ng ? '#181e28' : '#c9b8a3'}"/>`;
-        // Modern queen bed + wardrobe + large glass window
-        s += `<rect x="200" y="${fl - 240}" width="640" height="180" rx="10" fill="#46586e" stroke="#1d242e" stroke-width="3"/>`;
-        s += `<rect x="215" y="${fl - 270}" width="610" height="55" rx="10" fill="#ffffff" stroke="#1d242e" stroke-width="2.5"/>`;
-        s += `<rect x="1280" y="${fl - 560}" width="380" height="560" rx="6" fill="#6b513e" stroke="#1d242e" stroke-width="3"/>`;
+        let s = roomShell(W, '#f5f1e8', '#e2d9cb', '#cfbfa8', '#b09e84', fl);
+        s += rect(200, fl - 240, 640, 180, '#46586e', { sw: 2.2, rx: 10 }) + rect(215, fl - 268, 610, 52, '#ffffff', { sw: 1.8, rx: 10 });
+        s += rect(230, fl - 295, 130, 34, '#e2e8f0', { sw: 1.6, rx: 10 });
+        s += rect(1280, fl - 560, 380, 560, '#735843', { sw: 2.2, rx: 6 }) + line(1470, fl - 560, 1470, fl, { sw: 1.8 });
+        if (ng) s += indoorNight(W, [[900, 520, 420, '#ffe09e', 0.55]]);
         return s;
       },
     };
   },
   bedroom_90s: (spec) => {
-    const fl = 900, sc = 1.65;
+    const fl = 840, sc = 1.55;
     return {
       floor: fl, sc, bw: W, indoor: true,
-      slots: { left: 460, mid: 960, right: 1460 },
+      slots: { left: 480, mid: 960, right: 1440 },
       draw: (c) => {
         const ng = spec.time === 'night';
-        let s = `<rect width="${W}" height="${fl}" fill="${ng ? '#2d2b24' : '#e0d8c0'}"/>`;
-        s += `<rect y="${fl}" width="${W}" height="${H - fl}" fill="${ng ? '#201e18' : '#a39173'}"/>`;
-        // Classic wooden bed + almirah + wall calendar
-        s += `<rect x="220" y="${fl - 210}" width="580" height="150" rx="6" fill="#6b4428" stroke="#2c1a10" stroke-width="3"/>`;
-        s += `<rect x="1260" y="${fl - 520}" width="320" height="520" rx="6" fill="#5e3c23" stroke="#2c1a10" stroke-width="3"/>`;
-        s += `<rect x="960" y="180" width="120" height="170" fill="#fff8eb" stroke="#2c1a10" stroke-width="2"/>`;
+        let s = roomShell(W, '#e6dec6', '#ccc0a0', '#ad9a7a', '#8c795b', fl);
+        s += rect(220, fl - 210, 580, 150, '#6b4428', { sw: 2.2, rx: 6 }) + rect(235, fl - 236, 550, 34, '#d9e2cc', { sw: 1.8, rx: 6 });
+        s += rect(1260, fl - 520, 320, 520, '#5e3c23', { sw: 2.2, rx: 6 }) + rect(960, 180, 120, 170, '#fff8eb', { sw: 1.8 });
+        if (ng) s += indoorNight(W, [[940, 260, 520, '#ffe099', 0.5]]);
         return s;
       },
     };
   },
   living_village: (spec) => {
-    const fl = 900, sc = 1.65;
+    const fl = 840, sc = 1.55;
     return {
       floor: fl, sc, bw: W, indoor: true,
-      slots: { left: 460, mid: 960, right: 1460 },
+      slots: { left: 480, mid: 960, right: 1440 },
       draw: (c) => {
         const ng = spec.time === 'night';
-        let s = `<rect width="${W}" height="${fl}" fill="${ng ? '#2f2821' : '#dfd0b8'}"/>`;
-        s += `<rect y="${fl}" width="${W}" height="${H - fl}" fill="${ng ? '#211c16' : '#9c7e5e'}"/>`;
-        // Woven mat (pati), wooden bench, clay pitcher
-        s += `<rect x="340" y="${fl - 28}" width="780" height="28" rx="4" fill="#c79f56" stroke="#4a3324" stroke-width="2"/>`;
-        s += `<rect x="1180" y="${fl - 180}" width="420" height="180" rx="8" fill="#7a5234" stroke="#2c1a10" stroke-width="3"/>`;
+        let s = roomShell(W, '#e5d7c0', '#cbb99a', '#a88864', '#866949', fl);
+        s += rect(340, fl - 26, 780, 26, '#c79f56', { sw: 1.8, rx: 4 }) + rect(1180, fl - 180, 420, 180, '#7a5234', { sw: 2.2, rx: 8 });
+        if (ng) s += indoorNight(W, [[960, 240, 560, '#ffd98a', 0.52]]);
         return s;
       },
     };
   },
   living_city: (spec) => {
-    const fl = 900, sc = 1.65;
+    const fl = 840, sc = 1.55;
     return {
       floor: fl, sc, bw: W, indoor: true,
-      slots: { left: 460, mid: 960, right: 1460 },
+      slots: { left: 480, mid: 960, right: 1440 },
       draw: (c) => {
         const ng = spec.time === 'night';
-        let s = `<rect width="${W}" height="${fl}" fill="${ng ? '#232b36' : '#f4f1ea'}"/>`;
-        s += `<rect y="${fl}" width="${W}" height="${H - fl}" fill="${ng ? '#181e26' : '#d2c7b8'}"/>`;
-        // Modern sofa, coffee table, flat-screen TV
-        s += `<rect x="220" y="${fl - 210}" width="620" height="150" rx="18" fill="#3a6b7c" stroke="#1c2730" stroke-width="3"/>`;
-        s += `<rect x="1220" y="260" width="440" height="250" rx="8" fill="#182026" stroke="#0d1114" stroke-width="4"/>`;
+        let s = roomShell(W, '#f6f3ec', '#e3dcd0', '#d8cdbe', '#baa994', fl);
+        s += rect(220, fl - 210, 620, 150, '#3a6b7c', { sw: 2.2, rx: 16 }) + rect(240, fl - 240, 160, 40, '#528a9e', { sw: 1.6, rx: 10 });
+        s += rect(1220, 250, 440, 250, '#182026', { sw: 3, rx: 8 }) + rect(1236, 266, 408, 218, '#263542', { stroke: 'none' });
+        if (ng) s += indoorNight(W, [[1440, 375, 480, '#8ad4ff', 0.35], [520, 200, 520, '#ffebb8', 0.42]]);
         return s;
       },
     };
   },
   living_90s: (spec) => {
-    const fl = 900, sc = 1.65;
+    const fl = 840, sc = 1.55;
     return {
       floor: fl, sc, bw: W, indoor: true,
-      slots: { left: 460, mid: 960, right: 1460 },
+      slots: { left: 480, mid: 960, right: 1440 },
       draw: (c) => {
         const ng = spec.time === 'night';
-        let s = `<rect width="${W}" height="${fl}" fill="${ng ? '#2e2b22' : '#e8dec6'}"/>`;
-        s += `<rect y="${fl}" width="${W}" height="${H - fl}" fill="${ng ? '#211f18' : '#a89678'}"/>`;
-        // Cane sofa (beter sofa) + CRT box TV on wooden stand
-        s += `<rect x="220" y="${fl - 200}" width="580" height="140" rx="10" fill="#a67c46" stroke="#2c1a10" stroke-width="3"/>`;
-        s += `<rect x="1280" y="${fl - 220}" width="280" height="220" fill="#6b4428" stroke="#2c1a10" stroke-width="3"/>`;
-        s += `<rect x="1310" y="${fl - 400}" width="220" height="180" rx="12" fill="#3b3b3b" stroke="#1c1c1c" stroke-width="3"/>`;
+        let s = roomShell(W, '#ede4cd', '#d5c7a7', '#b5a282', '#917d5f', fl);
+        s += rect(220, fl - 200, 580, 140, '#a67c46', { sw: 2.2, rx: 10 }) + rect(1280, fl - 220, 280, 220, '#6b4428', { sw: 2.2 });
+        s += rect(1310, fl - 400, 220, 180, '#3b3b3b', { sw: 2.2, rx: 12 }) + rect(1330, fl - 380, 150, 130, '#4e5d66', { sw: 1.6, rx: 8 });
+        if (ng) s += indoorNight(W, [[960, 220, 560, '#ffdf9e', 0.5]]);
         return s;
       },
     };
   },
 });
 
-// ---- Cinematic Drone-View & Animated Nature Environments ----
+// ---- Cinematic Drone-View & Animated Nature Environments (Real 2D Vector) ----
 Object.assign(B, {
   drone_village_panorama: (spec) => {
     const fl = 920, sc = 1.15;
@@ -2304,20 +2291,13 @@ Object.assign(B, {
       floor: fl, sc, bw: W, indoor: false,
       slots: { left: 420, mid: 960, right: 1500 },
       draw: (c) => {
-        const t = c?.t ?? 0, ng = spec.time === 'night';
-        let s = `<rect width="${W}" height="420" fill="${ng ? '#121b2e' : '#8ed0f6'}"/>`;
-        s += `<rect y="420" width="${W}" height="${H - 420}" fill="${ng ? '#1a2e22' : '#6ab04c'}"/>`;
-        // Drifting clouds
-        for (let i = 0; i < 4; i++) {
-          const cx = ((i * 520 + t * 18) % (W + 300)) - 150;
-          s += `<ellipse cx="${cx}" cy="${110 + (i % 2) * 55}" rx="110" ry="34" fill="#fff" opacity="${ng ? 0.14 : 0.78}"/>`;
-        }
-        // Winding village path + pond + tin-roof huts from above
-        s += `<path d="M 0 680 Q 480 560 960 660 T 1920 620 L 1920 710 Q 1440 740 960 730 T 0 760 Z" fill="#d4b483" opacity="0.88"/>`;
-        s += `<ellipse cx="1450" cy="540" rx="210" ry="70" fill="${ng ? '#193549' : '#4fa3d1'}" stroke="#3b6e4c" stroke-width="4"/>`;
+        const t = (c?.T ?? c?.t ?? 0), ng = spec.time === 'night';
+        let s = sky(spec.time ?? 'day', W, 440, c) + lg('dvg', ng ? '#1a2e22' : '#7ac258', ng ? '#122118' : '#53943c');
+        s += `<rect y="410" width="${W}" height="${H - 410}" fill="url(#dvg)"/>`;
+        s += path('M 0 680 Q 480 560 960 660 T 1920 620 L 1920 710 Q 1440 740 960 730 T 0 760 Z', '#d4b483', { stroke: 'none', op: 0.88 });
+        s += ell(1450, 540, 210, 70, ng ? '#193549' : '#4fa3d1', { stroke: '#3b6e4c', sw: 2.5 });
         for (const [hx, hy] of [[320, 480], [620, 440], [1080, 490]]) {
-          s += `<rect x="${hx}" y="${hy}" width="130" height="75" fill="#d9c2a3" stroke="#3a281c" stroke-width="2.5"/>`;
-          s += `<polygon points="${hx - 12},${hy} ${hx + 65},${hy - 42} ${hx + 142},${hy}" fill="#b35c44" stroke="#3a281c" stroke-width="2.5"/>`;
+          s += rect(hx, hy, 130, 75, '#d9c2a3', { sw: 1.8 }) + path(`M ${hx - 12} ${hy} L ${hx + 65} ${hy - 42} L ${hx + 142} ${hy} Z`, '#b35c44', { sw: 1.8 });
         }
         return s;
       },
@@ -2329,22 +2309,18 @@ Object.assign(B, {
       floor: fl, sc, bw: W, indoor: false,
       slots: { left: 460, mid: 960, right: 1460 },
       draw: (c) => {
-        const t = c?.t ?? 0, ng = spec.time === 'night';
-        let s = `<rect width="${W}" height="380" fill="${ng ? '#151e30' : '#f7d794'}"/>`;
-        if (!ng) s += `<circle cx="1520" cy="180" r="110" fill="#fff4c2" opacity="0.55"/>`;
-        s += `<path d="M 0 380 Q 480 330 960 365 T 1920 350 L 1920 420 L 0 420 Z" fill="${ng ? '#1c2b1e' : '#789e48'}"/>`;
-        s += `<rect y="380" width="${W}" height="${H - 380}" fill="${ng ? '#2c2c16' : '#c7931e'}"/>`;
-        // Layered lush swaying golden paddy stalks + drooping grain ears
+        const t = (c?.T ?? c?.t ?? 0), ng = spec.time === 'night';
+        let s = sky(spec.time ?? 'golden', W, 410, c) + lg('dpg', ng ? '#242412' : '#d9a426', ng ? '#19190c' : '#a87814');
+        s += path('M 0 390 Q 480 340 960 375 T 1920 360 L 1920 430 L 0 430 Z', ng ? '#1c2b1e' : '#6c9442', { stroke: 'none' });
+        s += `<rect y="390" width="${W}" height="${H - 390}" fill="url(#dpg)"/>`;
         const cols = ng ? ['#4a471e', '#5e5826', '#70682d'] : ['#b88214', '#d9a426', '#f2c84b'];
         for (let row = 0; row < 5; row++) {
-          const y0 = 420 + row * 125;
-          const step = 34 - row * 2;
+          const y0 = 425 + row * 125, step = 34 - row * 2;
           for (let x = 16; x < W; x += step) {
             const sway = Math.sin(t * 2.4 + x * 0.014 + row * 0.9) * (7 + row * 1.5);
-            const col = cols[(x + row) % cols.length];
             const tipX = x + sway, tipY = y0 - 18 - row * 4;
-            s += `<path d="M ${x} ${y0 + 75} Q ${x + sway * 0.4} ${y0 + 25} ${tipX} ${tipY}" stroke="${ng ? '#3b4a24' : '#7a942e'}" stroke-width="3" fill="none"/>`;
-            s += `<ellipse cx="${tipX + 4}" cy="${tipY + 5}" rx="5.5" ry="12" transform="rotate(${(18 + sway * 0.6).toFixed(1)} ${tipX + 4} ${tipY + 5})" fill="${col}" stroke="#5c3d0e" stroke-width="1"/>`;
+            s += path(`M ${x} ${y0 + 75} Q ${x + sway * 0.4} ${y0 + 25} ${tipX} ${tipY}`, 'none', { stroke: ng ? '#3b4a24' : '#7a942e', sw: 2.6 });
+            s += `<ellipse cx="${tipX + 4}" cy="${tipY + 5}" rx="5.5" ry="12" transform="rotate(${(18 + sway * 0.6).toFixed(1)} ${tipX + 4} ${tipY + 5})" fill="${cols[(x + row) % cols.length]}" stroke="#5c3d0e" stroke-width="0.9"/>`;
           }
         }
         return s;
@@ -2357,14 +2333,13 @@ Object.assign(B, {
       floor: fl, sc, bw: W, indoor: false,
       slots: { left: 460, mid: 960, right: 1460 },
       draw: (c) => {
-        const t = c?.t ?? 0, ng = spec.time === 'night';
-        let s = `<rect width="${W}" height="${fl}" fill="${ng ? '#162033' : '#a8dbf7'}"/>`;
-        s += `<rect y="${fl}" width="${W}" height="${H - fl}" fill="${ng ? '#2c2c34' : '#95a5a6'}"/>`;
-        // Tree-lined avenue with gently swaying canopies
+        const t = (c?.T ?? c?.t ?? 0), ng = spec.time === 'night';
+        let s = sky(spec.time ?? 'day', W, fl, c) + lg('tav', ng ? '#262830' : '#aeb7bc', ng ? '#1a1c22' : '#859096');
+        s += `<rect y="${fl}" width="${W}" height="${H - fl}" fill="url(#tav)"/>`;
         for (const [tx, scale] of [[180, 1.1], [480, 0.85], [1440, 0.85], [1740, 1.1]]) {
-          const sway = Math.sin(t * 2.1 + tx * 0.01) * 9;
-          s += `<rect x="${tx - 18 * scale}" y="${fl - 380 * scale}" width="${36 * scale}" height="${380 * scale}" fill="#6e472b" stroke="#2c1a10" stroke-width="2.5"/>`;
-          s += `<circle cx="${tx + sway}" cy="${fl - 420 * scale}" r="${120 * scale}" fill="${ng ? '#1e4028' : '#4a8c4a'}" stroke="#244724" stroke-width="3"/>`;
+          const sway = Math.sin(t * 2.1 + tx * 0.01) * 8;
+          s += rect(tx - 18 * scale, fl - 380 * scale, 36 * scale, 380 * scale, '#6e472b', { sw: 2 });
+          s += circ(tx + sway, fl - 420 * scale, 120 * scale, ng ? '#1e4028' : '#4a8c4a', { sw: 2.2 });
         }
         return s;
       },
@@ -2376,15 +2351,12 @@ Object.assign(B, {
       floor: fl, sc, bw: W, indoor: false,
       slots: { left: 440, mid: 960, right: 1480 },
       draw: (c) => {
-        const t = c?.t ?? 0, ng = spec.time === 'night';
-        let s = `<rect width="${W}" height="${fl}" fill="${ng ? '#141e30' : '#9ad4f5'}"/>`;
-        s += `<rect y="${fl}" width="${W}" height="${H - fl}" fill="${ng ? '#1b3320' : '#63a355'}"/>`;
-        const sway = Math.sin(t * 1.9) * 11;
-        // Giant banyan trunk & swaying canopy
-        s += `<path d="M 880 ${fl} Q 910 640 840 460 L 1080 460 Q 1010 640 1040 ${fl} Z" fill="#6b4423" stroke="#2c1a10" stroke-width="3"/>`;
-        for (const [dx, dy, r0] of [[-180, -40, 150], [0, -110, 190], [190, -35, 155]]) {
-          s += `<circle cx="${960 + dx + sway}" cy="${440 + dy}" r="${r0}" fill="${ng ? '#1c3d24' : '#3d8242'}" stroke="#204523" stroke-width="3"/>`;
-        }
+        const t = (c?.T ?? c?.t ?? 0), ng = spec.time === 'night';
+        let s = sky(spec.time ?? 'day', W, fl, c) + lg('btf', ng ? '#1b3320' : '#73b35e', ng ? '#122416' : '#518a3f');
+        s += `<rect y="${fl}" width="${W}" height="${H - fl}" fill="url(#btf)"/>`;
+        const sway = Math.sin(t * 1.9) * 10;
+        s += path(`M 880 ${fl} Q 910 640 840 460 L 1080 460 Q 1010 640 1040 ${fl} Z`, '#6b4423', { sw: 2.2 });
+        for (const [dx, dy, r0] of [[-180, -40, 150], [0, -110, 190], [190, -35, 155]]) s += circ(960 + dx + sway, 440 + dy, r0, ng ? '#1c3d24' : '#3d8242', { sw: 2.2 });
         return s;
       },
     };
@@ -2396,11 +2368,9 @@ Object.assign(B, {
       slots: { left: 420, mid: 960, right: 1500 },
       draw: (c) => {
         const ng = spec.time === 'night';
-        let s = `<rect width="${W}" height="320" fill="${ng ? '#141e30' : '#8ed0f6'}"/>`;
-        s += `<rect y="320" width="${W}" height="${H - 320}" fill="${ng ? '#1c3b24' : '#58b368'}"/>`;
-        // Wide open field markings + surrounding trees
-        s += `<rect x="260" y="440" width="1400" height="460" rx="18" fill="none" stroke="#ffffff" stroke-width="5" opacity="0.55"/>`;
-        s += `<circle cx="960" cy="670" r="95" fill="none" stroke="#ffffff" stroke-width="5" opacity="0.55"/>`;
+        let s = sky(spec.time ?? 'day', W, 360, c) + lg('dpf', ng ? '#1c3b24' : '#65bf73', ng ? '#142919' : '#4a9956');
+        s += `<rect y="320" width="${W}" height="${H - 320}" fill="url(#dpf)"/>`;
+        s += rect(260, 440, 1400, 460, 'none', { stroke: '#fff', sw: 4.5, rx: 18, op: 0.5 }) + circ(960, 670, 95, 'none', { stroke: '#fff', sw: 4.5, op: 0.5 });
         return s;
       },
     };
@@ -2411,13 +2381,12 @@ Object.assign(B, {
       floor: fl, sc, bw: W, indoor: false,
       slots: { left: 420, mid: 960, right: 1500 },
       draw: (c) => {
-        const t = c?.t ?? 0, ng = spec.time === 'night';
-        let s = `<rect width="${W}" height="340" fill="${ng ? '#121b2e' : '#89cff0'}"/>`;
-        s += `<rect y="340" width="${W}" height="${H - 340}" fill="${ng ? '#183024' : '#5ca856'}"/>`;
-        // Winding river + animated water ripples + boat
-        s += `<path d="M 0 540 Q 480 450 960 560 T 1920 510 L 1920 790 Q 1440 830 960 760 T 0 800 Z" fill="${ng ? '#18344a' : '#3a9ad9'}"/>`;
+        const t = (c?.T ?? c?.t ?? 0), ng = spec.time === 'night';
+        let s = sky(spec.time ?? 'day', W, 370, c) + lg('drd', ng ? '#183024' : '#69b560', ng ? '#112219' : '#4b8c43');
+        s += `<rect y="340" width="${W}" height="${H - 340}" fill="url(#drd)"/>`;
+        s += path('M 0 540 Q 480 450 960 560 T 1920 510 L 1920 790 Q 1440 830 960 760 T 0 800 Z', ng ? '#18344a' : '#3a9ad9', { stroke: 'none' });
         const bx = ((t * 42) % (W + 200)) - 100;
-        s += `<path d="M ${bx} 640 Q ${bx + 60} 670 ${bx + 120} 640 Z" fill="#6e472b" stroke="#2c1a10" stroke-width="2.5"/>`;
+        s += path(`M ${bx} 640 Q ${bx + 60} 670 ${bx + 120} 640 Z`, '#6e472b', { sw: 2 });
         return s;
       },
     };

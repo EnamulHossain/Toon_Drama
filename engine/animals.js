@@ -4,22 +4,34 @@ const L = require('./lib');
 const { C, g, path, circ, ell, rect, line } = L;
 
 function eye(x, y, r, o) {
-  let s = circ(x, y, r, '#fbf8f1', { sw: 2 });
+  const r0 = Math.max(2.2, r * 0.74);
+  let s = circ(x, y, r0, '#fbf8f1', { sw: 1.5 });
   const ex = o.expr;
-  const lid = o.blink ? 0.95 : ex === 'sad' || ex === 'crying' ? 0.45 : ex === 'angry' ? 0.4 : ex === 'sleepy' ? 0.75 : ex === 'worried' ? 0.28 : ex === 'scared' ? 0 : 0.15;
-  s += circ(x + r * 0.25 + (o.look ?? 0) * r * 0.3, y + r * 0.1, r * 0.45, C.ink, { stroke: 'none' }) + circ(x + r * 0.4, y - r * 0.15, r * 0.14, '#fff', { stroke: 'none' });
-  if (lid > 0.1) s += path(`M ${x - r - 1} ${y - r - 1} L ${x + r + 1} ${y - r - 1} L ${x + r + 1} ${y - r + 2 * r * lid} L ${x - r - 1} ${y - r + 2 * r * lid} Z`, o.lidColor ?? o.color ?? '#d8c8a8', { sw: 0, stroke: 'none' }) + line(x - r, y - r + 2 * r * lid, x + r, y - r + 2 * r * lid, { sw: 2 });
-  if (ex === 'angry') s += line(x - r, y - r - 4, x + r, y - r + 2, { sw: 3 });
-  if (ex === 'sad' || ex === 'worried' || ex === 'crying') s += line(x - r, y - r + 1, x + r, y - r - 5, { sw: 3 });
-  if (ex === 'surprised' || ex === 'scared') s = circ(x, y, r * 1.18, '#fbf8f1', { sw: 2 }) + circ(x + r * 0.2, y, r * (ex === 'scared' ? 0.34 : 0.4), C.ink, { stroke: 'none' });
-  if (o.tears || ex === 'crying') s += path(`M ${x} ${y + r + 2} q 4 10 0 16 q -4 -6 0 -16 Z`, C.tear, { sw: 1.4, stroke: '#4d86b5' });
+  const lid = o.blink ? 0.95 : ex === 'sad' || ex === 'crying' ? 0.45 : ex === 'angry' ? 0.4 : ex === 'sleepy' ? 0.75 : ex === 'worried' ? 0.28 : ex === 'scared' ? 0 : 0.16;
+  s += circ(x + r0 * 0.22 + (o.look ?? 0) * r0 * 0.28, y + r0 * 0.08, r0 * 0.48, C.ink, { stroke: 'none' }) + circ(x + r0 * 0.36, y - r0 * 0.14, r0 * 0.16, '#fff', { stroke: 'none' });
+  if (lid > 0.1) s += path(`M ${x - r0 - 1} ${y - r0 - 1} L ${x + r0 + 1} ${y - r0 - 1} L ${x + r0 + 1} ${y - r0 + 2 * r0 * lid} L ${x - r0 - 1} ${y - r0 + 2 * r0 * lid} Z`, o.lidColor ?? o.color ?? '#d8c8a8', { sw: 0, stroke: 'none' }) + line(x - r0, y - r0 + 2 * r0 * lid, x + r0, y - r0 + 2 * r0 * lid, { sw: 1.6 });
+  if (ex === 'angry') s += line(x - r0, y - r0 - 3, x + r0, y - r0 + 2, { sw: 2.2 });
+  if (ex === 'sad' || ex === 'worried' || ex === 'crying') s += line(x - r0, y - r0 + 1, x + r0, y - r0 - 4, { sw: 2.2 });
+  if (ex === 'surprised' || ex === 'scared') s = circ(x, y, r0 * 1.15, '#fbf8f1', { sw: 1.5 }) + circ(x + r0 * 0.18, y, r0 * (ex === 'scared' ? 0.34 : 0.4), C.ink, { stroke: 'none' });
+  if (o.tears || ex === 'crying') s += path(`M ${x} ${y + r0 + 2} q 3 8 0 13 q -3 -5 0 -13 Z`, C.tear, { sw: 1.2, stroke: '#4d86b5' });
   return s;
 }
 
 const legs = (xs, top, len, col, o, w = 7, amp = 7) => xs.map((x, i) => {
   const ph = o.walk === undefined ? 0 : Math.sin(o.walk + (i % 2 ? Math.PI : 0)) * amp;
   const lift = o.walk === undefined ? 0 : Math.max(0, -Math.cos(o.walk + (i % 2 ? Math.PI : 0))) * (amp * 0.45);
-  return L.limbPublic([[x, top], [x + ph, -3 - lift]], col, w) + ell(x + ph, -3 - lift, w * 0.9, 3.5, o.hoof ?? C.ink, { sw: 1.4 });
+  const legC = (i === 0 || i === 2) ? L.shade(col, -0.18) : col;
+  const isBack = i < 2;
+  const tw = w * 1.35, mw = w * 0.72, bw = w * 0.52;
+  const ky = top * 0.52 - lift * 0.4, fy = -2 - lift;
+  const kx = x + ph * 0.55 + (isBack ? -2.5 : 1.5), fx = x + ph;
+  // Sculpted anatomical tapered leg polygon (muscular upper thigh/shoulder -> slim shin -> paw/hoof)
+  const legPoly = `M ${x - tw} ${top + 4} Q ${kx - mw * 1.1} ${ky} ${fx - bw} ${fy} L ${fx + bw * 1.2} ${fy} Q ${kx + mw * 0.9} ${ky} ${x + tw * 0.85} ${top + 4} Z`;
+  const foot = o.paw
+    ? path(`M ${fx - bw * 1.1} ${fy - 1} L ${fx + bw * 2.1} ${fy - 1} Q ${fx + bw * 2.5} ${fy + 3.5} ${fx + bw * 1.3} ${fy + 4} L ${fx - bw} ${fy + 4} Z`, legC, { stroke: C.ink, sw: 1.2 }) +
+      line(fx + bw * 0.4, fy + 1.5, fx + bw * 0.4, fy + 3.8, { sw: 1.1 }) + line(fx + bw * 1.2, fy + 1.5, fx + bw * 1.2, fy + 3.8, { sw: 1.1 })
+    : path(`M ${fx - bw * 1.05} ${fy - 1} L ${fx + bw * 1.5} ${fy - 1} L ${fx + bw * 1.8} ${fy + 4} L ${fx - bw * 1.1} ${fy + 4} Z`, o.hoof ?? '#3a3430', { sw: 1.2 });
+  return path(legPoly, legC, { stroke: C.ink, sw: 1.2 }) + foot;
 }).join('');
 
 function drawMarkings(kind, rx, ry, by, sp) {
@@ -61,20 +73,23 @@ function quad(o, cfg) {
   else if (cfg.tail === 'thin') inner += path(`M ${-rx + 2} ${by} Q ${-rx - 24} ${by + 6 + wag * 0.4} ${-rx - 34} ${by - 8 + wag * 0.6}`, 'none', { stroke: '#e8a8a8', sw: 2.8 });
   else if (cfg.tail !== 'none') inner += path(`M ${-rx + 2} ${by - 2} Q ${-rx - 22} ${by - 10 + wag * 0.5} ${-rx - 26} ${by + 12}`, 'none', { stroke: c, sw: 6 });
 
-  // legs
-  inner += legs(xs, by + ry * 0.45, 0, c, o, lw, cfg.hop ? 11 : 7);
+  // legs (auto-detect paw vs hoof unless specified)
+  const isUngulate = !!(cfg.horns || cfg.hump || cfg.hoof || cfg.tail === 'tuft' || cfg.mark === 'fleece' || cfg.tusks || cfg.bigEars);
+  inner += legs(xs, by + ry * 0.45, 0, c, { ...o, paw: o.paw ?? !isUngulate }, lw, cfg.hop ? 11 : 7);
 
-  // torso + hump + markings
-  inner += ell(0, by, rx, ry, c, { sw: 2.8 });
-  if (cfg.belly) inner += ell(2, by + ry * 0.45, rx * 0.7, ry * 0.36, cfg.belly, { stroke: 'none', op: 0.85 });
-  if (cfg.hump) inner += path(`M ${-rx * 0.42} ${by - ry * 0.6} Q 0 ${by - ry * 2.0} ${rx * 0.38} ${by - ry * 0.55} Z`, c, { sw: 2.6 });
+  // torso + hump + seamless anatomical neck + flat-vector shading
+  inner += path(`M ${-rx} ${by} C ${-rx} ${by - ry * 1.08} ${-rx * 0.2} ${by - ry * 1.0} ${rx * 0.25} ${by - ry * 0.92} C ${rx * 0.78} ${by - ry * 1.08} ${rx * 1.04} ${by - ry * 0.55} ${rx} ${by + ry * 0.1} C ${rx * 0.95} ${by + ry * 0.88} ${rx * 0.45} ${by + ry * 0.98} 0 ${by + ry * 0.94} C ${-rx * 0.55} ${by + ry * 0.98} ${-rx} ${by + ry * 0.72} ${-rx} ${by} Z`, c, { sw: 1.5 });
+  inner += path(`M ${-rx * 0.65} ${by + ry * 0.42} Q 0 ${by + ry * 0.92} ${rx * 0.65} ${by + ry * 0.35} Q 0 ${by + ry * 1.02} ${-rx * 0.65} ${by + ry * 0.42} Z`, cfg.belly ?? L.shade(c, 0.16), { stroke: 'none', op: 0.78 });
+  inner += path(`M ${-rx * 0.4} ${by - ry * 0.88} Q ${rx * 0.1} ${by - ry * 0.98} ${rx * 0.5} ${by - ry * 0.82}`, 'none', { stroke: L.shade(c, 0.28), sw: 2.2, op: 0.55 });
+  if (cfg.hump) inner += path(`M ${-rx * 0.42} ${by - ry * 0.6} Q 0 ${by - ry * 2.0} ${rx * 0.38} ${by - ry * 0.55} Z`, c, { sw: 1.5 });
   if (cfg.mark) inner += drawMarkings(cfg.mark, rx, ry, by, sp);
-  if (cfg.neckH && cfg.neckH > 18) inner += path(`M ${neckX - 12} ${by - 4} L ${neckX - 6} ${by - neckH} L ${neckX + 12} ${by - neckH} L ${neckX + 10} ${by + 4} Z`, c, { sw: 2.6 });
+  inner += path(`M ${neckX - 11} ${by - 2} Q ${neckX - 5} ${by - neckH * 0.6} ${neckX - 4} ${by - neckH} L ${neckX + 10} ${by - neckH} Q ${neckX + 12} ${by - neckH * 0.5} ${neckX + 10} ${by + 6} Z`, c, { stroke: 'none' });
+  inner += path(`M ${neckX - 11} ${by - 2} Q ${neckX - 5} ${by - neckH * 0.6} ${neckX - 4} ${by - neckH} M ${neckX + 10} ${by - neckH} Q ${neckX + 12} ${by - neckH * 0.5} ${neckX + 10} ${by + 6}`, 'none', { sw: 1.5 });
   if (cfg.mark === 'stripes' && cfg.neckH > 18) inner += line(neckX - 6, by - neckH * 0.4, neckX + 10, by - neckH * 0.4, { stroke: sp, sw: 3 });
 
-  // head group
-  const hx = cfg.hx ?? (neckX + 4), hy = (cfg.hy ?? (by - neckH - 6)) + (o.headBob ?? 0);
-  const hr = cfg.hr ?? 18, hry = cfg.hry ?? hr * 0.85;
+  // head group (seamless flat-vector proportions)
+  const hx = cfg.hx ?? (neckX + 5), hy = (cfg.hy ?? (by - neckH - 5)) + (o.headBob ?? 0);
+  const hr = (cfg.hr ?? 18) * 0.84, hry = (cfg.hry ?? (cfg.hr ?? 18) * 0.85) * 0.82;
   let hd = '';
   if (cfg.mane) hd += circ(-2, 0, hr * 1.45, sp, { sw: 2.8 });
   if (cfg.backEar) hd += ell(-8, -hry * 0.7, cfg.earW ?? 6, cfg.earH ?? 16, cfg.earCol ?? c, { sw: 2.2, tf: `rotate(-18 -8 ${-hry * 0.7})` });
@@ -138,23 +153,23 @@ function bird(o, cfg) {
     s += path(`M ${-rx + 2} ${by + 2} L ${-rx - (cfg.tailLen ?? 18)} ${by - 10} L ${-rx - (cfg.tailLen ?? 14)} ${by + 6} Z`, sp, { sw: 2 });
   }
 
-  // body + breast patch
+  // body + breast patch (clean flat-vector outline)
   s += cfg.waddle
-    ? ell(0, by, ry * 0.9, rx * 1.15, c, { sw: 2.6 }) + ell(5, by + 2, ry * 0.55, rx * 0.85, cfg.breast ?? '#fbf8f0', { stroke: 'none' })
-    : ell(0, by, rx, ry, c, { sw: 2.6 }) + (cfg.breast ? ell(rx * 0.25, by + 3, rx * 0.55, ry * 0.65, cfg.breast, { stroke: 'none' }) : '');
+    ? ell(0, by, ry * 0.9, rx * 1.15, c, { sw: 1.6 }) + ell(5, by + 2, ry * 0.55, rx * 0.85, cfg.breast ?? '#fbf8f0', { stroke: 'none' })
+    : ell(0, by, rx, ry, c, { sw: 1.6 }) + (cfg.breast ? ell(rx * 0.25, by + 3, rx * 0.55, ry * 0.65, cfg.breast, { stroke: 'none' }) : '');
   // animated wing
-  s += g(ell(-2, 0, rx * 0.68, ry * 0.5, cfg.wing ?? sp, { sw: 2 }), `translate(0 ${by - 2}) rotate(${flap.toFixed(1)})`);
+  s += g(ell(-2, 0, rx * 0.68, ry * 0.5, cfg.wing ?? sp, { sw: 1.4 }), `translate(0 ${by - 2}) rotate(${flap.toFixed(1)})`);
 
   // curved neck for flamingo / swan / crane / heron / ostrich / peacock
   const nx = cfg.neckH ? rx * 0.55 : rx * 0.72;
   const ny = (cfg.neckH ? by - cfg.neckH : by - ry * 0.7) + peck + (o.headBob ?? 0);
   if (cfg.neckH) s += path(`M ${rx * 0.45} ${by} Q ${rx * 0.9} ${by - cfg.neckH * 0.5} ${nx} ${ny}`, 'none', { stroke: cfg.neckCol ?? c, sw: cfg.neckW ?? 7 });
 
-  // head
-  const hr = cfg.hr ?? 11;
+  // head (sleeker realistic bird head)
+  const hr = (cfg.hr ?? 11) * 0.86;
   let hd = '';
-  if (cfg.baldNeck) hd += circ(0, 0, hr * 0.95, '#e8a898', { sw: 2.2 });
-  else hd += circ(0, 0, hr, cfg.headCol ?? c, { sw: 2.4 });
+  if (cfg.baldNeck) hd += circ(0, 0, hr * 0.95, '#e8a898', { sw: 1.8 });
+  else hd += ell(0, 0, hr * 1.06, hr * 0.92, cfg.headCol ?? c, { sw: 2 });
   if (cfg.crest === 'comb') hd += path(`M -5 ${-hr} Q -2 ${-hr - 9} 2 ${-hr - 2} Q 6 ${-hr - 9} 9 ${-hr}`, '#d0342c', { sw: 1.6 });
   else if (cfg.crest === 'tuft') hd += path(`M -2 ${-hr + 1} L -7 ${-hr - 10} L 2 ${-hr - 2} L 7 ${-hr - 9} L 6 ${-hr + 1} Z`, cfg.crestCol ?? sp, { sw: 1.6 });
   else if (cfg.crest === 'crown') hd += line(0, -hr, -4, -hr - 9, { sw: 2 }) + circ(-4, -hr - 9, 2.4, '#3ab0a8', { stroke: 'none' }) + line(3, -hr, 5, -hr - 8, { sw: 2 }) + circ(5, -hr - 8, 2.4, '#3ab0a8', { stroke: 'none' });
@@ -319,33 +334,54 @@ function crawler(o, cfg) {
 const SPECIES = {
   // ---- 9 classic species
   cow(o) {
-    const c = o.color ?? '#f2efe6', sp = o.spots ?? '#5a3d2a', tw = Math.sin((o.t ?? 0) * 4 + (o.seed ?? 0)) * 7;
-    let s = legs([-52, -36, 34, 50], -46, 0, c, o, 9);
-    s += path('M -70 -70 C -72 -118 -40 -126 0 -124 C 40 -126 66 -116 68 -82 C 70 -52 50 -44 0 -44 C -50 -44 -68 -50 -70 -70 Z', c, { sw: 3 });
-    s += path('M -30 -120 Q -10 -96 -26 -78 Q -48 -82 -46 -104 Z', sp, { stroke: 'none' }) + path('M 18 -110 Q 40 -100 32 -74 Q 14 -80 12 -96 Z', sp, { stroke: 'none' });
-    s += path(`M -70 -96 Q ${(-84 + tw * 0.5).toFixed(1)} -88 ${(-82 + tw).toFixed(1)} -62 L ${(-78 + tw).toFixed(1)} -58 Q ${(-78 + tw * 0.5).toFixed(1)} -84 -68 -90`, 'none', { sw: 3 }) + ell(-80 + tw, -56, 4, 7, sp, { sw: 1.6 }) + ell(-2, -46, 14, 6, '#f0b2b2', { sw: 2 });
-    const hy = -132 + (o.headBob ?? 0);
-    s += g(path('M -6 -26 C -14 -6 -4 20 16 24 L 36 24 C 50 20 52 0 44 -20 C 36 -34 6 -36 -6 -26 Z', c, { sw: 3 }) + ell(30, 18, 20, 12, '#f2b9b0', { sw: 2.4 }) + circ(24, 18, 2, C.ink, { stroke: 'none' }) + circ(36, 18, 2, C.ink, { stroke: 'none' }) +
-      path('M 0 -30 Q -6 -48 4 -50 M 36 -32 Q 44 -48 34 -52', 'none', { stroke: '#e8dcc0', sw: 5 }) + ell(-12, -18, 12, 6, c, { sw: 2.4, tf: 'rotate(-20 -12 -18)' }) + eye(24, -10, 7, { ...o, color: c }) +
-      (o.mouth ? ell(30, 30, 8, 5, C.mouth, { sw: 2 }) : path('M 22 30 Q 30 34 38 30', 'none', { sw: 2 })), `translate(56 ${hy})`);
+    const c = o.color ?? '#9e683a', sp = o.spots ?? L.shade(c, -0.25), hl = L.shade(c, 0.24), tw = Math.sin((o.t ?? 0) * 4 + (o.seed ?? 0)) * 7;
+    let s = legs([-50, -34, 32, 48], -52, 0, c, { ...o, hoof: '#3b3734' }, 7.5);
+    // Seamless muscular cow torso with shoulder hump, deep dewlap chest & flat-vector highlight/shade
+    s += path('M -68 -74 C -70 -114 -42 -120 -6 -116 C 22 -126 52 -126 66 -92 C 70 -62 52 -46 8 -46 C -38 -46 -64 -52 -68 -74 Z', c, { sw: 1.6 });
+    s += path('M -56 -72 Q -10 -50 48 -56 Q 10 -44 -52 -58 Z', L.shade(c, -0.18), { stroke: 'none', op: 0.7 });
+    s += path('M -32 -112 Q 20 -118 46 -108', 'none', { stroke: hl, sw: 2.4, op: 0.65 });
+    if (o.spots) s += path('M -30 -116 Q -10 -94 -26 -76 Q -48 -80 -46 -102 Z', sp, { stroke: 'none' }) + path('M 18 -108 Q 40 -98 32 -72 Q 14 -78 12 -94 Z', sp, { stroke: 'none' });
+    s += path(`M -68 -96 Q ${(-82 + tw * 0.5).toFixed(1)} -88 ${(-80 + tw).toFixed(1)} -58`, 'none', { stroke: c, sw: 2.8 }) + ell(-80 + tw, -52, 4, 8, sp, { sw: 1.2 });
+    const hy = -126 + (o.headBob ?? 0);
+    s += path(`M 36 -96 Q 52 -118 62 ${hy + 10} L 76 ${hy + 14} Q 68 -78 52 -62 Z`, c, { stroke: 'none' });
+    s += g(path('M -12 -18 C -16 4 -2 22 18 24 L 36 22 C 48 16 48 -6 38 -22 C 26 -34 -2 -32 -12 -18 Z', c, { sw: 1.6 }) +
+      ell(30, 14, 18, 11, '#f0948c', { sw: 1.4 }) + circ(24, 13, 2, '#6b2e2a', { stroke: 'none' }) + circ(36, 13, 2, '#6b2e2a', { stroke: 'none' }) +
+      path('M 4 -28 Q -2 -44 6 -46 M 32 -28 Q 40 -44 30 -48', 'none', { stroke: '#6c6864', sw: 4 }) +
+      ell(-12, -16, 13, 6.5, c, { sw: 1.4, tf: 'rotate(-22 -12 -16)' }) + ell(34, -18, 13, 6.5, c, { sw: 1.4, tf: 'rotate(18 34 -18)' }) +
+      eye(20, -10, 5.5, { ...o, color: c }) +
+      (o.mouth ? path('M 20 20 Q 30 28 38 20 Z', '#fffaf4', { sw: 1.2 }) : path('M 22 22 Q 30 25 37 21', 'none', { sw: 1.5 })), `translate(56 ${hy})`);
     return s;
   },
   goat(o) {
     const c = o.color ?? '#f2efe6', tw = Math.sin((o.t ?? 0) * 6 + (o.seed ?? 0)) * 4;
-    let s = legs([-24, -12, 14, 26], -28, 0, c, o, 4);
-    s += ell(0, -40, 36, 18, c, { sw: 2.6 }) + path(`M -34 -44 Q -44 ${(-50 + tw).toFixed(1)} -42 ${(-38 + tw).toFixed(1)}`, 'none', { sw: 2.4 });
-    s += g(ell(0, 0, 13, 10, c, { sw: 2.4, tf: 'rotate(-20)' }) + path('M -6 -8 Q -8 -20 -14 -22 M 2 -9 Q 4 -20 -2 -24', 'none', { sw: 2.4 }) + eye(4, -2, 3.4, { ...o, color: c }) + (o.mouth ? ell(10, 7, 3, 2.4, C.mouth, { sw: 1.4 }) : '') + path('M 8 8 L 6 16 L 10 14', 'none', { sw: 1.6 }), `translate(38 ${-56 + (o.headBob ?? 0)})`);
+    let s = legs([-24, -12, 14, 26], -28, 0, c, o, 4.5);
+    s += path('M -36 -40 C -36 -56 -10 -58 18 -55 C 34 -53 38 -42 36 -34 C 30 -24 -24 -24 -36 -40 Z', c, { sw: 1.5 }) + path(`M -34 -44 Q -44 ${(-50 + tw).toFixed(1)} -42 ${(-38 + tw).toFixed(1)}`, 'none', { sw: 2 });
+    s += path('M 22 -42 L 34 -58 L 42 -50 L 32 -32 Z', c, { stroke: 'none' });
+    s += g(ell(0, 0, 12, 9, c, { sw: 1.5, tf: 'rotate(-18)' }) + path('M -5 -7 Q -7 -19 -13 -21 M 2 -8 Q 4 -19 -2 -23', 'none', { sw: 2 }) + eye(4, -2, 3.2, { ...o, color: c }) + (o.mouth ? ell(9, 6, 2.8, 2.2, C.mouth, { sw: 1.2 }) : '') + path('M 7 7 L 5 15 L 9 13', 'none', { sw: 1.4 }), `translate(38 ${-56 + (o.headBob ?? 0)})`);
     return s;
   },
   dog(o) {
-    const c = o.color ?? '#c58b4e', ear = o.spots ?? L.shade(c, -0.35), wag = Math.sin((o.t ?? 0) * 14) * 12;
-    let s = path(`M -40 -44 Q -60 ${-70 + wag} -66 ${-60 + wag}`, 'none', { stroke: c, sw: 8 }) + path(`M -40 -44 Q -60 ${-70 + wag} -66 ${-60 + wag}`, 'none', { sw: 1.6 }) + legs([-30, -18, 18, 30], -34, 0, c, o, 7) + ell(0, -46, 42, 18, c, { sw: 2.8 });
-    return s + g(circ(0, 0, 20, c, { sw: 2.8 }) + path('M 10 0 L 34 6 Q 38 14 28 16 L 10 14 Z', c, { sw: 2.6 }) + circ(34, 6, 4, C.ink, { stroke: 'none' }) + path('M -12 -14 Q -24 -6 -16 14 Q -8 6 -4 -12 Z', ear, { sw: 2.4 }) + eye(6, -6, 5, { ...o, color: c }) + (o.mouth ? path('M 14 16 Q 24 26 30 16 Z', C.mouth, { sw: 2 }) : path('M 14 16 Q 22 19 28 15', 'none', { sw: 2 })), `translate(40 ${-72 + (o.headBob ?? 0)})`);
+    const c = o.color ?? '#e0924c', light = o.spots ?? L.shade(c, 0.28), ear = L.shade(c, -0.22), wag = Math.sin((o.t ?? 0) * 14) * 10;
+    // Ultra-clean flat-vector Golden Retriever silhouette (minimal outlines, furry chest ruff, tapered paws)
+    let s = path(`M -38 -42 Q -58 ${-30 + wag * 0.4} -64 ${-12 + wag} Q -54 ${-6 + wag} -46 ${-18 + wag * 0.5} Q -38 -28 -32 -36 Z`, c, { stroke: 'none' });
+    s += legs([-28, -16, 18, 30], -38, 0, c, { ...o, paw: true }, 6.5);
+    s += path('M -40 -46 C -38 -62 -8 -62 24 -60 C 42 -58 46 -44 40 -32 C 28 -26 -24 -28 -40 -46 Z', c, { stroke: 'none' });
+    // Fluffy lighter chest ruff & belly fur
+    s += path('M 14 -64 Q 34 -74 44 -58 L 40 -30 Q 26 -22 14 -30 L 6 -44 Z', light, { stroke: 'none' });
+    s += path('M -18 -30 Q 6 -22 26 -30 Q 12 -22 -14 -24 Z', light, { stroke: 'none' });
+    s += g(path('M -10 -12 C -14 -2 -10 12 6 12 L 26 9 Q 30 5 25 1 L 8 -4 Q 4 -14 -10 -12 Z', c, { stroke: 'none' }) +
+      circ(27, 2, 2.8, C.ink, { stroke: 'none' }) + path('M 6 10 Q 18 11 25 8', 'none', { sw: 1.5 }) +
+      path('M -8 -10 Q -18 -2 -12 13 Q -4 8 -1 -7 Z', ear, { stroke: 'none' }) +
+      eye(3, -5, 3.4, { ...o, color: c }) + (o.mouth ? path('M 13 9 Q 18 17 22 9 Z', '#e87888', { stroke: 'none' }) : ''), `translate(36 ${-72 + (o.headBob ?? 0)})`);
+    return s;
   },
   cat(o) {
-    const c = o.color ?? '#8a8a8a', st = o.spots ?? L.shade(c, -0.3), tail = Math.sin((o.t ?? 0) * 3) * 10;
-    let s = path(`M -30 -30 Q -60 -40 ${-56 + tail} -86`, 'none', { stroke: c, sw: 7 }) + path(`M -30 -30 Q -60 -40 ${-56 + tail} -86`, 'none', { sw: 1.4 }) + legs([-22, -12, 12, 22], -24, 0, c, o, 5) + ell(0, -34, 32, 14, c, { sw: 2.6 }) + line(-8, -46, -4, -26, { stroke: st, sw: 3 }) + line(6, -46, 8, -26, { stroke: st, sw: 3 });
-    return s + g(circ(0, 0, 17, c, { sw: 2.6 }) + path('M -14 -8 L -12 -26 L -2 -14 Z M 4 -15 L 14 -26 L 15 -8 Z', c, { sw: 2.4 }) + eye(-5, -2, 4.4, { ...o, color: c }) + eye(8, -2, 4.4, { ...o, color: c }) + path('M 0 6 l 2 3 l 2 -3 Z', '#e8a0a0', { sw: 1.2 }) + line(6, 9, 24, 6, { sw: 1.2 }) + line(6, 11, 24, 13, { sw: 1.2 }) + line(-4, 9, -20, 6, { sw: 1.2 }) + (o.mouth ? ell(2, 13, 3, 3, C.mouth, { sw: 1.2 }) : ''), `translate(34 ${-50 + (o.headBob ?? 0)})`);
+    const c = o.color ?? '#8a8a8a', light = o.spots ?? L.shade(c, 0.25), tail = Math.sin((o.t ?? 0) * 3) * 10;
+    let s = path(`M -30 -30 Q -58 -40 ${-54 + tail} -82`, 'none', { stroke: c, sw: 5 });
+    s += legs([-22, -12, 12, 22], -26, 0, c, { ...o, paw: true }, 4.6);
+    s += path('M -32 -34 C -32 -47 -10 -49 18 -46 C 32 -44 34 -34 28 -25 C 16 -20 -20 -20 -32 -34 Z', c, { stroke: 'none' });
+    s += path('M 16 -46 L 28 -54 L 34 -44 L 24 -30 Z', light, { stroke: 'none' });
+    return s + g(ell(0, 0, 12, 11, c, { stroke: 'none' }) + path('M -9 -6 L -8 -20 L -1 -10 Z M 3 -10 L 10 -20 L 11 -6 Z', c, { stroke: 'none' }) + eye(-4, -2, 3.4, { ...o, color: c }) + eye(6, -2, 3.4, { ...o, color: c }) + path('M 0 4 l 2 2.2 l 2 -2.2 Z', '#e8a0a0', { stroke: 'none' }) + line(5, 7, 18, 5, { sw: 0.9, op: 0.6 }) + line(5, 9, 18, 11, { sw: 0.9, op: 0.6 }) + (o.mouth ? ell(2, 10, 2.4, 2.4, C.mouth, { sw: 1 }) : ''), `translate(32 ${-49 + (o.headBob ?? 0)})`);
   },
   hen(o) { return bird(o, { c: '#b5652e', rx: 24, ry: 15, legH: 13, tail: 'short', crest: 'comb' }); },
   duck(o) { return bird(o, { c: '#f4f1e6', rx: 26, ry: 14, legH: 12, beak: 'flat' }); },
@@ -353,8 +389,8 @@ const SPECIES = {
   buffalo(o) { return SPECIES.cow({ ...o, color: o.color ?? '#3d3a3a', spots: o.spots ?? '#2c2a2a' }); },
   horse(o) {
     const c = o.color ?? '#8a5a35', m = o.spots ?? '#3a2618', tw = Math.sin((o.t ?? 0) * 4.5 + (o.seed ?? 0)) * 9;
-    let s = legs([-54, -38, 36, 52], -60, 0, c, o, 8) + path('M -70 -84 C -72 -130 -30 -136 10 -132 C 50 -134 70 -120 70 -90 C 70 -62 50 -56 0 -56 C -50 -56 -68 -62 -70 -84 Z', c, { sw: 3 }) + path(`M -70 -110 Q ${(-96 + tw * 0.5).toFixed(1)} -96 ${(-90 + tw).toFixed(1)} -60`, 'none', { stroke: m, sw: 10 });
-    return s + g(path('M -10 10 L 0 -50 Q 10 -70 30 -62 L 56 -20 Q 62 -6 50 0 L 30 -6 L 18 14 Z', c, { sw: 3 }) + path('M -4 -40 Q 2 -66 22 -64 L 10 -20 Z', m, { sw: 2 }) + eye(30, -40, 5, { ...o, color: c }) + circ(52, -8, 2, C.ink, { stroke: 'none' }) + (o.mouth ? ell(42, -1, 5, 3.5, C.mouth, { sw: 1.6 }) : ''), `translate(56 ${(-126 + (o.headBob ?? 0)).toFixed(1)})`);
+    let s = legs([-54, -38, 36, 52], -60, 0, c, { ...o, hoof: '#28221e' }, 7.5) + path('M -70 -84 C -72 -130 -30 -136 10 -132 C 50 -134 70 -120 70 -90 C 70 -62 50 -56 0 -56 C -50 -56 -68 -62 -70 -84 Z', c, { sw: 1.6 }) + path(`M -70 -110 Q ${(-96 + tw * 0.5).toFixed(1)} -96 ${(-90 + tw).toFixed(1)} -60`, 'none', { stroke: m, sw: 9 });
+    return s + g(path('M -10 10 L 0 -50 Q 10 -70 30 -62 L 56 -20 Q 62 -6 50 0 L 30 -6 L 18 14 Z', c, { sw: 1.6 }) + path('M -4 -40 Q 2 -66 22 -64 L 10 -20 Z', m, { stroke: 'none' }) + eye(30, -40, 4.5, { ...o, color: c }) + circ(52, -8, 2, C.ink, { stroke: 'none' }) + (o.mouth ? ell(42, -1, 5, 3.5, C.mouth, { sw: 1.4 }) : ''), `translate(56 ${(-126 + (o.headBob ?? 0)).toFixed(1)})`);
   },
 
   // ---- 1. Domestic, Farm & Livestock (10)
