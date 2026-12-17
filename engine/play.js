@@ -965,6 +965,10 @@ function build(cfg) {
       if (u < 0.5) s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#e8944a" opacity="${(0.28 * Math.sin(u * 2 * Math.PI)).toFixed(2)}" style="mix-blend-mode:multiply"/>`;
       s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#141c3a" opacity="${(0.62 * u).toFixed(2)}" style="mix-blend-mode:multiply"/>`;
     }
+    if (b.lightTo && LT.TIMES[b.lightTo]) { // the light of the scene changes during the beat: 'lightTo: dusk' goes from the scene's time to that time
+      const u = sm(lt / Math.max(0.5, D(b))), amb = LT.TIMES[b.lightTo].amb;
+      if (amb) s += `<rect width="${OUT_W}" height="${OUT_H}" fill="${amb[0]}" opacity="${(amb[1] * u).toFixed(3)}" style="mix-blend-mode:multiply"/>`;
+    }
     if (b.sc.memory) s += memoryFX(1, OUT_W, OUT_H);
     if (b.sc.tint) s += F.tintFX(b.sc.tint, 0.25, OUT_W, OUT_H);
     const autoMoodGrade = { sad: 'cool', tense: 'tense', romantic: 'warm', happy: 'warm' }[b.sc.mood];

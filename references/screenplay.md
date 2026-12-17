@@ -44,6 +44,7 @@ A key starting with `_` is a note and is ignored.
 |---|---|
 | `location` | a location id; `time`, `weather` override it for this scene |
 | `cast` | who is in the scene, left→right: `"id"`, `"id@left|center|right|farleft|farright"`, `"id@860"`, `"id@off"`, plus optional 2.5D depth layer `@back` / `@mid` / `@front` (e.g. `"extra@450@back"`) |
+| `lightTo` | (beat) the light changes during this beat to another time of day: `golden` · `dusk` · `night` (e.g. `"lightTo": "dusk"` for a slow sunset). |
 | `lighting` | (beat or scene, `false` to switch off) the light on the people: the scene's time of day colours them, a shaded side away from the key light, a lit edge, and warm light from lamps near them (`engine/lighting.js`). Default on. |
 | `grade` | scene or global color grade LUT preset: `vintage_sepia` · `cool_thriller` · `golden_drama` · `noir_mono` · `vibrant_morning` |
 | `mood` / `music` | music bed: `theme sad memory sparse swell light happy tense none` (continuous for the whole scene) |
