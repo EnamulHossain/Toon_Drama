@@ -122,7 +122,7 @@ Acting (change per shot)
 | `lean`, `sqX`, `sqY`, `vel` | torso tilt (deg), horizontal/vertical squash-and-stretch scale, velocity inertia drag (swings `coat`, `orna`, `hijab`, `keffiyeh`, `tie`, `bag`, `braid`, `long` hair, `skirt`) |
 | `lidAdd` | extra eyelid closure (tired/sad 0.2–0.4) |
 | `headDy`, `headDx`, `headTilt` | head offset (lower the head for shame), tilt in degrees |
-| `poseL`, `poseR`, `handL`, `handR` | arm pose name or `[upperAngle, foreArmAngle]` in degrees from straight down (+ = outward). Names: `down hold point pointing wave phone akimbo chin pray shrug fold crossed_arms stretch rub_eyes present watch write laptop`. Hand shapes (`handL`/`handR`): `open_palm stop fist pointing count1…count5 thumbs_up grip flat pinch` |
+| `poseL`, `poseR`, `handL`, `handR` | arm pose name or `[upperAngle, foreArmAngle]` in degrees from straight down (+ = outward). Names: `down hold point pointing wave phone akimbo chin pray shrug fold crossed_arms stretch rub_eyes present watch write laptop`. Hand shapes (`handL`/`handR`): `open_palm stop fist pointing count1…count5 thumbs_up grip flat pinch rock pinky gun claw` |
 | `sit` | sitting (seat ≈ 64 units above feet; put feet at seatY + 64·scale) |
 | `walk` | walk/run stride phase (radians) — animate walk with `ctx.T * 7.2` or run with `ctx.T * 13.5` |
 | `prop` | `passport bag cloth baby phone stick` (plus `PROPS` in `props.js` incl. `umbrella` held overhead in rain) |

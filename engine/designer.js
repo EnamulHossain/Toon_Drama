@@ -81,6 +81,7 @@ function design(spec) {
     const u = vr(spec.id, 'hairM'); style = u < 0.2 ? 'short' : u < 0.36 ? 'flat' : 'sidePart';
   }
   o.hair = style === 'none' ? null : style;
+  if (spec.variety !== false && !spec.params && !hair.style && spec.gender !== 'female' && age !== 'baby' && age !== 'child' && !old && style !== 'bald' && vr(spec.id, 'knot') < 0.12) o.topknot = true;   // a few men tie their hair in a top-knot
   const hc = hex(hair.color, HAIRC, old ? '#cfc9bd' : C.hair);
   if (hc !== C.hair) o.hairColor = hc;
   if (hair.volume) o.volume = hair.volume;

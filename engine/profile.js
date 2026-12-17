@@ -73,6 +73,7 @@ module.exports = ({ path, circ, ell, line, rect, g, uid, r, clamp, C }) => {
       if (h === 'sidePart') s += path('M 40 -34 Q 14 -48 -22 -44', 'none', { stroke: '#8a7a70', sw: 1.6, op: 0.4 });
       if (h === 'pigtails') s += ell(-30, -8, 7, 9, o.ribbon ?? '#d0342c', { sw: 2 });
     }
+    if (o.topknot && !o.headwear) s += circ(-12, -66, 17, hc, { sw: 2.6 });
     if (WOMEN.includes(h)) {
       const fr = o.fringe ?? (h === 'bob');
       if (h === 'bun') s += circ(-34, -62, 19, hc, { sw: 2.6 });

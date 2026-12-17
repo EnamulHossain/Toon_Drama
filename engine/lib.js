@@ -307,6 +307,7 @@ function hairBack(o, R) {
     if (h === 'bob') s += path(`M ${-R * 1.1} ${-R * 0.3} C ${-R * 1.22} ${-R * 1.25} ${R * 1.22} ${-R * 1.25} ${R * 1.1} ${-R * 0.3} L ${R * 1.14} ${R * 0.62} Q ${R * 0.9} ${R * 0.75} ${R * 0.7} ${R * 0.6} L ${-R * 0.7} ${R * 0.6} Q ${-R * 0.9} ${R * 0.75} ${-R * 1.14} ${R * 0.62} Z`, hcB, { sw: 2.6 });
     if (h === 'bun') s += circ(0, -R * 1.08, R * 0.34, hcB, { sw: 2.6 }) + path(`M ${-R * 0.2} ${-R * 0.86} Q 0 ${-R * 0.8} ${R * 0.2} ${-R * 0.86}`, 'none', { sw: 1.6, op: 0.6 });
     if (h === 'lowbun') s += ell(-R * 0.78, -R * 0.62, R * 0.3, R * 0.26, hcB, { sw: 2.6 });
+    if (o.topknot && !hw) s += circ(R * 0.05, -R * 1.12, R * 0.3, hcB, { sw: 2.6 }) + path(`M ${-R * 0.12} ${-R * 0.9} Q ${R * 0.05} ${-R * 0.84} ${R * 0.22} ${-R * 0.9}`, 'none', { stroke: '#8a7a70', sw: 1.6, op: 0.5 });   // a man's top-knot
     if (h === 'ponytail') s += path(`M ${R * 0.55} ${-R * 0.85} C ${R * 1.4} ${-R * 0.95} ${r(R * 1.5 + swHair)} ${R * 0.2} ${r(R * 1.18 + swHair * 1.2)} ${R * 1.0} C ${r(R * 1.1 + swHair * 0.7)} ${R * 0.5} ${R * 0.95} ${-R * 0.2} ${R * 0.7} ${-R * 0.45} Z`, hcB, { sw: 2.6 }) + circ(R * 0.78, -R * 0.72, R * 0.1, o.ribbon ?? '#d0342c', { sw: 2 });
   }
   return s;
@@ -451,7 +452,7 @@ const POSES = {
 };
 
 /** a hand at the end of the forearm: the wrist is at (0,0), the fingers run towards +y. Every finger is its own rounded limb. */
-const FINGERS = { count1: [0, 1, 0, 0, 0], count2: [0, 1, 1, 0, 0], count3: [0, 1, 1, 1, 0], count4: [0, 1, 1, 1, 1], count5: [1, 1, 1, 1, 1], open_palm: [1, 1, 1, 1, 1], stop: [1, 1, 1, 1, 1], pointing: [0, 1, 0, 0, 0], thumbs_up: [1, 0, 0, 0, 0] };
+const FINGERS = { count1: [0, 1, 0, 0, 0], count2: [0, 1, 1, 0, 0], count3: [0, 1, 1, 1, 0], count4: [0, 1, 1, 1, 1], count5: [1, 1, 1, 1, 1], open_palm: [1, 1, 1, 1, 1], stop: [1, 1, 1, 1, 1], pointing: [0, 1, 0, 0, 0], thumbs_up: [1, 0, 0, 0, 0], rock: [0, 1, 0, 0, 1], pinky: [0, 0, 0, 0, 1], gun: [1, 1, 0, 0, 0], claw: [1, 1, 1, 1, 1] };
 function drawHand(hx, hy, side, shape, skin, ang = 0) {
   const t = -side, at = (i) => `translate(${r(hx)} ${r(hy)}) rotate(${r(i)})`;             // t: the thumb sits on the inner side
   const F = FINGERS[shape], crease = (d, op = 0.55) => path(d, 'none', { sw: 1.3, op });
@@ -813,6 +814,7 @@ function characterBackSvg(o) {
       b += path(`M ${-R * 0.90} ${-R * 0.15} Q 0 ${R * 0.10} ${R * 0.90} ${-R * 0.15} Q ${R * 0.85} ${R * 0.68} 0 ${R * 0.82} Q ${-R * 0.85} ${R * 0.68} ${-R * 0.90} ${-R * 0.15} Z`, C.grey, { sw: 2.0 });
     } else if (o.hair) {
       b += path(`M ${-R * 0.93} ${R * 0.16} C ${-R * 1.06} ${-R * 1.52} ${R * 1.06} ${-R * 1.52} ${R * 0.93} ${R * 0.16} L ${R * 0.46} ${R * 0.74} Q 0 ${R * 0.66} ${-R * 0.46} ${R * 0.74} Z`, hc, { sw: 2.2 });
+      if (o.topknot && !o.headwear) b += circ(0, -R * 0.72, R * 0.3, hc, { sw: 2.2 });
       if (o.hair === 'curly') for (let i = 0; i < 7; i++) b += circ(-R * 0.6 + i * R * 0.2, R * 0.48 + Math.sin(i) * 2.5, R * 0.16, hc, { sw: 1.8 });
     }
     if (o.headwear === 'tupi') b += path(`M ${-R * 0.84} ${-R * 0.50} Q ${-R * 0.86} ${-R * 1.24} 0 ${-R * 1.26} Q ${R * 0.86} ${-R * 1.24} ${R * 0.84} ${-R * 0.50} Q 0 ${-R * 0.66} ${-R * 0.84} ${-R * 0.50} Z`, C.white, { sw: 2.2 });
