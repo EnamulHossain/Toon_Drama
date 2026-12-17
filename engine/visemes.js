@@ -1,22 +1,24 @@
 // =====================================================================================
 //  VISEMES — Bangla text -> mouth shapes in time.
 //   word text  ->  units [{v: viseme, w: weight}]  ->  spread over the real start/end of the word
-//   shapes: line (lips closed: প ফ ব ভ ম) · mid (small opening: most consonants, অ) · open (আ)
-//           o (rounded: উ ও) · wide (spread: ই এ and the hissing স শ চ জ)
+//   shapes: line (lips closed: প ব ম) · fv (upper teeth on the lower lip: ফ ভ) · dent (tongue tip behind the teeth: ত থ দ ধ ন ল র)
+//           mid (small opening: other consonants, অ) · open (আ) · u (small pucker: উ ূ) · o (rounded: ও ো) · wide (spread: ই এ and the hissing স শ চ জ)
 //  The sound decides how far the mouth opens (energy 0..), the letters decide which shape it takes.
 // =====================================================================================
-const BILABIAL = new Set('পফবভম');
+const BILABIAL = new Set('পবম');                            // lips pressed together
+const LABIODENTAL = new Set('ফভ');                          // upper teeth on the lower lip
+const DENTAL = new Set('তথদধনলরড়ঢ়');                      // the tongue tip behind the teeth
 const SPREAD = new Set('চছজঝশষসযয়য়ঞইঈএঐ');         // teeth showing, lips drawn back
 const CONS = (c) => (c >= 'ক' && c <= 'হ') || c === 'ড়' || c === 'ঢ়' || c === 'য়' || c === 'ৎ';
-const SIGN = { 'া': 'open', 'ি': 'wide', 'ী': 'wide', 'ু': 'o', 'ূ': 'o', 'ৃ': 'wide', 'ে': 'wide', 'ৈ': 'wide', 'ো': 'o', 'ৌ': 'o' };
-const INDEP = { 'অ': 'mid', 'আ': 'open', 'ই': 'wide', 'ঈ': 'wide', 'উ': 'o', 'ঊ': 'o', 'ঋ': 'wide', 'এ': 'wide', 'ঐ': 'wide', 'ও': 'o', 'ঔ': 'o' };
-const LATIN = { a: 'open', e: 'wide', i: 'wide', o: 'o', u: 'o', b: 'line', p: 'line', m: 'line', f: 'line', v: 'line' };
+const SIGN = { 'া': 'open', 'ি': 'wide', 'ী': 'wide', 'ু': 'u', 'ূ': 'u', 'ৃ': 'wide', 'ে': 'wide', 'ৈ': 'wide', 'ো': 'o', 'ৌ': 'o' };
+const INDEP = { 'অ': 'mid', 'আ': 'open', 'ই': 'wide', 'ঈ': 'wide', 'উ': 'u', 'ঊ': 'u', 'ঋ': 'wide', 'এ': 'wide', 'ঐ': 'wide', 'ও': 'o', 'ঔ': 'o' };
+const LATIN = { a: 'open', e: 'wide', i: 'wide', o: 'o', u: 'o', b: 'line', p: 'line', m: 'line', f: 'fv', v: 'fv', t: 'dent', d: 'dent', n: 'dent', l: 'dent', r: 'dent' };
 const HASANTA = '্', NUKTA = '়';
 
 /** the letters of one word as [{v, w}]: v = viseme, w = how long it takes compared with the others */
 function unitsOf(word) {
   const ch = [...String(word).normalize('NFC')], u = [];
-  const cv = (c) => BILABIAL.has(c) ? 'line' : SPREAD.has(c) ? 'wide' : 'mid';
+  const cv = (c) => BILABIAL.has(c) ? 'line' : LABIODENTAL.has(c) ? 'fv' : DENTAL.has(c) ? 'dent' : SPREAD.has(c) ? 'wide' : 'mid';
   for (let i = 0; i < ch.length; i++) {
     const c = ch[i];
     if (CONS(c)) {
@@ -35,7 +37,7 @@ function unitsOf(word) {
       if (!last) u.push({ v: 'mid', w: 0.7 });                 // the vowel that every consonant carries unless it ends the word
     } else if (INDEP[c]) u.push({ v: INDEP[c], w: 1 });
     else if (c === 'ং' || c === 'ঃ') u.push({ v: 'mid', w: 0.45 });
-    else if (LATIN[c.toLowerCase()]) u.push({ v: LATIN[c.toLowerCase()], w: LATIN[c.toLowerCase()] === 'line' ? 0.5 : 0.9 });
+    else if (LATIN[c.toLowerCase()]) u.push({ v: LATIN[c.toLowerCase()], w: ['line', 'fv', 'dent'].includes(LATIN[c.toLowerCase()]) ? 0.5 : 0.9 });
     else if (/[A-Za-z]/.test(c)) u.push({ v: 'mid', w: 0.5 });
   }
   if (u.length) u[u.length - 1].w *= 1.35;                     // the last sound of a word is drawn out a little

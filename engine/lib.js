@@ -92,7 +92,7 @@ function mixExpr(from, to, w) {
 }
 const exprOf = (o) => { const ex = o.exprFrom && o.exprW < 1 ? mixExpr(o.exprFrom, o.expr, o.exprW) : { ...(EXPR[o.expr] ?? EXPR.neutral) }; if (o.exprOverride) { Object.assign(ex, o.exprOverride); if (o.exprOverride.mouth) ex.mouthW = o.exprOverride.mouthW ?? 1; } return ex; };
 // every mouth as [half width, left corner, upper curve, lower curve, right corner]: only used while one mouth turns into another
-const MOUTHS = { line: [7, 0, 0, 0, 0], smile: [11, -3, 9, 9, -3], frown: [10, 3, -5, -5, 3], tight: [10, 2, -2, -2, 3], wavy: [10, 0, -1, 1, 0], smirk: [9, 1, 2, 2, -4], mid: [8, -2, -3, 10, -2], o: [5.5, 2, -11, 15, 2], open: [11, -3, -5, 24, -3], wide: [12, -1, -3, 11, -1], laugh: [14, -4, -1, 30, -4], jaw_drop: [8, 4, -18, 26, 4], wavy_open: [12, 2, -4, 15, 2], cry: [12, 6, -6, 3, 6] };
+const MOUTHS = { line: [7, 0, 0, 0, 0], smile: [11, -3, 9, 9, -3], frown: [10, 3, -5, -5, 3], tight: [10, 2, -2, -2, 3], wavy: [10, 0, -1, 1, 0], smirk: [9, 1, 2, 2, -4], mid: [8, -2, -3, 10, -2], o: [5.5, 2, -11, 15, 2], u: [3.8, 1, -8, 12, 1], fv: [7, 0, -1, 4, 0], dent: [8, -1, -3, 7, -1], open: [11, -3, -5, 24, -3], wide: [12, -1, -3, 11, -1], laugh: [14, -4, -1, 30, -4], jaw_drop: [8, 4, -18, 26, 4], wavy_open: [12, 2, -4, 15, 2], cry: [12, 6, -6, 3, 6] };
 function mouthMorph(ex, my, ink) {
   const a = MOUTHS[ex.mouthFrom] ?? MOUTHS.line, z = MOUTHS[ex.mouth] ?? MOUTHS.line, m = z.map((v, i) => a[i] + (v - a[i]) * ex.mouthW), [w, l, u, d, q] = m;
   if (d - u < 3) return path(`M ${r(-w)} ${r(my + l)} Q 0 ${r(my + (u + d) / 2)} ${r(w)} ${r(my + q)}`, 'none', { sw: 2.6, stroke: ink });
@@ -219,6 +219,11 @@ function face(o, R, ex) {
   if (ex.mouthFrom && ex.mouthFrom !== m && ex.mouthW < 1) { mouthSvg = mouthMorph(ex, my, ms.stroke); return s + (mx ? g(mouthSvg, `translate(${r(mx)} 0)`) : mouthSvg); }
   if (m === 'mid') mouthSvg += path(`M -8 ${my - 2} Q 0 ${my - 3} 8 ${my - 2} Q 6 ${my + 5} 0 ${my + 5} Q -6 ${my + 5} -8 ${my - 2} Z`, C.mouth, { sw: 2.2 });
   if (m === 'line') mouthSvg += path(`M -7 ${my} L 7 ${my}`, 'none', ms);
+  if (m === 'u') mouthSvg += ell(0, my + 1.5, 3.8, 4.8, C.mouth, { sw: 2.4 });                                                    // small pucker: উ
+  if (m === 'fv') mouthSvg += path(`M -8 ${my - 1} Q 0 ${my - 2.5} 8 ${my - 1} Q 5 ${my + 4} 0 ${my + 4} Q -5 ${my + 4} -8 ${my - 1} Z`, C.mouth, { sw: 2.2 }) +
+    path(`M -6 ${my - 1.5} Q 0 ${my - 2.6} 6 ${my - 1.5} L 5.5 ${my + 1.8} Q 0 ${my + 2.3} -5.5 ${my + 1.8} Z`, '#fffaf4', { stroke: 'none' }) + path(`M -6 ${my + 2.8} Q 0 ${my + 4.6} 6 ${my + 2.8}`, 'none', ms);   // upper teeth on the lower lip: ফ ভ
+  if (m === 'dent') mouthSvg += path(`M -8 ${my - 2} Q 0 ${my - 3} 8 ${my - 2} Q 6 ${my + 5} 0 ${my + 5} Q -6 ${my + 5} -8 ${my - 2} Z`, C.mouth, { sw: 2.2 }) +
+    path(`M -6.5 ${my - 2} Q 0 ${my - 3.2} 6.5 ${my - 2} L 6 ${my + 1} Q 0 ${my + 0.4} -6 ${my + 1} Z`, '#fffaf4', { stroke: 'none' }) + ell(0, my + 3.2, 3.6, 2, C.tongue, { stroke: 'none' });   // tongue tip behind the teeth: ত দ ন ল র
   if (m === 'smile') mouthSvg += path(`M -11 ${my - 3} Q 0 ${my + 9} 11 ${my - 3}`, 'none', ms);
   if (m === 'frown') mouthSvg += path(`M -10 ${my + 3} Q 0 ${my - 5} 10 ${my + 3}`, 'none', ms);
   if (m === 'tight') mouthSvg += path(`M -10 ${my + 2} Q -3 ${my - 2} 0 ${my} Q 4 ${my - 2} 10 ${my + 3}`, 'none', ms);
@@ -235,9 +240,23 @@ function face(o, R, ex) {
   if (m === 'jaw_drop') mouthSvg += ell(0, my + 4, 8, 12, C.mouth, { sw: 2.4 }) + ell(0, my + 10, 4.5, 4, C.tongue, { stroke: 'none' });
   if (m === 'wavy_open') mouthSvg += path(`M -12 ${my + 2} Q -6 ${my - 4} 0 ${my + 2} Q 6 ${my - 4} 12 ${my + 2} Q 9 ${my + 10} 0 ${my + 8} Q -9 ${my + 10} -12 ${my + 2} Z`, C.mouth, { sw: 2.2 });
   if (m === 'cry') mouthSvg += path(`M -12 ${my + 6} Q 0 ${my - 6} 12 ${my + 6} Q 0 ${my + 2} -12 ${my + 6} Z`, C.mouth, { sw: 2.4 });
+  // the same sound is shaped by the feeling: an angry 'আ' is wide and clenched with teeth, a crying one is tall, trembling and turned down
+  const EM = SPEECH_SHAPES.has(m) ? EMO_MOUTH[o.expr] : null;
+  if (EM && mouthSvg) {
+    const wob = EM.tremble ? 1 + EM.tremble * Math.sin((o.t ?? 0) * 19) : 1;
+    mouthSvg = g(mouthSvg + (EM.teeth && ['mid', 'open', 'wide'].includes(m) ? path(`M ${-7 * EM.sx} ${my - 1.5} Q 0 ${my - 3} ${7 * EM.sx} ${my - 1.5} L ${6 * EM.sx} ${my + 1.2} Q 0 ${my + 0.6} ${-6 * EM.sx} ${my + 1.2} Z`, '#fffaf4', { stroke: 'none' }) : ''), `translate(0 ${r(my + (EM.dy ?? 0))}) scale(${EM.sx} ${(EM.sy * wob).toFixed(3)}) translate(0 ${r(-my)})`);
+  }
   s += mx ? g(mouthSvg, `translate(${r(mx)} 0)`) : mouthSvg;
   return s;
 }
+const SPEECH_SHAPES = new Set(['mid', 'open', 'o', 'u', 'wide', 'fv', 'dent']);
+// how a feeling reshapes a speaking mouth: sx/sy width and height, dy down-shift, teeth = clenched teeth show, tremble = shaking
+const EMO_MOUTH = {
+  angry: { sx: 1.12, sy: 0.8, teeth: true }, annoyed: { sx: 1.06, sy: 0.85, teeth: true }, determined: { sx: 1.04, sy: 0.88 },
+  sad: { sx: 0.9, sy: 0.82, dy: 1.5 }, crying: { sx: 0.95, sy: 1.12, dy: 1.5, tremble: 0.1 }, worried: { sx: 0.92, sy: 0.9, dy: 0.8, tremble: 0.04 },
+  surprised: { sx: 0.86, sy: 1.2 }, shocked: { sx: 0.84, sy: 1.28 }, scared: { sx: 0.95, sy: 1.12, tremble: 0.08 },
+  happy: { sx: 1.12, sy: 0.95 }, laughing: { sx: 1.15, sy: 1.08 }, excited: { sx: 1.12, sy: 1.1 }, shy: { sx: 0.88, sy: 0.82 }, smug: { sx: 1.06, sy: 0.85 }, sleepy: { sx: 0.9, sy: 0.8 },
+};
 
 function drawFaceFX(fxList, R) {
   let s = '';

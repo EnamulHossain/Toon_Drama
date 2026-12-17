@@ -10,12 +10,12 @@ const TIME_NAMES = ['morning', 'day', 'golden', 'dusk', 'night', 'evening', 'sun
 const KNOWN = {
   top: 'title titleCard endCard endMusic endStinger characters locations voice narrator scenes fix gaps gestures cuts library intro recap grade lighting reactions tail autoSound skipLines levels description soundNotes notes vertical aspect episode language',
   scene: 'location time weather cast mood music memory transition ambience acoustics grade lighting particles dof tint title name beats note notes',
-  beat: 'by say lines vo emotion face facing fx shot on ots move ease dof particles style bubbleStyle gesture do insert sfx dur pause transition split splitLoc grade lighting jcut lcut lowerThird vignette reactions shake note notes',
+  beat: 'by say lines vo emotion face facing fx shot on ots move ease dof particles style bubbleStyle gesture do insert sfx dur pause transition split splitLoc grade lighting jcut lcut lowerThird angle vignette reactions shake note notes',
   voice: 'audio transcript srt',
 };
 const LIST = {
   mood: ['theme', 'sad', 'memory', 'sparse', 'swell', 'light', 'happy', 'tense', 'romantic', 'none'],
-  weather: ['clear', 'rain', 'fog', 'none'], transition: ['fade', 'dip', 'white', 'cut', 'wipe', 'zoom', 'match'],
+  weather: ['clear', 'rain', 'fog', 'none'], transition: ['fade', 'dip', 'white', 'cut', 'wipe', 'zoom', 'match'], angle: ['low', 'high', 'eye'],
   move: ['push', 'pull', 'still', 'pan', 'follow', 'cam_zoom_in', 'cam_zoom_out', 'cam_pan_left', 'cam_pan_right', 'cam_shake'],
   ease: ['sm', 'eio', 'eout', 'ein', 'lin', 'back', 'snappish', 'gentle', 'dramatic', 'overshoot'],
   style: ['normal', 'thought', 'angry', 'shout', 'phone', 'whisper'], facing: ['front', 'left', 'right', '3/4L', '3/4R', 'back'],
@@ -82,7 +82,7 @@ function check(cfg) {
       const w = `scene ${si} beat ${bi}`;
       flat.push({ b, si, bi, w, sc });
       keysOf(b, 'beat', w); todo(b, w);
-      oneOf(b.emotion, 'emotion', w, EMO()); oneOf(b.transition, 'transition', w); oneOf(b.move, 'move', w); oneOf(b.grade, 'grade', w); oneOf(b.dof, 'dof', w);
+      oneOf(b.emotion, 'emotion', w, EMO()); oneOf(b.transition, 'transition', w); oneOf(b.move, 'move', w); oneOf(b.grade, 'grade', w); oneOf(b.dof, 'dof', w); oneOf(b.angle, 'angle', w);
       oneOf(b.style ?? b.bubbleStyle, 'style', w); if (typeof b.ease === 'string') oneOf(b.ease, 'ease', w);
       for (const [id, f] of Object.entries(b.face ?? {})) { if (!ids.includes(id)) W(`${w}: "face" names "${id}", who is not a character`); for (const x of String(f).split('>')) oneOf(x.split('@')[0].trim(), 'face', w, EMO()); }
       for (const [id, f] of Object.entries(b.facing ?? {})) { if (!ids.includes(id)) W(`${w}: "facing" names "${id}", who is not a character`); oneOf(f, 'facing', w); }

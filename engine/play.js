@@ -326,6 +326,10 @@ function build(cfg) {
       c.z *= 1 + Math.sin((lt / 0.45) * Math.PI) * 0.065;
     }
     if (b.panFrom) { const up = camEase(lt / Math.min(1.6, d * 0.6)); c = { x: b.panFrom.x + (c.x - b.panFrom.x) * up, y: b.panFrom.y + (c.y - b.panFrom.y) * up, z: b.panFrom.z + (c.z - b.panFrom.z) * up }; }
+    if (b.angle === 'low' || b.angle === 'high') { // low angle: the camera looks up, the person towers over the frame; high angle: it looks down and the person is smaller
+      const dir = b.angle === 'low' ? -1 : 1;
+      c.y += dir * 0.1 * OUT_H / Math.max(1, c.z); c.z *= b.angle === 'low' ? 1.06 : 0.95;
+    }
     const k = b.kit;
     const hw = OUT_W / 2, hh = OUT_H / 2;
     c.z = Math.max(1, c.z);
@@ -602,6 +606,7 @@ function build(cfg) {
       for (const n in m1) m[n] = nums(m0[n], m1[n], ex0.from ? ex0.w : 1);
       for (const n of ['lookY', 'lidAdd', 'headTilt', 'headDx', 'headDy', 'lean']) if (Math.abs(m[n]) > 0.001) ov[n] = m[n];
       if (Math.abs(m.sq) > 0.001) ov.sqX = 1 + m.sq;
+      if (b.angle === 'low') ov.sqY = (ov.sqY ?? 1) * 1.05; else if (b.angle === 'high') ov.sqY = (ov.sqY ?? 1) * 0.95;
     }
     if (s.sleep) ov.exprOverride = { lid: 0.95, mouth: 'line' };
     if (b.fx && b.fx[id]) ov.fx = [...(ov.fx ?? []), ...[].concat(b.fx[id])];

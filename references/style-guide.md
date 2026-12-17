@@ -47,3 +47,7 @@ Front, 3/4 (in talk), exact side (walking, sitting, working; `engine/profile.js`
 - Voice-over: the mouth shapes are made from the real sound and the words of the transcript.
 - Stereo spatiality: positional SFX panning (`pan`), stereo widening on music/ambience, frame-synced `step_hit` footstep SFX matching walk/run cadence, and scene-level `acoustics` room reverb/EQ (`indoor`, `hall`, `street`, `outdoor`).
 - Final loudness −16 LUFS (with voice; −18 silent), true peak −1.5 dB, AAC 192 kbps, 48 kHz (custom files in `sounds/` replace built-in synths).
+
+
+### Mouth shapes (lip-sync)
+Eight shapes follow the Bangla sounds: `line` (প ব ম, lips together) · `fv` (ফ ভ, upper teeth on the lower lip) · `dent` (ত থ দ ধ ন ল র, tongue tip behind the teeth) · `mid` (other consonants, অ) · `open` (আ) · `u` (small pucker: উ ূ) · `o` (ও ো) · `wide` (ই এ and স শ চ জ). The feeling reshapes the same sound: angry is wide and clenched with teeth, sad is small and low, crying is tall and trembles, surprised is tall and narrow, happy is wide.

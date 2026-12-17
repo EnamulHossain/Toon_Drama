@@ -9,7 +9,7 @@ module.exports = ({ path, circ, ell, line, rect, g, uid, r, clamp, C }) => {
   // mouth: [how far open 0..1.3, corner x, corner y, lips pushed forward]
   const MOUTH = {
     line: [0, 38, 36, 0], smile: [0, 33, 30.5, 0], frown: [0, 35, 41, 0.5], tight: [0, 36, 36.5, -1], wavy: [0, 35, 38, 0], smirk: [0, 33, 32, 0],
-    mid: [0.34, 38, 35, 0], wide: [0.3, 32.5, 34.6, -1], o: [0.5, 43, 37, 3], open: [0.78, 35, 35, 0], laugh: [1.0, 30, 29, -0.5], jaw_drop: [1.25, 38, 38, 0], wavy_open: [0.5, 34, 40, 0], cry: [0.62, 33, 42, 0],
+    mid: [0.34, 38, 35, 0], u: [0.22, 41, 36, 2.5], fv: [0.12, 37, 35.5, 0.5], dent: [0.3, 38, 35, 0], wide: [0.3, 32.5, 34.6, -1], o: [0.5, 43, 37, 3], open: [0.78, 35, 35, 0], laugh: [1.0, 30, 29, -0.5], jaw_drop: [1.25, 38, 38, 0], wavy_open: [0.5, 34, 40, 0], cry: [0.62, 33, 42, 0],
   };
   const mouthOf = (ex) => {
     const b = MOUTH[ex.mouth] ?? MOUTH.line, a = MOUTH[ex.mouthFrom];
