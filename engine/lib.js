@@ -671,12 +671,12 @@ function characterSvg(o) {
     if (o.bottom === 'lungi') {
       const p = lungiPattern(o); lower += p.def;
       const bot = (o.lungiLen ? -o.lungiLen : -36) + bounce, wb = tbw / 2 + 5;
-      lower += frontCloth({ w: wTop, top, wb, bot, lag: -(o.drag ?? o.vel ?? 0) * 4, fill: `url(#${p.id})`, color: o.lungi, amp: 1.8, folds: 2 });
+      lower += frontCloth({ w: wTop, top, wb, bot, lag: -(o.drag ?? o.vel ?? 0) * 4, fill: `url(#${p.id})`, color: o.lungi, amp: 1.8, folds: o.folds ?? 2 });
     }
     if (o.bottom === 'shorts') lower += path(`M ${-wTop} ${top} L ${wTop} ${top} L ${tbw / 2 - 2} ${hipY + 26} L 3 ${hipY + 26} L 0 ${hipY + 14} L -3 ${hipY + 26} L ${-tbw / 2 + 2} ${hipY + 26} Z`, o.shorts ?? '#3b322d', { sw: 2.6 });
     if (o.bottom === 'skirt') {
       const bot = -12 + bounce * 0.5, skLag = Math.sin((o.t ?? 0) * 2.0) * 1.6 - (o.drag ?? o.vel ?? 0) * 8 + fgSway * 0.8;
-      lower += frontCloth({ w: wTop, top, wb: tbw / 2 + 9, bot, lag: skLag, fill: o.skirt ?? C.white, color: o.skirt ?? C.white, border: o.border, folds: 4 });
+      lower += frontCloth({ w: wTop, top, wb: tbw / 2 + 9, bot, lag: skLag, fill: o.skirt ?? C.white, color: o.skirt ?? C.white, border: o.border, folds: o.folds ?? 4 });
     }
   }
 

@@ -55,6 +55,9 @@ const OUTFIT = {
   baby_wrap:       (c) => ({ top: col(c.top, '#f2e6c8'), sleeve: col(c.top, '#f2e6c8'), topLen: 20, flare: 10 }),
 };
 
+/** a stable random number 0..1 from a name + a label: the same person always gets the same variation */
+const vr = (id, k) => { let h = 2166136261; for (const ch of String(id) + '|' + k) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return ((h >>> 0) % 10000) / 10000; };
+
 function design(spec) {
   if (spec.kind === 'animal') return { __animal: true, species: spec.species ?? 'goat', color: spec.color, spots: spec.spots, __scale: spec.scale ?? 1, __desc: spec.description ?? spec.species, __name: spec.name ?? spec.id, __id: spec.id };
   spec = { ...spec, age: AGE_ALIAS[spec.age] ?? spec.age };
@@ -78,6 +81,17 @@ function design(spec) {
   const hc = hex(hair.color, HAIRC, old ? '#cfc9bd' : C.hair);
   if (hc !== C.hair) o.hairColor = hc;
   if (hair.volume) o.volume = hair.volume;
+  // variety: unless the screenplay says otherwise, each person differs a little from the others (stable per name)
+  const V = spec.variety !== false && !spec.params;
+  if (V) {
+    if (!hair.volume && !old) o.volume = +(0.98 + vr(spec.id, 'vol') * 0.16).toFixed(3);            // hair fuller or flatter
+    if (female && !hair.style && vr(spec.id, 'fringe') < 0.5) o.fringe = true;                       // some women have a fringe
+    if (!spec.build && age !== 'baby' && age !== 'child') {                                          // body frame, a little wider or narrower
+      const d = Math.round((vr(spec.id, 'frame') - 0.5) * 8); o.torsoW = o.torsoW + d; if (o.torsoBW) o.torsoBW += d;
+    }
+    o.folds = 2 + Math.floor(vr(spec.id, 'folds') * 3);
+    if (!spec.scale && age === 'adult' || age === 'middle' || age === 'young' || age === 'elder') o.heightJit = +(0.96 + vr(spec.id, 'height') * 0.08).toFixed(3);   // height: 4% shorter .. 4% taller                                              // 2..4 folds in the saree / skirt / lungi
+  }
   if (old) o.browColor = '#a69f92';
   // face
   const f = spec.face ?? {};
@@ -108,7 +122,7 @@ function design(spec) {
   // props & meta
   const props = spec.props ?? (old ? ['stick'] : []);
   if (props.includes('stick')) o.prop = 'stick';
-  o.__scale = (spec.scale ?? 1) * A.sc;
+  o.__scale = (spec.scale ?? 1) * A.sc * (o.heightJit ?? 1);
   o.__desc = spec.description ?? `${spec.name ?? spec.id}: ${age} ${spec.gender ?? ''} ${ot}`;
   o.__name = spec.name ?? spec.id; o.__id = spec.id; o.__female = female; o.__age = age;
   if (spec.gait) o.gait = spec.gait;                // how this person walks: normal old child tired angry happy limp sneak
