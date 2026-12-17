@@ -978,6 +978,14 @@ function build(cfg) {
       const vigId = L.uid('vig');
       s += `<defs><radialGradient id="${vigId}" cx="50%" cy="50%" r="72%"><stop offset="62%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="0.28"/></radialGradient></defs><rect width="${OUT_W}" height="${OUT_H}" fill="url(#${vigId})" pointer-events="none"/>`;
     }
+    if (b.lowerThird) { // a name strip that slides in at the bottom left: "নাম | পরিচয়"
+      const [nm, sub] = String(b.lowerThird).split('|').map(x => x.trim()), t0 = 0.35, t1 = Math.min(D(b) - 0.2, 3.6);
+      const k = sm((lt - t0) / 0.35) * (1 - sm((lt - t1) / 0.3));
+      if (k > 0.01) {
+        const sz = OUT_H * 0.036, w = Math.max(nm.length * sz * 0.62, (sub ?? '').length * sz * 0.42) + sz * 1.6, x = OUT_W * 0.05 - (1 - k) * (w + OUT_W * 0.06), y = OUT_H * (VERT ? 0.74 : 0.8);
+        s += F.g(F.rect(0, 0, w, sz * (sub ? 2.5 : 1.7), '#1d2a44', { rx: 6, sw: 0 }) + F.rect(0, 0, sz * 0.22, sz * (sub ? 2.5 : 1.7), '#e9b04a', { rx: 3, sw: 0 }) + F.text(sz * 0.7, sz * 1.15, nm, { size: sz, fill: '#ffffff', anchor: 'start' }) + (sub ? F.text(sz * 0.7, sz * 2.1, sub, { size: sz * 0.62, fill: '#e9d9b0', anchor: 'start' }) : ''), `translate(${x.toFixed(1)} ${y.toFixed(1)})`, { op: Math.min(1, k * 1.4) });
+      }
+    }
     return s;
   }
 
