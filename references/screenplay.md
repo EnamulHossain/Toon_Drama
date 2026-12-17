@@ -50,6 +50,7 @@ A key starting with `_` is a note and is ignored.
 | `library` | (top level) a series character library: `"library": "../library.json"` with `{ "characters": [...] }`. Every episode can use those people by id; a character with the same id in the screenplay overrides fields. |
 | `jcut` / `lcut` | (beat, seconds) J-cut: the picture of this beat appears that long BEFORE its sound; L-cut: the picture of the previous beat stays that long AFTER this beat's sound begins. The sound never moves. Not in a new scene or an insert. |
 | `cuts` | (top level) `"tv"`: every reply to another person gets a short J-cut (0.3 s); a beat's own `jcut`/`lcut` wins. |
+| `texture` / `foreground` | (location) `false` switches off the surface texture (specks, floor boards, pebbles and grass) or the blurred foreground layer (grass blades outdoors, dark chair/plant/curtain shapes indoors) that drifts faster than the set when the camera pans. Default on, every location (`engine/depth.js`). |
 | `lighting` | (beat or scene, `false` to switch off) the light on the people: the scene's time of day colours them, a shaded side away from the key light, a lit edge, and warm light from lamps near them (`engine/lighting.js`). Default on. |
 | `grade` | scene or global color grade LUT preset: `vintage_sepia` · `cool_thriller` · `golden_drama` · `noir_mono` · `vibrant_morning` |
 | `mood` / `music` | music bed: `theme sad memory sparse swell light happy tense none` (continuous for the whole scene) |

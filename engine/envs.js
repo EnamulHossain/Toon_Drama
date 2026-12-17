@@ -9,6 +9,7 @@
 const L = require('./lib');
 const S = require('./scenes');
 const LT = require('./lighting');
+const DP = require('./depth');
 const { DYN, DYN_NAMES } = require('./anim_props');
 const { animal, SPECIES: ALL_SPECIES } = require('./animals');
 const { C, g, rect, text, line, path, ell, circ, shade, uid } = L;
@@ -2198,6 +2199,7 @@ function fgFrame(spec, k, c) {
         rect(dx + 38, dy + 42, dw - 76, dh - 62, 'none', { stroke: shade(col, -0.28), sw: 2 });
     }
   }
+  if (spec.depthFg !== false && spec.foreground !== false) out += DP.foreground(spec, k, c);
   if (k.indoor || !FG_LEAF_TYPES.has(spec.type)) return out;
   const T = c?.T ?? 0;
   const px = (k.bw > W && c?.cx != null) ? Math.max(-160, Math.min(160, -(c.cx - k.bw / 2) * 0.14)) : 0;
@@ -2678,7 +2680,7 @@ function kit(spec) {
   const post = b.post ?? (() => '');
   k.draw = (c) => {
     _drawCtx = { ...(c || {}), time: spec.time ?? 'day' }; LT.reset();
-    try { const out = b.draw(c) + (b.indoor ? '' : ambientOutdoor(spec, c, k.bw)) + decorate(spec, c) + post(c) + overlay({ ...spec, indoor: b.indoor }, _drawCtx, k.bw); k.lamps = LT.lampsNow(); return out; }
+    try { const out = b.draw(c) + (b.indoor ? '' : ambientOutdoor(spec, c, k.bw)) + decorate(spec, c) + (spec.texture === false ? '' : DP.texture(spec, k, k.bw)) + post(c) + overlay({ ...spec, indoor: b.indoor }, _drawCtx, k.bw); k.lamps = LT.lampsNow(); return out; }
     finally { _drawCtx = null; }
   };
   k.fg = (c) => fgFrame(spec, k, c);

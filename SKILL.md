@@ -95,6 +95,7 @@ SKILL.md · README.md (Bangla) · AGENTS.md / GEMINI.md · setup.sh
 engine/make.js        --start | --check | --design | --play | --auto | --storyboard | --editor  [--stills] [--preview] [--qa] [--thumb] [--fast] [--fps N] [--no-cache] [--vertical|--aspect 9:16] [--audio-only] [--voice --json|--srt] [--sounds dir]
 engine/lighting.js    light on the people: time-of-day colour, shaded side, lit edge, lamps near them (scene/beat `lighting`: false = off)
 engine/qa.js          automatic QA in --check: same shot repeated, 180-degree swap, face covered. Test: node examples/qa_test.js
+engine/depth.js       surface texture + a foreground layer that moves faster than the set (parallax) for every location
 engine/topics.js      what a line is about (death, good news, insult, thanks…) -> how the listener reacts. Test: node examples/topics_test.js
 engine/visemes.js     lip-sync: the letters of each Bangla word -> mouth shapes in time (line · mid · open · o · wide); with a voice the recording's loudness opens and closes them
 engine/transcript.js  every transcript format, JSON + SRT together, sentence numbers
