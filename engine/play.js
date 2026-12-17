@@ -66,7 +66,11 @@ function build(cfg) {
     });
   });
   let sentences = null, gaps = [...(SPraw.gaps ?? [])], probe = null;
-  const lead = ST.titleCard ? 3 : 0.5;
+  // the opening of an episode: [series intro card] ["আগের পর্বে" recap lines] [title card]
+  const introCard = SPraw.intro ? (typeof SPraw.intro === 'string' ? { text: SPraw.intro } : SPraw.intro) : null;
+  const recapLines = SPraw.recap ? [].concat(SPraw.recap.lines ?? SPraw.recap) : [], recapEach = SPraw.recap?.each ?? 2.2, recapTitle = SPraw.recap?.title ?? 'আগের পর্বে';
+  const introDur = introCard ? (introCard.dur ?? 2.6) : 0, recapDur = recapLines.length ? recapLines.length * recapEach + 0.4 : 0;
+  const lead = (ST.titleCard ? 3 : 0.5) + introDur + recapDur;
   if (voice) {
     probe = F.project({ transcript: voice.transcript, srt: voice.srt ?? undefined, baseDir: base, gaps: [[0, 0]] });
     let cursor = 0;
@@ -991,7 +995,15 @@ function build(cfg) {
 
   // ---------------------------------------------------------------- shots, transitions, sound
   const openT = beats[0].T0;
-  if (ST.titleCard) { P.shot(0, openT, (c) => F.card(c.lt, ST.titleCard.text, ST.titleCard.sub, OUT_W, OUT_H), undefined, 'title'); }
+  if (ST.titleCard || introDur || recapDur) {
+    P.shot(0, openT, (c) => {
+      const t = c.lt;
+      if (t < introDur) return F.card(t, introCard.text, introCard.sub ?? null, OUT_W, OUT_H);
+      const t2 = t - introDur;
+      if (t2 < recapDur) { const i = Math.min(recapLines.length - 1, Math.floor(t2 / recapEach)); return F.card(t2 - i * recapEach, recapTitle, recapLines[i], OUT_W, OUT_H); }
+      return ST.titleCard ? F.card(t2 - recapDur, ST.titleCard.text, ST.titleCard.sub, OUT_W, OUT_H) : `<rect width="${OUT_W}" height="${OUT_H}" fill="#000"/>`;
+    }, undefined, 'title');
+  }
   else P.shot(0, openT, () => `<rect width="${OUT_W}" height="${OUT_H}" fill="#000"/>`, undefined, 'lead');
   // J-cut / L-cut: the picture changes a little before (jcut) or after (lcut) the sound of the next beat. The sound stays where it is.
   // "cuts": "tv" (top level) gives every reply to another person a short J-cut. Never in a new scene or an insert.

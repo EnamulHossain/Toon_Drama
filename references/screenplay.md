@@ -51,6 +51,8 @@ A key starting with `_` is a note and is ignored.
 | `jcut` / `lcut` | (beat, seconds) J-cut: the picture of this beat appears that long BEFORE its sound; L-cut: the picture of the previous beat stays that long AFTER this beat's sound begins. The sound never moves. Not in a new scene or an insert. |
 | `cuts` | (top level) `"tv"`: every reply to another person gets a short J-cut (0.3 s); a beat's own `jcut`/`lcut` wins. |
 | `texture` / `foreground` | (location) `false` switches off the surface texture (specks, floor boards, pebbles and grass) or the blurred foreground layer (grass blades outdoors, dark chair/plant/curtain shapes indoors) that drifts faster than the set when the camera pans. Default on, every location (`engine/depth.js`). |
+| `intro` / `recap` | (top level) the opening of an episode, before the title card: `"intro": {"text": "সালমার গল্প", "sub": "মৌসুম ১"}` (a card, 2.6 s) and `"recap": {"title": "আগের পর্বে", "lines": ["…", "…"], "each": 2.2}` (one card per line). They make the lead-in before the first line longer. |
+| `transition: "zoom"` | (scene or beat) a cross-zoom: the old picture zooms in while the new one settles out of a zoom, 0.6 s. Alias `match`. Works as a match cut when both shots have a person in the same place. |
 | `lighting` | (beat or scene, `false` to switch off) the light on the people: the scene's time of day colours them, a shaded side away from the key light, a lit edge, and warm light from lamps near them (`engine/lighting.js`). Default on. |
 | `grade` | scene or global color grade LUT preset: `vintage_sepia` · `cool_thriller` · `golden_drama` · `noir_mono` · `vibrant_morning` |
 | `mood` / `music` | music bed: `theme sad memory sparse swell light happy tense none` (continuous for the whole scene) |

@@ -84,7 +84,17 @@ const sky = (time, w = W, h = 700, c = null) => {
     }
     far += `<path d="${rp} L ${w + 420} ${h + 10} L -300 ${h + 10} Z" fill="${rc}" opacity="${tm === 'night' ? '.42' : '.24'}"/>`;
   }
-  return out + (px ? g(far, `translate(${px.toFixed(1)} 0)`) : far);
+  // a nearer tree line, drifting faster than the ridge: depth when the camera pans (not for city sets, which have their own skyline)
+  let mid = '';
+  if (h >= 420 && !/city|urban|metro|skyscraper|mall|airport|office|bridge|flyover|highway|station|hospital|market|bazar|shop|stall/.test(ctx.type ?? '')) {
+    const tc = tm === 'night' ? '#101a22' : tm === 'golden' ? '#6b5a3a' : tm === 'dusk' ? '#3a3f58' : '#5f7d4e';
+    let tl = '';
+    for (let x = -360, i = 0; x <= w + 460; x += 78 + (i % 3) * 22, i++) { const th = 42 + ((i * 37) % 5) * 13; tl += ell(x, h - th * 0.55, 46 + (i % 4) * 8, th, tc, { stroke: 'none', op: tm === 'night' ? 0.8 : 0.6 }); }
+    tl += `<rect x="-400" y="${h - 14}" width="${w + 900}" height="26" fill="${tc}" opacity="${tm === 'night' ? 0.8 : 0.6}"/>`;
+    const px2 = (ctx.cx != null) ? Math.max(-420, Math.min(420, (ctx.cx - w / 2) * (w > W ? 0.4 : 0.26))) : 0;
+    mid = px2 ? g(tl, `translate(${px2.toFixed(1)} 0)`) : tl;
+  }
+  return out + (px ? g(far, `translate(${px.toFixed(1)} 0)`) : far) + mid;
 };
 const ground = (y, c1 = '#cdb07a', c2 = '#dcc394', w = W) => {
   const id = uid('gr');
@@ -2679,7 +2689,7 @@ function kit(spec) {
   const k = { ...b, bw: b.bw ?? W, spec, reflect: refl, waterY: WATER_Y[spec.type] };
   const post = b.post ?? (() => '');
   k.draw = (c) => {
-    _drawCtx = { ...(c || {}), time: spec.time ?? 'day' }; LT.reset();
+    _drawCtx = { ...(c || {}), time: spec.time ?? 'day', type: spec.type }; LT.reset();
     try { const out = b.draw(c) + (b.indoor ? '' : ambientOutdoor(spec, c, k.bw)) + decorate(spec, c) + (spec.texture === false ? '' : DP.texture(spec, k, k.bw)) + post(c) + overlay({ ...spec, indoor: b.indoor }, _drawCtx, k.bw); k.lamps = LT.lampsNow(); return out; }
     finally { _drawCtx = null; }
   };

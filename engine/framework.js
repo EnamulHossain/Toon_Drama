@@ -302,6 +302,7 @@ function frame(P, T) {
     if (tin.type === 'fade') s = drawShot(P, i - 1, T) + g(s, null, { op: u });
     if (tin.type === 'dip') s += `<rect width="${OW}" height="${OH}" fill="#000" opacity="${1 - u}"/>`;
     if (tin.type === 'white') s += `<rect width="${OW}" height="${OH}" fill="#fff8e8" opacity="${1 - u}"/>`;
+    if (tin.type === 'zoom' || tin.type === 'match') s = g(drawShot(P, i - 1, T), `translate(${OW / 2} ${OH / 2}) scale(${(1 + 0.3 * u).toFixed(3)}) translate(${-OW / 2} ${-OH / 2})`) + g(s, `translate(${OW / 2} ${OH / 2}) scale(${(1.3 - 0.3 * u).toFixed(3)}) translate(${-OW / 2} ${-OH / 2})`, { op: u });
     if (tin.type === 'wipe') s = drawShot(P, i - 1, T) + `<defs><clipPath id="wp"><rect x="${OW * (1 - u)}" y="0" width="${OW}" height="${OH}"/></clipPath></defs>` + g(s, null, { clip: 'url(#wp)' });
   }
   const nx = SH[i + 1];
