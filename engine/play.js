@@ -505,7 +505,7 @@ function build(cfg) {
     const go = (z) => [8 + (z[0] - 8) * w, 4 + (z[1] - 4) * w];
     if (ov.poseL === undefined) ov.poseL = go(flip ? q : p);
     if (ov.poseR === undefined) ov.poseR = go(flip ? p : q);
-    const shape = (z) => Math.abs(z[1]) < 40 || w < 0.45 ? undefined : ['angry', 'determined', 'annoyed'].includes(expr) ? (z[1] > 0 ? 'pointing' : 'fist') : 'open_palm';
+    const shape = (z) => Math.abs(z[1]) < 40 || w < 0.45 ? undefined : ['angry', 'determined', 'annoyed'].includes(expr) ? (z[1] > 0 ? 'pointing' : 'fist') : (v => v < 0.2 ? 'pinch' : v < 0.34 ? 'count1' : 'open_palm')(hash(h * 53 + id.length));   // explaining: mostly an open palm, sometimes a pinch or one finger
     ov.handL = ov.handL ?? shape(flip ? q : p); ov.handR = ov.handR ?? shape(flip ? p : q);
   }
   /** hands that must meet something in the world: another hand, a box, a door handle, a friend's back */
