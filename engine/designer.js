@@ -90,6 +90,8 @@ function design(spec) {
       const d = Math.round((vr(spec.id, 'frame') - 0.5) * 8); o.torsoW = o.torsoW + d; if (o.torsoBW) o.torsoBW += d;
     }
     o.folds = 2 + Math.floor(vr(spec.id, 'folds') * 3);
+    if (!spec.headShape && age !== 'baby' && age !== 'child' && vr(spec.id, 'head') < 0.35) o.headShape = 'egg';        // some heads are egg-shaped, the rest as before
+    if (age !== 'baby' && age !== 'child') o.armScale = +(0.95 + vr(spec.id, 'arm') * 0.1).toFixed(3);                // arms a little longer or shorter
     if (!spec.scale && age === 'adult' || age === 'middle' || age === 'young' || age === 'elder') o.heightJit = +(0.96 + vr(spec.id, 'height') * 0.08).toFixed(3);   // height: 4% shorter .. 4% taller                                              // 2..4 folds in the saree / skirt / lungi
   }
   if (old) o.browColor = '#a69f92';
