@@ -44,7 +44,7 @@ A key starting with `_` is a note and is ignored.
 |---|---|
 | `location` | a location id; `time`, `weather` override it for this scene |
 | `cast` | who is in the scene, left→right: `"id"`, `"id@left|center|right|farleft|farright"`, `"id@860"`, `"id@off"`, plus optional 2.5D depth layer `@back` / `@mid` / `@front` (e.g. `"extra@450@back"`) |
-| `variety` (character) | `false` to keep the exact design; default: each designed person differs a little from the others (body frame, hair fullness, fringe for some women, height ±4%, arm length ±5%, an egg-shaped head for about a third of adults, 2–4 folds in saree/skirt/lungi), always the same for the same name. Presets are not changed. |
+| `variety` (character) | `false` to keep the exact design; default: each designed person differs a little from the others (body frame, hair fullness, fringe for some women, height ±4%, arm length ±5%, resting arms and hands a little bigger or smaller, men's hair: short crop, slick-back or side part (fuller, some with a quiff), an egg-shaped head for about a third of adults, 2–4 folds in saree/skirt/lungi), always the same for the same name. Presets are not changed. |
 | `lightTo` | (beat) the light changes during this beat to another time of day: `golden` · `dusk` · `night` (e.g. `"lightTo": "dusk"` for a slow sunset). |
 | `lighting` | (beat or scene, `false` to switch off) the light on the people: the scene's time of day colours them, a shaded side away from the key light, a lit edge, and warm light from lamps near them (`engine/lighting.js`). Default on. |
 | `grade` | scene or global color grade LUT preset: `vintage_sepia` · `cool_thriller` · `golden_drama` · `noir_mono` · `vibrant_morning` |

@@ -485,7 +485,8 @@ function drawHand(hx, hy, side, shape, skin, ang = 0) {
 const gripOver = (hand, side, skin, ang) => g(limbs([[[[side * -5, 2], [side * -1.5, 5.5]], skin, 2.6]]) + [0, 1, 2].map(i => ell(side * 5, 2 + i * 3, 2.3, 1.5, skin, { sw: 1.3 })).join(''), `translate(${r(hand[0])} ${r(hand[1])}) rotate(${r(ang)})`);
 
 function arm(side, pose, sx, sy, o) {
-  const [a1, a2] = Array.isArray(pose) ? pose : (POSES[pose] ?? POSES.down);
+  const [b1, b2] = Array.isArray(pose) ? pose : (POSES[pose] ?? POSES.down), rs = pose === 'down' ? (o.restSpread ?? [0, 0]) : [0, 0];
+  const a1 = b1 + rs[0], a2 = b2 + rs[1];
   const L1 = 42 * (o.armScale ?? 1), L2 = 38 * (o.armScale ?? 1);
   const rad = (a) => (a * Math.PI) / 180;
   const ex = sx + side * Math.sin(rad(a1)) * L1, ey = sy + Math.cos(rad(a1)) * L1;
@@ -494,6 +495,7 @@ function arm(side, pose, sx, sy, o) {
   const sleeve = o.sleeve === 'skin' ? o.skin : (o.sleeve ?? o.top);
   const handShape = side < 0 ? o.handL : o.handR;
   let s = drawHand(hx, hy, side, handShape, o.skin, -side * a2); // the wrist covers the top of the hand: no seam
+  if (o.handScale && o.handScale !== 1) s = g(s, `translate(${r(hx)} ${r(hy)}) scale(${o.handScale}) translate(${r(-hx)} ${r(-hy)})`);
   if (o.sleeveShort) {
     const mx = sx + (ex - sx) * 0.55, my = sy + (ey - sy) * 0.55;
     s += limbs([[[[sx, sy], [ex, ey]], o.skin, 8.6], [[[ex, ey], [hx, hy]], o.skin, 7]]) + limb([[sx, sy], [mx, my]], sleeve, 12);

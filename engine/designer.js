@@ -77,6 +77,9 @@ function design(spec) {
   const hair = spec.hair ?? {};
   let style = hair.style ?? (female ? (age === 'child' ? 'pigtails' : age === 'elder' ? 'lowbun' : 'long') : old ? 'bald' : age === 'baby' ? 'short' : 'sidePart');
   if (age === 'baby' && !hair.style) style = female ? 'bob' : 'short';
+  if (!hair.style && spec.gender !== 'female' && !['baby', 'child', 'elder'].includes(age)) { // men: a short crop, a slick-back or a side part (fuller or with a quiff)
+    const u = vr(spec.id, 'hairM'); style = u < 0.2 ? 'short' : u < 0.36 ? 'flat' : 'sidePart';
+  }
   o.hair = style === 'none' ? null : style;
   const hc = hex(hair.color, HAIRC, old ? '#cfc9bd' : C.hair);
   if (hc !== C.hair) o.hairColor = hc;
@@ -84,12 +87,14 @@ function design(spec) {
   // variety: unless the screenplay says otherwise, each person differs a little from the others (stable per name)
   const V = spec.variety !== false && !spec.params;
   if (V) {
-    if (!hair.volume && !old) o.volume = +(0.98 + vr(spec.id, 'vol') * 0.16).toFixed(3);            // hair fuller or flatter
+    if (!hair.volume && !old) o.volume = +(0.98 + vr(spec.id, 'vol') * 0.26).toFixed(3);            // hair fuller or flatter; above 1.15 a quiff
     if (female && !hair.style && vr(spec.id, 'fringe') < 0.5) o.fringe = true;                       // some women have a fringe
     if (!spec.build && age !== 'baby' && age !== 'child') {                                          // body frame, a little wider or narrower
       const d = Math.round((vr(spec.id, 'frame') - 0.5) * 8); o.torsoW = o.torsoW + d; if (o.torsoBW) o.torsoBW += d;
     }
     o.folds = 2 + Math.floor(vr(spec.id, 'folds') * 3);
+    o.restSpread = [Math.round((vr(spec.id, 'restA') - 0.5) * 14), Math.round((vr(spec.id, 'restB') - 0.5) * 14)];  // the resting arms hang a little more in or out
+    o.handScale = +(0.9 + vr(spec.id, 'hand') * 0.2).toFixed(3);                                             // hands a little bigger or smaller
     if (!spec.headShape && age !== 'baby' && age !== 'child' && vr(spec.id, 'head') < 0.35) o.headShape = 'egg';        // some heads are egg-shaped, the rest as before
     if (age !== 'baby' && age !== 'child') o.armScale = +(0.95 + vr(spec.id, 'arm') * 0.1).toFixed(3);                // arms a little longer or shorter
     if (!spec.scale && age === 'adult' || age === 'middle' || age === 'young' || age === 'elder') o.heightJit = +(0.96 + vr(spec.id, 'height') * 0.08).toFixed(3);   // height: 4% shorter .. 4% taller                                              // 2..4 folds in the saree / skirt / lungi
