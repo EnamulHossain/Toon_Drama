@@ -14,7 +14,9 @@ const STAGE = ['cam_zoom_in', 'cam_zoom_out', 'cam_pan_left', 'cam_pan_right', '
 const POSTURE = { sit: 'sit', sit_down: 'sit', floor: 'floor', stand: 'stand', stand_up: 'stand', lie: 'lie', sleep: 'lie', wake: 'sit_up', sit_up: 'sit_up', kneel: 'kneel', kneel_one: 'kneel_one', kneel_sit: 'kneel_sit', squat: 'squat', sajda: 'sajda', ruku: 'ruku' };
 const BODY = ['enter', 'enter_left', 'enter_right', 'exit', 'exit_left', 'exit_right', 'walk', 'run', 'run_left', 'run_right', 'pace', 'come', 'away', 'backstep', 'walk_with', 'walk_hand', 'climb', 'push', 'pull', 'jump', 'fall', 'pick', 'put', 'give', 'hug', 'open_door', 'face', 'headload', 'unload', 'hold', 'carry', 'drop', 'look', 'turn', 'prop', 'then', 'wait',
   'ride', 'get_off', 'hold_child', 'put_down', 'shove', 'slap', 'fight', 'console', 'support', 'close_door'];
-const VERBS = new Set([...EXPRS, ...GESTURES, ...STAGE, ...Object.keys(POSTURE), ...BODY]);
+const TOONFX = ['dust', 'speedlines', 'stars', 'impact', 'pop'];
+const COMBO = ['bonk', 'crash', 'slip', 'chase', 'zip_out'];                                     // several verbs and effects in one word                                    // see toonfx.js
+const VERBS = new Set([...EXPRS, ...GESTURES, ...STAGE, ...TOONFX, ...COMBO, ...Object.keys(POSTURE), ...BODY]);
 /** sleeping surfaces drawn by the environments: pillow x and mattress y */
 const BEDS = { room: { x: 215, y: 708 }, minimal_bedroom: { x: 345, y: 750 }, guest_room: { x: 265, y: 750 }, hospital_ward: { x: 385, y: 745 }, bedroom_village: { x: 290, y: 636 }, bedroom_city: { x: 295, y: 576 }, bedroom_90s: { x: 300, y: 608 } };
 /** edit distance, to suggest the closest known verb */
@@ -33,6 +35,7 @@ const layerOf = (o) => ({ depth: o.depth, zScale: o.zScale, yOff: o.yOff });
 
 function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, err, PROPS }) {
   const s0 = clone(state), anim = [], stageFx = [], tl = {}, cur = {}, hugs = [];
+  b.toonFx = [];
   const where = `scene ${b.si} beat ${b.bi}`;
   let floorT = 0;                                              // nobody starts anything before this ("then")
   const unit = (id) => k.sc * (state[id].zScale ?? 1) * (chars[id].__scale ?? 1);
@@ -158,13 +161,27 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
   const setHold = (id, pr) => { if ((tl[id] ?? []).some(s => s.act)) push(id, { kind: 'set', d: 0.001 }, { prop: pr }); else setAll(id, { prop: pr }); };
   const knownProp = (name) => { if (!PROPS[name]) warn(`${where}: unknown prop "${name}"`); };
 
-  for (const raw of [].concat(b.do ?? [])) {
+  const queue = [].concat(b.do ?? []);
+  for (let qi = 0; qi < queue.length; qi++) {
+    const raw = queue[qi];
     const [verb, ...rest] = raw.split(':');
     const spec = rest[0] ?? '', gt = spec.indexOf('>'), lhs = gt < 0 ? spec : spec.slice(0, gt);
     let rhs = gt < 0 ? undefined : spec.slice(gt + 1), a1 = rest[1], a2 = rest[2];
     if (rhs === undefined && !verb.startsWith('enter')) { if (a1?.includes('>')) [a1, rhs] = a1.split('>'); else if (a2?.includes('>')) [a2, rhs] = a2.split('>'); }      // "walk:a:sad>900" = "walk:a>900:sad"
     const parts = lhs.split(','), id = parts[0];
     if (!VERBS.has(verb)) { warn(`${where}: unknown action "${verb}" in "${raw}", ignored. Did you mean "${near(verb)}"?`); continue; }
+    if (COMBO.includes(verb)) { // "~-0.5" below = seconds from where that person's own clock stands after the action
+      const who = need(id, raw) && id, o = parts[1], L = [];
+      if (verb === 'bonk') { need(o, raw); L.push(`shove:${id},${o}:fall`, `impact:${o}:~-1.1`, ...(a1 && isNaN(+a1) ? [`pop:${o}:${a1}:~-1.05`] : []), `stars:${o}:~-0.55`, `dust:${o}:~-0.25`); b.toon = b.toon ?? true; }
+      else if (verb === 'crash') { L.push(`run:${id}${rhs !== undefined ? '>' + rhs : ''}`, 'fall:' + id, `impact:${id}:~-1.15`, ...(a1 ? [`pop:${id}:${a1}:~-1.1`] : []), `stars:${id}:~-0.5`, `dust:${id}:~-0.25`); b.toon = b.toon ?? true; }
+      else if (verb === 'slip') L.push('fall:' + id + (a1 ? ':' + a1 : ''), ...(a2 ? [`pop:${id}:${a2}:~-0.35`] : []), `dust:${id}:~-0.28`, `stars:${id}:~-0.2`);
+      else if (verb === 'chase') { // chase:a,b>x : b runs off to x, a runs after him
+        need(o, raw); const x = rhs !== undefined ? spot(rhs, o).x : (Math.sign(state[o].x - state[id].x) >= 0 ? k.bw + 240 : -240), dr = Math.sign(x - state[id].x) || 1;
+        L.push(`run:${o}>${Math.round(x)}`, `run:${id}>${Math.round(clamp(x - dr * 150 * (unit(id) + unit(o)) / 2, -240, k.bw + 240))}`); b.toon = b.toon ?? true;
+      }
+      else if (verb === 'zip_out') { const dr = faceOf(id); L.push(`dust:${id}:~0.05`, `speedlines:${id}:~0.1:0.9`, dr > 0 ? `run_right:${id}` : `run_left:${id}`, ...(a1 ? [`pop:${id}:${a1}:~-0.5`] : [])); }
+      queue.splice(qi + 1, 0, ...L); continue;
+    }
     if (verb === 'then' || (verb === 'wait' && !state[id])) {
       const gest = anim.filter(g => g.open).map(g => g.t0 + 1.2);
       floorT = Math.max(floorT, ...Object.values(cur), ...gest) + (verb === 'wait' ? +(id || 0.5) : 0); continue;
@@ -172,6 +189,14 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
     if (STAGE.includes(verb)) { stageFx.push(verb); if (verb === 'cam_shake') b.shake = true; continue; }
     if (verb === 'prop') { stageFx.push(id || a1 || 'steam_rise'); continue; }
     const st = need(id, raw);
+    if (TOONFX.includes(verb)) { // dust:a[:at]  speedlines:a[:at[:dur]]  stars:a[:at]  impact:a[:at]  pop:a:ঠাস![:at]
+      const e = { kind: verb, id }; let k = 1;
+      if (verb === 'pop') { e.text = a1 || 'ধুম!'; k = 2; }
+      const atArg = [a1, a2][k - 1], durArg = [a1, a2][k];
+      if (typeof atArg === 'string' && atArg[0] === '~') { e.at = Math.max(0, at(id) + +atArg.slice(1)); e.rel = true; } else e.at = when(atArg, verb === 'speedlines' ? 0 : 0.35); if (verb === 'speedlines' && durArg !== undefined && !isNaN(+durArg)) e.dur = +durArg;
+      e.seed = (b.toonFx.length + 1) * 3 + id.length;
+      b.toonFx.push(e); continue;
+    }
     if (POSTURE[verb]) { if (!chars[id].__animal) posture(id, POSTURE[verb], { sleep: verb === 'sleep', place: a1, to: rhs }); continue; }
     switch (verb) {
       case 'wait': cur[id] = at(id) + +(a1 ?? 0.5); break;
@@ -396,6 +421,7 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
   const linked = floorT > 0 || Object.values(tl).some(l => l.some(s => s.other || s.grp));
   const fit = (id) => { if (linked) return f; const l = tl[id] ?? [], e = l.length ? l[l.length - 1].t1 : 0; return e > room ? room / e : 1; };
   for (const [id, l] of Object.entries(tl)) { const q = fit(id); for (const s of l) { s.t0 *= q; s.t1 *= q; } }
+  for (const e of b.toonFx) if (e.rel) { e.at *= fit(e.id); delete e.rel; }
   for (const g of anim) { const q = fit(g.id); if (g.t0 !== undefined) g.t0 *= q; if (g.t1 !== undefined) g.t1 *= q; }
   for (const [id, seg] of hugs) if (tl[id][tl[id].length - 1] === seg) seg.t1 = Math.max(seg.t1, D - 0.05);   // an embrace lasts as long as the beat
   // strides: whole half-cycles between two standing poses, so feet stay planted from the first step to the last

@@ -18,6 +18,7 @@ const { PROPS, held, portrait } = require('./props');
 const { DYN } = require('./anim_props');
 const TOPICS = require('./topics');
 const LT = require('./lighting');
+const TOONFX = require('./toonfx');
 const M = require('./motion');
 const { resolveActions, warn } = require('./actions');
 const { vehicle } = require('./vehicles');
@@ -912,6 +913,16 @@ function build(cfg) {
       const ox = cm.x + side * OUT_W * (VERT ? 0.36 : 0.35) / cm.z, oy = cm.y + OUT_H * (clamp(0.5 + tall * 0.45, 0.4, 0.72) - 0.5) / cm.z + 230 * osc;
       scene += g(L.characterBack({ ...F.K.clean(chars[otsId]), t: c.T }), `translate(${ox.toFixed(1)} ${oy.toFixed(1)}) scale(${osc.toFixed(3)})`, { filter: 'url(#fgSoft)' });
     }
+    // cartoon effects: dust, speed lines, stars, impact bursts, pop-up words (toonfx.js)
+    let toonScreen = '';
+    {
+      const on = b.toon ?? b.sc.toon ?? SPraw.toon;
+      b._toon = b._toon ?? [...(b.toonFx ?? []), ...(on ? TOONFX.autoFx(b, M, Object.keys(b.tl).filter(i => !chars[i].__animal), D(b)) : [])];
+      if (b._toon.length) {
+        const geom = (id, t) => { const q = stateAt(b, clamp(t ?? lt, 0, D(b) - 0.001))[id]; if (!q?.vis) return null; const u = k.sc * (q.zScale ?? 1) * (chars[id]?.__scale ?? 1), y = groundY(k, q); return { x: q.x, y, u, dir: q.dir || 1, head: y - 238 * u }; };
+        const fxo = TOONFX.draw(b._toon, lt, c.T, geom); scene += fxo.scene; toonScreen = fxo.screen;
+      }
+    }
     // stage & prop micro-animations (steam_rise, screen_glow, page_flip, door_open, curtain_sway)
     const fx = [...(b.stageFx ?? []), ...(locs[b.sc.location].fx ?? [])];
     if (fx.includes('steam_rise')) {
@@ -968,6 +979,7 @@ function build(cfg) {
     let s = F.cam(scene, cm, b.shake ? 6 * Math.max(0, 1 - lt / 0.8) : 0, c.T, k.bw, H, OUT_W, OUT_H);
     s += bubbleScreen(b, st, cm, c);
     if (fx.includes('lamp_on')) s += `<circle cx="${OUT_W / 2}" cy="${OUT_H * 0.45}" r="${OUT_W * 0.6}" fill="url(#lampWarm)" style="mix-blend-mode:screen" opacity="${(0.75 * sm(lt / 0.45)).toFixed(2)}"/>`;
+    s += toonScreen;
     if (fx.includes('lamp_off')) s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#0d1224" opacity="${(0.62 * sm(lt / 0.45)).toFixed(2)}" style="mix-blend-mode:multiply"/>`;
     if (fx.includes('day_to_night')) {
       const u = sm(lt / Math.max(0.5, D(b)));
@@ -1120,6 +1132,7 @@ function build(cfg) {
     const sfxSt = stateAt(b, 0);
     const spX = b.speaker && sfxSt[b.speaker] ? sfxSt[b.speaker].x : (b.kit.bw / 2);
     const pan = Math.max(-0.7, Math.min(0.7, (spX - b.kit.bw / 2) / (b.kit.bw * 0.45)));
+    if (AUTO) for (const e of b.toonFx ?? []) { const nm = { impact: 'bonk', stars: 'twinkle', speedlines: 'zip' }[e.kind]; if (nm) P.sfx(nm, b.T0 + e.at, b.T0 + e.at + 0.6, { vol: 1, pan: +pan.toFixed(2) }); }   // cartoon effects make their own sound (a file in sounds/ with the same name replaces it)
     for (const n of [...(AUTO ? (b.autoSfx || []) : []), ...[].concat(b.sfx ?? [])]) { const [nm, at] = n.split('@'); P.sfx(nm, b.T0 + (at ? +at : D(b) * 0.45), b.T0 + D(b), { vol: 1, pan: +pan.toFixed(2) }); }
   });
   // every line must be readable: whatever has no bubble (speaker outside the picture, on the phone, voice-over, over an insert) becomes a subtitle

@@ -375,6 +375,26 @@ def F_scuttle(e):
     for k in range(6):
         d = 0.03; n = int(d * SR); add(fx, band(rng.standard_normal(n), 1800, 5200) * env(n, 0.002, 0.025) * e.get('vol', 1) * 0.6, t); t += 0.055
 
+def F_bonk(e):   # cartoon knock: low thud + short wooden "bonk" + a boing tail
+    v = e.get('vol', 1)
+    d = 0.14; n = int(d * SR); tt = np.arange(n) / SR
+    add(fx, (np.sin(2 * np.pi * np.linspace(240, 110, n) * tt) * np.exp(-tt * 24) + 0.35 * lowp(rng.standard_normal(n), 1500) * np.exp(-tt * 50)) * v, e['t0'])
+    chirp(fx, e['t0'] + 0.04, 420, 210, 0.2, v * 0.45)
+def F_thud(e):   # a body lands
+    d = 0.3; n = int(d * SR); tt = np.arange(n) / SR
+    add(fx, (np.sin(2 * np.pi * np.linspace(130, 48, n) * tt) * np.exp(-tt * 13) + 0.5 * lowp(rng.standard_normal(n), 700) * np.exp(-tt * 30)) * e.get('vol', 1), e['t0'])
+def F_zip(e):    # a fast dash: quick rising sweep, then a whoosh
+    d = 0.32; n = int(d * SR); tt = np.arange(n) / SR
+    f = np.linspace(380, 2100, n) ** 1.0
+    add(fx, band(harm(f, n, 4, 0.7), 300, 4500) * env(n, 0.02, 0.18) * e.get('vol', 1) * 0.55, e['t0'])
+    F_whoosh({'t0': e['t0'] + 0.05, 'vol': e.get('vol', 1) * 0.5})
+def F_twinkle(e): # stars: four tiny bells going up
+    for k, f in enumerate([1568, 1976, 2349, 2637]): m = int(0.22 * SR); tt = np.arange(m) / SR; add(fx, np.sin(2 * np.pi * f * tt) * np.exp(-tt * 14) * e.get('vol', 1) * 0.35, e['t0'] + k * 0.07)
+def F_boing(e):  # springy wobble
+    d = 0.5; n = int(d * SR); tt = np.arange(n) / SR
+    f = 260 + 180 * np.sin(2 * np.pi * 7 * tt) * np.exp(-tt * 5) + 60 * np.exp(-tt * 3)
+    add(fx, band(harm(f, n, 5, 0.8), 150, 3500) * env(n, 0.005, 0.3) * e.get('vol', 1) * 0.7, e['t0'])
+
 FX = {'moo': F_moo, 'bleat': F_bleat, 'rooster': F_rooster, 'cluck': F_cluck, 'bark': F_bark, 'caw': F_caw, 'quack': F_quack,
       'meow': F_meow, 'roar': F_roar, 'howl': F_howl, 'neigh': F_neigh, 'bray': F_bray, 'trumpet': F_trumpet, 'oink': F_oink,
       'chirp_song': F_chirp_song, 'squawk': F_squawk, 'cuckoo': F_cuckoo, 'hoot': F_hoot, 'coo': F_coo, 'eagle_cry': F_eagle_cry,
@@ -382,7 +402,8 @@ FX = {'moo': F_moo, 'bleat': F_bleat, 'rooster': F_rooster, 'cluck': F_cluck, 'b
       'buzz': F_buzz, 'mosquito_buzz': F_mosquito_buzz, 'scuttle': F_scuttle, 'flutter': F_flutter, 'chatter': F_chatter, 'squeak': F_squeak,
       'sonar_squeak': F_sonar_squeak, 'dolphin_click': F_dolphin_click, 'whale_song': F_whale_song, 'seal_bark': F_seal_bark, 'splash': F_splash,
       'horn': F_horn, 'bell': F_bell, 'rickshaw_bell': F_bell, 'steps': F_steps, 'step_hit': F_step_hit, 'coins': F_coins, 'knock': F_knock, 'phone': F_phone,
-      'heartbeat': F_heartbeat, 'click': F_click, 'pop': F_pop, 'stamp': F_stamp, 'stinger': F_stinger, 'slip': F_slip, 'whoosh': F_whoosh}
+      'heartbeat': F_heartbeat, 'click': F_click, 'pop': F_pop, 'stamp': F_stamp, 'stinger': F_stinger, 'slip': F_slip, 'whoosh': F_whoosh,
+      'bonk': F_bonk, 'thud': F_thud, 'zip': F_zip, 'twinkle': F_twinkle, 'boing': F_boing}
 
 for e in cue.get('sfx', []):
     typ = e['type']; layer = amb if typ in AMB else fx
