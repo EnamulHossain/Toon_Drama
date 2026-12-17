@@ -64,7 +64,8 @@ Check: bubble over the right speaker, nobody cut off or overlapping, actions rea
 
 **Step 6 — Render & QA**
 ```bash
-node <SKILL>/engine/make.js --play screenplay.json --out output --preview --qa --thumb  # + --vertical (9:16), --fast / --fps 24, --no-cache, --voice v.mp3 --json v.json (or --srt v.srt)
+node <SKILL>/engine/make.js --play screenplay.json --out output --preview --qa --thumb  # + --profile broadcast (25 fps, -23 LUFS, true peak -1 dB, plus a ProRes 422 HQ .mov; default youtube = 30 fps)
+#   # + --vertical (9:16), --fast / --fps 24, --no-cache, --voice v.mp3 --json v.json (or --srt v.srt)
 ```
 Auto-outputs alongside `<name>.mp4`: `<name>.srt`, `<name>.vtt`, `<name>_chapters.txt`, `<out>/review.html` (plus `<name>_thumb.jpg` with `--thumb`). Unchanged shots reuse `<out>/cache/shots/*.mp4` automatically. Inspect `<name>_qa.jpg` before delivering.
 
@@ -93,6 +94,7 @@ Other modes: `--auto --story story.json --voice --json` (fast, keyword-based, lo
 SKILL.md · README.md (Bangla) · AGENTS.md / GEMINI.md · setup.sh
 engine/make.js        --start | --check | --design | --play | --auto | --storyboard | --editor  [--stills] [--preview] [--qa] [--thumb] [--fast] [--fps N] [--no-cache] [--vertical|--aspect 9:16] [--audio-only] [--voice --json|--srt] [--sounds dir]
 engine/lighting.js    light on the people: time-of-day colour, shaded side, lit edge, lamps near them (scene/beat `lighting`: false = off)
+engine/qa.js          automatic QA in --check: same shot repeated, 180-degree swap, face covered. Test: node examples/qa_test.js
 engine/topics.js      what a line is about (death, good news, insult, thanks…) -> how the listener reacts. Test: node examples/topics_test.js
 engine/visemes.js     lip-sync: the letters of each Bangla word -> mouth shapes in time (line · mid · open · o · wide); with a voice the recording's loudness opens and closes them
 engine/transcript.js  every transcript format, JSON + SRT together, sentence numbers

@@ -113,6 +113,7 @@ function check(cfg) {
   finally { console.warn = oldWarn; }
   fromEngine.forEach(W);
   if (!P) return done();
+  try { for (const m of require('./qa').qa(P)) W(m); } catch (e) { H('automatic QA could not run: ' + e.message); }
 
   const ST = P.story, S = P.SENTS, stats = { length: +P.TOTAL.toFixed(1), scenes: (SP.scenes ?? []).length, beats: P.beats.length };
   const name = (id) => id ?? 'nobody', spots = new Set();
