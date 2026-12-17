@@ -985,6 +985,16 @@ function build(cfg) {
   const openT = beats[0].T0;
   if (ST.titleCard) { P.shot(0, openT, (c) => F.card(c.lt, ST.titleCard.text, ST.titleCard.sub, OUT_W, OUT_H), undefined, 'title'); }
   else P.shot(0, openT, () => `<rect width="${OUT_W}" height="${OUT_H}" fill="#000"/>`, undefined, 'lead');
+  // J-cut / L-cut: the picture changes a little before (jcut) or after (lcut) the sound of the next beat. The sound stays where it is.
+  // "cuts": "tv" (top level) gives every reply to another person a short J-cut. Never in a new scene or an insert.
+  const cutAt = beats.map((b, k) => {
+    const pb = beats[k - 1];
+    if (!pb || b.newScene || b.insert || pb.insert || b.shot === 'insert' || pb.shot === 'insert') return b.T0;
+    let j = +(b.jcut ?? 0), l = +(b.lcut ?? 0);
+    if (b.jcut === undefined && b.lcut === undefined && SPraw.cuts === 'tv' && b.speaker && pb.speaker && b.speaker !== pb.speaker) j = 0.3;
+    const room = 0.45 * Math.min(pb.T1 - pb.T0, b.T1 - b.T0);
+    return b.T0 - Math.min(Math.max(0, j), room) + Math.min(Math.max(0, l), room);
+  });
   beats.forEach((b, k) => {
     const pb = beats[k - 1];
     let tin;
@@ -992,7 +1002,7 @@ function build(cfg) {
       const tt = b.sc.transition ?? (k === 0 ? 'dip' : b.sc.memory || pb?.sc.memory ? 'white' : ((b.sc.time ?? locs[b.sc.location].time) !== (pb?.sc.time ?? locs[pb?.sc.location]?.time) && [b.sc.time, pb?.sc.time].includes('night')) ? 'dip' : 'fade');
       tin = tt === 'cut' ? undefined : { type: tt, d: tt === 'fade' ? 0.7 : tt === 'white' ? 0.7 : 0.6 };
     } else if (b.transition) tin = b.transition === 'cut' ? undefined : { type: b.transition, d: 0.5 };
-    P.shot(b.T0, b.T1, (c) => drawBeat(b, c), tin, (b.insert ? 'insert' : b.shot) + (b.say ? ': ' + b.say.slice(0, 24) : ''));
+    P.shot(cutAt[k], k + 1 < beats.length ? cutAt[k + 1] : b.T1, (c) => drawBeat(b, c), tin, (b.insert ? 'insert' : b.shot) + (b.say ? ': ' + b.say.slice(0, 24) : ''));
   });
   if (ST.endCard) P.shot(lastEnd, P.TOTAL, (c) => F.card(c.lt, ST.endCard.text, ST.endCard.sub ?? null, OUT_W, OUT_H), { type: 'dip', d: 1.0 }, 'end');
   else P.shot(lastEnd, P.TOTAL, () => `<rect width="${OUT_W}" height="${OUT_H}" fill="#000"/>`, { type: 'dip', d: 0.8 }, 'end');
