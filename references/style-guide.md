@@ -21,7 +21,7 @@
 ## Faces & expressions
 - Eyes (design size 56): white ovals 21×19 at ±20 from centre (foreshortened cleanly during `3/4` turns), pupil r 4.3 with tiny white highlight + subtle eye-dart & irregular procedural blinks; eyelids cover the top (`0` wide, `0.25` neutral, `0.42` sad/angry, `0.8` sleepy, `0.95` blink/sleep). Special styles: `happy_arc`, `calm_arc`, `heart`.
 - Brows: thick 4.6 strokes; `[inner, outer]` lift. Angry `[-7, 5]`, sad `[7, -4]`, surprised `[8, 8]`, confused asymmetric.
-- Mouth & lip-sync: tiny `line` at rest; `mid`, `open`, `o`, `smile`, `frown`, `tight`, `wavy`, `smirk`, `laugh`, `jaw_drop`, `wavy_open`, `cry`. Audio-driven lip-sync (`analyze_voice.py`) maps RMS energy, FFT bands & Bangla phonemes into `visemes.json`.
+- Mouth & lip-sync: tiny `line` at rest; speech shapes `line` (lips closed: প ফ ব ভ ম) · `mid` · `open` (আ) · `o` (উ ও) · `wide` (ই এ, স শ চ জ; shows teeth), chosen from the letters of each word (`visemes.js`, works with and without a voice) and blended over ~55 ms; `smile`, `frown`, `tight`, `wavy`, `smirk`, `laugh`, `jaw_drop`, `wavy_open`, `cry`. With a voice, `analyze_voice.py` writes the loudness of every frame into `visemes.json`: silence closes the mouth, a quiet voice opens it less.
 - Face FX tags: `blush_glow`, `sweat_drop`, `eye_sparkle`, `anger_vein`, `question_mark`, `bang_mark`, `heart_pop`, `zzz`, `sigh_wave`.
 
 ## Motion & Staging

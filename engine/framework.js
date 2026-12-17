@@ -62,6 +62,7 @@ const cam = (inner, c, shake = 0, T = 0, bw = 1920, bh = 1080, outW = 1920, outH
 
 // ------------------------------------------------------------ transcript loading ---
 // every transcript format, JSON + SRT together, sentence splitting: see transcript.js
+const V = require('./visemes');
 const TR = require('./transcript');
 const { parseSrt } = TR;
 
@@ -82,7 +83,7 @@ function project(opts) {
   let WORDS, SENTS, trInfo = null;
   if (opts.sentences) { // pre-timed lines (screenplay mode without a voice): [{spk, s, e, t}]
     SENTS = opts.sentences.map(x => ({ ...x })); WORDS = [];
-    for (const x of SENTS) { if (x.tag || !x.t) continue; const ws = x.t.split(/\s+/).filter(Boolean); const d = (x.e - x.s) / Math.max(1, ws.length); ws.forEach((w, i) => WORDS.push({ spk: x.spk, s: x.s + i * d, e: x.s + (i + 0.85) * d, n: w.length, rnd: /[োৌউূওoOuU]/.test(w) })); }
+    for (const x of SENTS) { if (x.tag || !x.t) continue; const ws = x.t.split(/\s+/).filter(Boolean); const d = (x.e - x.s) / Math.max(1, ws.length); ws.forEach((w, i) => WORDS.push({ spk: x.spk, s: x.s + i * d, e: x.s + (i + 0.85) * d, t: w, n: w.length, rnd: /[োৌউূওoOuU]/.test(w) })); }
   } else {
     ({ WORDS, SENTS, info: trInfo } = TR.resolve({ transcript: opts.transcript, srt: opts.srt, baseDir: base, fix: opts.fix }));
     if (!WORDS.length) throw new Error('the transcript has no words: ' + (typeof opts.transcript === 'string' ? opts.transcript : typeof opts.srt === 'string' ? opts.srt : 'unknown format'));
@@ -99,35 +100,38 @@ function project(opts) {
   if (typeof process !== 'undefined' && process.env && process.env.BANGLA_TOON_VISEMES) {
     try { _visemes = JSON.parse(require('fs').readFileSync(process.env.BANGLA_TOON_VISEMES, 'utf8')); } catch {}
   }
-  function mouthOf(spk, ta, gap) {
+  /** how loud the recording is at audio time ta (0 = silent, 1 = normal speech), when the voice has been analysed */
+  const energyAt = (ta) => {
+    if (!_visemes) return undefined;
+    const idx = Math.floor(ta * (_visemes.fps || 30));
+    if (Array.isArray(_visemes.energy)) return idx >= 0 && idx < _visemes.energy.length ? _visemes.energy[idx] : undefined;
+    const f = Array.isArray(_visemes.frames) && idx >= 0 ? _visemes.frames[idx] : undefined;   // older files: only the four shapes
+    return f === undefined ? undefined : f === 'line' ? 0 : f === 'mid' ? 0.25 : 1;
+  };
+  /** the mouth of speaker spk at audio time ta: { m: shape, from: shape it comes from or null, w: 0..1 }. Shapes follow the letters of the word. */
+  function mouthShape(spk, ta, gap) {
     if (gap) return null;
-    for (const w of WORDS) if (w.spk === spk && ta >= w.s && ta < w.e) {
-      if (_visemes && Array.isArray(_visemes.frames)) {
-        const idx = Math.floor(ta * (_visemes.fps || 30));
-        if (idx >= 0 && idx < _visemes.frames.length) return _visemes.frames[idx];
-      }
-      const u = (ta - w.s) / (w.e - w.s);
-      const n = Math.max(1, Math.round(w.n / 2.3)), f = (u * n) % 1, v = Math.sin(Math.PI * f);
-      if (v > 0.65) return (w.rnd && u > 0.45 && u < 0.82) ? 'o' : 'open';
-      return v > 0.22 ? 'mid' : 'line';
-    }
+    for (const w of WORDS) if (w.spk === spk && ta >= w.s && ta < w.e) return V.shapeAt(w, ta, energyAt(ta));
     return null;
   }
+  function mouthOf(spk, ta, gap) { const r = mouthShape(spk, ta, gap); return r ? r.m : null; }
   /** an acting character with auto-blink, eye dart, breathing, audio lip-sync (pass spk), talk head-bob */
   function actor(base, o, ctx, x, y, sc, seed = 0) {
     const oo = { t: ctx.T, ...K.clean(base), ...o };
     const ex = { ...(oo.exprOverride || {}) };
     const bt = (ctx.T + seed * 1.37) % (3.4 + seed * 0.3);
-    if ((bt < 0.13 || (seed % 3 === 0 && bt > 0.25 && bt < 0.36)) && !oo.noBlink) ex.lid = 0.95;
+    if ((bt < 0.13 || (seed % 3 === 0 && bt > 0.25 && bt < 0.36) || oo.blink) && !oo.noBlink) ex.lid = 0.95;
     // subtle natural eye micro-dart when attentive
     if (!oo.noEyeDart && !oo.exprOverride?.eyeStyle) oo.look = clamp((oo.look ?? 0) + Math.sin(ctx.T * 0.85 + seed * 1.9) * 0.06, -1, 1);
     let headDy = oo.headDy ?? 0;
     if (oo.spk !== undefined && oo.spk !== null) {
-      const m = mouthOf(oo.spk, ctx.ta, ctx.gap);
+      const ms = mouthShape(oo.spk, ctx.ta, ctx.gap), m = ms && ms.m;
       if (m) {
-        ex.mouth = m;
-        headDy += Math.sin(ctx.T * 8.5 + seed) * 1.3;
-        if (m === 'open' || m === 'o') oo.headTilt = (oo.headTilt ?? 0) + Math.sin(ctx.T * 5.2 + seed) * 1.3;
+        ex.mouth = m; if (ms.from) { ex.mouthFrom = ms.from; ex.mouthW = ms.w; }
+        if (!oo.stress) {                                          // older storyboards: a small bob while the mouth moves
+          headDy += Math.sin(ctx.T * 8.5 + seed) * 1.3;
+          if (m === 'open' || m === 'o') oo.headTilt = (oo.headTilt ?? 0) + Math.sin(ctx.T * 5.2 + seed) * 1.3;
+        }
       }
     }
     oo.exprOverride = ex; oo.headDy = headDy;
@@ -167,7 +171,7 @@ function project(opts) {
   /** add a shot. draw(ctx) returns SVG; ctx = {T (video time), lt (time in shot), ta (voice time), gap (true while inside an inserted gap)}
    *  tin = transition INTO this shot: {type:'fade'|'dip'|'white'|'wipe', d:seconds} or undefined for a hard cut */
   const shot = (s, e, draw, tin, name) => SH.push({ s, e, draw, tin, name });
-  const P = { opts, trInfo, W, H, OUT_W, OUT_H, vertical: OUT_H > OUT_W, WORDS, SENTS, GAPS, A, gapStart, audioAt, AUDIO_END, TAIL, CARD, SH, shot, actor, sbub, subtitle, sentAlpha, mouthOf,
+  const P = { mouthShape, opts, trInfo, W, H, OUT_W, OUT_H, vertical: OUT_H > OUT_W, WORDS, SENTS, GAPS, A, gapStart, audioAt, AUDIO_END, TAIL, CARD, SH, shot, actor, sbub, subtitle, sentAlpha, mouthOf,
     get TOTAL() { return A(AUDIO_END) + TAIL + CARD; }, audio: { moods: [], sfx: [] }, voice: opts.voice ? path.resolve(base, opts.voice) : null, baseDir: base };
   P.frame = (T) => frame(P, T);
   /** music mood for a time range (video time). mood: theme | sad | memory | sparse | swell | light | tense | none */

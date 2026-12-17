@@ -114,5 +114,6 @@ for i in range(n_frames):
         visemes.append('open')
 
 with open(out_path, 'w') as f:
-    json.dump({'fps': fps, 'frames': visemes}, f)
+    # energy = how loud the voice is, 0 silent .. 1 normal speech; the engine picks the shape from the letters of the word
+    json.dump({'fps': fps, 'frames': visemes, 'energy': [round(float(min(1.6, x / ref)), 2) for x in rms[:len(visemes)]]}, f)
 print(f'visemes: {len(visemes)} frames @ {fps}fps -> {out_path}')

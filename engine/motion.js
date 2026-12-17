@@ -123,6 +123,9 @@ function travel(lt, T) {
   return v * (lt - a / 2);
 }
 
+/** getting ready to move: the weight sinks onto the back foot and the body leans away from where it will go */
+const READY = { jx: -5, drop: 5, torso: -8, head: 4, n1: -9, f1: 9 };
+const ready = (rig, e) => { if (Math.abs(e) < 0.01) return rig; const o = { ...rig }; for (const k in READY) o[k] += READY[k] * e; return o; };
 // ---------------------------------------------------------------- timeline
 /** side-view rig that corresponds to a resting posture */
 const POST = { stand: 'stand', sit: 'sit', floor: 'ground_sit', kneel: 'kneel', kneel_one: 'kneel_one', kneel_sit: 'kneel_sit', squat: 'squat', sit_up: 'ground_sit', sajda: 'sajda', ruku: 'ruku', lie: 'lie' };
@@ -171,18 +174,21 @@ function sample(start, segs, lt) {
     return s;
   };
   if (seg.kind === 'move') {
-    const p = seg.ease ? seg.ease(u) : travel(t, T), a = seg.from, z = seg.to, trav = Math.sign(z.x - a.x) || 1;
+    const A = seg.ant ?? 0, tm = Math.max(0, t - A), Tm = T - A;                       // A seconds of getting ready, then the walk itself
+    const e0 = A ? (seg.antK ?? 1) * sm(t / (A * 0.72)) * (1 - sm((t - A) / 0.24)) : 0;
+    const p = seg.ease ? seg.ease(clamp(tm / Tm)) : travel(tm, Tm), a = seg.from, z = seg.to, trav = Math.sign(z.x - a.x) || 1;
     s.vset = null; s.x = mix(a.x, z.x, p); s.zScale = mix(a.zScale, z.zScale, p); s.yOff = mix(a.yOff, z.yOff, p); s.depth = p < 0.5 ? a.depth : z.depth;
     if (seg.avoid) for (const o of seg.avoid) { const q = clamp(1 - Math.abs(s.x - o.x) / o.w), v = q * q * (3 - 2 * q); s.yOff += 26 * v; s.zScale *= 1 + 0.05 * v; }   // pass in front of people, not through them
     s.walking = true; s.running = !!seg.G.run; s.vis = true; s.phase = seg.ph0 + seg.n * p * (seg.back ? -1 : 1); s.G = seg.G;
-    s.vel = clamp((seg.G.run ? 1.3 : 0.75) * Math.min(1, t / 0.3, (T - t) / 0.25), 0, 1.4) * trav;
+    s.vel = clamp((seg.G.run ? 1.3 : 0.75) * Math.min(1, tm / 0.3, (T - t) / 0.25), 0, 1.4) * trav;
     if (seg.ride) { // the vehicle rolls, the legs turn the pedals
       const q = (seg.q0 ?? 0) + seg.turns * p; s.ride = { ...seg.ride, q, p }; s.walking = false; s.vel *= 0.8; s.rig = rideRig(seg.ride.veh, seg.ride.role, q, 1); s.view = 'side'; s.dir = seg.ride.dir; Object.assign(s, headOf(s.rig)); s.hx *= s.dir; return s;
     }
-    const on = sm(Math.min(1, t / 0.16, (T - t) / 0.16));
+    const on = sm(Math.min(1, tm / 0.16, (T - t) / 0.16));
     s.elev = mix(a.elev ?? 0, z.elev ?? 0, p);
     if (seg.view === 'side') {
-      const rig = gait(s.phase, seg.cyc, seg.G, on);
+      const rig = ready(gait(s.phase, seg.cyc, seg.G, on), e0);
+      if (A) rig.torso += 5 * (seg.antK ?? 1) * Math.sin(Math.PI * clamp((tm - 0.12) / 0.5));   // and then falls forward into the first step
       if (seg.stairs) { // feet stand on the steps, not on the slope
         const S = seg.stairs, u1 = S.unit, hAt = (wx) => S.y(wx);
         for (const f of ['n', 'f']) {
@@ -193,7 +199,7 @@ function sample(start, segs, lt) {
       }
       return side(rig);
     }
-    s.view = seg.view; s.fg = { p: s.phase, k: on, s: seg.view === 'back' ? -1 : 1, G: seg.G, A: seg.cyc * seg.G.duty / 2 }; s.lift = 0; s.hu = 238; s.hx = 0;
+    s.view = seg.view; s.fg = { p: s.phase, k: on, s: seg.view === 'back' ? -1 : 1, G: seg.G, A: seg.cyc * seg.G.duty / 2 }; s.lift = 6 * e0; s.hu = 238; s.hx = 0;
     if (seg.view === 'back') { const tn = Math.min(TURN, T * 0.25), k = Math.min(1, seg.turnIn ? t / tn : 1, seg.turnOut ? (T - t) / tn : 1); if (k < 0.5) { s.view = 'front'; s.fg.s = 1; s.faceK = k * 2; s.squash = 1 - 0.35 * k * 2; } else s.squash = 0.65 + 0.35 * (k * 2 - 1); }
     return s;
   }
@@ -201,16 +207,17 @@ function sample(start, segs, lt) {
     const f = seg.from.post, z = seg.to.post;
     if (!seg.from.bed !== !seg.to.bed) { s.bed = seg.to.bed ?? seg.from.bed; s.bedK = seg.to.bed ? sm((u - 0.2) / 0.36) : 1 - sm((u - 0.45) / 0.35); }
     if (FRONT.has(f) && FRONT.has(z)) { // facing the audience: lean, fold the knees, settle
-      const e = sm((u - 0.12) / 0.76), down = LIFT[z] > LIFT[f];
+      const e = sm((u - 0.22) / 0.68), down = LIFT[z] > LIFT[f], pre = Math.sin(Math.PI * clamp(u / 0.34)) * (T > 0.3 ? 1 : 0);   // pre: a small move the other way first
       s.view = 'front'; s.lift = mix(LIFT[f], LIFT[z], e) + (down ? 5 : -3) * Math.sin(Math.PI * clamp((u - 0.6) / 0.4)) * (T > 0.3 ? 1 : 0);
-      s.nod = Math.sin(Math.PI * clamp(u / 0.85)) * 9; s.hu = mix(HU[f], HU[z], e); s.hx = 0; s.knees = Math.sin(Math.PI * u);
+      s.lift += pre * (down ? -4 : 5);
+      s.nod = Math.sin(Math.PI * clamp((u - (down ? 0.2 : 0)) / 0.7)) * 10 - (down ? 6 * pre : 0); s.hu = mix(HU[f], HU[z], e); s.hx = 0; s.knees = Math.sin(Math.PI * u);
       s.post = e < 0.5 && f !== 'stand' ? f : z !== 'stand' && e > 0.72 ? z : 'stand';
       if (f !== 'stand' && z !== 'stand') s.post = e < 0.5 ? f : z;
       s.seat = z === 'sit' || f === 'sit'; s.mat = f === 'floor' ? 1 - sm(u * 2) : z === 'floor' ? sm(u * 2) : 0;
       return flags(s);
     }
     s.mat = f === 'floor' ? 1 - sm(u * 2) : 0; s.post = 'stand'; flags(s);
-    return side(rigKeys(u, seg.keys));
+    return side(ready(rigKeys(u, seg.keys), f === 'stand' && T > 0.4 ? 0.9 * Math.sin(Math.PI * clamp(u / 0.36)) : 0));
   }
   if (seg.kind === 'act') {
     let rig;

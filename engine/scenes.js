@@ -88,6 +88,7 @@ function room(o = {}) {
   return s;
 }
 function nightTint(strength = 1, lx = 1250, ly = 640) {
+  require('./lighting').lamp(lx, ly, 560, '#ffbf5a', Math.min(1, 0.75 * strength));
   return `<rect width="${W}" height="${H}" fill="#1b2140" opacity="${0.58 * strength}" style="mix-blend-mode:multiply"/>
   <circle cx="${lx}" cy="${ly}" r="560" fill="url(#lampWarm)" style="mix-blend-mode:screen" opacity="${0.75 * strength}"/>`;
 }

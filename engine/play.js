@@ -16,6 +16,8 @@ const { animal } = require('./animals');
 const { loadStory } = require('./story');
 const { PROPS, held, portrait } = require('./props');
 const { DYN } = require('./anim_props');
+const TOPICS = require('./topics');
+const LT = require('./lighting');
 const M = require('./motion');
 const { resolveActions, warn } = require('./actions');
 const { vehicle } = require('./vehicles');
@@ -133,6 +135,7 @@ function build(cfg) {
   const POS = { farleft: 0.2, left: 0.36, center: 0.5, right: 0.64, farright: 0.8 };
   const kits = {};
   const kitFor = (sc) => { const key = sc.location + (sc.time ?? '') + (sc.weather ?? ''); return kits[key] ?? (kits[key] = E.kit({ ...locs[sc.location], ...(sc.time ? { time: sc.time } : {}), ...(sc.weather ? { weather: sc.weather } : {}) })); };
+  const litOf = (b) => { const o = b.lighting ?? b.sc.lighting ?? SPraw.lighting; if (o === false || o === 'off') return null; return LT.sceneLight(b.sc.time ?? locs[b.sc.location].time ?? 'day', b.kit.indoor, b.sc.weather ?? locs[b.sc.location].weather, b.kit.lamps); };
   const posX = (k, p, i) => {
     if (typeof p === 'number') return p;
     const off = k.bw > W ? (k.bw - W) / 2 : 0, slots = Array.isArray(k.slots) ? k.slots : Object.values(k.slots ?? { c: W / 2 });
@@ -190,6 +193,34 @@ function build(cfg) {
   // ---------------------------------------------------------------- framing
   const headY = (k, id, st) => { const o = chars[id], u = unitOf(k, id, st); if (o.__animal) return k.floor - u * 0.8 * 90; return groundY(k, st) - (st.hu ?? 238) * u; };
   const headX = (k, id, st) => st.x + (st.hx ?? 0) * unitOf(k, id, st);
+  /** hands or body at work in this beat: a close-up then stays wide enough to show them */
+  const CALM = new Set([...EXPRS, 'cry', 'smile', 'nod', 'shake', 'shake_head', 'bow', 'shame', 'sigh', 'gasp', 'think', 'wipe', 'rub_eyes', 'react', 'look', 'face', 'turn', 'fx', 'stand', 'stand_up', 'prop', 'wait', 'then']);
+  const HANDS = new Set(['point', 'pointing', 'wave', 'pray', 'phone', 'scroll_phone', 'read', 'cook', 'sew', 'sip', 'pour', 'stir', 'laptop', 'write', 'present', 'stretch', 'check_watch', 'take_medicine', 'eat', 'hand', 'clap', 'raise_hand', 'raise_hands', 'akimbo', 'shrug', 'salam', 'count', 'fist', 'thumbs_up', 'hold']);   // seen well enough from the waist up
+  const busy = (b, id, whole = false) => [].concat(b.do ?? []).some(x => { const [v, who] = String(x).split(':'); return who && !CALM.has(v) && !(whole && HANDS.has(v)) && who.split(/[>,]/).includes(id); });
+  /** whose shoulder an "ots" picture looks over: named, else the listener, else the nearest other person */
+  const overOf = (b, st, one) => b.ots ?? b.listener ?? Object.keys(st).filter(i => i !== one && st[i].vis && !chars[i].__animal).sort((p, q) => Math.abs(st[p].x - st[one].x) - Math.abs(st[q].x - st[one].x))[0] ?? null;
+  /** close-ups are measured on the person: px = picture pixels per figure unit (a head is ~67 units high, shoulders ~55 below its centre).
+   *  lead = room left in front of the face, at = height of the head centre in the picture (0..1) */
+  const tight = (b, st, one, px, at, lead) => {
+    const k = b.kit, s = st[one], z = clamp(px / unitOf(k, one, s), 1.3, 16);
+    b._lead = b._lead ?? {};                                                             // decided once per beat, so the camera never jumps when people move
+    const room = b._lead[one + px] ?? (b._lead[one + px] = (() => {
+      const s0 = stateAt(b, 0), me = s0[one] ?? s, o = b.shot === 'ots' ? overOf(b, s0, one) : b.ots ?? b.listener, dir = o && o !== one && s0[o]?.vis ? Math.sign(s0[o].x - me.x) : 0;
+      if (b.shot === 'ots' || !dir) return dir * lead;
+      const near = (d) => Object.keys(s0).some(i => i !== one && s0[i].vis && !chars[i].__animal && Math.sign(s0[i].x - me.x) === d && Math.abs(s0[i].x - me.x) * z - 45 * px < OUT_W * (0.5 + lead));
+      return !near(dir) ? dir * lead : near(-dir) ? 0 : -dir * lead * 0.5;               // somebody close by: turn the picture away instead of cutting their face in half
+    })());
+    return { x: headX(k, one, s) + room * OUT_W / z, y: headY(k, one, s) + (0.5 - at) * OUT_H / z, z };
+  };
+  const tightOf = (b, st, shot, one) => {
+    if (!one || chars[one].__animal) return null;
+    const work = busy(b, one);
+    if (shot === 'medium') return busy(b, one, true) ? null : tight(b, st, one, VERT ? 5.2 : 4.1, VERT ? 0.42 : 0.4, VERT ? 0.04 : 0.1);
+    if (shot === 'ots') return tight(b, st, one, VERT ? 3.9 : 4.2, VERT ? 0.4 : 0.42, VERT ? 0.1 : 0.13);
+    if (shot === 'close') return work ? tight(b, st, one, VERT ? 3.8 : 4, 0.36, 0.06) : tight(b, st, one, VERT ? 6.6 : 7, VERT ? 0.44 : 0.47, VERT ? 0 : 0.12);
+    if (shot === 'extreme') return work ? tight(b, st, one, 7, 0.46, VERT ? 0 : 0.12) : tight(b, st, one, VERT ? 11.5 : 14, VERT ? 0.48 : 0.5, VERT ? 0 : 0.12);
+    return null;
+  };
   const frame = (b, st, shot, on) => {
     const k = b.kit; const visIds = Object.keys(st).filter(i => st[i].vis);
     const list = (on ? [].concat(on) : []).filter(i => st[i]);
@@ -198,6 +229,7 @@ function build(cfg) {
     const mid = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : k.bw / 2;
     const span = xs.length ? Math.max(...xs) - Math.min(...xs) : 0;
     const one = grp[0], sN = one ? (chars[one].__animal ? 0.8 : (chars[one].__scale ?? 1)) : 1;
+    const t = tightOf(b, st, shot, one); if (t) return t;
     if (VERT) {
       switch (shot) {
         case 'wide': { const z = clamp(1020 / (span + 340), 1.24, 1.78); return { x: mid, y: 560, z }; }
@@ -227,7 +259,9 @@ function build(cfg) {
     const speaker = b.by && b.by !== 'narrator' && !b.vo ? b.by : null;
     const others = Object.keys(st).filter(i => st[i].vis && i !== speaker && !chars[i].__animal);
     b.speaker = speaker;
-    b.listener = speaker ? (prev && prev.speaker && prev.speaker !== speaker && st[prev.speaker]?.vis ? prev.speaker : others[0] ?? null) : null;
+    let talkedWith = null;                                                               // the last other person who spoke in this scene, also across silent beats
+    for (let q = prev; speaker && q && q.si === b.si && !talkedWith; q = q.prevBeat) if (q.speaker && q.speaker !== speaker && st[q.speaker]?.vis) talkedWith = q.speaker;
+    b.listener = speaker ? talkedWith ?? others[0] ?? null : null;
     if (!b.shot) {
       const emo = b.emotion;
       if (b.insert) b.shot = 'insert';
@@ -266,7 +300,14 @@ function build(cfg) {
     const camEase = b.ease ? F.easeBy(b.ease) : eio;
     let target = b.camStart;
     const follow = Object.keys(st).filter(i => (b.tl[i] ?? []).length && ([].concat(b.on ?? []).includes(i) || !b.on));
-    if (follow.length || b.move === 'follow') { const f = frame(b, st, b.shot, b.on); target = { ...f, z: f.z * b.zK }; }
+    if (follow.length || b.move === 'follow') {
+      let f = frame(b, st, b.shot, b.on);
+      if (['medium', 'close', 'extreme', 'ots'].includes(b.shot)) { // near a face the camera is steadied: the head shifts at once when a body turns to its side view
+        const l = [-0.36, -0.27, -0.18, -0.09, 0, 0.09, 0.18, 0.27, 0.36].map((o, i) => [frame(b, stateAt(b, clamp(lt + o, 0, d - 0.001)), b.shot, b.on), 5 - Math.abs(i - 4)]), avg = (q) => l.reduce((a, [c, w]) => a + c[q] * w, 0) / 25;
+        f = { x: avg('x'), y: avg('y'), z: avg('z') };
+      }
+      target = { ...f, z: f.z * b.zK };
+    }
     const u = camEase(lt / Math.max(1, d));
     let c = {
       x: target.x + (b.camEnd.x - b.camStart.x) * u,
@@ -308,12 +349,13 @@ function build(cfg) {
     b._ex = b._ex ?? {}; if (b._ex[id]) return b._ex[id];
     const d = D(b), isSp = id === b.speaker, pb = !b.newScene && b.prevBeat?.s1[id]?.vis ? b.prevBeat : null, prevT = pb ? exprTrack(pb, id) : null, from = prevT ? prevT[prevT.length - 1].e : null;
     let base = b.face?.[id] ?? b.anim.find(x => x.id === id && EXPRS.includes(x.type === 'cry' ? 'crying' : x.type === 'smile' ? 'happy' : x.type))?.type;
-    const explicit = !!base; if (!base) base = isSp ? (b.emotion ?? 'neutral') : (b.sc.mood === 'sad' && !b.emotion ? 'sad' : REACT[b.emotion ?? 'neutral'] ?? 'neutral');
+    const explicit = !!base, heard = explicit || isSp ? [] : heardBy(b, id); if (!base) base = isSp ? (b.emotion ?? 'neutral') : (b.sc.mood === 'sad' && !b.emotion ? 'sad' : REACT[b.emotion ?? 'neutral'] ?? 'neutral');
     const late = isSp || !b.speaker || !pb ? 0 : Math.min(d * 0.25, 0.28 + 0.25 * hash(b.si * 7 + b.bi + id.length)), ls = faceList(base).map((x) => ({ t: x.at ? (x.at <= 1 ? x.at * d : x.at) : explicit ? 0 : late, e: x.e }));
     for (const x of b.anim) if (x.id === id) {
       if (x.type === 'expr') ls.push({ t: x.at, e: x.expr });
       if (x.type === 'react' && ['startle', 'gasp', 'recoil', 'slapped'].includes(x.kind)) { const t = x.at ?? x.t0 ?? 0, rest = ls[ls.length - 1].e; ls.push({ t, e: x.kind === 'slapped' ? 'sad' : x.kind === 'gasp' ? 'shocked' : 'surprised' }); if (x.kind !== 'slapped') ls.push({ t: t + (x.kind === 'gasp' ? 1.9 : 1.2), e: rest }); }
     }
+    for (const h of heard) if (h.face) for (const [dt, e] of h.face) if (h.t + dt < d - 0.15) ls.push({ t: h.t + dt, e });       // the face changes when the word is understood
     ls.sort((p, q) => p.t - q.t); if (from && ls[0].t > 0) ls.unshift({ t: -9, e: from }); ls.from = from;
     return b._ex[id] = ls;
   }
@@ -351,12 +393,62 @@ function build(cfg) {
     if (kind === 'gasp') { const w = hold(1.9, 0.16); add('headDy', -5 * jolt); add('lean', -dir * 4 * w); toPose(ov, 'poseR', [33, -146], w); if (w > 0.4) ov.handR = 'flat'; ov.noBlink = true; }
     if (kind === 'slapped') { const w = hold(1.8, 0.1); add('headTilt', -dir * 15 * w); add('headDx', -dir * 5 * jolt); add('lidAdd', 0.5 * jolt); add('lookY', 0.6 * w); toPose(ov, 'poseR', [30, -150], w * sm((q - 0.4) / 0.3)); }
     if (kind === 'sigh') { const up = hold(0.8, 0.5, 0.4), dn = sm((q - 0.7) / 0.5) * sm((2.4 - q) / 0.6); ov.sqY = 1 + 0.03 * up - 0.02 * dn; add('headDy', -3 * up + 6 * dn); add('lidAdd', 0.35 * dn); }
+    if (kind === 'nod') add('headDy', 5 * Math.sin(Math.PI * clamp(q / 0.36)) + 3.2 * Math.sin(Math.PI * clamp((q - 0.42) / 0.34)));
+    if (kind === 'tilt') { const w = hold(1.7); add('headTilt', dir * 6 * w); add('headDx', dir * 2 * w); }
+    if (kind === 'perk') { const w = hold(1.5, 0.16); add('headDy', -4.5 * w); add('lean', dir * 3 * w); }
     if (kind === 'freeze') { ov.noBlink = true; ov.sqX = 1; ov.sqY = 1; }
+  }
+  /** what each topic does to the person it is said to: [face changes after s], body, and what the others in the room do */
+  const HEARD = {
+    death: { face: [[0, 'shocked'], [1.5, 'sad']], do: [['gasp', 0, 1], ['eyes_down', 2, 0.9]], others: { face: [[0, 'sad']], do: [['eyes_down', 0, 0.8]] } },
+    bad: { face: [[0, 'surprised'], [0.9, 'worried']], do: [['lean_in', 0, 1]], others: { face: [[0, 'worried']], do: [] } },
+    insult: { face: [[0, 'sad']], do: [['flinch', 0, 0.8], ['eyes_down', 0.9, 1]], others: null },
+    threat: { face: [[0, 'scared']], do: [['recoil', 0, 1], ['flinch', 0.05, 0.6]], others: { face: [[0, 'worried']], do: [] } },
+    sorry: { face: [[0.3, 'relieved']], do: [['tilt', 0.1, 0.8]], others: null },
+    good: { face: [[0, 'excited'], [1.6, 'happy']], do: [['perk', 0, 1]], others: { face: [[0, 'happy']], do: [['perk', 0, 0.6]] } },
+    thanks: { face: [[0, 'happy']], do: [['nod', 0.1, 0.9]], others: null },
+    praise: { face: [[0, 'shy']], do: [['eyes_down', 0.15, 0.45]], others: { face: [[0, 'happy']], do: [] } },
+    love: { face: [[0, 'shy']], do: [['tilt', 0, 0.9]], others: null },
+    comfort: { face: [[0.3, 'relieved']], do: [['nod', 0.3, 0.8]], others: null },
+    parting: { face: [[0, 'sad']], do: [['eyes_down', 0.1, 0.9]], others: { face: [[0, 'sad']], do: [] } },
+    need: { face: [[0, 'worried']], do: [['lean_in', 0, 1]], others: { face: [[0, 'worried']], do: [] } },
+    money: { face: [[0, 'surprised'], [1.3, 'neutral']], do: [['perk', 0, 0.8]], others: null },
+    refuse: { face: [[0, 'worried']], do: [['eyes_down', 0.2, 0.6]], others: null },
+    listen: { do: [['perk', 0, 1]], others: null },
+    question: { do: [['tilt', 0, 0.8]], others: null },
+  };
+  const beatWords = (b) => { // the words of the line with the video time at which they are said
+    const idx = voice ? b.sent : [b.sentIdx, b.sentIdx]; if (!b.speaker || !idx || idx[0] === undefined) return [];
+    const spk = spkOf(b.speaker, b), a0 = P.SENTS[idx[0]]?.s, a1 = P.SENTS[idx[1]]?.e;
+    return P.WORDS.filter((w) => w.spk === spk && w.s >= a0 - 0.01 && w.s < a1).map((w) => ({ t: w.t, T: P.A(w.s) + Math.min(0.3, w.e - w.s) }));
+  };
+  const cuesIn = (b) => b._cues ?? (b._cues = (() => { const ws = beatWords(b); return TOPICS.cues(ws.map((w) => w.t), b.emotion).map((q) => ({ kind: q.kind, t: ws[q.i].T - b.T0 })); })());
+  /** who the line is said to: the person an action points at, a name that is spoken, for an insult the one who was insulted before, else the listener */
+  function toldTo(b, kind) {
+    const here = (i) => i && i !== b.speaker && b.s1[i]?.vis && !chars[i].__animal;
+    for (const x of [].concat(b.do ?? [])) { const m = /^[a-z_]+:([^:>]+)>([^:@]+)/.exec(x); if (m && m[1] === b.speaker && here(m[2])) return m[2]; }
+    const line = beatWords(b).map((w) => w.t).join(' ').normalize('NFC');
+    for (const i of Object.keys(b.s1)) { const n = String(SPraw.characters.find((q) => q.id === i)?.name ?? '').normalize('NFC'); if (n.length > 2 && here(i) && line.includes(n)) return i; }
+    if (kind === 'insult') for (let q = b.prevBeat; q && q.si === b.si; q = q.prevBeat) if (q.speaker && cuesIn(q).some((z) => z.kind === 'insult')) { const v = toldTo(q, 'insult'); if (here(v)) return v; }
+    return b.listener;
+  }
+  /** what this listener understands in this beat: [{ kind, t, face, do }], never two within 1.6 s unless the second matters more */
+  function heardBy(b, id) {
+    b._heard = b._heard ?? {}; if (b._heard[id]) return b._heard[id];
+    const out = [], off = SPraw.reactions === false || b.reactions === false;
+    if (!off && b.speaker && b.speaker !== id && b.s1[b.speaker]?.vis && !chars[id].__animal) for (const q of cuesIn(b)) {
+      const me = toldTo(b, q.kind) === id, r = me ? HEARD[q.kind] : HEARD[q.kind]?.others; if (!r) continue;
+      const x = { kind: q.kind, t: q.t + (me ? 0.12 : 0.4) + 0.12 * hash(id.length * 3 + id.charCodeAt(0)), face: r.face, do: r.do }, l = out[out.length - 1];
+      if (l && x.t - l.t < 1.6) { if (TOPICS.RANK[x.kind] < (TOPICS.RANK[l.kind] ?? 99)) out[out.length - 1] = x; } else out.push(x);
+    }
+    return b._heard[id] = out;
   }
   /** what a listener does by himself in the middle of a longer line: small, rare, never at the same time for two people */
   function listen(b, id, s, ov, lt, dir) {
-    const d = D(b), em = b.emotion ?? 'neutral', h = hash(b.si * 17 + b.bi * 5 + id.length * 3 + id.charCodeAt(0)), h2 = hash(h * 77); if (d < 1.8) return;
+    const d = D(b), em = b.emotion ?? 'neutral', h = hash(b.si * 17 + b.bi * 5 + id.length * 3 + id.charCodeAt(0)), h2 = hash(h * 77);
     const go = (kind, at, amt) => { if (lt >= at) react(kind, lt - at, ov, dir, 0, amt); };
+    const heard = heardBy(b, id); for (const x of heard) for (const [kind, dt, amt] of x.do) go(kind, x.t + dt, amt);
+    if (heard.some((x) => x.kind !== 'question' && x.kind !== 'listen') || d < 1.8) return;                // otherwise he answers to the tone of the line
     if (em === 'angry' || b.bubbleStyle === 'shout') { if (h < 0.75) go('flinch', 0.22 + h2 * 0.2, 0.6); if (d > 3 && h2 > 0.35) go('eyes_down', d * 0.48, 0.9); }
     else if (['sad', 'crying', 'worried', 'sick'].includes(em)) { if (d > 2.6 && h < 0.7) go('eyes_down', d * (0.3 + h2 * 0.2), 0.8); }
     else if (['shocked', 'surprised', 'scared', 'excited'].includes(em)) go('lean_in', 0.4 + h2 * 0.5, 0.9);
@@ -369,14 +461,48 @@ function build(cfg) {
     let sum = 0, a = at(lt); for (let i = 0; i < SPRING.length && a; i++) { const z = at(lt - (i + 1) * 0.075); if (!z) break; sum += SPRING[i] * clamp((a.x - z.x) / 0.075 / a.u / 227, -2.2, 2.2); a = z; }
     return clamp(sum, -1.7, 1.7);
   }
+  /** where a speaker leans on a word: the start of a phrase, the end of a clause or question, long words. [{te, k}] k = 0..1 how hard */
+  const EMPH = {};
+  const emphasis = (spk) => EMPH[spk] ?? (EMPH[spk] = (() => {
+    const ws = P.WORDS.filter((w) => w.spk === spk), raw = [];
+    ws.forEach((w, i) => {
+      const t = String(w.t ?? ''), prev = ws[i - 1], next = ws[i + 1], gapBefore = prev ? w.s - prev.e : 1, gapAfter = next ? next.s - w.e : 1;
+      let k = 0;
+      if (gapBefore >= 0.28) k = Math.max(k, 0.65);                                    // a new phrase begins
+      if (/[,।?!;:…]$/.test(t) || gapAfter >= 0.28) k = Math.max(k, /[?!]$/.test(t) ? 0.95 : 0.8);   // the end of a clause carries the weight
+      if ([...t].length >= 6) k = Math.max(k, 0.5);
+      if (k) raw.push({ te: P.A(w.s) + Math.min(0.14, (w.e - w.s) * 0.3), k });
+    });
+    const out = [];                                                                   // never two strokes closer than 0.5 s: the stronger one stays
+    for (const x of raw) { const l = out[out.length - 1]; if (l && x.te - l.te < 0.5) { if (x.k > l.k) out[out.length - 1] = x; } else out.push(x); }
+    return out;
+  })());
+  /** the stroke that is active at VIDEO time ta (the sound stands still in a pause, the hands do not): { x, e } e = 0..1 how far the hand has come (rises before the word, falls after it) */
+  function strokeAt(spk, ta, from = -Infinity, until = Infinity) {
+    let best = null;
+    for (const x of emphasis(spk)) {
+      if (x.te < from || x.te > until || x.te - ta > 0.2 || ta - x.te > 0.7) continue;
+      const rise = sm((ta - (x.te - 0.2)) / 0.2), fall = sm((x.te + 0.7 - ta) / 0.55), over = 1 + 0.14 * Math.sin(Math.PI * clamp((ta - x.te + 0.1) / 0.3));
+      const e = rise * fall * x.k * (ta > x.te ? over : 1);
+      if (!best || e > best.e) best = { x, e };
+    }
+    return best;
+  }
+  /** times where a speaker finishes a phrase: people blink there (the listener a moment later) */
+  const STOPS = {};
+  const stopsOf = (spk) => STOPS[spk] ?? (STOPS[spk] = P.WORDS.filter((w) => w.spk === spk).flatMap((w, i, ws) => /[,।?!;:…]$/.test(String(w.t ?? '')) || !ws[i + 1] || ws[i + 1].s - w.e >= 0.28 ? [P.A(Math.max(w.s, w.e - 0.002))] : []));
+  const blinksAt = (spk, ta, delay) => stopsOf(spk).some((t) => ta - t - delay >= 0.04 && ta - t - delay <= 0.17);
+  const flipOf = (id) => hash(id.length * 13 + id.charCodeAt(0)) > 0.5 ? 1 : -1;
   function talkGesture(b, id, s, c, ov, expr, on) {
     if (!on || b.gesture === false || SPraw.gestures === false || s.walking || s.seg || !['stand', 'sit', 'floor'].includes(s.post) || s.view === 'back') return;
     const idx = voice ? b.sent : [b.sentIdx, b.sentIdx]; if (!idx || idx[0] === undefined) return;
-    const a0 = P.SENTS[idx[0]]?.s, a1 = P.SENTS[idx[1]]?.e; if (a0 === undefined || c.ta < a0 || c.ta > a1) return;
-    const per = ['angry', 'excited'].includes(expr) ? 1.1 : ['sad', 'crying', 'shy'].includes(expr) ? 2.4 : 1.6, n = Math.floor((c.ta - a0) / per), u = ((c.ta - a0) / per) % 1;
-    const set = TALK[expr] ?? TALK.neutral, h = hash(b.si * 31 + b.bi * 7 + n * 3 + id.length), [p, q] = set[Math.floor(h * set.length)], flip = hash(h * 91 + n) > 0.5;
-    const w = sm(u / 0.28) * sm((1 - u) / 0.3) * sm((a1 - c.ta) / 0.3) * (0.7 + 0.3 * hash(n + 5)), beat = Math.sin(c.T * 7) * 4 * w;
-    const go = (z) => [8 + (z[0] - 8) * w, 4 + (z[1] - 4) * w + (Math.abs(z[1]) > 20 ? beat : 0)];
+    if (!P.SENTS[idx[0]] || !P.SENTS[idx[1]]) return;
+    const a0 = P.A(P.SENTS[idx[0]].s), a1 = P.A(P.SENTS[idx[1]].e - 0.002); if (c.T < a0 - 0.2 || c.T > a1 + 0.7) return;
+    const spk = spkOf(id, b), st0 = strokeAt(spk, c.T, a0 - 0.1, a1); if (!st0) return;       // the hands move on the stressed words, and rest between them
+    const calmer = ['sad', 'crying', 'shy'].includes(expr) ? 0.7 : ['angry', 'excited'].includes(expr) ? 1.15 : 1;
+    const n = Math.round(st0.x.te * 10), set = TALK[expr] ?? TALK.neutral, h = hash(b.si * 31 + b.bi * 7 + n * 3 + id.length), [p, q] = set[Math.floor(h * set.length)], flip = hash(h * 91 + n) > 0.5;
+    const w = clamp(st0.e * calmer, 0, 1.15);
+    const go = (z) => [8 + (z[0] - 8) * w, 4 + (z[1] - 4) * w];
     if (ov.poseL === undefined) ov.poseL = go(flip ? q : p);
     if (ov.poseR === undefined) ov.poseR = go(flip ? p : q);
     const shape = (z) => Math.abs(z[1]) < 40 || w < 0.45 ? undefined : ['angry', 'determined', 'annoyed'].includes(expr) ? (z[1] > 0 ? 'pointing' : 'fist') : 'open_palm';
@@ -452,8 +578,9 @@ function build(cfg) {
     const lookTo = s.look ?? (b.speaker && !isSp && st[b.speaker]?.vis ? b.speaker : isSp && b.listener ? b.listener : null);
     ov.look = typeof lookTo === 'number' ? lookTo : lookTo && st[lookTo] ? Math.sign(st[lookTo].x - s.x) * 0.9 : (s.walking ? s.dir : 0);
     if (b.facing && b.facing[id]) ov.facing = b.facing[id];
-    for (const x of a) if (x.type === 'lookat' && x.id === id && lt >= x.at) { const z = x.look === null ? 0 : typeof x.look === 'number' ? x.look : st[x.look] ? Math.sign(st[x.look].x - s.x) * 0.9 : 0; ov.look = nums(ov.look, z, sm((lt - x.at) / 0.32)); }
-    const calm = s.fg ? 1 - s.fg.k : 1, seated = s.post !== 'stand' || s.lift > 8, yaw0 = clamp(ov.look * (seated ? 0.3 : 0.46), -0.46, 0.46) * calm, turn0 = clamp(ov.look * 0.56, -0.56, 0.56) * calm;   // in talk the whole body opens towards the other: a 3/4 view
+    let headLook = ov.look;                                                           // the eyes get there first, the head follows a moment later
+    for (const x of a) if (x.type === 'lookat' && x.id === id && lt >= x.at) { const z = x.look === null ? 0 : typeof x.look === 'number' ? x.look : st[x.look] ? Math.sign(st[x.look].x - s.x) * 0.9 : 0; ov.look = nums(ov.look, z, sm((lt - x.at) / 0.14)); headLook = nums(headLook, z, sm((lt - x.at - 0.09) / 0.38)); }
+    const calm = s.fg ? 1 - s.fg.k : 1, seated = s.post !== 'stand' || s.lift > 8, yaw0 = clamp(headLook * (seated ? 0.3 : 0.46), -0.46, 0.46) * calm, turn0 = clamp(headLook * 0.56, -0.56, 0.56) * calm;   // in talk the whole body opens towards the other: a 3/4 view
     if (!ov.facing) { const fk = s.faceK ?? 0; ov.faceTurn = nums(turn0, s.dir * 0.9, fk); ov.yaw = nums(yaw0, s.dir * 0.92, fk); }
     else if (ov.facing === '3/4R' || ov.facing === '3/4L') ov.yaw = ov.facing === '3/4R' ? 0.6 : -0.6;
     if (s.fg) ov.look *= calm;
@@ -570,8 +697,7 @@ function build(cfg) {
     armsToTargets(b, id, st, s, lt, ov);
     if (o.prop === 'stick' && !ov.poseR && !s.walking) ov.poseR = [14, 4];
     if (!isSp && b.speaker && st[b.speaker]?.vis && !s.sleep && !s.walking && !['angry', 'shocked', 'sad', 'crying'].includes(expr) && ov.headDy == null) {
-      const phN = (c.T + id.length * 0.7) % 3.4;
-      if (phN < 0.65) ov.headDy = Math.sin(phN * Math.PI / 0.65) * 3.0;
+      for (const t of stopsOf(spkOf(b.speaker, b))) { const q = c.T - t - 0.1; if (q > 0 && q < 0.6 && t > b.T0) ov.headDy = Math.sin(q * Math.PI / 0.6) * 3.2; }   // "mm": a small nod when the other finishes a phrase
     }
     if (s.view !== 'side' && !s.walking && ov.sqX == null) {
       const br = Math.sin(c.T * 2.2 + id.length) * 0.014;
@@ -605,10 +731,15 @@ function build(cfg) {
       const mouth = isSp && P.mouthOf(spkOf(id, b), c.ta, c.gap); const fl = s.walking ? s.dir : (lookTo && st[lookTo] ? Math.sign(st[lookTo].x - s.x) : (s.x < k.bw / 2 ? 1 : -1));
       return g(animal({ species: o.species, color: o.color, spots: o.spots, t: c.T, seed: id.length, flip: fl || 1, expr: ['happy', 'sad', 'angry', 'surprised', 'sleepy', 'worried', 'scared', 'crying'].includes(expr) ? expr : 'neutral', mouth: !!mouth && mouth !== 'line', walk: s.walking ? s.phase * 2 * Math.PI : undefined }), `translate(${s.x} ${baseFloor + 6}) scale(${sc * 0.8 * ageScale})`);
     }
+    if (b.speaker && !s.sleep) { const sp = spkOf(b.speaker, b); if (blinksAt(sp, c.T, isSp ? 0 : 0.12)) ov.blink = true; }
     if (isSp) {
       ov.spk = spkOf(id, b);
-      const talk = P.mouthOf(ov.spk, c.ta, c.gap);
-      if (talk && talk !== 'line') ov.headTilt = (ov.headTilt ?? 0) + Math.sin(c.T * 11.5) * 1.6;
+      ov.stress = 1;                                                                  // tells the drawing that the head follows the words, not a shake
+      { // runs on between the words too, so the head never jumps
+        const sk = strokeAt(ov.spk, c.T, b.T0), pulse = sk ? Math.sin(Math.PI * clamp((c.T - sk.x.te + 0.06) / 0.4)) * sk.x.k : 0;   // a small nod on the word that is leaned on
+        ov.headDy = (ov.headDy ?? 0) + 3.4 * pulse;
+        ov.headTilt = (ov.headTilt ?? 0) + Math.sin(c.T * 1.7 + id.length) * 0.9 + (flipOf(id) * 1.6 * pulse);
+      }
     }
     if (s.sleep && s.lie) ov.exprOverride = { ...ov.exprOverride, lid: 0.95 };
     const y = baseFloor + floorBlend * 34 * sc * ageScale;
@@ -646,7 +777,7 @@ function build(cfg) {
       const c0 = [o.lungi, o.skirt, o.pajama, o.bottom === 'shorts' ? o.skin : null, o.top].find(x => typeof x === 'string' && x.startsWith('#')) ?? '#c9352b';
       ov.lapSvg = L.lap({ color: c0, border: o.border, skin: o.skin }) + (sewing ? L.drapedKantha() : '');
     }
-    svg += sq(P.actor(o, { ...ov, __draw: drawFn, shDx: shV.dx, shSc: shV.sc, shOp: shV.op, noShadow: s.floor || s.sit || s.seat || s.bedK > 0 || !!s.ride || !!s.mounting || s.carried > 0.1 }, c, 0, 0, sc * ageScale / (o.__scale ?? 1), (id.length * 7) % 11), s.x, y);
+    svg += LT.wrap(sq(P.actor(o, { ...ov, __draw: drawFn, shDx: shV.dx, shSc: shV.sc, shOp: shV.op, noShadow: s.floor || s.sit || s.seat || s.bedK > 0 || !!s.ride || !!s.mounting || s.carried > 0.1 }, c, 0, 0, sc * ageScale / (o.__scale ?? 1), (id.length * 7) % 11), s.x, y), litOf(b), s.x, 9 * sc * ageScale, L.uid);
     return svg;
   }
   function bubbleScreen(b, st, cm, c) {
@@ -665,6 +796,13 @@ function build(cfg) {
       let bx = clamp(hx, w / 2 + 24, OUT_W - w / 2 - 24), by = clamp(hy - 24, h + 30, OUT_H - (VERT ? 220 : 80)), tail = clamp(hx - bx, -w / 2 + 30, w / 2 - 30);
       if (by - h < 20) { by = h + 30; tail = clamp(hx - bx, -w / 2 + 30, w / 2 - 30); }
       if (hx < -80 || hx > OUT_W + 80) { by = h + 40; tail = 0; }
+      if (!VERT && !o.__animal && ['close', 'extreme'].includes(b.shot)) { // no room above a big face: the bubble goes beside it, tail towards the mouth
+        const px = unitOf(k, b.speaker, s) * cm.z, fy = (headY(k, b.speaker, s) - cm.y) * cm.z + OUT_H / 2, half = 36 * px;
+        if (by > fy - 36 * px && bx + w / 2 > hx - half && bx - w / 2 < hx + half) {
+          const sd = OUT_W - hx >= hx ? 1 : -1; bx = clamp(hx + sd * (half + 34 + w / 2), w / 2 + 24, OUT_W - w / 2 - 24);
+          by = clamp(fy + 6 * px, h + 30, OUT_H - 80); tail = -sd * (w / 2 - 34);
+        }
+      }
       const p = back((c.T - A(S1.s) + 0.05) / 0.22), outA = al;
       const emo = (b.face && b.face[b.speaker]) ?? b.emotion ?? 'neutral';
       const style = b.bubbleStyle ?? b.style ?? (['angry', 'shocked'].includes(emo) ? 'angry' : b.anim.some(x => x.type === 'think') ? 'thought' : b.anim.some(x => ['phone', 'scroll_phone'].includes(x.type)) ? 'phone' : ['shy', 'scared'].includes(emo) ? 'whisper' : 'normal');
@@ -733,7 +871,7 @@ function build(cfg) {
     const dofId = dofOpt === false || dofOpt === 'off' ? null : dofOpt === 1 || dofOpt === 'soft' ? 'dof1' : dofOpt === 2 || dofOpt === 'strong' ? 'dof2' : (['close', 'extreme', 'ots'].includes(b.shot) ? 'dof2' : b.shot === 'medium' ? 'dof1' : null);
     const bgSvg = k.draw({ ...c, cx: cm.x, cz: cm.z, particles: b.particles ?? b.sc.particles });
     scene += dofId ? g(bgSvg, null, { filter: `url(#${dofId})` }) : bgSvg;
-    const otsId = (b.shot === 'ots' || b.ots) ? (b.ots ?? b.listener) : null;
+    const otsMain = [].concat(b.on ?? b.speaker ?? [])[0], otsId = b.shot === 'ots' && st[otsMain] ? overOf(b, st, otsMain) : b.ots ?? null;
     const order = Object.keys(st).sort((p, q) => ((st[p].zScale ?? 1) + (st[p].carried > 0.3 ? 0.006 : 0)) - ((st[q].zScale ?? 1) + (st[q].carried > 0.3 ? 0.006 : 0)) || (chars[p].__animal ? 0 : 1) - (chars[q].__animal ? 0 : 1) || (st[p].lie ? -1 : 0));
     const here = items.filter(it => it.si === b.si && c.T >= it.t0 && c.T < it.t1);
     for (const it of here) if (it.kind === 'veh') continue; else if (it.kind === 'stairs' || it.kind === 'door' || it.kind === 'envdoor' || (it.zScale ?? 1) < 1) scene += drawItem(it, k, c.T);
@@ -758,12 +896,12 @@ function build(cfg) {
       scene += (dofId === 'dof2' && !k.indoor && fgSvg) ? g(fgSvg, null, { filter: 'url(#fgSoft)' }) : fgSvg;
     }
     if (otsId && otsId !== b.speaker && st[otsId]?.vis && !chars[otsId].__animal) {
-      const spX = st[b.speaker]?.x ?? cm.x;
-      const side = st[otsId].x >= spX ? 1 : -1;
-      const ox = cm.x + side * (OUT_W / (2 * cm.z)) * 0.68;
-      const oy = cm.y + (OUT_H / (2 * cm.z)) * 1.15;
-      const osc = (k.sc * 1.85 * (chars[otsId].__scale ?? 1)) / cm.z;
-      scene += g(L.characterBack({ ...F.K.clean(chars[otsId]), sit: st[otsId].sit, t: c.T }), `translate(${ox.toFixed(1)} ${oy.toFixed(1)}) scale(${osc.toFixed(3)})`, { op: 0.96, filter: 'url(#fgSoft)' });
+      // a big back of the head and shoulder at the edge of the picture, about twice the size of the person we look at
+      const main = otsMain, ms = st[main] ?? null, side = st[otsId].x >= (ms?.x ?? cm.x) ? 1 : -1;
+      const pxMain = (ms ? unitOf(k, main, ms) : k.sc) * cm.z / (chars[main]?.__scale ?? 1), own = chars[otsId].__scale ?? 1, osc = Math.min(8.4, pxMain * 1.95) * own / cm.z;
+      const tall = (chars[main]?.__scale ?? 1) - own;                                       // a child's head stays lower, a taller person's higher
+      const ox = cm.x + side * OUT_W * (VERT ? 0.36 : 0.35) / cm.z, oy = cm.y + OUT_H * (clamp(0.5 + tall * 0.45, 0.4, 0.72) - 0.5) / cm.z + 230 * osc;
+      scene += g(L.characterBack({ ...F.K.clean(chars[otsId]), t: c.T }), `translate(${ox.toFixed(1)} ${oy.toFixed(1)}) scale(${osc.toFixed(3)})`, { filter: 'url(#fgSoft)' });
     }
     // stage & prop micro-animations (steam_rise, screen_glow, page_flip, door_open, curtain_sway)
     const fx = [...(b.stageFx ?? []), ...(locs[b.sc.location].fx ?? [])];
@@ -965,6 +1103,7 @@ function build(cfg) {
   P.beats = beats; P.story = ST;
   P.captions = P.SENTS.filter(s => !s.tag && s.t).map(s => ({ s: +A(s.s).toFixed(3), e: +A(s.e).toFixed(3), text: s.t }));
   P.chapters = beats.filter(b => b.newScene).map((b, i) => ({ t: +b.T0.toFixed(2), title: b.sc.title || `${b.sc.location} (${locs[b.sc.location]?.type ?? ''})` }));
+  P.emphasis = emphasis; P.strokeAt = strokeAt; P.heardBy = heardBy; P.toldTo = toldTo; P.exprAt = exprAt; P.stateAt = stateAt;                                      // for tests and the check
   P.actorPosAt = (T) => {
     const b = beats.find(x => T >= x.T0 && T < x.T1) || beats[beats.length - 1];
     if (!b) return [];

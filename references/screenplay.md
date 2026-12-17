@@ -44,6 +44,7 @@ A key starting with `_` is a note and is ignored.
 |---|---|
 | `location` | a location id; `time`, `weather` override it for this scene |
 | `cast` | who is in the scene, left→right: `"id"`, `"id@left|center|right|farleft|farright"`, `"id@860"`, `"id@off"`, plus optional 2.5D depth layer `@back` / `@mid` / `@front` (e.g. `"extra@450@back"`) |
+| `lighting` | (beat or scene, `false` to switch off) the light on the people: the scene's time of day colours them, a shaded side away from the key light, a lit edge, and warm light from lamps near them (`engine/lighting.js`). Default on. |
 | `grade` | scene or global color grade LUT preset: `vintage_sepia` · `cool_thriller` · `golden_drama` · `noir_mono` · `vibrant_morning` |
 | `mood` / `music` | music bed: `theme sad memory sparse swell light happy tense none` (continuous for the whole scene) |
 | `memory` | flashback look (warm white edges) + white-flash transition |
@@ -62,7 +63,7 @@ A key starting with `_` is a note and is ignored.
 | `facing` | per-character head/body turn `{ "salma": "3/4L", "rafi": "right" }` — `front` · `left` · `right` · `3/4L` · `3/4R` · `back` (auto-inferred from walking/looking if omitted) |
 | `split` | split-screen phone call `[idA, idB]` (with optional `splitLoc: [locA, locB]` or `character.phoneLocation`) |
 | `fx` | extra face FX tags per character `{ "salma": ["sweat_drop", "blush_glow"] }` — tags: `sweat_drop eye_sparkle anger_vein question_mark heart_pop blush_glow bang_mark zzz sigh_wave` |
-| `shot` | (`med` = `medium`, `cu` = `close`, `ecu` = `extreme`) `wide` (whole set) · `full` / `two` (the `on` group) · `ots` (over-the-shoulder using `ots: "listenerId"`, blurred background & shoulder) · `medium` (waist-up, soft background separation) · `close` (face, DoF blur) · `extreme` (eyes) |
+| `shot` | (`med` = `medium`, `cu` = `close`, `ecu` = `extreme`) `wide` (whole set) · `full` / `two` (the `on` group) · `ots` (over-the-shoulder using `ots: "listenerId"`, blurred background, the listener's head and shoulder big at the edge; without `ots` the listener or nearest person is used) · `medium` (waist-up, soft background separation; stays full-figure when that person walks, gives, hugs, sits down… in the same beat) · `close` (head and shoulders, DoF blur; when that person does hand or body work in the same beat — `sew`, `hug`, `give`, `sip`, `hold`… — it stays waist-up so the hands are seen) · `extreme` (the face fills the picture, the bubble goes beside it; only for the strongest moments) |
 | `dof` | Depth-of-field blur override on beat/scene: `"off"` · `"soft"` · `"strong"` (automatic by `shot` if omitted) |
 | `particles` | Atmospheric particle override on beat/scene/location: `["dust", "leaves", "petals", "smoke", "embers", "fireflies", "snow", "steam"]` or `false` |
 | `ease` | Motion/camera easing curve: `"sm"` · `"eio"` · `"eout"` · `"ein"` · `"lin"` · `"back"` · `"snappish"` · `"gentle"` · `"dramatic"` · `"overshoot"` or `[x1, y1, x2, y2]` cubic Bezier |
@@ -181,7 +182,9 @@ Without a voice each `say` line lasts by its length (about 1.8–8.5 s); `pause`
 | `card` | black card with `value` text ("কয়েকদিন পর…") |
 
 ### What the engine does by itself
-- Listeners react on their own to the emotion of the line (startled, eyes down, leaning in). Give your own with `react:`; switch it off with `"reactions": false` in the screenplay or in one beat.
+- Listeners react on their own to what is said, at the word where they understand it: a death, bad or good news, an insult, a threat, an apology, thanks, praise, comfort, hunger or pain, money, a question (`engine/topics.js`: keyword rules with negation; add words there and a sentence in `examples/topics_test.js`). The person addressed reacts most, the others less. Lines without a known topic are answered by the `emotion` of the line. A `face` you write for a listener always wins.
+- People get ready before they walk, run or sit down (the weight goes back first); this adds about 0.3 s to a walk.
+- Give your own with `react:`; switch it off with `"reactions": false` in the screenplay or in one beat.
 - People walk around each other and do not stop on top of somebody: an occupied place becomes the free place beside it.
 - In talk the bodies open towards each other (3/4 view); hair, anchal, orna and hems follow the movement with a delay.
 

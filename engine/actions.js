@@ -104,7 +104,7 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
     if (seat) { const b0 = layerOf(s); move(id, { x: seat.x, depth: seat.layer }); Object.assign(state[id], seat.layer, { x: seat.x, seatOn: seat.seatOn, back: b0 }); const l = tl[id] ?? []; if (l.length) l[l.length - 1].to = snap(id); else Object.assign(s0[id], snap(id)); }
     if (post !== 'sit' && s.seatOn) f.seatOn = null;
     if (s.post === post) { push(id, { kind: 'set', d: 0.001 }, { sleep }); return; }
-    const p = M.FRONT.has(s.post) && M.FRONT.has(post) ? { d: post === 'sit' || s.post === 'sit' ? 0.7 : 0.95 } : M.bodyPath(s.post, post);
+    const p = M.FRONT.has(s.post) && M.FRONT.has(post) ? { d: post === 'sit' || s.post === 'sit' ? 0.85 : 1.1 } : M.bodyPath(s.post, post);
     push(id, { kind: 'post', d: p.d * (chars[id].old ? 1.45 : 1), keys: p.keys, dir: f.fdir, turnIn: M.FRONT.has(s.post) && s.vset !== 'side', turnOut: M.FRONT.has(post) }, f);
   };
   const standUp = (id) => { if (state[id].post !== 'stand') posture(id, 'stand'); };
@@ -122,8 +122,12 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
       const yEnd = depth?.yOff ?? s.yOff, av = others(id).filter(i => !chars[i].__animal && (state[i].x - s.x) * sgn > 40 * u && (tx - state[i].x) * sgn > 40 * u && Math.abs(s.yOff + (yEnd - s.yOff) * (state[i].x - s.x) / (dx || 1) - state[i].yOff) < 20).map(i => ({ x: state[i].x, w: 150 * u }));
       if (av.length) extra = { ...(extra ?? {}), avoid: av };
     }
-    return push(id, { kind: 'move', view: inDepth ? (dz > 0 !== !!back ? 'front' : 'back') : 'side', d: d ?? Math.max(0.5, dist / (G.speed * u)), dist: dist / u, G, dir: fdir, back,
-      turnIn: !offstage && !cont && !(s.vset === 'side' && s.fdir === fdir), turnOut: !hide, ...(extra ?? {}) },
+    const turnIn = !offstage && !cont && !(s.vset === 'side' && s.fdir === fdir), far = dist / (G.speed * u);
+    // somebody who starts from standing gets ready first: a moment longer, not a faster walk
+    const ant = !offstage && !cont && d === undefined && !back && !extra?.load && !extra?.stairs && far > 0.5 ? (G.run ? 0.34 : 0.28) : 0, dur = d ?? Math.max(0.5, far) + ant;
+    return push(id, { kind: 'move', view: inDepth ? (dz > 0 !== !!back ? 'front' : 'back') : 'side', d: dur, dist: dist / u, G, dir: fdir, back,
+      ...(ant ? { antF: ant / dur, antK: G.run ? 1.35 : G === M.GAITS.angry ? 1.2 : [M.GAITS.old, M.GAITS.tired, M.GAITS.load, M.GAITS.limp].includes(G) ? 0.55 : 1 } : {}),
+      turnIn, turnOut: !hide, ...(extra ?? {}) },
       { x: tx, vset: null, fdir, ...(depth ?? {}), ...(elev !== undefined ? { elev } : {}), ...(hide ? { vis: false } : {}) });
   }
   /** "900", "b", "left", "900@back", "@front" -> { x, depth }. Next to a person = talking distance, on their layer */
@@ -221,7 +225,9 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
         const t = target(rhs, id), off = state[c].x - st.x, gs = (i) => sup ? (i === c ? 'limp' : 'tired') : styleOf(i, a1), sp = Math.min(...[id, c].map(i => M.GAITS[gs(i)].speed * unit(i)));
         const dz = t.depth ? (t.depth.yOff - st.yOff) * k.sc * 3.2 : 0, d = Math.max(0.5, Math.hypot((t.x ?? st.x) - st.x, dz) / sp), grp = raw + b.si + b.bi;
         const tx = t.x ?? st.x;
-        for (const [i, o, other] of [[id, 0, c], [c, off, id]]) move(i, { x: tx + o, depth: t.depth, d, style: gs(i), extra: { grp, ...(verb === 'walk_hand' ? { hand: other } : {}), ...(sup ? { support: other, weak: i === c } : {}) } });
+        const both = [];
+        for (const [i, o, other] of [[id, 0, c], [c, off, id]]) both.push(move(i, { x: tx + o, depth: t.depth, d, style: gs(i), extra: { grp, ...(verb === 'walk_hand' ? { hand: other } : {}), ...(sup ? { support: other, weak: i === c } : {}) } }));
+        if (d > 1 && both.every(q => q?.turnIn)) for (const q of both) { q.antF = Math.min(0.2, 0.28 / d); q.antK = sup ? 0.4 : 0.8; }      // they set off together or not at all
         break;
       }
       case 'climb': { // "climb:a>1200" goes up a flight of steps, "climb:a:down" comes back to the ground
@@ -395,7 +401,8 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
   // strides: whole half-cycles between two standing poses, so feet stay planted from the first step to the last
   const groups = {};
   for (const l of Object.values(tl)) for (const s of l) if (s.kind === 'move' && !s.ride) {
-    const v = s.dist / Math.max(0.2, s.t1 - s.t0);
+    if (s.antF) s.ant = s.antF * (s.t1 - s.t0);
+    const v = s.dist / Math.max(0.2, s.t1 - s.t0 - (s.ant ?? 0));
     if (!s.G.run && !s.stairs && !s.load && !s.back && v > 340) s.G = M.GAITS.run;
     const G = s.G, c0 = 2 * G.A / G.duty, cyc = Math.min(2 * (G.run ? 62 : 47) / G.duty, c0 * Math.sqrt(Math.max(0.6, v / G.speed)));
     s.n = Math.max(0.5, Math.round(s.dist / cyc * 2) / 2);

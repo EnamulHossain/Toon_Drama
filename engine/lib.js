@@ -90,9 +90,9 @@ function mixExpr(from, to, w) {
   o.mouth = z.mouth; o.mouthFrom = a.mouth; o.mouthW = w;
   return o;
 }
-const exprOf = (o) => { const ex = o.exprFrom && o.exprW < 1 ? mixExpr(o.exprFrom, o.expr, o.exprW) : { ...(EXPR[o.expr] ?? EXPR.neutral) }; if (o.exprOverride) { Object.assign(ex, o.exprOverride); if (o.exprOverride.mouth) ex.mouthW = 1; } return ex; };
+const exprOf = (o) => { const ex = o.exprFrom && o.exprW < 1 ? mixExpr(o.exprFrom, o.expr, o.exprW) : { ...(EXPR[o.expr] ?? EXPR.neutral) }; if (o.exprOverride) { Object.assign(ex, o.exprOverride); if (o.exprOverride.mouth) ex.mouthW = o.exprOverride.mouthW ?? 1; } return ex; };
 // every mouth as [half width, left corner, upper curve, lower curve, right corner]: only used while one mouth turns into another
-const MOUTHS = { line: [7, 0, 0, 0, 0], smile: [11, -3, 9, 9, -3], frown: [10, 3, -5, -5, 3], tight: [10, 2, -2, -2, 3], wavy: [10, 0, -1, 1, 0], smirk: [9, 1, 2, 2, -4], mid: [8, -2, -3, 10, -2], o: [5.5, 2, -11, 15, 2], open: [11, -3, -5, 24, -3], laugh: [14, -4, -1, 30, -4], jaw_drop: [8, 4, -18, 26, 4], wavy_open: [12, 2, -4, 15, 2], cry: [12, 6, -6, 3, 6] };
+const MOUTHS = { line: [7, 0, 0, 0, 0], smile: [11, -3, 9, 9, -3], frown: [10, 3, -5, -5, 3], tight: [10, 2, -2, -2, 3], wavy: [10, 0, -1, 1, 0], smirk: [9, 1, 2, 2, -4], mid: [8, -2, -3, 10, -2], o: [5.5, 2, -11, 15, 2], open: [11, -3, -5, 24, -3], wide: [12, -1, -3, 11, -1], laugh: [14, -4, -1, 30, -4], jaw_drop: [8, 4, -18, 26, 4], wavy_open: [12, 2, -4, 15, 2], cry: [12, 6, -6, 3, 6] };
 function mouthMorph(ex, my, ink) {
   const a = MOUTHS[ex.mouthFrom] ?? MOUTHS.line, z = MOUTHS[ex.mouth] ?? MOUTHS.line, m = z.map((v, i) => a[i] + (v - a[i]) * ex.mouthW), [w, l, u, d, q] = m;
   if (d - u < 3) return path(`M ${r(-w)} ${r(my + l)} Q 0 ${r(my + (u + d) / 2)} ${r(w)} ${r(my + q)}`, 'none', { sw: 2.6, stroke: ink });
@@ -227,6 +227,8 @@ function face(o, R, ex) {
   if (m === 'o') mouthSvg += ell(0, my + 2, 5.5, 7, C.mouth, { sw: 2.4 });
   if (m === 'open') mouthSvg += path(`M -11 ${my - 3} Q 0 ${my - 5} 11 ${my - 3} Q 9 ${my + 12} 0 ${my + 12} Q -9 ${my + 12} -11 ${my - 3} Z`, C.mouth, { sw: 2.4 }) +
     path(`M -6 ${my + 8} Q 0 ${my + 3} 6 ${my + 8} Q 3 ${my + 11} 0 ${my + 11} Q -3 ${my + 11} -6 ${my + 8}Z`, C.tongue, { stroke: 'none' });
+  if (m === 'wide') mouthSvg += path(`M -12 ${my - 1} Q 0 ${my - 3} 12 ${my - 1} Q 10 ${my + 7} 0 ${my + 8} Q -10 ${my + 7} -12 ${my - 1} Z`, C.mouth, { sw: 2.4 }) +
+    path(`M -9.5 ${my - 1.5} Q 0 ${my - 3} 9.5 ${my - 1.5} L 9 ${my + 2} Q 0 ${my + 1} -9 ${my + 2} Z`, '#fffaf4', { stroke: 'none' });
   if (m === 'laugh') mouthSvg += path(`M -14 ${my - 4} Q 0 ${my - 1} 14 ${my - 4} Q 12 ${my + 15} 0 ${my + 15} Q -12 ${my + 15} -14 ${my - 4} Z`, C.mouth, { sw: 2.4 }) +
     path(`M -11 ${my - 3} Q 0 ${my - 1} 11 ${my - 3} L 10 ${my + 2} Q 0 ${my + 4} -10 ${my + 2} Z`, '#fffaf4', { stroke: 'none' }) +
     path(`M -7 ${my + 10} Q 0 ${my + 5} 7 ${my + 10} Q 3 ${my + 13} 0 ${my + 13} Q -3 ${my + 13} -7 ${my + 10} Z`, C.tongue, { stroke: 'none' });
@@ -710,7 +712,10 @@ function characterSvg(o) {
     const cLag = -(o.drag ?? o.vel ?? 0) * 5;
     for (const sd of [-1, 1]) torso += path(`M ${sd * (tw / 2 + 1)} ${shoulderY + 6} Q ${sd * (tw / 2)} ${shoulderY - 1} ${sd * (tw / 2 - 10)} ${shoulderY} L ${r(sd * 9 + mx)} ${shoulderY} L ${r(sd * 7 + mx + cLag * 0.6)} ${Math.min(sit ? -24 : 0, -(o.coatLen ?? 70) + lift + bounce)} L ${r(sd * (tw2 / 2 + 6) + cLag)} ${Math.min(sit ? -24 : 0, -(o.coatLen ?? 70) + lift + bounce)} Z`, o.coat, { sw: 2.6 });
   }
-  if (o.orna) { // scarf: U-shape across the chest, ends sway gently with breeze/walk/vel
+  if (o.orna && o.__back) { // seen from behind: both ends hang down over the shoulders
+    const swO = Math.sin((o.t ?? 0) * 2.1) * 3 - (o.drag ?? o.vel ?? 0) * 7.5;
+    for (const sd of [-1, 1]) torso += path(`M ${sd * (tw / 2 - 18)} ${shoulderY + 1} L ${sd * (tw / 2 - 2)} ${shoulderY + 8} L ${r(sd * (tw / 2 - 1) + swO)} ${shoulderY + 98} L ${r(sd * (tw / 2 - 17) + swO)} ${shoulderY + 98} Z`, o.orna, { sw: 2.2 });
+  } else if (o.orna) { // scarf: U-shape across the chest, ends sway gently with breeze/walk/vel
     const swO = Math.sin((o.t ?? 0) * 2.1) * 3.5 - Math.sin(o.walk ?? 0) * 4 - (o.drag ?? o.vel ?? 0) * 7.5;
     torso += path(`M ${-tw / 2 + 13} ${shoulderY + 4} Q 0 ${shoulderY + 54} ${tw / 2 - 13} ${shoulderY + 4} L ${tw / 2 - 1} ${shoulderY + 11} L ${tw / 2 - 1} ${shoulderY + 24} Q 0 ${shoulderY + 78} ${-tw / 2 + 1} ${shoulderY + 24} L ${-tw / 2 + 1} ${shoulderY + 11} Z`, o.orna, { sw: 2.4 });
     torso += path(`M ${-tw / 2 + 1} ${shoulderY + 16} L ${r(-tw / 2 - 2 + swO)} ${shoulderY + 96} L ${r(-tw / 2 + 14 + swO)} ${shoulderY + 96} L ${-tw / 2 + 12} ${shoulderY + 34} Z`, o.orna, { sw: 2.2 });

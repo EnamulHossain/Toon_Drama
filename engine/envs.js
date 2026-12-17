@@ -8,6 +8,7 @@
 // =====================================================================================
 const L = require('./lib');
 const S = require('./scenes');
+const LT = require('./lighting');
 const { DYN, DYN_NAMES } = require('./anim_props');
 const { animal, SPECIES: ALL_SPECIES } = require('./animals');
 const { C, g, rect, text, line, path, ell, circ, shade, uid } = L;
@@ -526,6 +527,7 @@ function roomShell(w, wallTop, wallBot, floorTop, floorBot, floorY = 780) {
 function indoorNight(w, lamps = [], opts = {}) {
   let s = `<rect width="${w}" height="${H}" fill="${opts.tint ?? '#141a34'}" opacity="${opts.op ?? 0.56}" style="mix-blend-mode:multiply"/>`;
   for (const [x, y, r = 380, col = '#ffcf7a', op = 0.65] of lamps) {
+    LT.lamp(x, y, r, col, op);
     const gid = uid('lg');
     s += `<defs><radialGradient id="${gid}"><stop offset="0" stop-color="${col}" stop-opacity="${op}"/><stop offset=".55" stop-color="${col}" stop-opacity="${(op * 0.3).toFixed(2)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient></defs>`;
     s += `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#${gid})" style="mix-blend-mode:screen"/>`;
@@ -2675,8 +2677,8 @@ function kit(spec) {
   const k = { ...b, bw: b.bw ?? W, spec, reflect: refl, waterY: WATER_Y[spec.type] };
   const post = b.post ?? (() => '');
   k.draw = (c) => {
-    _drawCtx = { ...(c || {}), time: spec.time ?? 'day' };
-    try { return b.draw(c) + (b.indoor ? '' : ambientOutdoor(spec, c, k.bw)) + decorate(spec, c) + post(c) + overlay({ ...spec, indoor: b.indoor }, _drawCtx, k.bw); }
+    _drawCtx = { ...(c || {}), time: spec.time ?? 'day' }; LT.reset();
+    try { const out = b.draw(c) + (b.indoor ? '' : ambientOutdoor(spec, c, k.bw)) + decorate(spec, c) + post(c) + overlay({ ...spec, indoor: b.indoor }, _drawCtx, k.bw); k.lamps = LT.lampsNow(); return out; }
     finally { _drawCtx = null; }
   };
   k.fg = (c) => fgFrame(spec, k, c);
