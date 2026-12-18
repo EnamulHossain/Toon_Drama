@@ -382,11 +382,11 @@ function build(cfg) {
     if (expr === 'shy') { m.headTilt = -5; m.lookY = 0.35; }
     if (expr === 'smug') m.headTilt = 4;
     if (expr === 'worried' || expr === 'confused') m.headTilt = (look || 1) * 2.5;
-    if (expr === 'laughing') { m.headDy = -Math.abs(Math.sin(c.T * 14)) * 4; m.sq = Math.sin(c.T * 14) * 0.025; }
+    if (expr === 'laughing') { m.headDy = -Math.abs(Math.sin(c.T * 14)) * 2.5; m.sq = Math.sin(c.T * 14) * 0.018; }
     if (expr === 'crying') { m.headDx = Math.sin(c.T * 22) * 1.4; m.headDy = Math.abs(Math.sin(c.T * 9)) * 2.5; }
     if (expr === 'sleepy') { m.headTilt = Math.sin(c.T * 1.6) * 7; m.headDy = Math.max(0, Math.sin(c.T * 1.6)) * 5; }
     if (expr === 'angry') m.lean = (look || 1) * 3.5;
-    if (expr === 'excited') { m.headDy = -Math.abs(Math.sin(c.T * 8)) * 5; m.sq = Math.sin(c.T * 12) * 0.025; }
+    if (expr === 'excited') { m.headDy = -Math.abs(Math.sin(c.T * 8)) * 3; m.sq = Math.sin(c.T * 12) * 0.018; }
     if (expr === 'shocked' || expr === 'scared') { m.headDx = -4 * (look || 1); m.headDy = -3; m.lean = -3 * (look || 1); }
     return m;
   }

@@ -735,10 +735,12 @@ function characterSvg(o) {
   const tw2 = o.flare ? tbw + o.flare : tbw;
   const topLag = -(o.drag ?? o.vel ?? 0) * clamp((-hipY + tb) / 60) * 6 + Math.sin((o.t ?? 0) * 2) * 0.8;
   if (isSaree(o) && !o.__back && !o.floorSit) back += tail(-tw / 2 + 13, shoulderY + 14, Math.min(sit ? 56 : 100, -18 - shoulderY), 24, -16 - (o.drag ?? o.vel ?? 0) * 26 + Math.sin((o.t ?? 0) * 1.7) * 3, o.sash ?? o.top, o.border, o.t ?? 0);
-  // Neck connecting head & sloped shoulders (prevents shoulder-on-face overlap)
-  torso += path(`M -9 ${shoulderY - 18} L 9 ${shoulderY - 18} L 10 ${shoulderY + 6} Q 0 ${shoulderY + 12} -10 ${shoulderY + 6} Z`, o.skin, { sw: 2.2 });
+  // Neck connecting head & sloped shoulders (tracks headDy/neck/headDx so bounce never detaches the head)
+  const neckTop = shoulderY - 30 + Math.min(0, (o.neck ?? 0) + (o.headDy ?? 0));
+  const neckDx = ((o.headDx ?? 0) + yaw * 5) * 0.45;
+  torso += path(`M ${r(-8.5 + neckDx)} ${r(neckTop)} L ${r(8.5 + neckDx)} ${r(neckTop)} L 10 ${shoulderY + 6} Q 0 ${shoulderY + 12} -10 ${shoulderY + 6} Z`, o.skin, { sw: 2.2 });
   torso += path(`M -11 ${shoulderY + 2} Q -20 ${shoulderY + 2} ${-tw / 2} ${shoulderY + 12} ${o.topLen && !sit ? `C ${-tw / 2} ${hipY - 30} ${r(-tw2 / 2 + topLag * 0.3)} ${r((hipY + tb) / 2)} ${r(-tw2 / 2 + topLag)} ${tb}${hem(-tw2 / 2 + topLag, tb, tw2 / 2 + topLag, tb, 4, 1.9)} C ${r(tw2 / 2 + topLag * 0.3)} ${r((hipY + tb) / 2)} ${tw / 2} ${hipY - 30} ${tw / 2} ${shoulderY + 12}` : `L ${-tw2 / 2} ${tb} L ${tw2 / 2} ${tb} L ${tw / 2} ${shoulderY + 12}`} Q 20 ${shoulderY + 2} 11 ${shoulderY + 2} Q 0 ${shoulderY + 9} -11 ${shoulderY + 2} Z`, o.top, { sw: 2.8 });
-  torso += ell(0, shoulderY - 8, 8.5, 4, C.ink, { stroke: 'none', op: 0.14 }); // chin-neck soft contact shade
+  torso += ell(r(neckDx * 0.6), shoulderY - 8 + Math.min(0, (o.headDy ?? 0) * 0.5), 8.5, 4, C.ink, { stroke: 'none', op: 0.14 }); // chin-neck soft contact shade
   if (o.rim && o.rim.col) {
     const rD = o.rim.dir ?? 1;
     torso += path(`M ${rD * (tw * 0.22)} ${shoulderY + 2} Q ${rD * (tw * 0.5)} ${shoulderY + 3} ${rD * (tw * 0.5)} ${shoulderY + 42}`, 'none', { stroke: o.rim.col, sw: 4.2, op: (o.rim.op ?? 0.55) * 0.85 });
@@ -955,7 +957,8 @@ function characterSideSvg(o, dir) {
   // ---- torso: one shape with the tail of a long shirt / dress, so there is no seam at the waist
   const skirts = (len, w0, w1, fill, opt) => cloth([...waist, ...both(len, w0, w1)], fill, { color: fill, ...opt });
   const body = `M ${-tw / 2 + 4} ${shoulderY + 2} Q ${-tw / 2} ${shoulderY + 4} ${-tw / 2} ${shoulderY + 12} L ${-tbw / 2} ${hipY} L ${tbw / 2} ${hipY} L ${tw / 2} ${shoulderY + 12} Q ${tw / 2} ${shoulderY + 4} ${tw / 2 - 4} ${shoulderY + 2} Z`;
-  const neck = path(`M ${-11 * sd} ${shoulderY - 34} L ${8 * sd} ${shoulderY - 24} Q ${6 * sd} ${shoulderY - 8} ${9 * sd} ${shoulderY + 5} L ${-9 * sd} ${shoulderY + 5} Q ${-7 * sd} ${shoulderY - 12} ${-11 * sd} ${shoulderY - 34} Z`, o.skin, { sw: 2.2 });
+  const sNeckDy = Math.min(0, (o.neck ?? 0) + (o.headDy ?? 0));
+  const neck = path(`M ${r(-11 * sd)} ${r(shoulderY - 34 + sNeckDy)} L ${r(8 * sd)} ${r(shoulderY - 24 + sNeckDy)} Q ${6 * sd} ${shoulderY - 8} ${9 * sd} ${shoulderY + 5} L ${-9 * sd} ${shoulderY + 5} Q ${-7 * sd} ${shoulderY - 12} ${r(-11 * sd)} ${r(shoulderY - 34 + sNeckDy)} Z`, o.skin, { sw: 2.2 });
   const wing = (col, border, len, w, back) => { // hangs from the shoulder by gravity, whatever the body does
     const p = M.fromTorso(rig, back, shoulderY + 12), n = Math.min(len, -6 - p[1]); if (n < 26 || Math.abs(rig.torso) > 70) return '';
     const away = -sd * (6 + Math.max(0, rig.torso) * 0.25) - (o.drag ?? o.vel ?? 0) * 34 + Math.sin((o.t ?? 0) * 1.7) * 3;
