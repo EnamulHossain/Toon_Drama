@@ -382,12 +382,12 @@ function build(cfg) {
     if (expr === 'shy') { m.headTilt = -5; m.lookY = 0.35; }
     if (expr === 'smug') m.headTilt = 4;
     if (expr === 'worried' || expr === 'confused') m.headTilt = (look || 1) * 2.5;
-    if (expr === 'laughing') { m.headDy = -Math.abs(Math.sin(c.T * 14)) * 2.5; m.sq = Math.sin(c.T * 14) * 0.018; }
-    if (expr === 'crying') { m.headDx = Math.sin(c.T * 22) * 1.4; m.headDy = Math.abs(Math.sin(c.T * 9)) * 2.5; }
-    if (expr === 'sleepy') { m.headTilt = Math.sin(c.T * 1.6) * 7; m.headDy = Math.max(0, Math.sin(c.T * 1.6)) * 5; }
+    if (expr === 'laughing') { m.headDy = -Math.abs(Math.sin(c.T * 11)) * 1.0; m.sq = Math.sin(c.T * 11) * 0.008; }
+    if (expr === 'crying') { m.headDx = Math.sin(c.T * 20) * 1.0; m.headDy = Math.abs(Math.sin(c.T * 9)) * 1.5; }
+    if (expr === 'sleepy') { m.headTilt = Math.sin(c.T * 1.6) * 5; m.headDy = Math.max(0, Math.sin(c.T * 1.6)) * 3.5; }
     if (expr === 'angry') m.lean = (look || 1) * 3.5;
-    if (expr === 'excited') { m.headDy = -Math.abs(Math.sin(c.T * 8)) * 3; m.sq = Math.sin(c.T * 12) * 0.018; }
-    if (expr === 'shocked' || expr === 'scared') { m.headDx = -4 * (look || 1); m.headDy = -3; m.lean = -3 * (look || 1); }
+    if (expr === 'excited') { m.headDy = -Math.abs(Math.sin(c.T * 7)) * 1.2; m.sq = Math.sin(c.T * 9) * 0.008; }
+    if (expr === 'shocked' || expr === 'scared') { m.headDx = -3 * (look || 1); m.headDy = -1.8; m.lean = -2.5 * (look || 1); }
     return m;
   }
   const nums = (p, q, w) => p + (q - p) * w;
@@ -592,7 +592,7 @@ function build(cfg) {
     let headLook = ov.look;                                                           // the eyes get there first, the head follows a moment later
     for (const x of a) if (x.type === 'lookat' && x.id === id && lt >= x.at) { const z = x.look === null ? 0 : typeof x.look === 'number' ? x.look : st[x.look] ? Math.sign(st[x.look].x - s.x) * 0.9 : 0; ov.look = nums(ov.look, z, sm((lt - x.at) / 0.14)); headLook = nums(headLook, z, sm((lt - x.at - 0.09) / 0.38)); }
     const calm = s.fg ? 1 - s.fg.k : 1, seated = s.post !== 'stand' || s.lift > 8, yaw0 = clamp(headLook * (seated ? 0.3 : 0.46), -0.46, 0.46) * calm, turn0 = clamp(headLook * 0.56, -0.56, 0.56) * calm;   // in talk the whole body opens towards the other: a 3/4 view
-    if (!ov.facing) { const fk = s.faceK ?? 0; ov.faceTurn = nums(turn0, s.dir * 0.9, fk); ov.yaw = nums(yaw0, s.dir * 0.92, fk); }
+    if (!ov.facing) { const fk = s.faceK ?? 0; ov.faceTurn = nums(turn0, s.dir * 0.9, fk); ov.yaw = nums(yaw0, s.dir * 0.65, fk); }
     else if (ov.facing === '3/4R' || ov.facing === '3/4L') ov.yaw = ov.facing === '3/4R' ? 0.6 : -0.6;
     if (s.fg) ov.look *= calm;
     if (s.head34) ov.head34 = s.head34;
@@ -712,7 +712,7 @@ function build(cfg) {
       for (const t of stopsOf(spkOf(b.speaker, b))) { const q = c.T - t - 0.1; if (q > 0 && q < 0.6 && t > b.T0) ov.headDy = Math.sin(q * Math.PI / 0.6) * 3.2; }   // "mm": a small nod when the other finishes a phrase
     }
     if (s.view !== 'side' && !s.walking && ov.sqX == null) {
-      const br = Math.sin(c.T * 2.2 + id.length) * 0.014;
+      const br = Math.sin(c.T * 2.2 + id.length) * 0.008;
       ov.sqX = +(1 + br).toFixed(4);
       ov.sqY = +(1 - br * 0.7).toFixed(4);
     }
@@ -825,7 +825,7 @@ function build(cfg) {
   function drawInsert(b, c) {
     const ins = b.insert, lt = c.T - b.T0, z = 1 + 0.08 * eio(lt / D(b));
     const cx = OUT_W / 2, cy = OUT_H / 2, scF = VERT ? 0.9 : 1;
-    let s = `<rect width="${OUT_W}" height="${OUT_H}" fill="${ins.bg ?? '#4a3426'}"/><circle cx="${cx}" cy="${cy + 20}" r="${VERT ? 680 : 760}" fill="#8a6a4e" opacity=".5"/>`;
+    let s = `<rect width="${OUT_W}" height="${OUT_H}" fill="${ins.bg ?? '#4a3426'}"/><circle cx="${cx}" cy="${cy + 20}" r="${VERT ? 680 : 760}" fill="url(#insGlow)"/>`;
     if (ins.type === 'photo') s += g(portrait(L, F.K.clean(chars[ins.of]), { deceased: !!ins.deceased, id: b.si + '_' + b.bi }), `translate(${cx} ${cy}) scale(${1.7 * scF})`);
     else if (ins.type === 'money') s += S.taka(cx, cy + 20, 2.4 * scF, ins.value ?? '১০০', ins.color ?? '#8ea6c9');
     else if (ins.type === 'text' || ins.type === 'letter') s += g(rect(-420, -260, 840, 520, '#fbf8f0', { sw: 3, rx: 6 }) + F.wrap(String(ins.value ?? ''), 24).map((l, i, arr) => text(0, -20 * arr.length + i * 74 + 20, l, { size: 54 })).join(''), `translate(${cx} ${cy}) scale(${scF}) rotate(-1.5)`);
@@ -937,7 +937,7 @@ function build(cfg) {
     }
     if (fx.includes('screen_glow')) {
       const scId = b.anim.find(x => ['laptop', 'scroll_phone'].includes(x.type))?.id ?? b.speaker ?? Object.keys(st).find(i => st[i].vis);
-      if (scId && st[scId]) scene += `<circle cx="${st[scId].x}" cy="${k.floor - 170}" r="180" fill="#7fe0ff" opacity="${0.22 + 0.06 * Math.sin(c.T * 6)}" style="mix-blend-mode:screen"/>`;
+      if (scId && st[scId]) scene += `<circle cx="${st[scId].x}" cy="${k.floor - 170}" r="220" fill="url(#screenGlow)" opacity="${(0.55 + 0.1 * Math.sin(c.T * 6)).toFixed(2)}" style="mix-blend-mode:screen"/>`;
     }
     if (fx.includes('light_shaft') || fx.includes('god_rays')) {
       for (let i = 0; i < 3; i++) {
@@ -954,7 +954,7 @@ function build(cfg) {
       }
     }
     if (fx.includes('lamp_on')) {
-      scene += `<circle cx="${(k.bw * 0.72).toFixed(0)}" cy="${(k.floor - 280).toFixed(0)}" r="220" fill="#ffd98e" opacity="${(0.16 + 0.03 * Math.sin(c.T * 4)).toFixed(3)}" style="mix-blend-mode:screen"/>`;
+      scene += `<circle cx="${(k.bw * 0.72).toFixed(0)}" cy="${(k.floor - 280).toFixed(0)}" r="320" fill="url(#lampWarm)" opacity="${(0.38 + 0.04 * Math.sin(c.T * 4)).toFixed(3)}" style="mix-blend-mode:screen"/>`;
     }
     if (fx.includes('page_flip')) {
       const spId = b.speaker ?? Object.keys(st).find(i => st[i].vis);
@@ -986,13 +986,13 @@ function build(cfg) {
     const shakeAmp = b.shake ? 8 * Math.exp(-3.2 * lt) : ((b.emotion === 'shocked' || b.bubbleStyle === 'shout') && lt < 0.5 ? 4.2 * Math.exp(-4.0 * lt) : 0);
     let s = F.cam(scene, cm, shakeAmp, c.T, k.bw, H, OUT_W, OUT_H);
     s += bubbleScreen(b, st, cm, c);
-    if (fx.includes('lamp_on')) s += `<circle cx="${OUT_W / 2}" cy="${OUT_H * 0.45}" r="${OUT_W * 0.6}" fill="url(#lampWarm)" style="mix-blend-mode:screen" opacity="${(0.75 * sm(lt / 0.45)).toFixed(2)}"/>`;
+    if (fx.includes('lamp_on')) s += `<circle cx="${OUT_W / 2}" cy="${OUT_H * 0.45}" r="${OUT_W * 0.75}" fill="url(#lampWarm)" style="mix-blend-mode:screen" opacity="${(0.32 * sm(lt / 0.45)).toFixed(2)}"/>`;
     s += toonScreen;
-    if (fx.includes('lamp_off')) s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#0d1224" opacity="${(0.62 * sm(lt / 0.45)).toFixed(2)}" style="mix-blend-mode:multiply"/>`;
+    if (fx.includes('lamp_off')) s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#141c38" opacity="${(0.42 * sm(lt / 0.45)).toFixed(2)}" style="mix-blend-mode:multiply"/>`;
     if (fx.includes('day_to_night')) {
       const u = sm(lt / Math.max(0.5, D(b)));
-      if (u < 0.5) s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#e8944a" opacity="${(0.28 * Math.sin(u * 2 * Math.PI)).toFixed(2)}" style="mix-blend-mode:multiply"/>`;
-      s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#141c3a" opacity="${(0.62 * u).toFixed(2)}" style="mix-blend-mode:multiply"/>`;
+      if (u < 0.5) s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#e8944a" opacity="${(0.24 * Math.sin(u * 2 * Math.PI)).toFixed(2)}" style="mix-blend-mode:multiply"/>`;
+      s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#1a2448" opacity="${(0.44 * u).toFixed(2)}" style="mix-blend-mode:multiply"/>`;
     }
     if (b.lightTo && LT.TIMES[b.lightTo]) { // the light of the scene changes during the beat: 'lightTo: dusk' goes from the scene's time to that time
       const u = sm(lt / Math.max(0.5, D(b))), amb = LT.TIMES[b.lightTo].amb;

@@ -201,19 +201,28 @@ function visualLen(s) {
   if (_graphemeSeg) { let n = 0; for (const _ of _graphemeSeg.segment(str)) n++; return n; }
   return str.replace(/[\u09BC\u09CD\u0981-\u0983\u09BE-\u09CC\u09D7\u200C\u200D]/g, '').length;
 }
+/** width estimate in character units that accounts for wide Bangla conjuncts & vowel signs */
+function textWidthUnits(s) {
+  const str = String(s ?? '');
+  const gLen = visualLen(str);
+  const extra = (str.match(/\u09CD/g) || []).length * 0.45 + (str.match(/[\u09BE\u09C0\u09C7\u09C8\u09CB\u09CC]/g) || []).length * 0.25;
+  return gLen + extra;
+}
 function subtitleBox(t, a = 1, outW = 1920, outH = 1080) {
   const vert = outH > outW;
-  const maxC = vert ? 34 : 66, maxW = vert ? outW - 96 : 1760;
+  const maxC = vert ? 28 : 54, maxW = vert ? outW - 80 : 1760;
   const lines = wrap(t, maxC);
+  const baseSize = lines.length === 1 ? (vert ? 36 : 40) : (vert ? (lines.length > 2 ? 30 : 34) : (lines.length > 2 ? 34 : 38));
+  const maxUnits = Math.max(1, ...lines.map(textWidthUnits));
+  const innerMax = maxW - 84;
+  const estW = maxUnits * (baseSize * 0.68);
+  const size = estW > innerMax ? Math.max(22, Math.floor(baseSize * innerMax / estW)) : baseSize;
+  const w = Math.min(maxW, Math.round(maxUnits * (size * 0.68) + 84));
   if (lines.length === 1) {
-    const size = vert ? 36 : 40;
-    const w = Math.min(maxW, visualLen(lines[0]) * (size * 0.62) + 72);
-    const cy = vert ? outH - 140 : 1010;
-    return g(rect(-w / 2, -40, w, 64, '#140e0a', { rx: 14, sw: 0, stroke: 'none', op: 0.55 }) + text(0, 4, lines[0], { size, fill: '#f8f1e2', w: 600 }), `translate(${outW / 2} ${cy})`, { op: a });
+    const h = Math.round(size * 1.6), cy = vert ? outH - 140 : 1010;
+    return g(rect(-w / 2, -h * 0.62, w, h, '#140e0a', { rx: 14, sw: 0, stroke: 'none', op: 0.55 }) + text(0, Math.round(size * 0.1), lines[0], { size, fill: '#f8f1e2', w: 600 }), `translate(${outW / 2} ${cy})`, { op: a });
   }
-  const size = vert ? (lines.length > 2 ? 30 : 34) : (lines.length > 2 ? 34 : 38), lh = size * 1.28, padY = 14;
-  const h = Math.round(lines.length * lh + padY * 2);
-  const w = Math.min(maxW, Math.round(Math.max(...lines.map(visualLen)) * (size * 0.62) + 80));
+  const lh = size * 1.28, padY = 14, h = Math.round(lines.length * lh + padY * 2);
   const body = lines.map((l, idx) => text(0, -h + padY + lh * (idx + 0.78), l, { size, fill: '#f8f1e2', w: 600 })).join('');
   const by = vert ? outH - 110 : 1042;
   return g(rect(-w / 2, -h, w, h, '#140e0a', { rx: 14, sw: 0, stroke: 'none', op: 0.55 }) + body, `translate(${outW / 2} ${by})`, { op: a });
@@ -303,7 +312,9 @@ const card = (t, title, sub, outW = W, outH = H) => S.titleCard(t, title, sub, o
 
 const DEFS = `<defs>
 <radialGradient id="glow"><stop offset="0" stop-color="#ffd98a" stop-opacity=".75"/><stop offset=".45" stop-color="#ffbf5a" stop-opacity=".25"/><stop offset="1" stop-color="#ffbf5a" stop-opacity="0"/></radialGradient>
-<radialGradient id="lampWarm"><stop offset="0" stop-color="#ffcf7a" stop-opacity=".7"/><stop offset=".5" stop-color="#ff9e3d" stop-opacity=".2"/><stop offset="1" stop-color="#ff9e3d" stop-opacity="0"/></radialGradient>
+<radialGradient id="lampWarm"><stop offset="0" stop-color="#ffcf7a" stop-opacity=".42"/><stop offset=".55" stop-color="#ff9e3d" stop-opacity=".12"/><stop offset="1" stop-color="#ff9e3d" stop-opacity="0"/></radialGradient>
+<radialGradient id="screenGlow"><stop offset="0" stop-color="#7fe0ff" stop-opacity=".38"/><stop offset=".55" stop-color="#7fe0ff" stop-opacity=".10"/><stop offset="1" stop-color="#7fe0ff" stop-opacity="0"/></radialGradient>
+<radialGradient id="insGlow"><stop offset="0" stop-color="#8a6a4e" stop-opacity=".48"/><stop offset=".7" stop-color="#8a6a4e" stop-opacity=".20"/><stop offset="1" stop-color="#8a6a4e" stop-opacity="0"/></radialGradient>
 <radialGradient id="sun"><stop offset="0" stop-color="#fffbe6" stop-opacity="1"/><stop offset=".2" stop-color="#fff1c2" stop-opacity=".8"/><stop offset="1" stop-color="#fff1c2" stop-opacity="0"/></radialGradient>
 <radialGradient id="vig" cx=".5" cy=".46" r=".76"><stop offset=".55" stop-color="#2a1a0c" stop-opacity="0"/><stop offset="1" stop-color="#2a1a0c" stop-opacity=".36"/></radialGradient>
 <radialGradient id="memEdge" cx=".5" cy=".5" r=".72"><stop offset=".55" stop-color="#fff6e0" stop-opacity="0"/><stop offset="1" stop-color="#fff6e0" stop-opacity=".85"/></radialGradient>

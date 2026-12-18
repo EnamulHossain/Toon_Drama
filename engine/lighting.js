@@ -13,9 +13,9 @@ const TIMES = {
   day:     { amb: null,                  key: { side: -1, col: '#fffaf0', hl: 0.10, shade: '#4a3a5a', sh: 0.22 } },
   golden:  { amb: ['#f0b060', 0.15],     key: { side: -1, col: '#ffd27a', hl: 0.34, shade: '#6a2f3c', sh: 0.30 } },
   dusk:    { amb: ['#3a3560', 0.22],     key: { side: -1, col: '#f2a47a', hl: 0.28, shade: '#2a2450', sh: 0.34 } },
-  night:   { amb: ['#222d66', 0.46],     key: { side: 1,  col: '#8eaee6', hl: 0.30, shade: '#050818', sh: 0.38 } },
+  night:   { amb: ['#283675', 0.36],     key: { side: 1,  col: '#8eaee6', hl: 0.30, shade: '#0a1026', sh: 0.34 } },
 };
-const INDOOR_NIGHT = ['#141a34', 0.50];
+const INDOOR_NIGHT = ['#1c2548', 0.38];
 
 /** the light of one scene: ambient colour, key light, lamps. weather: rain/fog dim and flatten it */
 function sceneLight(time, indoor, weather, lampList) {

@@ -169,8 +169,8 @@ function sample(start, segs, lt) {
   const side = (rig, turnIn = seg.turnIn, turnOut = seg.turnOut) => {
     const tn = Math.min(TURN, T * 0.25), k = Math.min(1, turnIn ? t / tn : 1, turnOut ? (T - t) / tn : 1);
     s.rig = rig;
-    if (k < 0.5 && (rig.drop < 70)) { s.view = 'front'; s.faceK = k * 2; s.squash = 1 - 0.14 * k * 2; s.lift = clamp(rig.drop, 0, 58); s.hu = 238 - s.lift; s.hx = 0; }
-    else { s.view = 'side'; s.squash = k < 1 ? 0.84 + 0.16 * (k * 2 - 1) : 1; if (k < 0.74) s.head34 = 0.95; Object.assign(s, headOf(rig)); s.hx *= s.dir; }
+    if (k < 0.5 && (rig.drop < 70)) { s.view = 'front'; s.faceK = k * 2; s.squash = 1 - 0.04 * k * 2; s.lift = clamp(rig.drop, 0, 58); s.hu = 238 - s.lift; s.hx = 0; }
+    else { s.view = 'side'; s.squash = k < 1 ? 0.96 + 0.04 * (k * 2 - 1) : 1; if (k < 0.74) s.head34 = 0.95; Object.assign(s, headOf(rig)); s.hx *= s.dir; }
     return s;
   };
   if (seg.kind === 'move') {
@@ -200,7 +200,7 @@ function sample(start, segs, lt) {
       return side(rig);
     }
     s.view = seg.view; s.fg = { p: s.phase, k: on, s: seg.view === 'back' ? -1 : 1, G: seg.G, A: seg.cyc * seg.G.duty / 2 }; s.lift = 6 * e0; s.hu = 238; s.hx = 0;
-    if (seg.view === 'back') { const tn = Math.min(TURN, T * 0.25), k = Math.min(1, seg.turnIn ? t / tn : 1, seg.turnOut ? (T - t) / tn : 1); if (k < 0.5) { s.view = 'front'; s.fg.s = 1; s.faceK = k * 2; s.squash = 1 - 0.35 * k * 2; } else s.squash = 0.65 + 0.35 * (k * 2 - 1); }
+    if (seg.view === 'back') { const tn = Math.min(TURN, T * 0.25), k = Math.min(1, seg.turnIn ? t / tn : 1, seg.turnOut ? (T - t) / tn : 1); if (k < 0.5) { s.view = 'front'; s.fg.s = 1; s.faceK = k * 2; s.squash = 1 - 0.06 * k * 2; } else s.squash = 0.94 + 0.06 * (k * 2 - 1); }
     return s;
   }
   if (seg.kind === 'post') {
@@ -231,8 +231,8 @@ function sample(start, segs, lt) {
     else if (seg.act === 'lift') { const z = Math.sin(Math.PI * clamp(u * 1.1)); rig = rigMix(RIG.stand, RIG.bend, 0.75 * sm(u < 0.4 ? u / 0.4 : (0.95 - u) / 0.45)); s.lifting = z; }
     else if (seg.act === 'fall') { rig = rigKeys(u, FALL); if (seg.to.x !== seg.from.x) s.x = mix(seg.from.x, seg.to.x, sm(u / 0.8)); }
     else if (seg.act === 'pick' || seg.act === 'put') rig = rigKeys(u, PICK);
-    else if (seg.act === 'turn') { // change of view in place: the figure narrows, swaps, widens
-      const w = rest(u < 0.5 ? seg.from : seg.to); return { ...w, seg, squash: 1 - 0.34 * Math.sin(Math.PI * u) };
+    else if (seg.act === 'turn') { // change of view in place: gentle turn without squashing the body flat
+      const w = rest(u < 0.5 ? seg.from : seg.to); return { ...w, seg, squash: 1 - 0.06 * Math.sin(Math.PI * u) };
     } else { // give / take / hug / door: the arms are solved by the director
       rig = RIG[POST[seg.from.post]]; if (seg.lean) rig = { ...rig, torso: rig.torso + seg.lean * sm(Math.min(1, t / 0.45, (T - t) / 0.35)) };
     }

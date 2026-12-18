@@ -686,7 +686,7 @@ function characterSvg(o) {
   const bounce = isWalk ? -Math.abs(Math.sin(o.walk)) * 6.5 : fg ? (2 + (fg.G.run ? 7 : 2.4) * Math.cos(2 * fgN)) * fg.k + (fg.G.crouch ?? 0) : 0; // natural passing-stride bounce
   // yaw: the body turned a little (0.4 = 3/4) towards the side it looks at; + = viewer's right
   const yaw = clamp(o.yaw ?? 0, -1, 1), ay = Math.abs(yaw), qy = yaw < 0 ? -1 : 1, mx = yaw * (o.torsoW ?? 58) * 0.17;
-  const tw = (o.torsoW ?? 58) * (1 - 0.24 * ay), tbw = (o.torsoBW ?? (o.torsoW ?? 58) - 4) * (1 - 0.24 * ay);
+  const tw = (o.torsoW ?? 58) * (1 - 0.12 * ay), tbw = (o.torsoBW ?? (o.torsoW ?? 58) - 4) * (1 - 0.12 * ay);
   const shoulderY = -186 + lift + bounce, hipY = -96 + lift + bounce;
   const topBottom = (o.topLen ? -o.topLen : hipY) + (o.topLen ? 0 : 0);
   let back = '', legs = '', lower = '', torso = '', arms = '', hd = '', front = '';
@@ -778,7 +778,7 @@ function characterSvg(o) {
   // arms (auto-swing naturally if walking and pose is 'down')
   const pL = isWalk && o.poseL === 'down' ? [6 + 18 * Math.sin(o.walk), 8 + 24 * Math.sin(o.walk)] : o.poseL;
   const pR = isWalk && o.poseR === 'down' ? [6 - 18 * Math.sin(o.walk), 8 - 24 * Math.sin(o.walk)] : o.poseR;
-  const sxL = -tw / 2 + 5 + (qy < 0 ? 4 * ay : 0), sxR = tw / 2 - 5 - (qy > 0 ? 4 * ay : 0), sy = shoulderY + 15;
+  const sxL = -tw / 2 + 3.5, sxR = tw / 2 - 3.5, sy = shoulderY + 17.5;
   const solve = (sd, pose, sx, to) => { // hand target [x, y, weight, elbow] in figure space: the joints are solved to reach it
     if (!to) return pose;
     const a = M.ikArm(sd, to[0] - sx, to[1] - sy, o.armScale ?? 1, to[3] ?? -1), p0 = Array.isArray(pose) ? pose : (POSES[pose] ?? POSES.down), w = to[2] ?? 1;
@@ -787,7 +787,10 @@ function characterSvg(o) {
   const aL = arm(-1, solve(-1, pL, sxL, o.handToL), sxL, sy, o), aR = arm(1, solve(1, pR, sxR, o.handToR), sxR, sy, o);
   const armsBehind = o.poseL === 'down' && o.poseR === 'down';
   const farP = Array.isArray(qy > 0 ? pR : pL) ? (qy > 0 ? pR : pL) : (POSES[qy > 0 ? pR : pL] ?? POSES.down), farBack = ay > 0.3 && !(qy > 0 ? o.handToR : o.handToL) && Math.abs(farP[1]) < 34 && Math.abs(farP[0]) < 40;
-  arms = farBack ? (qy > 0 ? aL : aR).svg : aL.svg + aR.svg; if (farBack) back += (qy > 0 ? aR : aL).svg;   // the far arm hangs behind the body
+  const shCol = o.coat ?? o.vest ?? o.top;
+  const shBlend = (sd, sx) => (!o.sleeveShort && o.sleeve !== 'skin' && (o.sleeve ?? o.top) === shCol) ? ell(sx - sd * 3.2, sy + 1, 5.4, 6.2, shCol, { stroke: 'none' }) : '';
+  const aLsvg = aL.svg + shBlend(-1, sxL), aRsvg = aR.svg + shBlend(1, sxR);
+  arms = farBack ? (qy > 0 ? aLsvg : aRsvg) : aLsvg + aRsvg; if (farBack) back += (qy > 0 ? aR.svg : aL.svg);   // the far arm hangs behind the body
 
   // braid hanging in front (gentle sway + velocity drag)
   if (o.hair === 'braid') {

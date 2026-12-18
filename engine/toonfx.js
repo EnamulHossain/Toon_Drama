@@ -35,11 +35,11 @@ const ONE = {
     }
     return s;
   },
-  speedlines(e, a, p, T) {                                     // long thin lines behind the person, flickering like hand-drawn ones
-    let s = ''; const fr = Math.floor(T * 18), k = Math.sin(Math.PI * clamp(a)) ;
-    for (let i = 0; i < 7; i++) {
-      const y = p.y - (30 + i * 36 + rnd(fr * 7 + i) * 14) * p.u, len = (120 + rnd(fr + i * 5) * 140) * p.u * (0.5 + 0.5 * k), x0 = p.x - p.dir * (46 + rnd(fr * 3 + i) * 50) * p.u;
-      s += path(`M ${r1(x0)} ${r1(y)} L ${r1(x0 - p.dir * len)} ${r1(y + (rnd(i) - 0.5) * 6)}`, 'none', { stroke: '#ffffff', sw: 4.5 * p.u + 1.5, op: +(0.8 * k).toFixed(2) });
+  speedlines(e, a, p, T) {                                     // subtle thin wind lines behind a running person
+    let s = ''; const fr = Math.floor(T * 14), k = Math.sin(Math.PI * clamp(a));
+    for (let i = 0; i < 4; i++) {
+      const y = p.y - (50 + i * 50 + rnd(fr * 7 + i) * 14) * p.u, len = (65 + rnd(fr + i * 5) * 75) * p.u * (0.5 + 0.5 * k), x0 = p.x - p.dir * (48 + rnd(fr * 3 + i) * 42) * p.u;
+      s += path(`M ${r1(x0)} ${r1(y)} L ${r1(x0 - p.dir * len)} ${r1(y + (rnd(i) - 0.5) * 4)}`, 'none', { stroke: '#ffffff', sw: 2.0 * p.u + 0.8, op: +(0.24 * k).toFixed(2) });
     }
     return s;
   },
