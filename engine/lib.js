@@ -112,6 +112,9 @@ function headShape(R, shape) {
     return 'M' + pts.join(' L') + 'Z';
   }
   if (shape === 'egg') return `M0 ${-R} C ${R * 0.62} ${-R} ${R} ${-R * 0.55} ${R} ${R * 0.05} C ${R} ${R * 0.68} ${R * 0.55} ${R * 1.02} 0 ${R * 1.02} C ${-R * 0.55} ${R * 1.02} ${-R} ${R * 0.68} ${-R} ${R * 0.05} C ${-R} ${-R * 0.55} ${-R * 0.62} ${-R} 0 ${-R}Z`;
+  if (shape === 'chubby') return `M 0 ${-R * 1.02} C ${R * 0.64} ${-R * 1.02} ${R * 0.96} ${-R * 0.52} ${R * 0.96} ${R * 0.04} C ${R * 1.04} ${R * 0.62} ${R * 0.62} ${R * 1.02} 0 ${R * 1.03} C ${-R * 0.62} ${R * 1.02} ${-R * 1.04} ${R * 0.62} ${-R * 0.96} ${R * 0.04} C ${-R * 0.96} ${-R * 0.52} ${-R * 0.64} ${-R * 1.02} 0 ${-R * 1.02} Z`;
+  if (shape === 'jaw') return `M 0 ${-R * 1.05} C ${R * 0.65} ${-R * 1.05} ${R * 0.94} ${-R * 0.55} ${R * 0.92} ${R * 0.05} L ${R * 0.86} ${R * 0.58} Q ${R * 0.55} ${R * 0.98} 0 ${R * 1.02} Q ${-R * 0.55} ${R * 0.98} ${-R * 0.86} ${R * 0.58} L ${-R * 0.92} ${R * 0.05} C ${-R * 0.94} ${-R * 0.55} ${-R * 0.65} ${-R * 1.05} 0 ${-R * 1.05} Z`;
+  if (shape === 'heart') return `M 0 ${-R * 1.03} C ${R * 0.66} ${-R * 1.03} ${R * 0.95} ${-R * 0.54} ${R * 0.91} ${-R * 0.04} C ${R * 0.84} ${R * 0.48} ${R * 0.42} ${R * 0.95} 0 ${R * 1.01} C ${-R * 0.42} ${R * 0.95} ${-R * 0.84} ${R * 0.48} ${-R * 0.91} ${-R * 0.04} C ${-R * 0.95} ${-R * 0.54} ${-R * 0.66} ${-R * 1.03} 0 ${-R * 1.03} Z`;
   if (shape === 'circle') return `M ${-R} 0 A ${R} ${R} 0 1 1 ${R} 0 A ${R} ${R} 0 1 1 ${-R} 0 Z`;
   // Realistic flat-vector oval/chin head shape (default)
   return `M 0 ${-R * 1.04} C ${R * 0.62} ${-R * 1.04} ${R * 0.92} ${-R * 0.55} ${R * 0.90} ${-R * 0.02} C ${R * 0.88} ${R * 0.56} ${R * 0.45} ${R * 0.98} 0 ${R * 1.02} C ${-R * 0.45} ${R * 0.98} ${-R * 0.88} ${R * 0.56} ${-R * 0.90} ${-R * 0.02} C ${-R * 0.92} ${-R * 0.55} ${-R * 0.62} ${-R * 1.04} 0 ${-R * 1.04} Z`;
@@ -125,7 +128,7 @@ function face(o, R, ex) {
   const browCol = o.browColor ?? (o.old ? C.greyDark : C.hair);
   const skin = o.skin;
   let s = '';
-  const eyeY = o.eyeY ?? 2, ex0 = 20 * (R / 56), es = (ex.eye ?? 1) * (o.eyeSize ?? 1);
+  const eyeY = o.eyeY ?? 2, ex0 = (o.eyeGap ?? 20) * (R / 56), es = (ex.eye ?? 1) * (o.eyeSize ?? 1);
   // blush & sick/crying tints
   if (ex.sick) s += ell(fx, -18, 28, 12, '#8cb88a', { stroke: 'none', op: 0.32 });
   if (o.blush || ex.blush) for (const sd of [-1, 1]) s += ell(fx + sd * 33 * (R / 56) * (sd * turn < 0 ? 0.85 : 1), 20, 11, 6.5, C.blush, { stroke: 'none', op: r(0.55 * (o.blush ? 1 : ex.blushW ?? 1)) });
@@ -143,7 +146,9 @@ function face(o, R, ex) {
   for (const sd of [-1, 1]) {
     const foreshorten = sd * turn > 0 ? 1 - Math.abs(turn) * 0.24 : 1 - Math.abs(turn) * 0.08;
     const cx = fx + sd * ex0 * (sd * turn > 0 ? 0.82 : 0.96);
-    const rx = 10.5 * es * foreshorten, ry = 9.5 * es;
+    const eRx = o.eyeShape === 'round' ? 11.4 : o.eyeShape === 'almond' ? 11.2 : 10.5;
+    const eRy = o.eyeShape === 'round' ? 11.2 : o.eyeShape === 'almond' ? 8.0 : 9.5;
+    const rx = eRx * es * foreshorten, ry = eRy * es;
     if (ex.eyeStyle === 'happy_arc') {
       s += path(`M ${r(cx - rx)} ${eyeY + 3} Q ${r(cx)} ${eyeY - ry * 1.1} ${r(cx + rx)} ${eyeY + 3}`, 'none', { sw: 3.4 });
     } else if (ex.eyeStyle === 'calm_arc') {
@@ -173,7 +178,9 @@ function face(o, R, ex) {
     const ix = fx + sd * (ex0 - 10) * (sd * turn > 0 ? 0.82 : 0.96), ox = fx + sd * (ex0 + 11) * (sd * turn > 0 ? 0.82 : 0.96);
     const bLift = ex.asymBrow && sd > 0 ? [-ex.brow[0] * 0.5, ex.brow[1] * 0.4] : ex.brow;
     const iy = by - bLift[0], oy = by - bLift[1];
-    if (!o.noBrows) s += path(`M ${r(ox)} ${r(oy)} Q ${r((ix + ox) / 2)} ${r(Math.min(iy, oy) - 3)} ${r(ix)} ${r(iy)}`, 'none', { stroke: browCol, sw: o.browW ?? 4.6 });
+    const bSw = o.browW ?? (o.browShape === 'bushy' ? 6.2 : o.browShape === 'thin' ? 3.2 : 4.6);
+    const bArch = o.browShape === 'arched' ? 6 : 3;
+    if (!o.noBrows) s += path(`M ${r(ox)} ${r(oy)} Q ${r((ix + ox) / 2)} ${r(Math.min(iy, oy) - bArch)} ${r(ix)} ${r(iy)}`, 'none', { stroke: browCol, sw: bSw });
     // tears
     if (ex.tears) {
       s += path(`M ${cx + sd * 3} ${eyeY + 9} Q ${cx + sd * 6} ${eyeY + 20} ${cx + sd * 3} ${eyeY + 28} Q ${cx - sd * 1} ${eyeY + 20} ${cx + sd * 3} ${eyeY + 9}Z`, C.tear, { sw: 1.6, stroke: '#4d86b5' });
@@ -181,10 +188,18 @@ function face(o, R, ex) {
   }
   // glasses
   if (o.glasses) {
-    const gc = '#3a2c22';
-    for (const sd of [-1, 1]) s += circ(fx + sd * ex0 * (sd * turn > 0 ? 0.84 : 0.96), eyeY, 13.5 * es, 'rgba(255,255,255,0.12)', { stroke: gc, sw: 2.2 });
-    s += path(`M ${fx - ex0 + 13} ${eyeY - 2} Q ${fx} ${eyeY - 7} ${fx + ex0 - 13} ${eyeY - 2}`, 'none', { stroke: gc, sw: 2.2 });
-    s += line(fx - ex0 - 13.5, eyeY - 2, -R + 3, eyeY - 6, { stroke: gc, sw: 2 }) + line(fx + ex0 + 13.5, eyeY - 2, R - 3, eyeY - 6, { stroke: gc, sw: 2 });
+    const gc = o.glassesColor ?? '#3a2c22';
+    if (o.glasses === 'square') {
+      const gw = 26 * es, gh = 19 * es;
+      for (const sd of [-1, 1]) s += rect(fx + sd * ex0 * (sd * turn > 0 ? 0.84 : 0.96) - gw / 2, eyeY - gh / 2, gw, gh, 'rgba(255,255,255,0.12)', { rx: 5, stroke: gc, sw: 2.3 });
+      s += line(fx - ex0 + gw / 2, eyeY - 2, fx + ex0 - gw / 2, eyeY - 2, { stroke: gc, sw: 2.2 });
+      s += line(fx - ex0 - gw / 2, eyeY - 3, -R + 3, eyeY - 6, { stroke: gc, sw: 2 }) + line(fx + ex0 + gw / 2, eyeY - 3, R - 3, eyeY - 6, { stroke: gc, sw: 2 });
+    } else {
+      const gy = o.glasses === 'half' ? eyeY + 4 : eyeY, gr = (o.glasses === 'half' ? 12 : 13.5) * es;
+      for (const sd of [-1, 1]) s += circ(fx + sd * ex0 * (sd * turn > 0 ? 0.84 : 0.96), gy, gr, 'rgba(255,255,255,0.12)', { stroke: gc, sw: 2.2 });
+      s += path(`M ${fx - ex0 + gr} ${gy - 2} Q ${fx} ${gy - 7} ${fx + ex0 - gr} ${gy - 2}`, 'none', { stroke: gc, sw: 2.2 });
+      s += line(fx - ex0 - gr, gy - 2, -R + 3, gy - 6, { stroke: gc, sw: 2 }) + line(fx + ex0 + gr, gy - 2, R - 3, gy - 6, { stroke: gc, sw: 2 });
+    }
   }
   // lashes (women/girls only; never on male or child characters)
   const isChild = o.age === 'child' || o.age === 'toddler' || ['boy', 'kid', 'child'].includes(o.role);
@@ -202,7 +217,10 @@ function face(o, R, ex) {
   const nDir = Math.abs(turn) > 0.25 ? Math.sign(turn) : -1;
   const nx = fx + turn * 4 + look * 2;
   if (o.nosePin) s += circ(nx + 7, 18, 2.2, '#e3b23c', { sw: 1 });
-  s += path(`M ${r(nx)} 9 Q ${r(nx + nDir * (5 + Math.abs(turn) * 4))} 19 ${r(nx - nDir * 2)} 20`, 'none', { sw: 2.2 });
+  if (o.nose === 'button') s += path(`M ${r(nx - 2.5)} 17 Q ${r(nx + nDir * 2)} 20.5 ${r(nx + 3)} 17`, 'none', { sw: 2.1 });
+  else if (o.nose === 'broad') s += path(`M ${r(nx)} 7 Q ${r(nx + nDir * (7 + Math.abs(turn) * 4))} 18 ${r(nx - nDir * 3)} 20.5`, 'none', { sw: 2.4 });
+  else if (o.nose === 'long') s += path(`M ${r(nx)} 4 L ${r(nx + nDir * (4 + Math.abs(turn) * 3))} 19 Q ${r(nx)} 22 ${r(nx - nDir * 2.5)} 20`, 'none', { sw: 2.2 });
+  else s += path(`M ${r(nx)} 9 Q ${r(nx + nDir * (5 + Math.abs(turn) * 4))} 19 ${r(nx - nDir * 2)} 20`, 'none', { sw: 2.2 });
   if (o.stubble) s += path(`M ${-R * 0.86} 8 C ${-R * 0.8} ${R * 0.75} ${-R * 0.4} ${R * 0.98} 0 ${R * 0.99} C ${R * 0.4} ${R * 0.98} ${R * 0.8} ${R * 0.75} ${R * 0.86} 8 C ${R * 0.6} 30 ${R * 0.3} 24 ${fx} 24 C ${-R * 0.3} 24 ${-R * 0.6} 30 ${-R * 0.86} 8 Z`, '#3a2a20', { stroke: 'none', op: 0.16 });
   // beard (under mouth)
   if (o.beard) s += beard(o, R);
@@ -322,7 +340,9 @@ function hairBack(o, R) {
   const covered = ['hijab', 'hijabOld', 'keffiyeh', 'burqa'].includes(hw);
   const swHair = Math.sin((o.t ?? 0) * 2.2) * 3.5 - Math.sin(o.walk ?? 0) * 4.5 - (o.drag ?? o.vel ?? 0) * 7.5;
   if (!covered) {
-    if (h === 'long') s += path(`M ${-R * 1.08} ${-R * 0.3} C ${-R * 1.2} ${-R * 1.25} ${R * 1.2} ${-R * 1.25} ${R * 1.08} ${-R * 0.3} L ${r(R * 1.16 + swHair)} ${R * (o.hairLen ?? 1.75)} Q ${r(swHair * 0.5)} ${R * ((o.hairLen ?? 1.75) + 0.12)} ${r(-R * 1.16 + swHair)} ${R * (o.hairLen ?? 1.75)} Z`, hcB, { sw: 2.6 });
+    if (h === 'long' || h === 'halfup') s += path(`M ${-R * 1.08} ${-R * 0.3} C ${-R * 1.2} ${-R * 1.25} ${R * 1.2} ${-R * 1.25} ${R * 1.08} ${-R * 0.3} L ${r(R * 1.16 + swHair)} ${R * (o.hairLen ?? 1.75)} Q ${r(swHair * 0.5)} ${R * ((o.hairLen ?? 1.75) + 0.12)} ${r(-R * 1.16 + swHair)} ${R * (o.hairLen ?? 1.75)} Z`, hcB, { sw: 2.6 });
+    if (h === 'halfup') s += circ(0, -R * 1.04, R * 0.26, hcB, { sw: 2.4 });
+    if (h === 'wavy') s += path(`M ${-R * 1.12} ${-R * 0.3} C ${-R * 1.24} ${-R * 1.25} ${R * 1.24} ${-R * 1.25} ${R * 1.12} ${-R * 0.3} Q ${r(R * 1.32 + swHair * 0.4)} ${R * 0.35} ${r(R * 1.18 + swHair * 0.6)} ${R * 0.85} Q ${r(R * 0.95 + swHair * 0.4)} ${R * 0.98} ${r(R * 0.68 + swHair * 0.3)} ${R * 0.82} L ${r(-R * 0.68 + swHair * 0.3)} ${R * 0.82} Q ${r(-R * 0.95 + swHair * 0.4)} ${R * 0.98} ${r(-R * 1.18 + swHair * 0.6)} ${R * 0.85} Q ${r(-R * 1.32 + swHair * 0.4)} ${R * 0.35} ${-R * 1.12} ${-R * 0.3} Z`, hcB, { sw: 2.6 });
     if (h === 'bob') s += path(`M ${-R * 1.1} ${-R * 0.3} C ${-R * 1.22} ${-R * 1.25} ${R * 1.22} ${-R * 1.25} ${R * 1.1} ${-R * 0.3} L ${r(R * 1.14 + swHair * 0.35)} ${R * 0.62} Q ${r(R * 0.9 + swHair * 0.25)} ${R * 0.75} ${r(R * 0.7 + swHair * 0.2)} ${R * 0.6} L ${r(-R * 0.7 + swHair * 0.2)} ${R * 0.6} Q ${r(-R * 0.9 + swHair * 0.25)} ${R * 0.75} ${r(-R * 1.14 + swHair * 0.35)} ${R * 0.62} Z`, hcB, { sw: 2.6 });
     if (h === 'bun') s += circ(0, -R * 1.08, R * 0.34, hcB, { sw: 2.6 }) + path(`M ${-R * 0.2} ${-R * 0.86} Q 0 ${-R * 0.8} ${R * 0.2} ${-R * 0.86}`, 'none', { sw: 1.6, op: 0.6 });
     if (h === 'lowbun') s += ell(-R * 0.78, -R * 0.62, R * 0.3, R * 0.26, hcB, { sw: 2.6 });
@@ -341,7 +361,7 @@ function hairFront(o, R) {
       (h === 'sidePart' ? `C ${R * 0.4} ${-R * 0.62} ${-R * 0.05} ${-R * 0.66} ${-R * 0.25} ${-R * 0.5} C ${-R * 0.45} ${-R * 0.6} ${-R * 0.7} ${-R * 0.52} ${-R * 0.8} ${-R * 0.4} ` : `C ${R * 0.3} ${-R * 0.58} ${-R * 0.3} ${-R * 0.58} ${-R * 0.7} ${-R * 0.5} `) +
       `C ${-R * 0.88} ${-R * 0.3} ${-R * 0.9} ${-R * 0.1} ${-R * 0.9} 2 Z`, hc, { sw: 2.6 });
   }
-  if (['long', 'bob', 'bun', 'lowbun', 'ponytail', 'braid'].includes(h) && !['hijab', 'hijabOld', 'burqa'].includes(hw)) {
+  if (['long', 'bob', 'bun', 'lowbun', 'ponytail', 'braid', 'wavy', 'halfup'].includes(h) && !['hijab', 'hijabOld', 'burqa'].includes(hw)) {
     // women's hair: covers the top of the head with a centre (or side) parting; bob/kids get a fringe
     const fr = o.fringe ?? (h === 'bob');
     s += path(`M ${-R * 1.02} ${R * 0.15} C ${-R * 1.1} ${-R * 0.9} ${-R * 0.6} ${-R * 1.12} 0 ${-R * 1.1} C ${R * 0.6} ${-R * 1.12} ${R * 1.1} ${-R * 0.9} ${R * 1.02} ${R * 0.15} L ${R * 0.9} ${R * 0.1} C ${R * 0.9} ${-R * 0.3} ${R * 0.75} ${-R * 0.5} ` +
@@ -357,6 +377,12 @@ function hairFront(o, R) {
   if (h === 'short') { // tight short crop with sideburns
     s += path(`M ${-R * 0.98} 0 C ${-R * 1.02} ${-R * 0.85} ${-R * 0.55} ${-R * 1.05} 0 ${-R * 1.03} C ${R * 0.55} ${-R * 1.05} ${R * 1.02} ${-R * 0.85} ${R * 0.98} 0 L ${R * 0.9} -2 C ${R * 0.85} ${-R * 0.42} ${R * 0.5} ${-R * 0.58} 0 ${-R * 0.6} C ${-R * 0.5} ${-R * 0.58} ${-R * 0.85} ${-R * 0.42} ${-R * 0.9} -2 Z`, hc, { sw: 2.6 });
   }
+  if (h === 'tuft') { // cute front curl/tuft hair
+    s += path(`M ${-R * 1.0} 2 C ${-R * 1.06} ${-R * 0.88} ${-R * 0.58} ${-R * 1.12} 0 ${-R * 1.12} C ${R * 0.58} ${-R * 1.12} ${R * 1.06} ${-R * 0.88} ${R * 1.0} 2 L ${R * 0.9} -2 C ${R * 0.84} ${-R * 0.42} ${R * 0.52} ${-R * 0.58} ${R * 0.14} ${-R * 0.52} Q ${R * 0.04} ${-R * 0.34} ${-R * 0.14} ${-R * 0.42} Q ${-R * 0.28} ${-R * 0.56} ${-R * 0.45} ${-R * 0.52} C ${-R * 0.72} ${-R * 0.48} ${-R * 0.86} ${-R * 0.35} ${-R * 0.9} -2 Z`, hc, { sw: 2.6 });
+  }
+  if (h === 'messy') { // tousled/spiky soft hair
+    s += path(`M ${-R * 1.02} 4 C ${-R * 1.12} ${-R * 0.7} ${-R * 0.8} ${-R * 1.15} ${-R * 0.35} ${-R * 1.06} L ${-R * 0.15} ${-R * 1.24} L ${R * 0.08} ${-R * 1.08} L ${R * 0.32} ${-R * 1.22} C ${R * 0.75} ${-R * 1.1} ${R * 1.12} ${-R * 0.7} ${R * 1.02} 4 L ${R * 0.9} 0 C ${R * 0.82} ${-R * 0.4} ${R * 0.55} ${-R * 0.55} ${R * 0.25} ${-R * 0.44} L ${R * 0.05} ${-R * 0.62} L ${-R * 0.15} ${-R * 0.42} L ${-R * 0.4} ${-R * 0.58} C ${-R * 0.68} ${-R * 0.48} ${-R * 0.84} ${-R * 0.34} ${-R * 0.9} 0 Z`, hc, { sw: 2.6 });
+  }
   if (h === 'curly') {
     const n = 15, cr = R * 0.24;
     let base = '';
@@ -370,9 +396,10 @@ function hairFront(o, R) {
     for (const sd of [-1, 1]) base += circ(sd * R * 0.98, -R * 0.05, cr * 0.85, hc, { sw: 2.2 });
     s += base;
   }
-  if (h === 'bald') { // grey tufts on the sides only
+  if (h === 'bald') { // grey/white tufts on the sides only
+    const bc = o.hairColor ?? C.grey;
     for (const sd of [-1, 1]) {
-      s += path(`M ${sd * R * 0.93} ${R * 0.25} C ${sd * R * 1.14} ${R * 0.05} ${sd * R * 1.14} ${-R * 0.35} ${sd * R * 0.95} ${-R * 0.5} C ${sd * R * 1.02} ${-R * 0.62} ${sd * R * 0.88} ${-R * 0.78} ${sd * R * 0.72} ${-R * 0.72} C ${sd * R * 0.82} ${-R * 0.5} ${sd * R * 0.86} ${-R * 0.1} ${sd * R * 0.8} ${R * 0.2} Z`, C.grey, { sw: 2.4 });
+      s += path(`M ${sd * R * 0.93} ${R * 0.25} C ${sd * R * 1.14} ${R * 0.05} ${sd * R * 1.14} ${-R * 0.35} ${sd * R * 0.95} ${-R * 0.5} C ${sd * R * 1.02} ${-R * 0.62} ${sd * R * 0.88} ${-R * 0.78} ${sd * R * 0.72} ${-R * 0.72} C ${sd * R * 0.82} ${-R * 0.5} ${sd * R * 0.86} ${-R * 0.1} ${sd * R * 0.8} ${R * 0.2} Z`, bc, { sw: 2.4 });
       s += path(`M ${sd * R * 0.98} ${-R * 0.3} L ${sd * R * 0.88} ${-R * 0.2} M ${sd * R * 1.0} ${-R * 0.02} L ${sd * R * 0.9} ${R * 0.05}`, 'none', { stroke: C.greyDark, sw: 1.5 });
     }
   }
@@ -824,13 +851,13 @@ function characterBackSvg(o) {
   } else {
     for (const sd of [-1, 1]) b += ell(sd * R * 0.92, 4, R * 0.16, R * 0.25, o.skin ?? C.skin, { sw: 2.0 });
     b += path(headShape(R, o.headShape), o.skin ?? C.skin, { sw: 2.4 });
-    if (['long', 'bob', 'ponytail', 'braid', 'bun', 'lowbun'].includes(o.hair)) {
+    if (['long', 'bob', 'ponytail', 'braid', 'bun', 'lowbun', 'wavy', 'halfup'].includes(o.hair)) {
       b += hairBack({ ...o, __hairOnly: true }, R);
       b += path(`M ${-R * 0.96} ${R * 0.65} C ${-R * 1.38} ${-R * 1.72} ${R * 1.38} ${-R * 1.72} ${R * 0.96} ${R * 0.65} Q 0 ${R * 0.98} ${-R * 0.96} ${R * 0.65} Z`, hc, { sw: 2.2 });
-      if (o.hair === 'bun') b += circ(0, -R * 0.72, R * 0.36, hc, { sw: 2.2 });
+      if (o.hair === 'bun' || o.hair === 'halfup') b += circ(0, -R * 0.72, R * (o.hair === 'halfup' ? 0.28 : 0.36), hc, { sw: 2.2 });
       if (o.hair === 'lowbun') b += circ(0, R * 0.75, R * 0.34, hc, { sw: 2.2 });
     } else if (o.hair === 'bald') {
-      b += path(`M ${-R * 0.90} ${-R * 0.15} Q 0 ${R * 0.10} ${R * 0.90} ${-R * 0.15} Q ${R * 0.85} ${R * 0.68} 0 ${R * 0.82} Q ${-R * 0.85} ${R * 0.68} ${-R * 0.90} ${-R * 0.15} Z`, C.grey, { sw: 2.0 });
+      b += path(`M ${-R * 0.90} ${-R * 0.15} Q 0 ${R * 0.10} ${R * 0.90} ${-R * 0.15} Q ${R * 0.85} ${R * 0.68} 0 ${R * 0.82} Q ${-R * 0.85} ${R * 0.68} ${-R * 0.90} ${-R * 0.15} Z`, o.hairColor ?? C.grey, { sw: 2.0 });
     } else if (o.hair) {
       b += path(`M ${-R * 0.93} ${R * 0.16} C ${-R * 1.06} ${-R * 1.52} ${R * 1.06} ${-R * 1.52} ${R * 0.93} ${R * 0.16} L ${R * 0.46} ${R * 0.74} Q 0 ${R * 0.66} ${-R * 0.46} ${R * 0.74} Z`, hc, { sw: 2.2 });
       if (o.topknot && !o.headwear) b += circ(0, -R * 0.72, R * 0.3, hc, { sw: 2.2 });

@@ -1,0 +1,34 @@
+{
+  "title": "নতুন ফ্যামিলি কাস্ট পরিচিতি",
+  "locations": [
+    { "id": "living_room", "type": "city_living_room", "time": "day" }
+  ],
+  "characters": [
+    { "id": "hablu", "preset": "HABLU", "name": "হাবলু" },
+    { "id": "tutul", "preset": "TUTUL", "name": "টুটুল" },
+    { "id": "pintu", "preset": "PINTU", "name": "পিন্টু" },
+    { "id": "mojlish_dadu", "preset": "MOJLISH_DADU", "name": "মজলিশ দাদু" },
+    { "id": "bodda", "preset": "BODDA", "name": "বদ্দা" },
+    { "id": "akkel_dadu", "preset": "AKKEL_DADU", "name": "আক্কেল দাদু" },
+    { "id": "aduri_dadi", "preset": "ADURI_DADI", "name": "আদুরি দাদি" },
+    { "id": "golpu_dadi", "preset": "GOLPU_DADI", "name": "গল্পু দাদি" },
+    { "id": "jhilmil_ma", "preset": "JHILMIL_MA", "name": "ঝিলমিল মা" },
+    { "id": "kuhu_ma", "preset": "KUHU_MA", "name": "কুহু মা" },
+    { "id": "nikhil_baba", "preset": "NIKHIL_BABA", "name": "নিখিল বাবা" },
+    { "id": "bhulo_baba", "preset": "BHULO_BABA", "name": "ভুলো বাবা" },
+    { "id": "titli", "preset": "TITLI", "name": "তিতলি" },
+    { "id": "mishti", "preset": "MISHTI", "name": "মিষ্টি" },
+    { "id": "rocky_bhai", "preset": "ROCKY_BHAI", "name": "রকি ভাই" },
+    { "id": "joni", "preset": "JONI", "name": "জনি" },
+    { "id": "golla", "preset": "GOLLA", "name": "গোল্লা" },
+    { "id": "tiya", "preset": "TIYA", "name": "টিয়া" },
+    { "id": "putu", "preset": "PUTU", "name": "পুটু" },
+    { "id": "fhotik_chacha", "preset": "FHOTIK_CHACHA", "name": "ফটিক চাচা" },
+    { "id": "bhulu", "preset": "BHULU", "name": "ভুলু" },
+    { "id": "tommy", "preset": "TOMMY", "name": "টমি" },
+    { "id": "baby_2m", "preset": "BABY_2M", "name": "২ মাসের বাচ্চা" },
+    { "id": "baby_6m", "preset": "BABY_6M", "name": "৬ মাসের বাচ্চা" },
+    { "id": "baby_1y", "preset": "BABY_1Y", "name": "১ বছরের বাচ্চা" },
+    { "id": "baby_2y", "preset": "BABY_2Y", "name": "২ বছরের বাচ্চা" }
+  ]
+}

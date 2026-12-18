@@ -107,7 +107,7 @@ function design(spec) {
   if (f.beard === 'stubble') o.stubble = true; else if (f.beard === 'grey' || (f.beard === 'long' && old)) o.beard = 'grey'; else if (f.beard === 'black' || f.beard === 'long') { o.beard = 'black'; o.beardLen = f.beardLen ?? 24; } else if (f.beard === 'short') { o.beard = 'black'; o.beardLen = 8; }
   if (f.beard && f.beardColor === 'grey') o.beard = 'grey';
   if (f.mustache && f.mustache !== 'none') o.mustache = f.mustache === 'grey' || (old && f.mustache === true) ? 'grey' : f.mustache === true ? 'thin' : f.mustache;
-  for (const k of ['glasses', 'blush', 'freckles', 'nosePin', 'earrings']) if (f[k]) o[k] = f[k];
+  for (const k of ['glasses', 'blush', 'freckles', 'nosePin', 'earrings', 'eyeShape', 'nose', 'browShape']) if (f[k]) o[k] = f[k];
   if (female && f.lashes !== false) o.lashes = true;
   if (female && f.lips !== false && age !== 'baby' && age !== 'child') o.lips = typeof f.lips === 'string' ? f.lips : '#9e3b43';
   if (f.bindi) o.bindi = f.bindi;

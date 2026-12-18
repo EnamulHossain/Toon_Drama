@@ -53,12 +53,12 @@ module.exports = ({ path, circ, ell, line, rect, g, uid, r, clamp, C }) => {
     return '';
   };
 
-  const WOMEN = ['long', 'bob', 'bun', 'lowbun', 'ponytail', 'braid'], COVER = ['hijab', 'hijabOld', 'keffiyeh'];
+  const WOMEN = ['long', 'bob', 'bun', 'lowbun', 'ponytail', 'braid', 'wavy', 'halfup'], COVER = ['hijab', 'hijabOld', 'keffiyeh'];
   /** hair that hangs behind the shoulders. sw = sideways swing at the ends */
   function back(o, sw, sway) {
     if (COVER.includes(o.headwear)) return '';
     const h = o.hair, hc = o.hairColor ?? C.hair, R = 56;
-    if (h === 'long') { const L = R * (o.hairLen ?? 1.75); return path(`M 6 -48 C -50 -70 -72 -24 -66 20 C -64 ${r(L * 0.6)} ${r(-68 + sw * 0.5)} ${r(L * 0.8)} ${r(-64 + sw)} ${r(L)} Q ${r(-52 + sw)} ${r(L + 12)} ${r(-38 + sw)} ${r(L + 2)} Q ${r(-24 + sw)} ${r(L + 8)} ${r(-14 + sw * 0.9)} ${r(L - 6)} C ${r(-10 + sw * 0.3)} ${r(L * 0.6)} -6 40 -4 16 Z`, hc, { sw: 2.6 }) + path(`M -46 10 Q ${r(-50 + sw * 0.3)} ${r(L * 0.5)} ${r(-46 + sw * 0.8)} ${r(L - 6)} M -28 20 Q ${r(-30 + sw * 0.3)} ${r(L * 0.6)} ${r(-28 + sw * 0.8)} ${r(L - 8)}`, 'none', { stroke: '#8a7a70', sw: 1.6, op: 0.35 }); }
+    if (h === 'long' || h === 'halfup' || h === 'wavy') { const L = R * (h === 'wavy' ? 0.92 : (o.hairLen ?? 1.75)); return path(`M 6 -48 C -50 -70 -72 -24 -66 20 C -64 ${r(L * 0.6)} ${r(-68 + sw * 0.5)} ${r(L * 0.8)} ${r(-64 + sw)} ${r(L)} Q ${r(-52 + sw)} ${r(L + 12)} ${r(-38 + sw)} ${r(L + 2)} Q ${r(-24 + sw)} ${r(L + 8)} ${r(-14 + sw * 0.9)} ${r(L - 6)} C ${r(-10 + sw * 0.3)} ${r(L * 0.6)} -6 40 -4 16 Z`, hc, { sw: 2.6 }) + path(`M -46 10 Q ${r(-50 + sw * 0.3)} ${r(L * 0.5)} ${r(-46 + sw * 0.8)} ${r(L - 6)} M -28 20 Q ${r(-30 + sw * 0.3)} ${r(L * 0.6)} ${r(-28 + sw * 0.8)} ${r(L - 8)}`, 'none', { stroke: '#8a7a70', sw: 1.6, op: 0.35 }); }
     if (h === 'ponytail') return path(`M -44 -40 C -78 -52 ${r(-88 + sw * 0.6)} 0 ${r(-72 + sw)} 52 C ${r(-62 + sw * 0.9)} 58 ${r(-58 + sw * 0.6)} 20 -48 -18 Z`, hc, { sw: 2.6 }) + circ(-51, -30, 7, o.ribbon ?? '#d0342c', { sw: 2 });
     if (h === 'braid') { let s = ''; for (let i = 0; i < 7; i++) { const u = i / 6; s += ell(-52 - u * 4 + sw * u * u * 1.2, 22 + i * 15, 11 - i * 0.7, 10.5, hc, { sw: 2.2 }); } const x = -56 + sw * 1.25; return s + path(`M ${r(x - 5)} 118 L ${r(x + 5)} 118 L ${r(x + 7 + sway)} 136 L ${r(x - 7 + sway)} 136 Z`, o.ribbon ?? '#c9352b', { sw: 2 }); }
     return '';
@@ -66,7 +66,7 @@ module.exports = ({ path, circ, ell, line, rect, g, uid, r, clamp, C }) => {
   function hairOver(o, sw) {
     const h = o.hair, hw = o.headwear, hc = o.hairColor ?? C.hair; let s = '';
     if (COVER.includes(hw)) return '';
-    if (['short', 'sidePart', 'flat', 'pigtails'].includes(h)) {
+    if (['short', 'sidePart', 'flat', 'pigtails', 'tuft', 'messy'].includes(h)) {
       const v = h === 'short' ? 1 : (o.volume ?? 1.08), top = r(-60 * v), q = h === 'sidePart' ? -24 : -30;
       if (h === 'pigtails') s += path(`M -30 -8 C ${r(-74 + sw * 0.4)} -18 ${r(-78 + sw)} 30 ${r(-58 + sw)} 42 C ${r(-44 + sw * 0.5)} 30 -34 16 -26 4 Z`, hc, { sw: 2.4 });
       s += path(`M 44 ${q} C 48 -50 ${h === 'sidePart' ? 34 : 24} ${r(top - 3)} -8 ${top} C -44 ${r(top + 2)} -62 -36 -59 0 C -57 17 -50 28 -38 33 L -27 24 C -27 12 -26 2 -20 -8 L -4 -8 L 0 8 L 7 4 C 6 -10 12 -22 24 -27 C 32 -29 38 -28 44 ${q} Z`, hc, { sw: 2.6 });
@@ -77,6 +77,7 @@ module.exports = ({ path, circ, ell, line, rect, g, uid, r, clamp, C }) => {
     if (WOMEN.includes(h)) {
       const fr = o.fringe ?? (h === 'bob');
       if (h === 'bun') s += circ(-34, -62, 19, hc, { sw: 2.6 });
+      if (h === 'halfup') s += circ(-34, -56, 15, hc, { sw: 2.4 });
       if (h === 'lowbun') s += ell(-60, 4, 17, 16, hc, { sw: 2.6 }) + path('M -68 -4 Q -58 2 -54 14', 'none', { stroke: '#8a7a70', sw: 1.5, op: 0.45 });
       const end = h === 'bob' ? `C -64 22 -62 36 -50 38 Q -30 42 -8 36 C -2 20 0 4 ` : `C -60 16 -54 28 -44 32 C -30 30 -18 24 -12 16 C -8 6 -2 -4 `;
       s += path(`M 43 -29 C 42 -56 16 -66 -8 -65 C -46 -63 -64 -34 -60 2 ${end}${fr ? '6 -14 C 16 -22 32 -20 43 -29 Z' : '8 -12 C 18 -22 32 -26 43 -29 Z'}`, hc, { sw: 2.6 });

@@ -17,14 +17,14 @@ node engine/make.js --design --play screenplay.json --out output   # -> output/d
 | `age` | `baby` · `toddler` · `child` · `teen` · `young` · `adult` · `middle` (wider) · `elder` (wrinkles, grey hair and brows, heavier lids, a `stick`). Sizes in the table below. Also understood: `kid teenager old aged infant`. |
 | `build` | `thin` (`torsoW - 4`) · `normal` · `heavy` (`torsoW + 12`, wider belly `torsoBW`). |
 | `skin` | `fair` (`#f4caa0`) · `wheat` (`#f0c38e`) · `tan` (`#ecb886`) · `brown` (`#e3ad78`) · `dark` (`#d39c68`) · `deep` (`#c38a5a`) · `#hex`. |
-| `headShape` | `round` (default) · `squircle` (bossy / villain / chairman / heavy) · `egg`. |
+| `headShape` | `round` (default) · `squircle` (bossy / villain / chairman / heavy) · `egg` · `chubby` (cute kids / round cheeks) · `jaw` (stronger masculine jaw) · `heart` (soft tapered chin). |
 | `headRadius` | rarely needed. The default is **29–32** by age (table below); a value like 60 draws a giant head. |
-| `hair.style` | **male:** `short` `sidePart` `flat` `curly` `bald` (grey side tufts) `none` · **female:** `long` `braid` `bun` `lowbun` `ponytail` `bob` (fringe) `pigtails`. |
+| `hair.style` | **male:** `short` `sidePart` `flat` `curly` `tuft` `messy` `bald` (grey/white side tufts) `none` · **female:** `long` `braid` `bun` `lowbun` `ponytail` `bob` (fringe) `wavy` `halfup` `pigtails`. |
 | `hair.color` | `black` `darkbrown` `brown` `grey` `white` `salt` `henna` `#hex` (`elder` defaults to `grey`). |
 | `hair.volume` | optional multiplier (e.g. `1.12` for fuller `sidePart`/`flat` hair). |
 | `face.beard` | `none` `stubble` `short` `black` (full) `grey` (long elder beard); optional `beardColor: "grey"` and `beardLen: 24`. |
 | `face.mustache` | `none` `thin` `handlebar` `grey`. |
-| `face.*` | `glasses` · `blush` · `freckles` · `earrings` · `nosePin` · `bindi` (`true` or `#hex`) · `lips` (`#hex` / `false`) · `lashes` (`false` to disable). |
+| `face.*` | `glasses` (`true` / `'round'` / `'square'` / `'half'`) · `eyeShape` (`'round'` / `'almond'`) · `nose` (`'button'` / `'broad'` / `'long'`) · `browShape` (`'bushy'` / `'thin'` / `'arched'`) · `blush` · `freckles` · `earrings` · `nosePin` · `bindi` (`true` or `#hex`) · `lips` (`#hex` / `false`) · `lashes` (`false` to disable). |
 | `headwear` | `none` `tupi` `cap` `gamchha` (red-check headband) `mathal` (bamboo farmer hat) `hat` `hijab` `ghomta` (saree over head; adds bun on elders) `burqa` `niqab` (face veil) `keffiyeh`. Use `headwearColor` (`#hex` or named colour). |
 | `outfit.type` | `lungi_shirt` · `lungi_ganji` · `panjabi_lungi` · `panjabi_pajama` · `shirt_pants` · `tshirt_pants` · `suit` · `school_boy` · `school_girl` · `frock` · `boy_kid` · `saree` · `salwar_kameez` · `long_dress` · `burqa` · `thobe` · `doctor` · `police` · `farmer` · `imam` · `baby_wrap`. |
 | `outfit.colors` | `top` · `bottom` · `accent` (saree border / school sash / koti vest / tie) · `scarf` (orna on `salwar_kameez`). Named colours: `white offwhite cream black navy blue skyblue red maroon pink magenta orange yellow green olive teal purple brown grey khaki` or `#hex`. |
@@ -35,7 +35,7 @@ node engine/make.js --design --play screenplay.json --out output   # -> output/d
 | `description` | a short note who this is (shown on the design sheet). |
 | `silhouette` · `onPhone` · `phoneLocation` | mystery / phone-only characters (`silhouette: true` renders solid dark figure with warm rim light). |
 | `params` | raw `lib.character()` overrides for fine-tuning (e.g. `{ "volume": 1.15, "lidAdd": 0.25, "fringe": true, "hairLen": 1.9, "ribbon": "#d0342c" }`). |
-| `preset` | use a ready-made preset from `engine/cast_presets.js` instead (can still combine with `params` overrides): `RAKIB`, `RAKIB_FORMAL`, `BABA`, `AMMA`, `BON`, `CHACHA`, `BOSS`, `STRANGER`, `FRIEND_JOB`, `GROOM`, `BRIDE`, `FRIEND_BIKE`, `ABBA_OLD`, `SUJON`, `RINA`, `RAJU`, `DALAL`, `MEMBER`, `KAFEEL`, `CARGO`, `DOCTOR`, `NURSE`, `POLICE`, `IMAM`, `TEACHER`, `FREELANCER`, `CORPORATE_WOMAN`, `FARMER`, `SHOPKEEPER`, `BABY`. |
+| `preset` | use a ready-made preset from `engine/cast_presets.js` instead (can still combine with `params` overrides): `RAKIB`, `RAKIB_FORMAL`, `BABA`, `AMMA`, `BON`, `CHACHA`, `BOSS`, `STRANGER`, `FRIEND_JOB`, `GROOM`, `BRIDE`, `FRIEND_BIKE`, `ABBA_OLD`, `SUJON`, `RINA`, `RAJU`, `DALAL`, `MEMBER`, `KAFEEL`, `CARGO`, `DOCTOR`, `NURSE`, `POLICE`, `IMAM`, `TEACHER`, `FREELANCER`, `CORPORATE_WOMAN`, `FARMER`, `SHOPKEEPER`, `BABY`, `HABLU`, `TUTUL`, `PINTU`, `MOJLISH_DADU`, `BODDA`, `AKKEL_DADU`, `ADURI_DADI`, `GOLPU_DADI`, `JHILMIL_MA`, `KUHU_MA`, `NIKHIL_BABA`, `BHULO_BABA`, `TITLI`, `MISHTI`, `ROCKY_BHAI`, `JONI`, `GOLLA`, `TIYA`, `PUTU`, `FHOTIK_CHACHA`, `BHULU`, `TOMMY`, `BABY_2M`, `BABY_6M`, `BABY_1Y`, `BABY_2Y`. |
 
 ### Sizes by age
 <!-- AUTO:ages -->
@@ -104,6 +104,32 @@ Use as `{ "id": "baba", "preset": "BABA", "name": "আব্বা", "speaker": 
 | `FARMER` | village farmer 38, bamboo mathal hat, sleeveless ganji, purple checked lungi |
 | `SHOPKEEPER` | tea-stall / shop owner 42, gamchha headband, skyblue shirt, lungi, friendly smile |
 | `BABY` | toddler / baby girl, bob hair, blush, pink baby wrap (render at scale x0.52) |
+| `HABLU` | goofy funny boy, egg face, messy hair, big round eyes, broad nose, orange t-shirt + denim pants |
+| `TUTUL` | smart & curious inventor boy, tuft hair, almond eyes, square glasses, teal collared shirt + navy pants |
+| `PINTU` | clever mischievous boy, heart face, tuft hair, arched brows, red sweater + dark pants |
+| `MOJLISH_DADU` | storyteller grandfather, chubby warm face, bald white side tufts, round glasses, white mustache, brown sweater vest over white shirt |
+| `BODDA` | grumpy-yet-kind grandfather, squircle face, bald grey tufts, bushy brows, long nose, handlebar mustache, olive panjabi + lungi |
+| `AKKEL_DADU` | quirky problem-solver grandfather, egg face, half reading glasses, grey short hair, thin mustache, mustard panjabi + white pajama |
+| `ADURI_DADI` | affectionate grandmother, chubby face, white lowbun, round glasses, button nose, skyblue saree/cardigan with cream border |
+| `GOLPU_DADI` | fairy-tale & ghost-story grandmother, oval face, grey lowbun, ghomta, almond eyes, arched brows, maroon/lavender saree |
+| `JHILMIL_MA` | warm yet strict mother, heart face, halfup dark hair, almond eyes, red bindi, nosePin, green saree with red/gold border |
+| `KUHU_MA` | modern smart mother, oval face, wavy dark-brown hair, almond eyes, square glasses, lavender kameez + purple scarf |
+| `NIKHIL_BABA` | calm & calculating father, jaw face, sidePart hair, square glasses, thin mustache, long nose, cream shirt + navy trousers |
+| `BHULO_BABA` | forgetful funny father, egg face, short hair, round glasses, full dark beard, skyblue shirt + khaki pants |
+| `TITLI` | lively fashion-conscious sister, heart face, wavy hair, almond eyes, arched brows, earrings, magenta top + cream orna |
+| `MISHTI` | playful teasing elder sister, round face, ponytail with red ribbon, round eyes, button nose, blush, orange kameez + white salwar |
+| `ROCKY_BHAI` | wannabe-don elder brother, jaw face, messy hair, almond eyes, bushy brows, stubble, black jacket/shirt + blue jeans |
+| `JONI` | sleepy phone-addicted brother, oval face, flat hair, heavy eyelids, stubble, grey t-shirt + dark pants |
+| `GOLLA` | chubby cute little kid, chubby face, short hair, big round eyes, button nose, blush, red sweater + dark shorts (render at scale x0.72) |
+| `TIYA` | cute outspoken little girl, chubby face, pigtails with red ribbons, big round eyes, button nose, blush, yellow frock (render at scale x0.70) |
+| `PUTU` | serious-talking cute little boy, chubby face, tuft hair, round eyes, bushy brows, blush, blue t-shirt + dark shorts (render at scale x0.72) |
+| `FHOTIK_CHACHA` | nosy neighbor / uncle, squircle face, curly hair, broad nose, handlebar mustache, bushy brows, teal sweater over white collar |
+| `BHULU` | pet orange tabby cat (animal preset, render at scale x0.75) |
+| `TOMMY` | pet brown-spotted dog (animal preset, render at scale x0.85) |
+| `BABY_2M` | 2-month-old newborn baby, chubby cheeks, big round eyes, button nose, soft pink swaddle wrap (render at scale x0.42) |
+| `BABY_6M` | 6-month-old baby, bald head (no hair), chubby cheeks, big round eyes, bare skin wearing only white Pampers diaper (render at scale x0.45) |
+| `BABY_1Y` | 1-year-old baby, chubby cheeks, bob hair, big round eyes, peach-yellow baby frock/tunic (render at scale x0.54) |
+| `BABY_2Y` | 2-year-old toddler, chubby cheeks, curly hair, round eyes, skyblue t-shirt + denim shorts (render at scale x0.62) |
 <!-- /AUTO:presets -->
 
 ---

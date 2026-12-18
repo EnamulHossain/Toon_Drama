@@ -96,7 +96,7 @@ const JOBS = {
     const row = (l) => l.map(([label, spec]) => ({ label, svg: g(person(spec), 'scale(1)'), max: 1.05 }));
     let [s, h] = grid('চরিত্র: বয়স ও লিঙ্গ অনুযায়ী (একই মাপে আঁকা)', row([['baby', { age: 'baby' }], ['toddler', { age: 'toddler' }], ['child ♂', { age: 'child' }], ['child ♀', { age: 'child', gender: 'female' }], ['teen', { age: 'teen' }], ['young ♂', {}], ['young ♀', { gender: 'female' }], ['adult', { age: 'adult' }], ['middle', { age: 'middle' }], ['elder ♂', { age: 'elder' }], ['elder ♀', { age: 'elder', gender: 'female' }], ['heavy', { age: 'middle', build: 'heavy' }]]), { cols: 6, ch: 390 });
     await shoot('characters_animals_overview.jpg', s, h);
-    [s, h] = grid('পেশা ও পোশাকে চরিত্র (ready presets)', K.list().map(p => ({ label: p.key, svg: g(L.character(K.clean(K[p.key])), `scale(${K[p.key].__scale ?? 1})`), max: 1.05 })), { cols: 8, ch: 390, note: 'নাম = "preset"' });
+    [s, h] = grid('পেশা ও পোশাকে চরিত্র (ready presets)', K.list().map(p => { const v = K[p.key]; return { label: p.key, svg: v.__animal ? g(animal({ species: v.species, color: v.color, spots: v.spots, t: 1 }), `scale(${v.__scale ?? 1})`) : g(L.character(K.clean(v)), `scale(${v.__scale ?? 1})`), max: 1.05 }; }), { cols: 8, ch: 390, note: 'নাম = "preset"' });
     await shoot('characters_animals_overview_extended.jpg', s, h);
     const base = human({}).c;
     [s, h] = grid(`${Object.keys(L.EXPR).length}টি মুখভঙ্গি ("emotion" / "face")`, Object.keys(L.EXPR).map(e => ({ label: e, svg: L.head({ skin: C.skin, ...base, __withHairBack: true }, base.R, { ...L.EXPR[e] }), max: 3 })), { cols: 6, ch: 250 });
@@ -108,8 +108,8 @@ const JOBS = {
     let [s, h] = grid('পোশাক ("outfit.type")', D.OUTFIT.map(t => ({ label: t, svg: person({ gender: female.includes(t) ? 'female' : 'male', age: t === 'baby_wrap' ? 'baby' : /school|frock|boy_kid/.test(t) ? 'child' : 'young', outfit: { type: t } }), max: 1 })), { cols: 7, ch: 390 });
     await shoot('wardrobe_1_outfits.jpg', s, h);
     const items = [
-      ...['short', 'sidePart', 'flat', 'curly', 'bald', 'none'].map(v => ({ label: v, sub: 'hair ♂', svg: bust({ hair: { style: v } }) })),
-      ...['long', 'braid', 'bun', 'lowbun', 'ponytail', 'bob', 'pigtails'].map(v => ({ label: v, sub: 'hair ♀', svg: bust({ gender: 'female', hair: { style: v } }) })),
+      ...['short', 'sidePart', 'flat', 'curly', 'tuft', 'messy', 'bald', 'none'].map(v => ({ label: v, sub: 'hair ♂', svg: bust({ hair: { style: v } }) })),
+      ...['long', 'braid', 'bun', 'lowbun', 'ponytail', 'bob', 'wavy', 'halfup', 'pigtails'].map(v => ({ label: v, sub: 'hair ♀', svg: bust({ gender: 'female', hair: { style: v } }) })),
       ...['tupi', 'cap', 'gamchha', 'mathal', 'hat', 'keffiyeh'].map(v => ({ label: v, sub: 'headwear', svg: bust({ headwear: v }) })),
       ...['hijab', 'ghomta', 'burqa', 'niqab'].map(v => ({ label: v, sub: 'headwear', svg: bust({ gender: 'female', headwear: v }) })),
       ...['stubble', 'short', 'black', 'grey'].map(v => ({ label: v, sub: 'face.beard', svg: bust({ face: { beard: v } }) })),

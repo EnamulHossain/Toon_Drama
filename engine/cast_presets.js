@@ -69,6 +69,62 @@ def('SHOPKEEPER', 'tea-stall / shop owner 42, gamchha headband, skyblue shirt, l
 def('BABY', 'toddler / baby girl, bob hair, blush, pink baby wrap (render at scale x0.52)',
   { skin: '#f4caa0', hair: 'bob', blush: true, eyeSize: 1.15, top: '#e98aa8', sleeve: '#e98aa8', topLen: 20, flare: 10, torsoW: 40, R: 33, expr: 'happy', __scale: 0.52 });
 
+// ---------- recurring family & comedy cast (distinct faces & color-coded outfits) ----------
+def('HABLU', 'goofy funny boy, egg face, messy hair, big round eyes, broad nose, orange t-shirt + denim pants',
+  { skin: '#ecb886', headShape: 'egg', hair: 'messy', eyeShape: 'round', eyeSize: 1.08, nose: 'broad', blush: true, top: '#e0703a', sleeve: '#e0703a', sleeveShort: true, bottom: 'pajama', pajama: '#3d5e8c', torsoW: 50, expr: 'happy' });
+def('TUTUL', 'smart & curious inventor boy, tuft hair, almond eyes, square glasses, teal collared shirt + navy pants',
+  { skin: '#f0c38e', hair: 'tuft', eyeShape: 'almond', glasses: 'square', browShape: 'thin', top: '#2f8a8a', sleeve: '#2f8a8a', topDetail: 'collar', pocket: true, bottom: 'pajama', pajama: '#2c3e66', torsoW: 48, expr: 'determined', __scale: 0.92 });
+def('PINTU', 'clever mischievous boy, heart face, tuft hair, arched brows, red sweater + dark pants',
+  { skin: '#e8b47e', headShape: 'heart', hair: 'tuft', browShape: 'arched', nose: 'button', top: '#c9352b', sleeve: '#c9352b', bottom: 'pajama', pajama: '#2f333c', torsoW: 48, expr: 'smug', __scale: 0.88 });
+def('MOJLISH_DADU', 'storyteller grandfather, chubby warm face, bald white side tufts, round glasses, white mustache, brown sweater vest over white shirt',
+  { skin: C.skinOld, old: true, headShape: 'chubby', hair: 'bald', hairColor: '#ebe7df', glasses: true, browColor: '#d4cfc4', browShape: 'bushy', nose: 'broad', mustache: 'grey', top: '#f4efe3', sleeve: '#f4efe3', topDetail: 'collar', vest: '#8c5a32', bottom: 'pajama', pajama: '#5a3d28', torsoW: 56, expr: 'happy' });
+def('BODDA', 'grumpy-yet-kind grandfather, squircle face, bald grey tufts, bushy brows, long nose, handlebar mustache, olive panjabi + lungi',
+  { skin: '#d9a46f', old: true, headShape: 'squircle', hair: 'bald', browShape: 'bushy', browColor: '#a69f92', nose: 'long', mustache: 'handlebar', top: '#7a7a45', sleeve: '#7a7a45', topLen: 68, topDetail: 'placket', bottom: 'lungi', lungi: '#4f6475', torsoW: 58, expr: 'annoyed' });
+def('AKKEL_DADU', 'quirky problem-solver grandfather, egg face, half reading glasses, grey short hair, thin mustache, mustard panjabi + white pajama',
+  { skin: '#e7b985', old: true, headShape: 'egg', hair: 'short', hairColor: '#cfc9bd', glasses: 'half', eyeShape: 'almond', mustache: 'grey', top: '#e9c24c', sleeve: '#e9c24c', topLen: 68, topDetail: 'placket', bottom: 'pajama', pajama: '#f4efe3', torsoW: 52, expr: 'smug' });
+def('ADURI_DADI', 'affectionate grandmother, chubby face, white lowbun, round glasses, button nose, skyblue saree/cardigan with cream border',
+  { skin: '#f0c38e', old: true, headShape: 'chubby', hair: 'lowbun', hairColor: '#ebe7df', glasses: true, nose: 'button', lashes: true, lips: '#b05a60', top: '#8fb8de', sleeve: '#8fb8de', topDetail: 'sash', sash: '#f4efe3', bottom: 'skirt', skirt: '#5b86b5', border: '#e9d9b0', torsoW: 52, expr: 'happy' });
+def('GOLPU_DADI', 'fairy-tale & ghost-story grandmother, oval face, grey lowbun, ghomta, almond eyes, arched brows, maroon/lavender saree',
+  { skin: C.skinOld, old: true, hair: 'lowbun', hairColor: '#cfc9bd', headwear: 'hijabOld', hijabColor: '#e8d8df', bun: true, bunColor: '#cfc9bd', frontHair: '#cfc9bd', eyeShape: 'almond', browShape: 'arched', glasses: true, lashes: true, top: '#7d3a2c', sleeve: '#7d3a2c', topDetail: 'sash', sash: '#e8d8df', bottom: 'skirt', skirt: '#7d3a2c', border: '#e9c24c', torsoW: 50, expr: 'talking' });
+def('JHILMIL_MA', 'warm yet strict mother, heart face, halfup dark hair, almond eyes, red bindi, nosePin, green saree with red/gold border',
+  { skin: '#ecb886', headShape: 'heart', hair: 'halfup', eyeShape: 'almond', lashes: true, lips: '#9e3b43', bindi: true, earrings: true, nosePin: true, top: '#3b7a5a', sleeve: '#3b7a5a', topDetail: 'sash', sash: '#c9352b', bottom: 'skirt', skirt: '#3b7a5a', border: '#e9c24c', torsoW: 48, expr: 'happy' });
+def('KUHU_MA', 'modern smart mother, oval face, wavy dark-brown hair, almond eyes, square glasses, lavender kameez + purple scarf',
+  { skin: '#f4caa0', hair: 'wavy', hairColor: '#3d2a1e', eyeShape: 'almond', glasses: 'square', lashes: true, lips: '#9e3b43', earrings: true, top: '#c8b6d6', sleeve: '#c8b6d6', topLen: 40, flare: 12, bottom: 'pajama', pajama: '#3b404c', orna: '#7a4c8a', torsoW: 48, expr: 'neutral' });
+def('NIKHIL_BABA', 'calm & calculating father, jaw face, sidePart hair, square glasses, thin mustache, long nose, cream shirt + navy trousers',
+  { skin: '#e8b882', headShape: 'jaw', hair: 'sidePart', glasses: 'square', mustache: 'thin', nose: 'long', top: '#f1ece0', sleeve: '#f1ece0', topDetail: 'collar', pocket: true, bottom: 'pajama', pajama: '#2c3e66', torsoW: 54, expr: 'neutral' });
+def('BHULO_BABA', 'forgetful funny father, egg face, short hair, round glasses, full dark beard, skyblue shirt + khaki pants',
+  { skin: '#ecb886', headShape: 'egg', hair: 'short', glasses: true, beard: 'black', beardLen: 12, mustache: 'thin', top: '#6a90b8', sleeve: '#6a90b8', topDetail: 'collar', bottom: 'pajama', pajama: '#b9a57a', torsoW: 54, expr: 'confused' });
+def('TITLI', 'lively fashion-conscious sister, heart face, wavy hair, almond eyes, arched brows, earrings, magenta top + cream orna',
+  { skin: '#f4caa0', headShape: 'heart', hair: 'wavy', eyeShape: 'almond', browShape: 'arched', lashes: true, lips: '#c0396b', earrings: true, top: '#c0396b', sleeve: '#c0396b', topLen: 38, flare: 12, bottom: 'pajama', pajama: '#2c3e66', orna: '#f4efe3', torsoW: 46, expr: 'excited' });
+def('MISHTI', 'playful teasing elder sister, round face, ponytail with red ribbon, round eyes, button nose, blush, orange kameez + white salwar',
+  { skin: '#f0c38e', hair: 'ponytail', ribbon: '#d0342c', eyeShape: 'round', nose: 'button', blush: true, lashes: true, lips: '#9e3b43', top: '#e0703a', sleeve: '#e0703a', topLen: 40, flare: 12, bottom: 'pajama', pajama: '#f4efe3', orna: '#e9c24c', torsoW: 46, expr: 'happy', __scale: 0.92 });
+def('ROCKY_BHAI', 'wannabe-don elder brother, jaw face, messy hair, almond eyes, bushy brows, stubble, black jacket/shirt + blue jeans',
+  { skin: '#e3ad78', headShape: 'jaw', hair: 'messy', eyeShape: 'almond', browShape: 'bushy', stubble: true, top: '#262a33', sleeve: '#262a33', topDetail: 'collar', bottom: 'pajama', pajama: '#3d5e8c', torsoW: 56, expr: 'smug' });
+def('JONI', 'sleepy phone-addicted brother, oval face, flat hair, heavy eyelids, stubble, grey t-shirt + dark pants',
+  { skin: '#ecb886', hair: 'flat', lidAdd: 0.35, eyeShape: 'almond', stubble: true, top: '#8a8f96', sleeve: '#8a8f96', sleeveShort: true, bottom: 'pajama', pajama: '#2f333c', torsoW: 52, expr: 'sleepy' });
+def('GOLLA', 'chubby cute little kid, chubby face, short hair, big round eyes, button nose, blush, red sweater + dark shorts (render at scale x0.72)',
+  { skin: '#f4caa0', headShape: 'chubby', hair: 'short', eyeShape: 'round', eyeSize: 1.14, nose: 'button', blush: true, top: '#c9352b', sleeve: '#c9352b', bottom: 'shorts', shorts: '#2f3a55', torsoW: 52, R: 31, expr: 'happy', __scale: 0.72 });
+def('TIYA', 'cute outspoken little girl, chubby face, pigtails with red ribbons, big round eyes, button nose, blush, yellow frock (render at scale x0.70)',
+  { skin: '#f4caa0', headShape: 'chubby', hair: 'pigtails', ribbon: '#d0342c', eyeShape: 'round', eyeSize: 1.14, nose: 'button', blush: true, top: '#e9c24c', sleeve: '#e9c24c', sleeveShort: true, topLen: 30, flare: 24, bottom: 'pajama', pajama: '#f4caa0', torsoW: 46, R: 30, expr: 'talking', __scale: 0.70 });
+def('PUTU', 'serious-talking cute little boy, chubby face, tuft hair, round eyes, bushy brows, blush, blue t-shirt + dark shorts (render at scale x0.72)',
+  { skin: '#f0c38e', headShape: 'chubby', hair: 'tuft', eyeShape: 'round', eyeSize: 1.1, browShape: 'bushy', nose: 'button', blush: true, top: '#4d7fb8', sleeve: '#4d7fb8', sleeveShort: true, bottom: 'shorts', shorts: '#3a3330', torsoW: 46, R: 30, expr: 'determined', __scale: 0.72 });
+def('FHOTIK_CHACHA', 'nosy neighbor / uncle, squircle face, curly hair, broad nose, handlebar mustache, bushy brows, teal sweater over white collar',
+  { skin: '#e3ad78', headShape: 'squircle', hair: 'curly', nose: 'broad', mustache: 'handlebar', browShape: 'bushy', top: '#2f8a8a', sleeve: '#2f8a8a', collar: '#ffffff', topDetail: 'collar', bottom: 'pajama', pajama: '#454a57', torsoW: 58, expr: 'smug' });
+def('BHULU', 'pet orange tabby cat (animal preset, render at scale x0.75)',
+  { __animal: true, species: 'cat', color: '#e69043', spots: '#b85a1c', __scale: 0.75 });
+def('TOMMY', 'pet brown-spotted dog (animal preset, render at scale x0.85)',
+  { __animal: true, species: 'dog', color: '#c88a4b', spots: '#5a381e', __scale: 0.85 });
+
+// ---------- babies & toddlers by age (2m, 6m, 1y, 2y) ----------
+def('BABY_2M', '2-month-old newborn baby, chubby cheeks, big round eyes, button nose, soft pink swaddle wrap (render at scale x0.42)',
+  { skin: '#f4caa0', headShape: 'chubby', hair: null, eyeShape: 'round', eyeSize: 1.18, nose: 'button', blush: true, top: '#f6d5df', sleeve: '#f6d5df', topLen: 14, flare: 14, torsoW: 34, R: 35, expr: 'happy', __scale: 0.42 });
+def('BABY_6M', '6-month-old baby, bald head (no hair), chubby cheeks, big round eyes, bare skin wearing only white Pampers diaper (render at scale x0.45)',
+  { skin: '#f4caa0', headShape: 'chubby', hair: null, eyeShape: 'round', eyeSize: 1.18, nose: 'button', blush: true, top: '#f4caa0', sleeve: 'skin', bottom: 'shorts', shorts: '#fbf9f5', torsoW: 36, R: 35, expr: 'happy', __scale: 0.45 });
+def('BABY_1Y', '1-year-old baby, chubby cheeks, bob hair, big round eyes, peach-yellow baby frock/tunic (render at scale x0.54)',
+  { skin: '#f0c38e', headShape: 'chubby', hair: 'bob', eyeShape: 'round', eyeSize: 1.14, nose: 'button', blush: true, top: '#f6b868', sleeve: '#f6b868', sleeveShort: true, topLen: 28, flare: 14, bottom: 'shorts', shorts: '#d99643', torsoW: 42, R: 33, expr: 'excited', __scale: 0.54 });
+def('BABY_2Y', '2-year-old toddler, chubby cheeks, curly hair, round eyes, skyblue t-shirt + denim shorts (render at scale x0.62)',
+  { skin: '#f0c38e', headShape: 'chubby', hair: 'curly', eyeShape: 'round', eyeSize: 1.12, nose: 'button', blush: true, top: '#7aa6e0', sleeve: '#7aa6e0', sleeveShort: true, bottom: 'shorts', shorts: '#3d5e8c', torsoW: 45, R: 31, expr: 'happy', __scale: 0.62 });
+
 // generic extras (crowds, candidates, villagers)
 P.CAND = [
   { skin: '#e3ab78', hair: 'short', top: '#d9d4c4', sleeve: '#d9d4c4', topDetail: 'collar', bottom: 'pajama', pajama: '#3a3f4a', expr: 'worried' },
