@@ -57,4 +57,14 @@ function wrap(inner, L, x, d, uid) {
   return `<defs>${f}</defs><g filter="url(#${id})">${inner}</g>`;
 }
 
-module.exports = { lamp, reset, lampsNow, sceneLight, wrap, TIMES };
+/** adjust ground contact shadow away from nearby lamps */
+function groundShadow(base, L, x) {
+  if (!L || !L.lamps || !L.lamps.length) return base;
+  let warm = null, best = 0;
+  for (const l of L.lamps) { const g = Math.max(0, 1 - Math.abs(l.x - x) / (l.r * 1.05)) * Math.min(1, l.op + 0.15); if (g > best) { best = g; warm = l; } }
+  if (!warm || best <= 0.12) return base;
+  const k = Math.min(1, best * 1.2), dir = Math.abs(warm.x - x) < 25 ? 0 : -Math.sign(warm.x - x);
+  return { dx: base.dx + dir * 14 * k, sc: base.sc + 0.08 * k, op: Math.min(0.32, base.op + 0.08 * k) };
+}
+
+module.exports = { lamp, reset, lampsNow, sceneLight, wrap, groundShadow, TIMES };

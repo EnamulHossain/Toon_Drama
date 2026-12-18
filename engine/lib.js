@@ -323,7 +323,7 @@ function hairBack(o, R) {
   const swHair = Math.sin((o.t ?? 0) * 2.2) * 3.5 - Math.sin(o.walk ?? 0) * 4.5 - (o.drag ?? o.vel ?? 0) * 7.5;
   if (!covered) {
     if (h === 'long') s += path(`M ${-R * 1.08} ${-R * 0.3} C ${-R * 1.2} ${-R * 1.25} ${R * 1.2} ${-R * 1.25} ${R * 1.08} ${-R * 0.3} L ${r(R * 1.16 + swHair)} ${R * (o.hairLen ?? 1.75)} Q ${r(swHair * 0.5)} ${R * ((o.hairLen ?? 1.75) + 0.12)} ${r(-R * 1.16 + swHair)} ${R * (o.hairLen ?? 1.75)} Z`, hcB, { sw: 2.6 });
-    if (h === 'bob') s += path(`M ${-R * 1.1} ${-R * 0.3} C ${-R * 1.22} ${-R * 1.25} ${R * 1.22} ${-R * 1.25} ${R * 1.1} ${-R * 0.3} L ${R * 1.14} ${R * 0.62} Q ${R * 0.9} ${R * 0.75} ${R * 0.7} ${R * 0.6} L ${-R * 0.7} ${R * 0.6} Q ${-R * 0.9} ${R * 0.75} ${-R * 1.14} ${R * 0.62} Z`, hcB, { sw: 2.6 });
+    if (h === 'bob') s += path(`M ${-R * 1.1} ${-R * 0.3} C ${-R * 1.22} ${-R * 1.25} ${R * 1.22} ${-R * 1.25} ${R * 1.1} ${-R * 0.3} L ${r(R * 1.14 + swHair * 0.35)} ${R * 0.62} Q ${r(R * 0.9 + swHair * 0.25)} ${R * 0.75} ${r(R * 0.7 + swHair * 0.2)} ${R * 0.6} L ${r(-R * 0.7 + swHair * 0.2)} ${R * 0.6} Q ${r(-R * 0.9 + swHair * 0.25)} ${R * 0.75} ${r(-R * 1.14 + swHair * 0.35)} ${R * 0.62} Z`, hcB, { sw: 2.6 });
     if (h === 'bun') s += circ(0, -R * 1.08, R * 0.34, hcB, { sw: 2.6 }) + path(`M ${-R * 0.2} ${-R * 0.86} Q 0 ${-R * 0.8} ${R * 0.2} ${-R * 0.86}`, 'none', { sw: 1.6, op: 0.6 });
     if (h === 'lowbun') s += ell(-R * 0.78, -R * 0.62, R * 0.3, R * 0.26, hcB, { sw: 2.6 });
     if (o.topknot && !hw) s += circ(R * 0.05, -R * 1.12, R * 0.3, hcB, { sw: 2.6 }) + path(`M ${-R * 0.12} ${-R * 0.9} Q ${R * 0.05} ${-R * 0.84} ${R * 0.22} ${-R * 0.9}`, 'none', { stroke: '#8a7a70', sw: 1.6, op: 0.5 });   // a man's top-knot

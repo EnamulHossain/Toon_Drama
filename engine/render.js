@@ -5,6 +5,7 @@ const fs = require('fs'), path = require('path'), os = require('os'), { spawn } 
 const { chromium } = require('playwright');
 const fpsArg = (() => { const i = process.argv.indexOf('--fps'); return i >= 0 && process.argv[i + 1] ? +process.argv[i + 1] : null; })();
 const fastFlag = process.argv.includes('--fast');
+const losslessFlag = process.argv.includes('--lossless') || process.argv.includes('--png');
 const FPS = Math.max(10, Math.min(60, fpsArg ?? (fastFlag ? 24 : 30)));
 
 function fontDir() { // Hind Siliguri (OFL) is bundled in engine/fonts
@@ -51,12 +52,12 @@ async function draw(page, P, T, k) {
 }
 async function renderClip(page, P, out, f0, f1, label) {
   const tmp = `${out}.${process.pid}.tmp.mp4`;
-  const enc = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', fastFlag ? 'veryfast' : 'medium', '-crf', fastFlag ? '23' : '18', '-pix_fmt', 'yuv420p', '-r', String(FPS), tmp], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const enc = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', losslessFlag ? 'png' : 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', fastFlag ? 'veryfast' : 'medium', '-crf', losslessFlag ? '15' : fastFlag ? '23' : '18', '-pix_fmt', 'yuv420p', '-r', String(FPS), tmp], { stdio: ['pipe', 'inherit', 'inherit'] });
   const encDone = new Promise((res, rej) => enc.on('close', c => c === 0 ? res() : rej(new Error(`ffmpeg failed on ${out} (${c})`))));
   const t0 = Date.now();
   for (let k = f0; k < f1; k++) {
     await draw(page, P, k / FPS, k);
-    const buf = await page.screenshot({ type: 'jpeg', quality: fastFlag ? 78 : 93 });
+    const buf = await page.screenshot(losslessFlag ? { type: 'png' } : { type: 'jpeg', quality: fastFlag ? 78 : 93 });
     if (!enc.stdin.write(buf)) await new Promise(r => enc.stdin.once('drain', r));
     if ((k - f0) % 150 === 0) console.log(`[${label ?? path.basename(out)}] ${k - f0}/${f1 - f0} frames  ${((Date.now() - t0) / 1000).toFixed(0)}s`);
   }

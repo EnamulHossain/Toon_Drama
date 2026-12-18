@@ -10,6 +10,13 @@
 const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto'), { spawn, spawnSync } = require('child_process');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : (process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : true); };
 const ENGINE = __dirname;
+const PYTHON = (() => {
+  for (const cmd of process.platform === 'win32' ? ['python', 'python3', 'py'] : ['python3', 'python']) {
+    const r = spawnSync(cmd, ['--version'], { stdio: 'ignore' });
+    if (r.status === 0) return cmd;
+  }
+  return 'python3';
+})();
 
 function sh(cmd, args, opts = {}) { const r = spawnSync(cmd, args, { stdio: 'inherit', ...opts }); if (r.status !== 0) throw new Error(`${cmd} failed`); }
 const run = (cmd, args, opts = {}) => new Promise((res, rej) => { const p = spawn(cmd, args, { stdio: 'inherit', ...opts }); p.on('close', c => c === 0 ? res() : rej(new Error(cmd + ' exited ' + c))); });
@@ -20,6 +27,7 @@ const run = (cmd, args, opts = {}) => new Promise((res, rej) => { const p = spaw
   const asp = String(arg('aspect', arg('ratio', ''))).trim().toLowerCase();
   const vertical = !!arg('vertical') || ['9:16', 'vertical', 'portrait', 'shorts', 'reels'].includes(asp);
   const fast = !!arg('fast');
+  const lossless = !!arg('lossless') || !!arg('png');
   // delivery profiles: youtube (default: 30 fps, -16/-18 LUFS) | broadcast (25 fps, -23 LUFS, true peak -1 dB, plus a ProRes 422 HQ .mov)
   const PROFILES = { youtube: {}, broadcast: { fps: 25, lufs: -23, tp: -1, prores: true } };
   const profName = typeof arg('profile') === 'string' ? String(arg('profile')).toLowerCase() : null;
@@ -96,7 +104,7 @@ const run = (cmd, args, opts = {}) => new Promise((res, rej) => { const p = spaw
     fs.writeFileSync(wordsPath, JSON.stringify({ segments: [{ words: (P.WORDS ?? []).map(w => ({ word: w.t ?? '', start: w.s, end: w.e })) }] }));
     const avArgs = [path.join(ENGINE, 'tools/analyze_voice.py'), P.voice, visPath, String(fps), wordsPath];
     if (fs.existsSync(visPath)) fs.unlinkSync(visPath);
-    const vr = spawnSync('python3', avArgs, { encoding: 'utf8' });
+    const vr = spawnSync(PYTHON, avArgs, { encoding: 'utf8' });
     if (vr.status === 0 && fs.existsSync(visPath)) {
       renderEnv = { ...process.env, BANGLA_TOON_VISEMES: visPath };
       process.env.BANGLA_TOON_VISEMES = visPath;
@@ -106,12 +114,12 @@ const run = (cmd, args, opts = {}) => new Promise((res, rej) => { const p = spaw
     } else console.warn('WARNING: the voice could not be analysed, mouths move by word timing only. ' + (vr.error?.message ?? String(vr.stderr ?? '').trim().split('\n').pop()));
   }
   const jobs = [];
-  const rFlags = [...(vertical ? ['--vertical'] : []), ...(fast ? ['--fast'] : []), '--fps', String(fps)];
+  const rFlags = [...(vertical ? ['--vertical'] : []), ...(fast ? ['--fast'] : []), ...(lossless ? ['--lossless'] : []), '--fps', String(fps)];
   let shotsMeta = [];
   if (!audioOnly) {
     const ow = P.OUT_W ?? (vertical ? 1080 : 1920), oh = P.OUT_H ?? (vertical ? 1920 : 1080);
     const renderJsHash = crypto.createHash('sha256').update(fs.readFileSync(path.join(ENGINE, 'render.js'))).digest('hex').slice(0, 12);
-    const header = `${renderJsHash}|${ow}x${oh}|${fps}|${fast ? 1 : 0}`;
+    const header = `${renderJsHash}|${ow}x${oh}|${fps}|${fast ? 1 : 0}|${lossless ? 1 : 0}`;
     let fCur = 0;
     shotsMeta = P.SH.map((S, idx) => {
       const f0 = fCur;
@@ -152,7 +160,7 @@ const run = (cmd, args, opts = {}) => new Promise((res, rej) => { const p = spaw
   const cuts = [0, ...P.GAPS.map(g => g[0]).filter(x => x > 0), P.AUDIO_END];
   for (let i = 0; i < cuts.length - 1; i++) cues.voicePlacement.push([cuts[i], cuts[i + 1], P.A(cuts[i])]);
   fs.writeFileSync(path.join(build, 'cues.json'), JSON.stringify(cues, null, 1));
-  jobs.push(run('python3', [path.join(ENGINE, 'audio.py'), path.join(build, 'cues.json'), path.join(build, 'soundtrack.wav')]));
+  jobs.push(run(PYTHON, [path.join(ENGINE, 'audio.py'), path.join(build, 'cues.json'), path.join(build, 'soundtrack.wav')]));
   await Promise.all(jobs);
   // 3) concat + mux + loudness + review html
   if (!audioOnly) {

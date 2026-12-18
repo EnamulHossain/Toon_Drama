@@ -323,9 +323,11 @@ function build(cfg) {
       const h = b.heldFrom, l = h.camLast ?? (h.camLast = camAt(h, D(h), stateAt(h, D(h) - 0.001), true)), v = sm(lt / 0.8);
       c = { x: l.x + (c.x - l.x) * v, y: l.y + (c.y - l.y) * v, z: l.z + (c.z - l.z) * v };
     }
-    if ((b.shake || b.emotion === 'shocked' || b.bubbleStyle === 'shout') && lt < 0.45) {
-      c.z *= 1 + Math.sin((lt / 0.45) * Math.PI) * 0.065;
+    if ((b.shake || b.emotion === 'shocked' || b.bubbleStyle === 'shout') && lt < 0.55) {
+      c.z *= 1 + Math.sin((lt / 0.55) * Math.PI) * 0.055 * Math.exp(-2.2 * lt);
     }
+    if (b.tilt !== undefined) c.tilt = b.tilt;
+    else if (b.angle === 'dutch') c.tilt = (b.si % 2 ? -1 : 1) * 2.8;
     if (b.panFrom) { const up = camEase(lt / Math.min(1.6, d * 0.6)); c = { x: b.panFrom.x + (c.x - b.panFrom.x) * up, y: b.panFrom.y + (c.y - b.panFrom.y) * up, z: b.panFrom.z + (c.z - b.panFrom.z) * up }; }
     if (b.angle === 'low' || b.angle === 'high') { // low angle: the camera looks up, the person towers over the frame; high angle: it looks down and the person is smaller
       const dir = b.angle === 'low' ? -1 : 1;
@@ -780,14 +782,14 @@ function build(cfg) {
     }
     if (s.floor || s.mat > 0.02) svg += g(ell(0, 14, 134, 16, '#2b211b', { stroke: 'none', op: 0.16 }) + rect(-120, -24, 240, 40, '#d9c38e', { sw: 2.6, rx: 4 }) + [...Array(10)].map((_, i) => line(-110 + i * 24, -22, -110 + i * 24, 14, { stroke: '#a88f58', sw: 1.4 })).join(''), `translate(${s.x} ${baseFloor + 4}) scale(${sc * ageScale})`, { op: s.mat !== undefined && s.mat < 1 ? +s.mat.toFixed(2) : undefined });
     if ((s.sit || s.seat) && !s.floor && !s.seatOn && !(view === 'side' && s.carried)) svg += g(ell(0, 2, 62, 12, '#2b211b', { stroke: 'none', op: 0.18 }) + rect(-48, -78, 96, 14, '#8a5634', { rx: 3 }) + line(-40, -64, -40, -4, { stroke: '#5e3820', sw: 6 }) + line(40, -64, 40, -4, { stroke: '#5e3820', sw: 6 }), `translate(${s.x} ${baseFloor}) scale(${sc * ageScale})`);
-    const shV = E.shadowVec(b.sc.time ?? locs[b.sc.location].time ?? 'day');
+    const lit = litOf(b), shV = LT.groundShadow(E.shadowVec(b.sc.time ?? locs[b.sc.location].time ?? 'day'), lit, s.x);
     if (s.floor && view !== 'side') { // cross-legged on the mat: the lap is part of the figure, so hands and props rest ON it
       ov.floorSit = true;
       const sewing = a.some(x => x.type === 'sew' && x.id === id);
       const c0 = [o.lungi, o.skirt, o.pajama, o.bottom === 'shorts' ? o.skin : null, o.top].find(x => typeof x === 'string' && x.startsWith('#')) ?? '#c9352b';
       ov.lapSvg = L.lap({ color: c0, border: o.border, skin: o.skin }) + (sewing ? L.drapedKantha() : '');
     }
-    svg += LT.wrap(sq(P.actor(o, { ...ov, __draw: drawFn, shDx: shV.dx, shSc: shV.sc, shOp: shV.op, noShadow: s.floor || s.sit || s.seat || s.bedK > 0 || !!s.ride || !!s.mounting || s.carried > 0.1 }, c, 0, 0, sc * ageScale / (o.__scale ?? 1), (id.length * 7) % 11), s.x, y), litOf(b), s.x, 9 * sc * ageScale, L.uid);
+    svg += LT.wrap(sq(P.actor(o, { ...ov, __draw: drawFn, shDx: shV.dx, shSc: shV.sc, shOp: shV.op, noShadow: s.floor || s.sit || s.seat || s.bedK > 0 || !!s.ride || !!s.mounting || s.carried > 0.1 }, c, 0, 0, sc * ageScale / (o.__scale ?? 1), (id.length * 7) % 11), s.x, y), lit, s.x, 9 * sc * ageScale, L.uid);
     return svg;
   }
   function bubbleScreen(b, st, cm, c) {
@@ -881,6 +883,11 @@ function build(cfg) {
     const dofId = dofOpt === false || dofOpt === 'off' ? null : dofOpt === 1 || dofOpt === 'soft' ? 'dof1' : dofOpt === 2 || dofOpt === 'strong' ? 'dof2' : (['close', 'extreme', 'ots'].includes(b.shot) ? 'dof2' : b.shot === 'medium' ? 'dof1' : null);
     const bgSvg = k.draw({ ...c, cx: cm.x, cz: cm.z, particles: b.particles ?? b.sc.particles });
     scene += dofId ? g(bgSvg, null, { filter: `url(#${dofId})` }) : bgSvg;
+    if (dofId) { // subtle atmospheric veil separates foreground actors from blurred background
+      const tmD = b.sc.time ?? locs[b.sc.location].time ?? 'day';
+      const veilCol = tmD === 'night' ? '#182244' : (tmD === 'golden' || tmD === 'dusk') ? '#f2b878' : '#f4ead8';
+      scene += rect(-400, -200, k.bw + 800, H + 400, veilCol, { stroke: 'none', op: dofId === 'dof2' ? 0.09 : 0.05 });
+    }
     const otsMain = [].concat(b.on ?? b.speaker ?? [])[0], otsId = b.shot === 'ots' && st[otsMain] ? overOf(b, st, otsMain) : b.ots ?? null;
     const order = Object.keys(st).sort((p, q) => ((st[p].zScale ?? 1) + (st[p].carried > 0.3 ? 0.006 : 0)) - ((st[q].zScale ?? 1) + (st[q].carried > 0.3 ? 0.006 : 0)) || (chars[p].__animal ? 0 : 1) - (chars[q].__animal ? 0 : 1) || (st[p].lie ? -1 : 0));
     const here = items.filter(it => it.si === b.si && c.T >= it.t0 && c.T < it.t1);
@@ -976,7 +983,8 @@ function build(cfg) {
         scene += F.path(`M ${(bx - 12).toFixed(1)} ${(by + fl).toFixed(1)} Q ${bx.toFixed(1)} ${(by - 6).toFixed(1)} ${(bx + 12).toFixed(1)} ${(by + fl).toFixed(1)}`, 'none', { stroke: '#3a322c', sw: 2.2, op: 0.48 });
       }
     }
-    let s = F.cam(scene, cm, b.shake ? 6 * Math.max(0, 1 - lt / 0.8) : 0, c.T, k.bw, H, OUT_W, OUT_H);
+    const shakeAmp = b.shake ? 8 * Math.exp(-3.2 * lt) : ((b.emotion === 'shocked' || b.bubbleStyle === 'shout') && lt < 0.5 ? 4.2 * Math.exp(-4.0 * lt) : 0);
+    let s = F.cam(scene, cm, shakeAmp, c.T, k.bw, H, OUT_W, OUT_H);
     s += bubbleScreen(b, st, cm, c);
     if (fx.includes('lamp_on')) s += `<circle cx="${OUT_W / 2}" cy="${OUT_H * 0.45}" r="${OUT_W * 0.6}" fill="url(#lampWarm)" style="mix-blend-mode:screen" opacity="${(0.75 * sm(lt / 0.45)).toFixed(2)}"/>`;
     s += toonScreen;

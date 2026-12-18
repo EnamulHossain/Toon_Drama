@@ -42,6 +42,8 @@ def band(x, lo, hi):
     sos = butter(2, [lo / (SR / 2), hi / (SR / 2)], btype='band', output='sos'); return sosfilt(sos, x)
 def lowp(x, fc):
     sos = butter(2, fc / (SR / 2), btype='low', output='sos'); return sosfilt(sos, x)
+def highp(x, fc):
+    sos = butter(2, fc / (SR / 2), btype='high', output='sos'); return sosfilt(sos, x)
 def harm(f0, n, k=8, roll=1.0):
     """harmonic tone with a time-varying f0 array (len n)"""
     ph = 2 * np.pi * np.cumsum(f0) / SR; s = np.zeros(n)
@@ -49,16 +51,54 @@ def harm(f0, n, k=8, roll=1.0):
     return s
 NAMES = {'C': -9, 'C#': -8, 'D': -7, 'D#': -6, 'E': -5, 'F': -4, 'F#': -3, 'G': -2, 'G#': -1, 'A': 0, 'A#': 1, 'B': 2}
 def nf(n): return 440 * 2 ** ((NAMES[n[:-1]] + (int(n[-1]) - 4) * 12) / 12)
+_AUDIO_CACHE = {}
 def load_audio(p):
+    if p in _AUDIO_CACHE: return _AUDIO_CACHE[p]
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', p, '-ac', '1', '-ar', str(SR), '-f', 'wav', '-'], capture_output=True, check=True).stdout
-    x, _ = sf.read(io.BytesIO(raw)); return x
+    x, _ = sf.read(io.BytesIO(raw))
+    _AUDIO_CACHE[p] = x
+    return x
 SOUNDS = cue.get('soundsDir')
-def real(name):
-    if not SOUNDS: return None
-    for ext in ('.wav', '.mp3', '.ogg', '.m4a', '.flac'):
-        p = os.path.join(SOUNDS, name + ext)
-        if os.path.exists(p): return load_audio(p)
+ENGINE_SOUNDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sounds')
+_EXTS = ('.wav', '.mp3', '.ogg', '.m4a', '.flac')
+def _find_sound_candidates(base_dir, name):
+    if not base_dir or not os.path.isdir(base_dir): return []
+    cands = []
+    for ext in _EXTS:
+        p = os.path.join(base_dir, name + ext)
+        if os.path.exists(p): cands.append(p)
+    sub = os.path.join(base_dir, name)
+    if os.path.isdir(sub):
+        for fn in sorted(os.listdir(sub)):
+            if fn.lower().endswith(_EXTS): cands.append(os.path.join(sub, fn))
+    for fn in sorted(os.listdir(base_dir)):
+        if fn.startswith(name + '_') and fn.lower().endswith(_EXTS):
+            cands.append(os.path.join(base_dir, fn))
+    return cands
+def real(name, vary=False):
+    for d in (SOUNDS, ENGINE_SOUNDS):
+        cands = _find_sound_candidates(d, name)
+        if cands:
+            pick = cands[int(rng.integers(0, len(cands)))] if (vary and len(cands) > 1) else cands[0]
+            return load_audio(pick)
     return None
+def loop_crossfade(r, n, fade_s=0.35):
+    if len(r) == 0: return np.zeros(n)
+    if len(r) >= n: return r[:n].copy()
+    cf = min(int(fade_s * SR), len(r) // 4)
+    if cf < 16: return np.tile(r, n // len(r) + 1)[:n]
+    step = len(r) - cf
+    out = np.zeros(n + len(r))
+    w_in = np.linspace(0, 1, cf); w_out = 1.0 - w_in
+    pos = 0
+    while pos < n:
+        seg = r.copy()
+        if pos > 0: seg[:cf] *= w_in
+        end = pos + len(seg)
+        if pos > 0: out[pos:pos + cf] *= w_out
+        out[pos:end] += seg
+        pos += step
+    return out[:n]
 
 # ================================================================== VOICE
 voice = np.zeros(N)
@@ -121,7 +161,7 @@ def section(m):
     r = real('music_' + m['mood'])
     if r is not None:
         i0, i1 = at(a), min(N, at(b)); n = i1 - i0
-        if n > 0: buf[i0:i1] = np.tile(r, n // len(r) + 1)[:n] * 0.3
+        if n > 0: buf[i0:i1] = loop_crossfade(r, n, 0.5) * 0.3
     else:
         MOODS.get(m['mood'], MOODS['sad'])(buf, a, b, v)
         if cue.get('melody', True) and m['mood'] in MEL:
@@ -408,10 +448,10 @@ FX = {'moo': F_moo, 'bleat': F_bleat, 'rooster': F_rooster, 'cluck': F_cluck, 'b
 for e in cue.get('sfx', []):
     typ = e['type']; layer = amb if typ in AMB else fx
     CUR_PAN[0] = float(e.get('pan', 0.0))
-    r = real(typ)
+    r = real(typ, vary=True)
     if r is not None:
         if typ in AMB and e.get('t1'):
-            n = at(e['t1'] - e['t0']); rr = np.tile(r, n // len(r) + 1)[:n] * env(n, 1.0, 1.0); add(layer, rr * e.get('vol', 1), e['t0'])
+            n = at(e['t1'] - e['t0']); rr = loop_crossfade(r, n, 0.4) * env(n, 1.0, 1.0); add(layer, rr * e.get('vol', 1), e['t0'])
         else: add(layer, r * e.get('vol', 1), e['t0'])
     elif typ in AMB: AMB[typ](e)
     elif typ in FX: FX[typ](e)
@@ -442,7 +482,27 @@ fx_rms = active_rms(fxM)
 def scale_fx(dbfs):
     g = (10 ** (dbfs / 20) / fx_rms) if fx_rms > 0 else 1.0
     return fxL * g, fxR * g
+def sidechain_env(x, atk_s=0.025, rel_s=0.38, look_s=0.04):
+    """Asymmetric fast-attack, smooth-release sidechain envelope with lookahead."""
+    if not np.any(x): return np.zeros_like(x)
+    mag = np.abs(x)
+    sh = int(look_s * SR)
+    if sh > 0 and len(mag) > sh:
+        mag = np.concatenate([mag[sh:], np.zeros(sh)])
+    # Fast peak follower via short moving average, then asymmetric attack/release
+    fast = movavg(mag, max(1, int(0.02 * SR)))
+    a_atk = 1.0 - np.exp(-1.0 / max(1.0, atk_s * SR))
+    a_rel = 1.0 - np.exp(-1.0 / max(1.0, rel_s * SR))
+    out = np.empty_like(fast)
+    cur = 0.0
+    for idx in range(len(fast)):
+        v = fast[idx]
+        cur += (a_atk if v > cur else a_rel) * (v - cur)
+        out[idx] = cur
+    return np.clip(out / (out.max() * 0.24 + 1e-9), 0, 1)
+
 if HAS_VOICE:
+    voice = highp(voice, 80)
     voice = set_level(voice, L.get('voice', -20))
     score = set_level(score, L.get('music', -32))
     amb = set_level(amb, L.get('ambience', -57))
@@ -488,9 +548,9 @@ for ac in cue.get('acoustics', []):
             if sh < len(fdry): fref[sh:] += fdry[:len(fdry) - sh] * g_tap
         fxBuf[i0:tail] += (lowp(fref, fc) if len(fref) > 64 else fref) * (wet * 0.7)
 
-k = int(0.35 * SR); venv = movavg(np.abs(voice), k); venv = np.clip(venv / (venv.max() * 0.22 + 1e-9), 0, 1)
-mixL = voiceL + scoreL * (1 - 0.55 * venv) + ambL * (1 - 0.60 * venv) + fxL * (1 - 0.35 * venv)
-mixR = voiceR + scoreR * (1 - 0.55 * venv) + ambR * (1 - 0.60 * venv) + fxR * (1 - 0.35 * venv)
+venv = sidechain_env(voice) if HAS_VOICE else np.zeros(N)
+mixL = voiceL + scoreL * (1 - 0.58 * venv) + ambL * (1 - 0.62 * venv) + fxL * (1 - 0.35 * venv)
+mixR = voiceR + scoreR * (1 - 0.58 * venv) + ambR * (1 - 0.62 * venv) + fxR * (1 - 0.35 * venv)
 pk = max(np.max(np.abs(mixL)), np.max(np.abs(mixR)))
 if pk > 0.9: mixL = np.tanh(mixL / 0.9) * 0.9; mixR = np.tanh(mixR / 0.9) * 0.9
 sf.write(OUT, np.stack([mixL, mixR], 1), SR, subtype='PCM_16')

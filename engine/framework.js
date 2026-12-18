@@ -49,7 +49,7 @@ function kf(t, keys, ease = eio) {
   }
   return keys[keys.length - 1][1];
 }
-/** camera: c = {x, y, z} = point of the 1920x1080 scene to centre, zoom. bw/bh = scene size (road scene is 3840 wide) */
+/** camera: c = {x, y, z, tilt?} = point of the 1920x1080 scene to centre, zoom, optional tilt (deg). bw/bh = scene size (road scene is 3840 wide) */
 const cam = (inner, c, shake = 0, T = 0, bw = 1920, bh = 1080, outW = 1920, outH = 1080) => {
   let x = c.x, y = c.y;
   const hw = outW / 2, hh = outH / 2;
@@ -57,7 +57,9 @@ const cam = (inner, c, shake = 0, T = 0, bw = 1920, bh = 1080, outW = 1920, outH
     x = clamp(x, hw / c.z, Math.max(hw / c.z, bw - hw / c.z));
     if (outH <= outW) y = clamp(y, hh / c.z, bh - hh / c.z);
   }
-  return g(inner, `translate(${hw + shake * Math.sin(T * 53)} ${hh + shake * Math.cos(T * 47)}) scale(${c.z}) translate(${-x} ${-y})`);
+  const rot = (c.tilt ?? c.rot ?? 0) + (shake ? Math.sin(T * 41) * shake * 0.08 : 0);
+  const rotTf = Math.abs(rot) > 0.01 ? ` rotate(${rot.toFixed(2)})` : '';
+  return g(inner, `translate(${hw + shake * Math.sin(T * 53)} ${hh + shake * Math.cos(T * 47)})${rotTf} scale(${c.z}) translate(${-x} ${-y})`);
 };
 
 // ------------------------------------------------------------ transcript loading ---
@@ -132,8 +134,17 @@ function project(opts) {
           headDy += Math.sin(ctx.T * 8.5 + seed) * 1.3;
           if (m === 'open' || m === 'o') oo.headTilt = (oo.headTilt ?? 0) + Math.sin(ctx.T * 5.2 + seed) * 1.3;
         }
+        // subtle conversational hand gesture when standing/sitting idle while speaking
+        const idleL = !oo.poseL || oo.poseL === 'down', idleR = !oo.poseR || oo.poseR === 'down';
+        if (m !== 'line' && !oo.noTalkGesture && oo.walk === undefined && !oo.rig && !oo.rigArms && !oo.prop && !oo.propSvg && !oo.handToL && !oo.handToR && idleL && idleR) {
+          const en = energyAt(ctx.ta) ?? 0.6;
+          const gAmt = clamp(en * 0.85, 0.22, 0.82);
+          const gPose = [14 + gAmt * (15 + 6 * Math.sin(ctx.T * 3.4 + seed)), 18 + gAmt * (40 + 14 * Math.sin(ctx.T * 4.8 + seed * 1.7))];
+          if (seed % 2 === 0) oo.poseR = gPose; else oo.poseL = gPose;
+        }
       }
     }
+    if (oo.walk === undefined && !oo.rig) oo.headTilt = (oo.headTilt ?? 0) + Math.sin(ctx.T * 1.3 + seed * 2.1) * 0.45;
     oo.exprOverride = ex; oo.headDy = headDy;
     const br = 1 + 0.007 * Math.sin(ctx.T * 2.3 + seed * 2);
     const s2 = sc * (base.__scale ?? 1);
@@ -182,19 +193,27 @@ function project(opts) {
 }
 
 // ------------------------------------------------------------ drawing helpers ---
+const _graphemeSeg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('bn', { granularity: 'grapheme' }) : null;
+/** visual column count for Bangla/Latin text (conjuncts & combining marks count as 1 unit instead of 2-4 UTF-16 code units) */
+function visualLen(s) {
+  const str = String(s ?? '');
+  if (!str) return 0;
+  if (_graphemeSeg) { let n = 0; for (const _ of _graphemeSeg.segment(str)) n++; return n; }
+  return str.replace(/[\u09BC\u09CD\u0981-\u0983\u09BE-\u09CC\u09D7\u200C\u200D]/g, '').length;
+}
 function subtitleBox(t, a = 1, outW = 1920, outH = 1080) {
   const vert = outH > outW;
   const maxC = vert ? 34 : 66, maxW = vert ? outW - 96 : 1760;
   const lines = wrap(t, maxC);
   if (lines.length === 1) {
     const size = vert ? 36 : 40;
-    const w = Math.min(maxW, lines[0].length * (size * 0.53) + 68);
+    const w = Math.min(maxW, visualLen(lines[0]) * (size * 0.62) + 72);
     const cy = vert ? outH - 140 : 1010;
     return g(rect(-w / 2, -40, w, 64, '#140e0a', { rx: 14, sw: 0, stroke: 'none', op: 0.55 }) + text(0, 4, lines[0], { size, fill: '#f8f1e2', w: 600 }), `translate(${outW / 2} ${cy})`, { op: a });
   }
   const size = vert ? (lines.length > 2 ? 30 : 34) : (lines.length > 2 ? 34 : 38), lh = size * 1.28, padY = 14;
   const h = Math.round(lines.length * lh + padY * 2);
-  const w = Math.min(maxW, Math.round(Math.max(...lines.map(l => l.length)) * (size * 0.53) + 76));
+  const w = Math.min(maxW, Math.round(Math.max(...lines.map(visualLen)) * (size * 0.62) + 80));
   const body = lines.map((l, idx) => text(0, -h + padY + lh * (idx + 0.78), l, { size, fill: '#f8f1e2', w: 600 })).join('');
   const by = vert ? outH - 110 : 1042;
   return g(rect(-w / 2, -h, w, h, '#140e0a', { rx: 14, sw: 0, stroke: 'none', op: 0.55 }) + body, `translate(${outW / 2} ${by})`, { op: a });
@@ -203,28 +222,35 @@ function wrap(t, max) { // split long lines cleanly (supports explicit \n, balan
   const str = String(t ?? '').trim();
   if (!str) return [''];
   if (str.includes('\n')) return str.split(/\n+/).flatMap(part => wrap(part, max));
-  if (str.length <= max) return [str];
-  if (str.length <= max * 2) {
-    const mid = str.length / 2; let best = -1;
-    for (let i = 0; i < str.length; i++) if (str[i] === ' ' && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
-    if (best > 0 && best <= max && str.length - best - 1 <= max) return [str.slice(0, best), str.slice(best + 1)];
+  if (visualLen(str) <= max) return [str];
+  if (visualLen(str) <= max * 2) {
+    let best = -1, bestScore = Infinity;
+    for (let i = 0; i < str.length; i++) if (str[i] === ' ') {
+      const l1 = visualLen(str.slice(0, i)), l2 = visualLen(str.slice(i + 1));
+      if (l1 <= max && l2 <= max) {
+        const punctBonus = /[।,;?!—]$/.test(str.slice(0, i)) ? 3.5 : 0;
+        const score = Math.abs(l1 - l2) - punctBonus;
+        if (score < bestScore) { bestScore = score; best = i; }
+      }
+    }
+    if (best > 0) return [str.slice(0, best), str.slice(best + 1)];
   }
   const lines = []; let cur = '';
   for (const w of str.split(/\s+/)) {
     if (!cur) cur = w;
-    else if (cur.length + 1 + w.length <= max) cur += ' ' + w;
+    else if (visualLen(cur) + 1 + visualLen(w) <= max) cur += ' ' + w;
     else { lines.push(cur); cur = w; }
   }
   if (cur) lines.push(cur);
   // even lines instead of one last short word
-  if (lines.length > 1 && lines[lines.length - 1].length < max * 0.5) for (let m = Math.ceil(str.length / lines.length); m < max; m++) { const l = []; let c = ''; for (const w of str.split(/\s+/)) { if (!c) c = w; else if (c.length + 1 + w.length <= m) c += ' ' + w; else { l.push(c); c = w; } } if (c) l.push(c); if (l.length === lines.length) return l; }
+  if (lines.length > 1 && visualLen(lines[lines.length - 1]) < max * 0.5) for (let m = Math.ceil(visualLen(str) / lines.length); m < max; m++) { const l = []; let c = ''; for (const w of str.split(/\s+/)) { if (!c) c = w; else if (visualLen(c) + 1 + visualLen(w) <= m) c += ' ' + w; else { l.push(c); c = w; } } if (c) l.push(c); if (l.length === lines.length) return l; }
   return lines.length ? lines : [str];
 }
 function bub(x, y, lines, o = {}) {
   if (!Array.isArray(lines)) lines = [lines];
   const style = o.style ?? 'normal';
   const size = o.size ?? 34, lh = size * 1.32;
-  const w = o.w ?? Math.max(...lines.map(l => l.length)) * size * 0.5 + 56, h = lines.length * lh + size * 0.62;
+  const w = o.w ?? Math.max(...lines.map(visualLen)) * size * 0.58 + 60, h = lines.length * lh + size * 0.62;
   const tx = o.tail ?? 0;
   let s = '';
   if (style === 'thought') {
@@ -325,5 +351,5 @@ function validate(P) {
   return errs;
 }
 
-module.exports = { DEFS, project, parseSrt, L, S, K, C, g, rect, text, line, path: P_, ell, circ, character, clamp, sm, eio, eout, ein, lin, back, cubicBezier, easeBy, kf, cam, bub, pop, wrap, subtitleBox,
+module.exports = { DEFS, project, parseSrt, L, S, K, C, g, rect, text, line, path: P_, ell, circ, character, clamp, sm, eio, eout, ein, lin, back, cubicBezier, easeBy, kf, cam, bub, pop, wrap, visualLen, subtitleBox,
   memoryFX, darkFX, tintFX, gradeFX, silhouette, panel, card, validate, W, H };
