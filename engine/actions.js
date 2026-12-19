@@ -10,9 +10,9 @@ const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const EXPRS = ['neutral', 'happy', 'sad', 'angry', 'talking', 'surprised', 'crying', 'smug', 'worried', 'sleepy', 'scared', 'laughing', 'shy', 'confused', 'sick', 'love', 'shocked', 'determined', 'relieved', 'annoyed', 'excited', 'cry', 'smile'];
 const GESTURES = ['point', 'pointing', 'wave', 'pray', 'phone', 'scroll_phone', 'read', 'cook', 'sew', 'sip', 'pour', 'stir', 'laptop', 'write', 'present', 'think', 'rub_eyes', 'stretch', 'check_watch', 'take_medicine', 'nod', 'shake', 'shake_head', 'bow', 'shame', 'wipe', 'eat', 'fx', 'hand', 'clap', 'raise_hand', 'raise_hands', 'akimbo', 'shrug', 'salam', 'count', 'fist', 'thumbs_up', 'gasp', 'sigh', 'dance', 'react'];
 const REACTIONS = ['startle', 'flinch', 'eyes_down', 'look_away', 'lean_in', 'gasp', 'sigh', 'freeze', 'recoil'];
-const STAGE = ['cam_zoom_in', 'cam_zoom_out', 'cam_pan_left', 'cam_pan_right', 'cam_shake', 'lamp_on', 'lamp_off', 'day_to_night', 'steam_rise', 'screen_glow', 'page_flip', 'door_open', 'curtain_sway'];
+const STAGE = ['cam_zoom_in', 'cam_zoom_out', 'cam_pan_left', 'cam_pan_right', 'cam_shake', 'lamp_on', 'lamp_off', 'day_to_night', 'steam_rise', 'screen_glow', 'page_flip', 'door_open', 'curtain_sway', 'brake', 'bus_depart'];
 const POSTURE = { sit: 'sit', sit_down: 'sit', floor: 'floor', stand: 'stand', stand_up: 'stand', lie: 'lie', sleep: 'lie', wake: 'sit_up', sit_up: 'sit_up', kneel: 'kneel', kneel_one: 'kneel_one', kneel_sit: 'kneel_sit', squat: 'squat', sajda: 'sajda', ruku: 'ruku' };
-const BODY = ['enter', 'enter_left', 'enter_right', 'exit', 'exit_left', 'exit_right', 'walk', 'run', 'run_left', 'run_right', 'pace', 'come', 'away', 'backstep', 'walk_with', 'walk_hand', 'climb', 'push', 'pull', 'jump', 'fall', 'pick', 'put', 'give', 'hug', 'open_door', 'face', 'headload', 'unload', 'hold', 'carry', 'drop', 'look', 'turn', 'prop', 'then', 'wait',
+const BODY = ['enter', 'enter_left', 'enter_right', 'exit', 'exit_left', 'exit_right', 'walk', 'run', 'run_left', 'run_right', 'pace', 'come', 'away', 'backstep', 'walk_with', 'walk_hand', 'climb', 'push', 'pull', 'jump', 'fall', 'pick', 'put', 'give', 'throw', 'hug', 'open_door', 'face', 'headload', 'unload', 'hold', 'carry', 'drop', 'look', 'turn', 'prop', 'then', 'wait',
   'ride', 'get_off', 'hold_child', 'put_down', 'shove', 'slap', 'fight', 'console', 'support', 'close_door'];
 const TOONFX = ['dust', 'speedlines', 'stars', 'impact', 'pop'];
 const COMBO = ['bonk', 'crash', 'slip', 'chase', 'zip_out'];                                     // several verbs and effects in one word                                    // see toonfx.js
@@ -186,7 +186,17 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
       const gest = anim.filter(g => g.open).map(g => g.t0 + 1.2);
       floorT = Math.max(floorT, ...Object.values(cur), ...gest) + (verb === 'wait' ? +(id || 0.5) : 0); continue;
     }
-    if (STAGE.includes(verb)) { stageFx.push(verb); if (verb === 'cam_shake') b.shake = true; continue; }
+    if (STAGE.includes(verb)) {
+      stageFx.push(verb);
+      if (verb === 'cam_shake') b.shake = true;
+      if (verb === 'brake') {
+        const dir = id === 'left' ? -1 : 1;
+        const tAt = a1 !== undefined ? when(a1, 0.25) : (id && id !== 'right' && id !== 'left' && !isNaN(+id) ? when(id, 0.25) : 0.25);
+        b.brake = { dir, at: tAt }; b.shake = true;
+      }
+      if (verb === 'bus_depart') { b.busDepart = id !== undefined ? when(id, 0.42) : 0.42; }
+      continue;
+    }
     if (verb === 'prop') { stageFx.push(id || a1 || 'steam_rise'); continue; }
     const st = need(id, raw);
     if (TOONFX.includes(verb)) { // dust:a[:at]  speedlines:a[:at[:dur]]  stars:a[:at]  impact:a[:at]  pop:a:ঠাস![:at]
@@ -401,7 +411,25 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
       case 'headload': setAll(id, { headProp: { name: a1 ?? 'fruit_basket', value: a2 } }); for (const s of tl[id] ?? []) if (s.kind === 'move' && !s.G.run) s.G = M.GAITS.load; break;
       case 'unload': push(id, { kind: 'set', d: 0.01 }, { headProp: null }); break;
       case 'hold': case 'carry': knownProp(a1 ?? 'money'); setHold(id, { name: a1 ?? 'money', value: a2 }); break;
-      case 'drop': push(id, { kind: 'set', d: 0.01 }, { prop: null }); break;
+      case 'throw': {
+        const dst = (rhs ?? '').split(':')[0], isActor = !!state[dst];
+        const pr = { name: a1 ?? st.prop?.name ?? 'ball', value: a2 ?? st.prop?.value };
+        const tx = isActor ? state[dst].x : posX(dst, k, st.x + 280);
+        const dir = Math.sign(tx - st.x) || 1;
+        setHold(id, pr);
+        const sg = push(id, { kind: 'act', act: 'give', d: 0.75, dir, prop: pr, lean: 10, turnIn: M.FRONT.has(st.post), turnOut: M.FRONT.has(st.post) }, { prop: null });
+        const dur = clamp(Math.abs(tx - st.x) / 560, 0.48, 1.25);
+        items.push({ si: b.si, kind: 'throw', name: pr.name, value: pr.value, x0: st.x + dir * 24 * unit(id), y0: k.floor - 135 * unit(id), x1: tx, y1: isActor ? k.floor - 110 * unit(dst) : k.floor, u: unit(id), yOff: st.yOff, since: sg, frac: 0.55, dur, bounce: !isActor, t1: 1e9 });
+        if (isActor) { sync(id, dst); push(dst, { kind: 'act', act: 'take', d: dur + 0.4, dir: -dir, prop: pr, lean: 4 }, { prop: pr }); }
+        b.autoSfx = (b.autoSfx || []).concat('whoosh');
+        break;
+      }
+      case 'drop': {
+        const pr = st.prop ? { ...st.prop } : null;
+        const sg = push(id, { kind: 'set', d: 0.01 }, { prop: null });
+        if (pr) items.push({ si: b.si, kind: 'drop', name: pr.name, value: pr.value, x: st.x + faceOf(id) * 28 * unit(id), h0: 110 * unit(id), u: unit(id), yOff: st.yOff, since: sg, frac: 0.0, t1: 1e9 });
+        break;
+      }
       case 'look': case 'turn': if (a1 !== undefined) { anim.push({ type: 'lookat', id, look: rhs === undefined ? null : state[rhs.split(':')[0]] ? rhs.split(':')[0] : rhs.startsWith('left') ? -1 : rhs.startsWith('right') ? 1 : 0, at: when(a1) }); break; } setAll(id, { look: rhs ? (state[rhs] ? rhs : rhs === 'left' ? -1 : rhs === 'right' ? 1 : null) : null }); break;
       default: { // gestures and expressions
         if (verb === 'react') { if (a1 && !REACTIONS.includes(a1)) warn(`${where}: unknown reaction "${a1}" (use ${REACTIONS.join(' ')})`); anim.push({ type: 'react', id, kind: a1 ?? 'startle', at: when(a2, 0.35) }); break; }

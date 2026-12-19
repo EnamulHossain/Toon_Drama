@@ -8,9 +8,9 @@ const fs = require('fs'), path = require('path'), { spawnSync } = require('child
 const EMO = () => require('./actions').EXPRS;
 const TIME_NAMES = ['morning', 'day', 'golden', 'dusk', 'night', 'evening', 'sunset', 'afternoon', 'noon', 'dawn', 'midnight'];
 const KNOWN = {
-  top: 'title titleCard endCard endMusic endStinger characters locations voice narrator scenes fix gaps gestures cuts library intro recap toon grade lighting reactions tail autoSound skipLines levels description soundNotes notes vertical aspect episode language',
-  scene: 'location time weather toon cast mood music memory transition ambience acoustics grade lighting particles dof tint title name beats note notes',
-  beat: 'by say lines vo emotion face facing fx shot on ots move ease dof particles style bubbleStyle gesture do insert sfx dur pause transition split splitLoc grade lighting jcut lcut lowerThird angle toon vignette reactions shake note notes',
+  top: 'title titleCard endCard endMusic endStinger characters locations voice narrator scenes fix gaps gestures cuts library intro recap toon grade lighting reactions tail autoSound skipLines levels physics description soundNotes notes vertical aspect episode language',
+  scene: 'location time weather toon cast mood music memory transition ambience acoustics grade lighting particles dof physics tint title name beats note notes',
+  beat: 'by say lines vo emotion face facing fx shot on ots move ease dof particles style bubbleStyle gesture do insert sfx dur pause transition split splitLoc grade lighting physics jcut lcut lowerThird angle toon vignette reactions shake note notes',
   voice: 'audio transcript srt',
 };
 const LIST = {
@@ -18,7 +18,7 @@ const LIST = {
   weather: ['clear', 'rain', 'fog', 'none'], transition: ['fade', 'dip', 'white', 'cut', 'wipe', 'zoom', 'match'], angle: ['low', 'high', 'eye'],
   move: ['push', 'pull', 'still', 'pan', 'follow', 'cam_zoom_in', 'cam_zoom_out', 'cam_pan_left', 'cam_pan_right', 'cam_shake'],
   ease: ['sm', 'eio', 'eout', 'ein', 'lin', 'back', 'snappish', 'gentle', 'dramatic', 'overshoot'],
-  style: ['normal', 'thought', 'angry', 'shout', 'phone', 'whisper'], facing: ['front', 'left', 'right', '3/4L', '3/4R', 'back'],
+  style: ['normal', 'thought', 'angry', 'shout', 'phone', 'whisper'], facing: ['front', 'left', 'right', '3/4L', '3/4R', 'side_left', 'side_right', 'back'],
   insert: ['photo', 'money', 'text', 'letter', 'object', 'clock', 'card'], acoustics: ['indoor', 'hall', 'street', 'outdoor'], dof: ['off', 'soft', 'strong'],
   grade: ['vintage_sepia', 'cool_thriller', 'golden_drama', 'noir_mono', 'vibrant_morning', 'cool', 'tense', 'warm', 'memory', 'none'],
 };

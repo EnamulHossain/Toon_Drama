@@ -36,7 +36,7 @@ A key starting with `_` is a note and is ignored.
 ```
 
 <!-- AUTO:counts -->
-188 location types · 138 props · 42 moving stage props · 114 animal species · 56 ready characters · 21 outfits
+189 location types · 138 props · 42 moving stage props · 114 animal species · 56 ready characters · 21 outfits
 <!-- /AUTO:counts -->
 
 ## Scene fields
@@ -56,6 +56,7 @@ A key starting with `_` is a note and is ignored.
 | `angle` | (beat) `low`: the camera looks up (the person towers, sits lower in the frame, a little taller); `high`: it looks down (the person is smaller, higher in the frame). Needs a zoomed shot (`medium`, `close`, `extreme`, `ots`) to move the picture; the person's stretch works in every shot. |
 | cartoon effects | `do` verbs: `dust:a[:at]` (a puff at the feet) · `speedlines:a[:at[:dur]]` (lines behind a fast person) · `stars:a[:at]` (stars circling the head) · `impact:a[:at]` (a burst + a one-frame white flash) · `pop:a:ঠাস![:at]` (a word jumps out). `at`: 0..1 = part of the beat, more = seconds into it. With `"autoSound": true` the explicit effects make sound too: `impact` = `bonk`, `stars` = `twinkle`, `speedlines` = `zip` (synthesised; a file with the same name in `sounds/` replaces it). Also usable in `sfx`: `bonk thud zip twinkle boing`. Combined verbs: `bonk:a,b[:text]` (a knocks b down: impact, stars, dust; a word only if you give one) · `crash:a>x[:text]` (runs, hits, falls) · `slip:a[:side[:text]]` · `chase:a,b>x` (b runs off, a runs after) · `zip_out:a[:text]` (dashes off the screen with dust and lines). `at` can also be `~-0.5` = seconds from the end of that person's last action. `"toon": true` (screenplay or scene) also makes running produce speed lines and dust by itself (`engine/toonfx.js`). |
 | `lighting` | (beat or scene, `false` to switch off) the light on the people: the scene's time of day colours them, a shaded side away from the key light, a lit edge, and warm light from lamps near them (`engine/lighting.js`). Default on. |
+| `physics` | (top level, scene, or beat; `false` to switch off) deterministic 2D physics (`engine/physics.js`): anticipation dip before moves, momentum/settle follow-through, gravity/bounce on `drop`, parabolic arc on `throw`, weight-based posture tilt for heavy props, spring-damper secondary lag (hair/tie/orna/straps), vehicle coupling (wheel RPM, nose-dive, wind drag), and soft solid-body crowd collision push. Default on. |
 | `grade` | scene or global color grade LUT preset: `vintage_sepia` · `cool_thriller` · `golden_drama` · `noir_mono` · `vibrant_morning` |
 | `mood` / `music` | music bed: `theme sad memory sparse swell light happy tense none` (continuous for the whole scene) |
 | `memory` | flashback look (warm white edges) + white-flash transition |
@@ -71,7 +72,7 @@ A key starting with `_` is a note and is ignored.
 | `vo` | `true` = this character speaks as voice-over (subtitle, no lip-sync) |
 | `emotion` | speaker's expression: `neutral happy sad angry talking surprised crying smug worried sleepy scared laughing shy confused sick love shocked determined relieved annoyed excited` (listeners react automatically) |
 | `face` | per-character expression override `{ "salma": "crying", "mim": "sad" }` |
-| `facing` | per-character head/body turn `{ "salma": "3/4L", "rafi": "right" }` — `front` · `left` · `right` · `3/4L` · `3/4R` · `back` (auto-inferred from walking/looking if omitted) |
+| `facing` | per-character head/body turn `{ "salma": "3/4L", "rafi": "side_right" }` — `front` · `left` · `right` · `3/4L` · `3/4R` · `side_left` · `side_right` · `back` (auto-inferred from walking/looking if omitted) |
 | `split` | split-screen phone call `[idA, idB]` (with optional `splitLoc: [locA, locB]` or `character.phoneLocation`) |
 | `fx` | extra face FX tags per character `{ "salma": ["sweat_drop", "blush_glow"] }` — tags: `sweat_drop eye_sparkle anger_vein question_mark heart_pop blush_glow bang_mark zzz sigh_wave` |
 | `shot` | (`med` = `medium`, `cu` = `close`, `ecu` = `extreme`) `wide` (whole set) · `full` / `two` (the `on` group) · `ots` (over-the-shoulder using `ots: "listenerId"`, blurred background, the listener's head and shoulder big at the edge; without `ots` the listener or nearest person is used) · `medium` (waist-up, soft background separation; stays full-figure when that person walks, gives, hugs, sits down… in the same beat) · `close` (head and shoulders, DoF blur; when that person does hand or body work in the same beat — `sew`, `hug`, `give`, `sip`, `hold`… — it stays waist-up so the hands are seen) · `extreme` (the face fills the picture, the bubble goes beside it; only for the strongest moments) |
@@ -96,11 +97,11 @@ A key starting with `_` is a note and is ignored.
 Every word the engine knows (from the code):
 
 <!-- AUTO:verbs -->
-- **Movement, posture and two people:** `enter` `enter_left` `enter_right` `exit` `exit_left` `exit_right` `walk` `run` `run_left` `run_right` `pace` `come` `away` `backstep` `walk_with` `walk_hand` `climb` `push` `pull` `jump` `fall` `pick` `put` `give` `hug` `open_door` `face` `headload` `unload` `hold` `carry` `drop` `look` `turn` `prop` `then` `wait` `ride` `get_off` `hold_child` `put_down` `shove` `slap` `fight` `console` `support` `close_door` `sit` `sit_down` `floor` `stand` `stand_up` `lie` `sleep` `wake` `sit_up` `kneel` `kneel_one` `kneel_sit` `squat` `sajda` `ruku`
+- **Movement, posture and two people:** `enter` `enter_left` `enter_right` `exit` `exit_left` `exit_right` `walk` `run` `run_left` `run_right` `pace` `come` `away` `backstep` `walk_with` `walk_hand` `climb` `push` `pull` `jump` `fall` `pick` `put` `give` `throw` `hug` `open_door` `face` `headload` `unload` `hold` `carry` `drop` `look` `turn` `prop` `then` `wait` `ride` `get_off` `hold_child` `put_down` `shove` `slap` `fight` `console` `support` `close_door` `sit` `sit_down` `floor` `stand` `stand_up` `lie` `sleep` `wake` `sit_up` `kneel` `kneel_one` `kneel_sit` `squat` `sajda` `ruku`
 - **Gestures and small acting:** `point` `pointing` `wave` `pray` `phone` `scroll_phone` `read` `cook` `sew` `sip` `pour` `stir` `laptop` `write` `present` `think` `rub_eyes` `stretch` `check_watch` `take_medicine` `nod` `shake` `shake_head` `bow` `shame` `wipe` `eat` `fx` `hand` `clap` `raise_hand` `raise_hands` `akimbo` `shrug` `salam` `count` `fist` `thumbs_up` `gasp` `sigh` `dance` `react`
 - **Reactions (`react:a:<name>`):** `startle` `flinch` `eyes_down` `look_away` `lean_in` `gasp` `sigh` `freeze` `recoil`
 - **Expressions:** `neutral` `happy` `sad` `angry` `talking` `surprised` `crying` `smug` `worried` `sleepy` `scared` `laughing` `shy` `confused` `sick` `love` `shocked` `determined` `relieved` `annoyed` `excited` `cry` `smile`
-- **Camera and light:** `cam_zoom_in` `cam_zoom_out` `cam_pan_left` `cam_pan_right` `cam_shake` `lamp_on` `lamp_off` `day_to_night` `steam_rise` `screen_glow` `page_flip` `door_open` `curtain_sway`
+- **Camera and light:** `cam_zoom_in` `cam_zoom_out` `cam_pan_left` `cam_pan_right` `cam_shake` `lamp_on` `lamp_off` `day_to_night` `steam_rise` `screen_glow` `page_flip` `door_open` `curtain_sway` `brake` `bus_depart`
 - **Walking styles:** `normal` `old` `child` `tired` `angry` `happy` `limp` `sneak`
 - **Vehicles:** `cycle` `rickshaw` `boat`
 <!-- /AUTO:verbs -->
@@ -141,6 +142,10 @@ Pictures of every pose, face, hand shape and walking style: `assets/motion_refer
 | `push:a>900[:prop]` / `pull:a>500[:prop]` | pushes / drags a big object (default `cardboard_box`); it stays where it was left |
 | `open_door:a` / `close_door:a` | goes to the location's own door and opens / closes it. No door in the location, or `open_door:a:right`: a door stands beside a |
 | `give:a>b:prop[:value]` | a walks close enough, both reach, the hands meet, b keeps the prop. Works sitting too. Needs about 2 s |
+| `throw:a>b:prop[:value]` | throws a prop in a parabolic gravity arc to character `b` (or to an x position, where it lands and bounces by material restitution) |
+| `drop:a` | drops the held prop with gravity, spin, and material-based bounce (`coins` bounce, heavy `bag`/`suitcase` settle quickly) |
+| `brake[:right\|left[:at]]` | vehicle hard-brake physics: standing passengers snap into side-profile facing travel direction and lurch forward (~20°) in unison with hanging straps and vehicle nose-dive |
+| `bus_depart[:at]` | in `dhaka_bus_door`: after a character jumps out onto the road, the bus (with driver/helper) accelerates rapidly off-screen with RPM-coupled wheels and speed lines while the jumper stays grounded and walks on |
 | `hug:a,b` | a goes to b (kneels if b sits on the floor) and they embrace until the beat ends |
 | `console:a:b` / `support:a,b>900` | a hand on b's shoulder with soft pats / a holds up b (sick, old) and they walk slowly together |
 | `hold_child:a:c` / `put_down:a` | a lifts the child c into the arms (on the lap when a sits); the child goes everywhere with a until put down |
@@ -158,7 +163,7 @@ Pictures of every pose, face, hand shape and walking style: `assets/motion_refer
 | `hand:a:pose` | hand pose: `open_palm fist pointing holding_cup holding_phone holding_book crossed_arms` |
 | `fx:a:tag1,tag2` | attach face FX: `sweat_drop eye_sparkle anger_vein question_mark heart_pop blush_glow bang_mark zzz sigh_wave` |
 | `prop:steam_rise` `screen_glow` `page_flip` `door_open` `curtain_sway` (+42 `prop:<name>`) | stage & 42 animated scene props: `candle_flicker`, `pot_boil`, `tap_drip`, `tv_flicker`, `wall_clock_tick`, `ac_breeze`, `washing_spin`, `fridge_hum`, `printer_paper`, `server_blink`, `coffee_brew`, `neon_open`, `elevator_arrow`, `cctv_pan`, `monitor_code`, `traffic_signal`, `headlight_sweep`, `neon_billboard`, `train_pass`, `street_lamp_moths`, `train_signal`, `fountain_spray`, `flag_wave`, `lantern_swing`, `wind_chime`, `kite_fly`, `water_wheel`, `dhiki_pound`, `paper_boat`, `scarecrow_sway`, `well_pulley`, `fire_crackers`, `lightning_flash`, `butterfly_orbit`, `floating_lotus`, `falling_star`, `rainbow_arc`, `fire_flies_jar`, `iv_drip`, `ecg_monitor`, `magic_sparkles`, `hourglass_sand` |
-| `cam_zoom_in` `cam_zoom_out` `cam_pan_left` `cam_pan_right` `cam_shake` `lamp_on` `lamp_off` `day_to_night` | camera & lighting controls inside a beat |
+| `cam_zoom_in` `cam_zoom_out` `cam_pan_left` `cam_pan_right` `cam_shake` `lamp_on` `lamp_off` `day_to_night` `brake` `bus_depart` | camera, lighting & vehicle physics controls inside a beat |
 | `cry:a` `smile:a` `angry:a` `sad:a` `surprised:a` `worried:a` `scared:a` `laughing:a` `shy:a` `confused:a` `sick:a` `love:a` `shocked:a` `determined:a` `relieved:a` `annoyed:a` `excited:a` | expression for the whole beat |
 | `shocked:b:0.5` / `"face": {"b": "happy>sad@0.5"}` | the expression **changes** in the middle of the beat (0–1 = part of the beat, more than 1 = seconds) and blends smoothly |
 | `react:b:startle[:0.4]` | a short reaction while somebody else speaks: `startle flinch eyes_down look_away lean_in gasp sigh freeze recoil` |

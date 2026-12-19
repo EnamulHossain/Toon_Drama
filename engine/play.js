@@ -20,6 +20,7 @@ const TOPICS = require('./topics');
 const LT = require('./lighting');
 const TOONFX = require('./toonfx');
 const M = require('./motion');
+const PH = require('./physics');
 const { resolveActions, warn } = require('./actions');
 const { vehicle } = require('./vehicles');
 const W = 1920, H = 1080;
@@ -578,10 +579,33 @@ function build(cfg) {
       return rect(x - 10, y - h - 10, w + 20, h + 10, '#6a4428', { sw: 3 }) + rect(x, y - h, w, h, '#33261e', { sw: 2.4 }) +
         F.path(`M ${hinge} ${y - h} L ${hinge + sx * pw} ${y - h + sk * 0.4} L ${hinge + sx * pw} ${y + sk * 0.35} L ${hinge} ${y} Z`, '#3f8ea2', { sw: 2.8 }) + circ(hinge + sx * pw * 0.84, y - h * 0.43, 5 * u, '#e3c26a', { sw: 2 });
     }
+    if (it.kind === 'throw') {
+      const q = T - (it.t0 ?? 0); if (q < 0) return '';
+      const arc = PH.projectile(it.x0, it.y0, it.x1, it.y1, q, it.dur ?? 0.7, it.name);
+      if (arc.hit && !it.bounce) return '';
+      const bnc = arc.hit ? PH.dropBounce(q - (it.dur ?? 0.7), 24 * it.u, it.name) : { h: 0, rot: arc.rot, rollX: 0, sq: 1 };
+      const px = arc.hit ? it.x1 + bnc.rollX : arc.x, py = arc.hit ? (y - bnc.h) : arc.y;
+      const art = g(held(PROPS[it.name] ? it.name : 'bag', { value: it.value, t: T, lit: true }), `rotate(${(arc.hit ? bnc.rot : arc.rot).toFixed(1)}) scale(1 ${bnc.sq.toFixed(2)})`);
+      return ell(px, y, 18 * it.u, 4 * it.u, '#2b211b', { stroke: 'none', op: 0.14 }) + g(art, `translate(${px.toFixed(1)} ${py.toFixed(1)}) scale(${it.u})`);
+    }
+    if (it.kind === 'drop') {
+      const q = T - (it.t0 ?? 0); if (q < 0) return '';
+      const bnc = PH.dropBounce(q, it.h0 ?? 90 * it.u, it.name);
+      const px = it.x + bnc.rollX, py = y - bnc.h - 14 * it.u;
+      const shK = Math.max(0.45, 1 - bnc.h / 260);
+      const art = g(held(PROPS[it.name] ? it.name : 'bag', { value: it.value, t: T, lit: true }), `rotate(${bnc.rot.toFixed(1)}) scale(1 ${bnc.sq.toFixed(2)})`);
+      return ell(px, y, 22 * it.u * shK, 4 * it.u * shK, '#2b211b', { stroke: 'none', op: +(0.18 * shK).toFixed(2) }) + g(art, `translate(${px.toFixed(1)} ${py.toFixed(1)}) scale(${it.u})`);
+    }
     const big = it.kind === 'load', o = { value: it.value, t: T, lit: true };
     const art = big ? g((PROPS[it.name] ?? PROPS.cardboard_box)(o), `translate(0 ${-26 * 2.1}) scale(2.1)`) : g(held(PROPS[it.name] ? it.name : 'bag', o), 'translate(0 -15)');
     return g(ell(0, 0, big ? 72 : 24, big ? 8 : 4, '#2b211b', { stroke: 'none', op: 0.16 }) + art, `translate(${it.x.toFixed(1)} ${y.toFixed(1)}) scale(${u})`);
   }
+  const brakeAt = (b, lt) => {
+    if (!b?.brake || lt < b.brake.at) return null;
+    const q = lt - b.brake.at;
+    const whip = sm(q / 0.14) * Math.exp(-1.45 * Math.max(0, q - 0.14)) - 0.28 * sm((q - 0.55) / 0.28) * Math.exp(-2.2 * Math.max(0, q - 0.7));
+    return { dir: b.brake.dir, at: b.brake.at, lt, whip };
+  };
   function computePose(b, id, st, c, lt) {
     const o = chars[id], s = st[id], a = b.anim, d = D(b), isSp = id === b.speaker;
     const ex0 = exprAt(b, id, lt), expr = ex0.expr;
@@ -716,6 +740,29 @@ function build(cfg) {
       ov.sqX = +(1 + br).toFixed(4);
       ov.sqY = +(1 - br * 0.7).toFixed(4);
     }
+    const physOn = SPraw.physics !== false && b.physics !== false;
+    if (physOn && s.prop?.name) {
+      // Rule 3: Weight & center-of-mass posture load for heavy props
+      const lp = PH.loadPose(s.prop.name);
+      if (lp.lean) {
+        ov.lean = (ov.lean ?? 0) + lp.lean * (Math.sign(ov.look) || s.dir || 1) * 0.6;
+        ov.headDy = (ov.headDy ?? 0) + lp.headDy;
+      }
+    }
+    if (physOn && s.seg?.kind === 'move' && !s.ride) {
+      // Rule 1: Anticipation dip right as movement starts
+      const ap = PH.anticipationDip(lt - s.seg.t0, 0.16);
+      if (ap.drop > 0.01) { ov.headDy = (ov.headDy ?? 0) + ap.drop * 0.5; ov.sqX = (ov.sqX ?? 1) * ap.sqX; ov.sqY = (ov.sqY ?? 1) * ap.sqY; }
+    }
+    const bk = brakeAt(b, lt);
+    if (bk && !s.sit && !s.sleep && !s.floor && id !== 'driver') {
+      // Inertial forward lurch: standing passengers snap forward in unison toward travel dir
+      ov.facing = bk.dir < 0 ? 'side_left' : 'side_right';
+      ov.brakeLean = 19 * bk.whip;
+      ov.headTilt = (ov.headTilt ?? 0) + 10 * bk.whip;
+      ov.brakeDx = 24 * bk.dir * bk.whip;
+      if (bk.whip > 0.25) ov.expr = 'shocked';
+    }
     return ov;
   }
   function drawChar(b, id, st, c, lt) {
@@ -734,7 +781,9 @@ function build(cfg) {
         for (const n of ['headTilt', 'headDx', 'headDy', 'lean', 'faceTurn', 'yaw', 'look', 'lookY', 'lidAdd']) if (typeof (pOv[n] ?? 0) === 'number' && typeof (ov[n] ?? 0) === 'number' && (pOv[n] ?? 0) !== (ov[n] ?? 0)) ov[n] = (pOv[n] ?? 0) + ((ov[n] ?? 0) - (pOv[n] ?? 0)) * tB;
       }
     }
-    ov.drag = dragOf(b, id, lt) + (ov.swing ?? 0); delete ov.swing;
+    const physOn = SPraw.physics !== false && b.physics !== false;
+    const bkD = brakeAt(b, lt);
+    ov.drag = dragOf(b, id, lt) + (ov.swing ?? 0) + (physOn ? PH.secondaryLag(c.T, s.vel ?? 0, bkD ? lt - bkD.at : -1, 'tie') : 0); delete ov.swing;
     // draw
     const ageScale = o.__scale ?? (o.age === 'toddler' ? 0.58 : (o.age === 'child' || ['boy', 'kid', 'child'].includes(o.role)) ? 0.76 : 1);
     const sc = k.sc * (s.zScale ?? 1);   // the age scale is applied exactly once, below
@@ -761,7 +810,10 @@ function build(cfg) {
       if (ov.facing === 'side_left' || ov.facing === 'side_right') { view = 'side'; vdir = ov.facing === 'side_left' ? -1 : 1; ov.rig = M.RIG[M.POST[s.post]]; }
     }
     if (view === 'side' || view === 'back') { delete ov.facing; delete ov.faceTurn; delete ov.yaw; }
-    if (view === 'side') { if (ov.lean && ov.rig && !s.walking && Math.abs(ov.rig.torso) < 40) ov.rig = { ...ov.rig, torso: ov.rig.torso + clamp(ov.lean * vdir, -8, 8) }; delete ov.look; delete ov.lean; }
+    const pushDx = c.pushMap?.[id]?.dx ?? 0, pushLn = c.pushMap?.[id]?.lean ?? 0;
+    if (pushLn) ov.lean = (ov.lean ?? 0) + pushLn;
+    if (view === 'side') { if ((ov.lean || ov.brakeLean) && ov.rig && !s.walking && Math.abs(ov.rig.torso) < 40) ov.rig = { ...ov.rig, torso: ov.rig.torso + clamp((ov.lean ?? 0) * vdir + (ov.brakeLean ?? 0), -26, 26) }; delete ov.look; delete ov.lean; }
+    const cx = s.x + (ov.brakeDx ?? 0) + pushDx;
     const drawFn = view === 'side' ? (oo) => L.characterSide(oo, vdir < 0 ? 'left' : 'right') : view === 'back' ? L.characterBack : F.character;
     const sq = (inner, px, py) => Math.abs((s.squash ?? 1) - 1) < 0.005 ? g(inner, `translate(${px.toFixed(2)} ${py.toFixed(2)})`) : g(inner, `translate(${px.toFixed(2)} ${py.toFixed(2)}) scale(${s.squash.toFixed(3)} 1)`);
     let svg = '';
@@ -789,7 +841,7 @@ function build(cfg) {
       const c0 = [o.lungi, o.skirt, o.pajama, o.bottom === 'shorts' ? o.skin : null, o.top].find(x => typeof x === 'string' && x.startsWith('#')) ?? '#c9352b';
       ov.lapSvg = L.lap({ color: c0, border: o.border, skin: o.skin }) + (sewing ? L.drapedKantha() : '');
     }
-    svg += LT.wrap(sq(P.actor(o, { ...ov, __draw: drawFn, shDx: shV.dx, shSc: shV.sc, shOp: shV.op, noShadow: s.floor || s.sit || s.seat || s.bedK > 0 || !!s.ride || !!s.mounting || s.carried > 0.1 }, c, 0, 0, sc * ageScale / (o.__scale ?? 1), (id.length * 7) % 11), s.x, y), lit, s.x, 9 * sc * ageScale, L.uid);
+    svg += LT.wrap(sq(P.actor(o, { ...ov, __draw: drawFn, shDx: shV.dx, shSc: shV.sc, shOp: shV.op, noShadow: s.floor || s.sit || s.seat || s.bedK > 0 || !!s.ride || !!s.mounting || s.carried > 0.1 }, c, 0, 0, sc * ageScale / (o.__scale ?? 1), (id.length * 7) % 11), cx, y), lit, cx, 9 * sc * ageScale, L.uid);
     return svg;
   }
   function bubbleScreen(b, st, cm, c) {
@@ -881,7 +933,10 @@ function build(cfg) {
     }
     const dofOpt = b.dof ?? b.sc.dof;
     const dofId = dofOpt === false || dofOpt === 'off' ? null : dofOpt === 1 || dofOpt === 'soft' ? 'dof1' : dofOpt === 2 || dofOpt === 'strong' ? 'dof2' : (['close', 'extreme', 'ots'].includes(b.shot) ? 'dof2' : b.shot === 'medium' ? 'dof1' : null);
-    const bgSvg = k.draw({ ...c, cx: cm.x, cz: cm.z, particles: b.particles ?? b.sc.particles });
+    const physOn = SPraw.physics !== false && b.physics !== false;
+    const bk = brakeAt(b, lt);
+    const veh = physOn ? PH.vehicleState({ T: c.T, lt, departAt: b.busDepart ?? null, brakeAt: b.brake?.at ?? null }) : null;
+    const bgSvg = k.draw({ ...c, lt, cx: cm.x, cz: cm.z, particles: b.particles ?? b.sc.particles, brake: bk, busDepart: b.busDepart, vehicle: veh });
     scene += dofId ? g(bgSvg, null, { filter: `url(#${dofId})` }) : bgSvg;
     if (dofId) { // subtle atmospheric veil separates foreground actors from blurred background
       const tmD = b.sc.time ?? locs[b.sc.location].time ?? 'day';
@@ -902,14 +957,18 @@ function build(cfg) {
     };
     const drawn = new Set(), carts = here.filter(it => it.kind === 'veh').map(it => ({ it, on: Object.entries(it.riders).sort((p, q) => q[0].localeCompare(p[0])).map(e => e[1]).filter(i => st[i]?.ride || st[i]?.mounting) }));
     for (const v of carts) if (!v.on.length) scene += cart(v.it, 'back') + cart(v.it, 'front');
+    const doStr = [].concat(b.do ?? []).join(' ');
+    const intimate = /\b(hug|give|fight|console|support|hold_child|walk_hand|walk_with):/.test(doStr);
+    const pushMap = (physOn && !intimate && !b.busDepart) ? PH.resolveCrowdPush(order.filter(id => st[id]?.vis && !chars[id].__animal && !st[id].sit && !st[id].floor).map(id => ({ id, x: st[id].x, yOff: st[id].yOff, sc: k.sc * (st[id].zScale ?? 1), elbow: doStr.includes(`akimbo:${id}`) }))) : {};
+    const cPush = { ...c, pushMap };
     for (const id of order) if ((id !== otsId || id === b.speaker) && !drawn.has(id)) {
       const v = carts.find(w => w.on.includes(id));
-      if (!v) { scene += drawChar(b, id, st, c, lt); continue; }
-      scene += cart(v.it, 'back'); for (const r of v.on) { scene += drawChar(b, r, st, c, lt); drawn.add(r); } scene += cart(v.it, 'front');
+      if (!v) { scene += drawChar(b, id, st, cPush, lt); continue; }
+      scene += cart(v.it, 'back'); for (const r of v.on) { scene += drawChar(b, r, st, cPush, lt); drawn.add(r); } scene += cart(v.it, 'front');
     }
     for (const it of here) if (!it.kind && (it.zScale ?? 1) >= 1) scene += drawItem(it, k, c.T);
     if (k.fg) {
-      const fgSvg = k.fg({ ...c, cx: cm.x, cz: cm.z, st });
+      const fgSvg = k.fg({ ...c, lt, cx: cm.x, cz: cm.z, st, beat: b, brake: bk, busDepart: b.busDepart, vehicle: veh });
       scene += (dofId === 'dof2' && !k.indoor && fgSvg) ? g(fgSvg, null, { filter: 'url(#fgSoft)' }) : fgSvg;
     }
     if (otsId && otsId !== b.speaker && st[otsId]?.vis && !chars[otsId].__animal) {
@@ -1063,7 +1122,7 @@ function build(cfg) {
   //  river/pond: water;  outdoor night: crickets;  rain: rain;  indoor & memories: nothing;  tense scenes: heartbeat
   //  scene.ambience = false (silence) or ["birds","moo",...] (explicit list) overrides the automatic choice
   const RURAL = ['village_home', 'courtyard', 'field', 'pond', 'bamboo_grove', 'school', 'tin_house', 'mosque', 'village_yard', 'garden_villa', 'university_campus', 'mosque_courtyard', 'city_park', 'tea_garden', 'village_paddy_path', 'deep_forest', 'camping_site', 'foggy_morning', 'flower_nursery', 'old_zamindar_ruin', 'playground', 'magic_forest', 'banyan_square', 'veranda_90s', 'rice_mill_husking', 'cattle_shed', 'rail_crossing_village', 'union_office_90s', 'mango_orchard', 'khejur_ras_dawn', 'potter_yard', 'blacksmith_forge', 'brick_kiln_rural', 'country_fair_bioscope', 'palm_tree_path', 'tulsi_courtyard', 'tubewell_bathing', 'paddy_harvest_field', 'winter_pitha_hearth', 'cycle_repair_stall', 'primary_school_field', 'jute_drying_yard', 'village_graveyard_edge', 'open_field_football', 'eid_gah_field', 'mud_stove_veranda', 'mustard_field', 'metho_path', 'kids_play_afternoon'];
-  const CITY = ['city_street', 'road', 'main_city_road', 'bus_stop', 'foot_overbridge', 'under_flyover', 'petrol_pump', 'old_town_street', 'rainy_city_street', 'apartment_gate', 'mountain_road', 'scifi_city', 'alley', 'narrow_alley', 'balcony', 'rooftop_terrace'];
+  const CITY = ['city_street', 'road', 'main_city_road', 'bus_stop', 'foot_overbridge', 'under_flyover', 'petrol_pump', 'old_town_street', 'rainy_city_street', 'apartment_gate', 'mountain_road', 'scifi_city', 'alley', 'narrow_alley', 'balcony', 'rooftop_terrace', 'dhaka_bus_traffic_outside', 'dhaka_bus_crowded', 'dhaka_bus_door'];
   const MARKET = ['market', 'tea_stall', 'roadside_tea_stall', 'food_cart', 'juice_bar', 'vegetable_market', 'sidewalk_cafe', 'night_market', 'village_haat', 'train_platform', 'stadium', 'mela_fair_90s', 'jatra_pandal', 'cassette_tape_shop', 'village_mela_day', 'rooftop_restaurant'];
   const WATER = ['river', 'pond', 'launch_ghat', 'lakeside_walkway', 'sea_beach', 'kashful_riverbank', 'pond_ghat', 'waterfall', 'bamboo_bridge', 'ferry_ghat', 'rainy_pond_lotus', 'boat_race_river', 'launch_pontoon_rural', 'fish_farming_ghat', 'gher_embankment'];
   const WIND_ENVS = ['desert', 'desert_dunes', 'snow_cabin', 'mountain_road'];
@@ -1100,6 +1159,7 @@ function build(cfg) {
   // Sounds are OPTIONAL: by default only what the screenplay asks for (scene.ambience lists, beat.sfx).
   // "autoSound": true turns on the automatic situational choice below.
   const AUTO = SPraw.autoSound === true;
+  if (SPraw.levels) P.audio.levels = SPraw.levels;
   beats.forEach((b, k) => {
     if (b.newScene) {
       const end = beats.slice(k + 1).find(x => x.newScene)?.T0 ?? lastEnd; const loc = locs[b.sc.location]; const time = b.sc.time ?? loc.time;

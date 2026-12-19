@@ -86,7 +86,7 @@ async function renderClip(page, P, out, f0, f1, label) {
     const [ow, oh] = dims(P);
     const { browser, page, cleanup } = await setup(path.dirname(outJpg), ow, oh);
     const svgBase = P.frame(t);
-    const banner = title ? `<defs><linearGradient id="thG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0906" stop-opacity="0"/><stop offset="1" stop-color="#0d0906" stop-opacity=".88"/></linearGradient></defs><rect x="0" y="${oh * 0.56}" width="${ow}" height="${oh * 0.44}" fill="url(#thG)"/><text x="${ow / 2}" y="${oh - (oh > ow ? 130 : 84)}" font-family="'Hind Siliguri'" font-weight="700" font-size="${oh > ow ? 74 : 88}" fill="#ffdf8e" stroke="#24160e" stroke-width="10" paint-order="stroke" text-anchor="middle">${title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>` : '';
+    const banner = title ? `<defs><linearGradient id="thG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0906" stop-opacity=".86"/><stop offset="1" stop-color="#0d0906" stop-opacity="0"/></linearGradient></defs><rect x="0" y="0" width="${ow}" height="${oh * 0.28}" fill="url(#thG)"/><text x="${ow / 2}" y="${oh > ow ? 155 : 112}" font-family="'Hind Siliguri'" font-weight="700" font-size="${oh > ow ? 74 : 88}" fill="#ffdf8e" stroke="#24160e" stroke-width="11" paint-order="stroke" text-anchor="middle">${title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>` : '';
     await page.evaluate(([s]) => { document.getElementById('s').innerHTML = s; }, [svgBase + banner]);
     await page.screenshot({ path: outJpg, type: 'jpeg', quality: 92 });
     await browser.close(); cleanup(); console.log('thumb ->', outJpg); return;

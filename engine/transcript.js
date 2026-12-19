@@ -91,7 +91,7 @@ function loadWords(tr, labels = {}) {
   const al = tr.alignment ?? tr.normalized_alignment ?? (tr.characters ? tr : null);
   if (Array.isArray(tr)) {
     for (const s of tr) { const k = sp.num(s.speaker); if (s.label) labels[k] = s.label; spread(k, +s.start, +s.end, s.text, true); }
-  } else if (al && Array.isArray(al.characters)) {
+  } else if (al && Array.isArray(al.characters) && Array.isArray(al.character_start_times_seconds)) {
     const a = al.character_start_times_seconds, b = al.character_end_times_seconds;
     let w = null;
     al.characters.forEach((ch, i) => { if (/\s/.test(ch)) { w = null; return; } if (!w) out.push(w = { spk: 0, s: a[i], e: b[i], t: '' }); w.t += ch; w.e = b[i]; });
@@ -103,6 +103,14 @@ function loadWords(tr, labels = {}) {
       if (Array.isArray(sg.words) && sg.words.length) {
         for (const w of sg.words) out.push({ spk: w.speaker !== undefined ? sp.num(w.speaker) : k, s: w.start_time ?? w.start, e: w.end_time ?? w.end, t: String(w.text ?? w.word ?? '').trim() });
       } else if (sg.text) spread(k, +(sg.start ?? sg.start_time), +(sg.end ?? sg.end_time), sg.text, true);
+    }
+  } else if (Array.isArray(tr.scenes)) {
+    for (const sc of tr.scenes) {
+      const k = sp.num(sc.speaker ?? sc.speaker_id);
+      const txt = sc.narration_bn ?? sc.narration ?? sc.text ?? '';
+      const s0 = +(sc.start_sec ?? sc.start ?? sc.start_time ?? 0);
+      const e0 = +(sc.end_sec ?? sc.end ?? sc.end_time ?? (s0 + (sc.duration_sec ?? 2)));
+      if (txt) spread(k, s0, Math.max(s0 + 0.25, e0), txt, true);
     }
   }
   Object.assign(labels, sp.labels);

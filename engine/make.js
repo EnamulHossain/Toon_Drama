@@ -155,7 +155,7 @@ const run = (cmd, args, opts = {}) => new Promise((res, rej) => { const p = spaw
     }
   }
   // 2) audio cues (in parallel with video)
-  const cues = { total, sr: 44100, voice: P.voice, voicePlacement: [], moods: P.audio.moods, sfx: P.audio.sfx, acoustics: P.audio.acoustics || [],
+  const cues = { total, sr: 44100, voice: P.voice, voicePlacement: [], moods: P.audio.moods, sfx: P.audio.sfx, acoustics: P.audio.acoustics || [], ...(P.audio.levels ? { levels: P.audio.levels } : {}),
     noWhoosh: !!P.audio.noWhoosh, endStinger: P.audio.endStinger !== false, soundsDir: arg('sounds') ? path.resolve(arg('sounds')) : (arg('play') && fs.existsSync(path.join(path.dirname(path.resolve(String(arg('play')))), 'sounds')) ? path.join(path.dirname(path.resolve(String(arg('play')))), 'sounds') : fs.existsSync(path.join(path.dirname(sb), 'sounds')) ? path.join(path.dirname(sb), 'sounds') : null), transitions: P.SH.filter(s => s.tin && ['dip', 'white', 'wipe'].includes(s.tin.type)).map(s => s.s), card: P.A(P.AUDIO_END) + P.TAIL };
   const cuts = [0, ...P.GAPS.map(g => g[0]).filter(x => x > 0), P.AUDIO_END];
   for (let i = 0; i < cuts.length - 1; i++) cues.voicePlacement.push([cuts[i], cuts[i + 1], P.A(cuts[i])]);
@@ -208,7 +208,7 @@ const run = (cmd, args, opts = {}) => new Promise((res, rej) => { const p = spaw
   if (arg('thumb')) {
     const thArg = arg('thumb');
     const beatsList = P.beats || [];
-    const climax = beatsList.find(b => ['shocked', 'crying', 'surprised', 'angry', 'happy'].includes(b.emotion)) || beatsList[Math.floor(beatsList.length / 2)];
+    const climax = beatsList.find(b => ['shocked', 'crying', 'surprised', 'angry', 'happy'].includes(b.emotion) || Object.values(b.face || {}).some(v => ['shocked', 'crying', 'surprised', 'angry'].includes(String(v).split('>')[0]))) || beatsList[Math.floor(beatsList.length / 2)];
     const tThumb = (thArg !== true && !isNaN(+thArg)) ? +thArg : (climax ? (climax.T0 + climax.T1) / 2 : total * 0.45);
     const titleStr = (P.story?.titleCard?.text || P.story?.raw?.title || '').trim();
     const thOut = final.replace(/\.mp4$/, '_thumb.jpg');

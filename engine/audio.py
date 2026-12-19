@@ -202,8 +202,19 @@ def A_murmur(e):   # distant crowd: several band-limited "voices" with syllable 
     add(amb, s * env(n, 1.0, 1.0) * e.get('vol', 1), e['t0'])
 def A_traffic(e):
     n = at(e['t1'] - e['t0']); tt = np.arange(n) / SR
-    s = lowp(rng.standard_normal(n), 180) * (0.7 + 0.3 * np.sin(2 * np.pi * 0.07 * tt))
-    add(amb, s * env(n, 1.0, 1.0) * e.get('vol', 1), e['t0'])
+    # Layered Dhaka street traffic: diesel bus chug (58/86 Hz) + asphalt tire noise + passing vehicle swells + subtle distant street hum
+    rumble = lowp(rng.standard_normal(n), 240) * (0.65 + 0.35 * np.sin(2 * np.pi * 0.09 * tt))
+    diesel = (0.32 * np.sin(2 * np.pi * 58 * tt + 0.4 * np.sin(2 * np.pi * 11 * tt)) + 0.22 * np.sin(2 * np.pi * 87 * tt)) * (0.65 + 0.35 * np.sin(2 * np.pi * 13 * tt))
+    rush = band(rng.standard_normal(n), 260, 1200) * (0.25 + 0.35 * np.maximum(0, np.sin(2 * np.pi * 0.38 * tt)))
+    s = 0.72 * rumble + 0.38 * diesel + 0.32 * rush
+    add(amb, s * env(n, 0.8, 0.8) * e.get('vol', 1), e['t0'])
+    t = e['t0'] + rng.uniform(1.8, 3.6)
+    while t < e['t1'] - 1.2:
+        if rng.random() < 0.65:
+            F_horn({'t0': t, 'vol': e.get('vol', 1) * 0.35, 'pan': rng.uniform(-0.6, 0.6)})
+        else:
+            F_bell({'t0': t, 'vol': e.get('vol', 1) * 0.32, 'pan': rng.uniform(-0.6, 0.6)})
+        t += rng.uniform(2.6, 5.2)
 def A_water(e):
     n = at(e['t1'] - e['t0']); tt = np.arange(n) / SR
     s = band(rng.standard_normal(n), 200, 1400) * (0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 0.25 * tt)))
@@ -254,12 +265,14 @@ def F_quack(e):
     t = e['t0']
     for k in range(2):
         d = 0.22; n = int(d * SR); s = band(harm(np.linspace(300, 260, n), n, 10, 0.6), 500, 2500) * env(n, 0.01, 0.1); add(fx, s * e.get('vol', 1) * 0.8, t); t += 0.3
-def F_horn(e):   # distant car horn, one or two short beeps
+def F_horn(e):   # Dhaka car/bus horn: crisp dual-tone or deep bus air-horn
     t = e['t0']
+    is_bus = rng.random() < 0.45
+    f1, f2 = (225, 282) if is_bus else (415, 523)
     for k in range(rng.integers(1, 3)):
-        d = rng.uniform(0.2, 0.4); n = int(d * SR); tt = np.arange(n) / SR
-        s = np.sign(np.sin(2 * np.pi * 415 * tt)) * 0.5 + np.sign(np.sin(2 * np.pi * 523 * tt)) * 0.5
-        add(fx, lowp(s, 1800) * env(n, 0.01, 0.05) * e.get('vol', 1) * 0.5, t); t += d + 0.12
+        d = rng.uniform(0.24, 0.45) if is_bus else rng.uniform(0.16, 0.30); n = int(d * SR); tt = np.arange(n) / SR
+        s = (harm(np.full(n, f1), n, 5, 0.7) + 0.9 * harm(np.full(n, f2), n, 5, 0.7)) * 0.5
+        add(fx, lowp(s, 2200) * env(n, 0.015, 0.06) * e.get('vol', 1) * (0.65 if is_bus else 0.55), t); t += d + 0.11
 def F_bell(e):   # rickshaw bell: tring-tring
     t = e['t0']
     for k in range(rng.integers(2, 4)):
@@ -297,8 +310,12 @@ def F_stamp(e):
     d = 0.12; n = int(d * SR); tt = np.arange(n) / SR; add(fx, np.sin(2 * np.pi * 90 * tt) * np.exp(-tt * 30) * e.get('vol', 1), e['t0'])
 def F_stinger(e):
     d = 1.8; n = int(d * SR); tt = np.arange(n) / SR; add(fx, np.sin(2 * np.pi * 42 * tt) * np.exp(-tt * 2.2) * e.get('vol', 1) * 0.9, e['t0'])
-def F_slip(e):
-    d = 0.1; n = int(d * SR); tt = np.arange(n) / SR; add(fx, np.sin(2 * np.pi * 130 * tt) * np.exp(-tt * 30) * e.get('vol', 1) * 0.6, e['t0'])
+def F_slip(e):   # brake screech / quick skid + low thud
+    d = 0.45; n = int(d * SR); tt = np.arange(n) / SR
+    screech = band(harm(np.linspace(1480, 920, n), n, 4, 0.8) + 0.5 * rng.standard_normal(n), 800, 2800) * env(n, 0.02, 0.18)
+    thud = np.sin(2 * np.pi * 95 * tt[:int(0.12 * SR)]) * np.exp(-tt[:int(0.12 * SR)] * 26)
+    s = screech * 0.6; s[:len(thud)] += thud * 0.5
+    add(fx, s * e.get('vol', 1) * 0.75, e['t0'])
 def F_whoosh(e):
     n = int(0.6 * SR); y = band(rng.standard_normal(n), 300, 2500) * np.sin(np.pi * np.arange(n) / n) ** 2; add(fx, y * e.get('vol', 1) * 0.3, e['t0'] - 0.4)
 def F_meow(e):

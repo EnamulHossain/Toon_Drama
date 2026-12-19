@@ -10,7 +10,7 @@ For writing a film you need `screenplay.md`, not this file. Read this to hand-co
 | `start.js` · `check.js` | draft screenplay from a voice · mistakes before rendering |
 | `play.js` | screenplay director: timing, staging, camera, bubbles, subtitles, sound |
 | `actions.js` | the `do` words → a timeline per character; `VERBS` is the full list |
-| `motion.js` | poses, walking cycles, joint solving, vehicles' riding poses |
+| `motion.js` · `physics.js` | poses, walking cycles, joint solving, vehicles' riding poses · deterministic 2D physics (anticipation, gravity/bounce, load tilt, spring lag, vehicle coupling, crowd push) |
 | `lib.js` · `profile.js` | drawing people (front, 3/4, back) · side view |
 | `designer.js` · `cast_presets.js` | character spec → drawing · ready characters |
 | `envs.js` · `anim_props.js` · `scenes.js` | locations and their doors/seats · moving props · classic sets |

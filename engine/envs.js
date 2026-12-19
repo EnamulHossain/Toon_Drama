@@ -10,6 +10,7 @@ const L = require('./lib');
 const S = require('./scenes');
 const LT = require('./lighting');
 const DP = require('./depth');
+const PH = require('./physics');
 const { DYN, DYN_NAMES } = require('./anim_props');
 const { animal, SPECIES: ALL_SPECIES } = require('./animals');
 const { C, g, rect, text, line, path, ell, circ, shade, uid } = L;
@@ -2640,11 +2641,25 @@ Object.assign(B, {
   },
   dhaka_bus_crowded: (spec) => {
     const fl = 1010, sc = 1.48;
+    const rodY = 500;
+    const drawMan = (p, T) => p.view === 'front' ? L.character({ ...p, handR: 'fist', handL: 'fist', noShadow: true, t: T }) : L.characterSide({ ...p, handR: 'fist', handL: 'fist', noShadow: true, t: T }, p.view === 'left' ? 'left' : 'right');
+    const handPos = (p, jostle, leanDeg = 0) => {
+      const side = p.view === 'front' ? 0 : (p.view === 'left' ? -1 : 1);
+      const hx = p.x + jostle + (side === 0 ? 51 * p.sc : side * 24 * p.sc) + Math.sin(leanDeg * Math.PI / 180) * 145 * p.sc;
+      const hy = p.y - 242 * p.sc + Math.abs(leanDeg) * 0.7;
+      return [hx, hy];
+    };
+    const drawStrap = (hx, hy, rodTop) => {
+      const strapTopX = hx - (hx - hx) * 0;
+      const strapBot = Math.max(rodTop + 20, hy - 10);
+      return line(strapTopX, rodTop, hx, strapBot, { stroke: '#262b32', sw: 4.2 }) +
+        path(`M ${hx - 12} ${strapBot} L ${hx + 12} ${strapBot} L ${hx + 9} ${hy + 12} L ${hx - 9} ${hy + 12} Z`, '#e07a24', { sw: 2 });
+    };
     return {
       floor: fl, sc, bw: W, indoor: true,
-      slots: { left: 740, mid: 1180, right: 480 },
+      slots: { left: 745, mid: 825, right: 905 },
       draw: (c) => {
-        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec), jolt = Math.sin(T * 13) * 2.0;
+        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec), jolt = Math.sin(T * 13) * 2.2;
         const winId = uid('bw');
         // 1. Moving Dhaka City Traffic & Metro Viaduct scrolling outside bus windows
         let city = sky(spec.time ?? 'day', W, 470, c);
@@ -2673,54 +2688,217 @@ Object.assign(B, {
           wall += line(wx, 232, wx + 405, 232, { stroke: '#4a545e', sw: 4 }) + line(wx + 202, 232, wx + 202, 438, { stroke: '#4a545e', sw: 3.5 });
           wall += `<polygon points="${wx + 30},138 ${wx + 95},138 ${wx + 45},428 ${wx + 12},428" fill="#ffffff" opacity="0.14"/>`;
         }
-        // Authentic Dhaka Bus Signboards (clean width)
+        // Authentic Dhaka Bus Signboards
         wall += rect(70, 56, 300, 36, '#d94436', { sw: 1.8, rx: 5 }) + text(220, 80, 'সংরক্ষিত আসন: মহিলা ও প্রতিবন্ধী', { size: 15, fill: '#fff' });
         wall += rect(1510, 56, 340, 36, '#fff8eb', { sw: 1.8, rx: 5 }) + text(1680, 80, 'মিরপুর ১০ ↔ ফার্মগেট ↔ মতিঝিল', { size: 15, fill: '#1e2838' });
-        // 3. Full Row of High-Back Bus Seats + Real Seated Passengers (clear expressive faces!)
+        // 3. Full Row of High-Back Bus Seats + Seated Passengers facing travel direction (side view)
         const seatedSpecs = [
-          { x: 185, facing: '3/4R', gender: 'female', top: '#7c3aed', bottom: 'skirt', hair: 'bun', headwear: 'hijab', hijabColor: '#5b3c7a', expr: 'worried', poseL: 'hold', poseR: 'hold' },
-          { x: 430, facing: '3/4R', gender: 'male', top: '#3b82f6', bottom: 'pajama', hair: 'short', glasses: true, mustache: 'thin', expr: 'sad', poseL: 'fold', poseR: 'fold' },
-          { x: 675, facing: '3/4L', gender: 'female', age: 'elder', top: '#e2e8f0', bottom: 'skirt', hair: 'lowbun', headwear: 'hijabOld', hijabColor: '#d8d4ca', glasses: true, old: true, expr: 'neutral', poseL: 'hold', poseR: 'hold' },
-          { x: 960, facing: '3/4R', gender: 'male', top: '#e0703a', bottom: 'pajama', hair: 'sidePart', stubble: true, expr: 'annoyed', poseL: 'fold', poseR: 'phone' },
-          { x: 1245, facing: '3/4L', gender: 'female', top: '#c0396b', bottom: 'pajama', orna: '#f59e0b', hair: 'braid', lashes: true, expr: 'talking', poseL: 'hold', poseR: 'hold' },
-          { x: 1490, facing: '3/4L', gender: 'male', top: '#2f8a8a', bottom: 'pajama', hair: 'curly', expr: 'worried', poseL: 'hold', poseR: 'hold' },
-          { x: 1735, facing: '3/4L', gender: 'male', age: 'elder', top: '#f1ece0', bottom: 'pajama', headwear: 'tupi', beard: 'grey', old: true, expr: 'sad', poseL: 'fold', poseR: 'fold' },
+          { x: 170, view: 'right', gender: 'female', top: '#7c3aed', bottom: 'skirt', hair: 'bun', headwear: 'hijab', hijabColor: '#5b3c7a', expr: 'worried', poseL: 'hold', poseR: 'hold' },
+          { x: 425, view: 'right', gender: 'male', top: '#3b82f6', bottom: 'pajama', hair: 'short', glasses: true, mustache: 'thin', expr: 'sad', poseL: 'fold', poseR: 'fold' },
+          { x: 685, view: 'front', gender: 'female', age: 'elder', top: '#e2e8f0', bottom: 'skirt', hair: 'lowbun', headwear: 'hijabOld', hijabColor: '#d8d4ca', glasses: true, old: true, expr: 'neutral', poseL: 'hold', poseR: 'hold' },
+          { x: 960, view: 'right', gender: 'male', top: '#e0703a', bottom: 'pajama', hair: 'sidePart', stubble: true, expr: 'annoyed', poseL: 'fold', poseR: 'phone' },
+          { x: 1235, view: 'right', gender: 'female', top: '#c0396b', bottom: 'pajama', orna: '#f59e0b', hair: 'braid', lashes: true, expr: 'talking', poseL: 'hold', poseR: 'hold' },
+          { x: 1495, view: 'right', gender: 'male', top: '#2f8a8a', bottom: 'pajama', hair: 'curly', expr: 'worried', poseL: 'hold', poseR: 'hold' },
+          { x: 1750, view: 'left', gender: 'male', age: 'elder', top: '#f1ece0', bottom: 'pajama', headwear: 'tupi', beard: 'grey', old: true, expr: 'sad', poseL: 'fold', poseR: 'fold' },
         ];
         for (const p of seatedSpecs) {
           const sx = p.x;
           wall += rect(sx - 96, 468, 192, 342, '#245882', { sw: 2.2, rx: 18 }) + rect(sx - 82, 474, 164, 52, '#d8e0e8', { sw: 1.6, rx: 12 });
           wall += rect(sx - 88, 456, 176, 14, '#c0cad4', { sw: 1.6, rx: 6 });
-          wall += g(L.character({ ...p, sit: true, noShadow: true, t: T }), `translate(${sx} 825) scale(1.16)`);
+          wall += g(drawMan({ ...p, sit: true }, T), `translate(${sx} 825) scale(1.16)`);
           wall += rect(sx - 98, 725, 196, 88, '#1e4a6e', { sw: 2, rx: 10 });
         }
-        // 4. Vertical Stanchion Poles + Tightly Packed Crowd Pushing/Jostling in Aisle!
-        const standSpecs = [
-          { x: 255, sc: 1.24, facing: '3/4R', gender: 'male', top: '#475569', bottom: 'pajama', hair: 'short', beard: 'short', expr: 'worried', poseL: 'down', poseR: 'stretch' },
-          { x: 390, sc: 1.28, facing: '3/4L', gender: 'male', top: '#0284c7', bottom: 'pajama', hair: 'sidePart', stubble: true, expr: 'annoyed', poseL: 'stretch', poseR: 'hold' },
-          { x: 545, sc: 1.26, facing: '3/4R', gender: 'male', top: '#f8fafc', bottom: 'pajama', tie: '#b91c1c', hair: 'sidePart', glasses: true, expr: 'worried', poseL: 'stretch', poseR: 'hold', prop: 'bag' },
-          { x: 700, sc: 1.22, facing: '3/4R', gender: 'male', top: '#4d7c0f', bottom: 'pajama', hair: 'short', mustache: 'thin', expr: 'confused', poseL: 'down', poseR: 'stretch' },
-          { x: 845, sc: 1.30, facing: '3/4L', gender: 'male', top: '#b45309', bottom: 'pajama', hair: 'short', mustache: 'handlebar', expr: 'angry', poseL: 'down', poseR: 'stretch' },
-          { x: 1020, sc: 1.25, facing: '3/4R', gender: 'male', top: '#0f766e', bottom: 'pajama', hair: 'short', stubble: true, expr: 'annoyed', poseL: 'stretch', poseR: 'down' },
-          { x: 1175, sc: 1.29, facing: '3/4L', gender: 'male', top: '#dc2626', bottom: 'pajama', hair: 'curly', expr: 'shocked', poseL: 'hold', poseR: 'stretch' },
-          { x: 1350, sc: 1.24, facing: '3/4R', gender: 'male', top: '#334155', bottom: 'pajama', hair: 'flat', glasses: true, expr: 'worried', poseL: 'down', poseR: 'stretch' },
-          { x: 1510, sc: 1.28, facing: '3/4L', gender: 'male', top: '#6d28d9', bottom: 'pajama', hair: 'short', expr: 'annoyed', poseL: 'stretch', poseR: 'down' },
-          { x: 1675, sc: 1.25, facing: '3/4L', gender: 'male', top: '#0e7490', bottom: 'pajama', hair: 'short', beard: 'short', expr: 'tired', poseL: 'stretch', poseR: 'hold' },
+        // 4. Overhead Stainless Grab Bar at Reachable Height (y=472) & Vertical Poles
+        wall += rect(20, rodY, W - 40, 11, '#e2e8f0', { sw: 2, rx: 5 });
+        for (const px of [210, 620, 1140, 1630]) wall += rect(px - 6, 98, 12, 725, '#dfe6ec', { sw: 1.8 }) + line(px - 2, 100, px - 2, 820, { stroke: '#fff', sw: 2, op: 0.6 });
+        // 5. Ultra-Cramped Shoulder-to-Shoulder & Foot-Overlapping Standing Crowd (mostly true SIDE PROFILE facing travel dir!)
+        const backCrowd = [
+          { x: 95, y: 924, sc: 1.30, view: 'right', gender: 'male', top: '#475569', bottom: 'pajama', hair: 'short', beard: 'short', expr: 'worried', poseL: 'down', poseR: 'stretch' },
+          { x: 162, y: 932, sc: 1.32, view: 'right', gender: 'male', top: '#0284c7', bottom: 'pajama', hair: 'sidePart', stubble: true, expr: 'annoyed', poseL: 'hold', poseR: 'stretch' },
+          { x: 230, y: 920, sc: 1.29, view: 'right', gender: 'male', top: '#64748b', bottom: 'pajama', hair: 'short', expr: 'sad', poseL: 'down', poseR: 'stretch' },
+          { x: 298, y: 934, sc: 1.33, view: 'right', gender: 'male', top: '#f8fafc', bottom: 'pajama', tie: '#b91c1c', hair: 'sidePart', glasses: true, expr: 'worried', poseL: 'hold', poseR: 'stretch', prop: 'bag' },
+          { x: 368, y: 924, sc: 1.30, view: 'right', gender: 'male', top: '#4d7c0f', bottom: 'pajama', hair: 'short', mustache: 'thin', expr: 'confused', poseL: 'down', poseR: 'stretch' },
+          { x: 438, y: 932, sc: 1.32, view: 'right', gender: 'male', top: '#b45309', bottom: 'pajama', hair: 'short', mustache: 'handlebar', expr: 'angry', poseL: 'down', poseR: 'stretch' },
+          { x: 510, y: 926, sc: 1.30, view: 'right', gender: 'male', top: '#0f766e', bottom: 'pajama', hair: 'short', stubble: true, expr: 'annoyed', poseL: 'down', poseR: 'stretch' },
+          { x: 582, y: 934, sc: 1.32, view: 'front', gender: 'male', top: '#65a30d', bottom: 'pajama', hair: 'curly', expr: 'worried', poseL: 'down', poseR: 'stretch' },
+          { x: 655, y: 926, sc: 1.30, view: 'right', gender: 'male', top: '#9a3412', bottom: 'pajama', hair: 'flat', glasses: true, expr: 'sad', poseL: 'down', poseR: 'stretch' },
+          { x: 1055, y: 928, sc: 1.31, view: 'right', gender: 'male', top: '#dc2626', bottom: 'pajama', hair: 'curly', expr: 'shocked', poseL: 'hold', poseR: 'stretch' },
+          { x: 1125, y: 934, sc: 1.33, view: 'right', gender: 'male', top: '#334155', bottom: 'pajama', hair: 'flat', glasses: true, expr: 'worried', poseL: 'down', poseR: 'stretch' },
+          { x: 1195, y: 924, sc: 1.30, view: 'left', gender: 'male', top: '#6d28d9', bottom: 'pajama', hair: 'short', expr: 'annoyed', poseL: 'stretch', poseR: 'down' },
+          { x: 1265, y: 932, sc: 1.32, view: 'right', gender: 'male', top: '#0e7490', bottom: 'pajama', hair: 'short', beard: 'short', expr: 'sad', poseL: 'down', poseR: 'stretch' },
+          { x: 1338, y: 924, sc: 1.30, view: 'right', gender: 'male', top: '#78716c', bottom: 'pajama', hair: 'sidePart', expr: 'sleepy', poseL: 'down', poseR: 'stretch' },
+          { x: 1410, y: 934, sc: 1.33, view: 'right', gender: 'male', top: '#1d4ed8', bottom: 'pajama', hair: 'short', glasses: true, expr: 'worried', poseL: 'hold', poseR: 'stretch' },
+          { x: 1482, y: 926, sc: 1.30, view: 'front', gender: 'male', top: '#a16207', bottom: 'pajama', hair: 'curly', mustache: 'thin', expr: 'annoyed', poseL: 'down', poseR: 'stretch' },
+          { x: 1554, y: 932, sc: 1.32, view: 'right', gender: 'male', top: '#047857', bottom: 'pajama', hair: 'short', expr: 'worried', poseL: 'down', poseR: 'stretch' },
+          { x: 1628, y: 926, sc: 1.30, view: 'right', gender: 'male', top: '#4338ca', bottom: 'pajama', hair: 'flat', expr: 'sad', poseL: 'down', poseR: 'stretch' },
+          { x: 1702, y: 934, sc: 1.32, view: 'left', gender: 'male', top: '#b91c1c', bottom: 'pajama', hair: 'short', expr: 'angry', poseL: 'stretch', poseR: 'hold' },
+          { x: 1776, y: 926, sc: 1.30, view: 'left', gender: 'male', top: '#0369a1', bottom: 'pajama', hair: 'curly', expr: 'worried', poseL: 'stretch', poseR: 'down' },
         ];
-        for (const px of [360, 880, 1430]) wall += rect(px - 6, 98, 12, 725, '#dfe6ec', { sw: 1.8 }) + line(px - 2, 100, px - 2, 820, { stroke: '#fff', sw: 2, op: 0.6 });
-        standSpecs.forEach((p, i) => {
-          const jostle = Math.sin(T * 4.4 + i * 1.15) * 11;
-          const lean = Math.sin(T * 4.4 + i * 1.15) * 3.4;
-          wall += g(L.character({ ...p, expr: p.expr === 'tired' ? 'sad' : p.expr, lean, noShadow: true, t: T }), `translate(${(p.x + jostle).toFixed(1)} 920) scale(${p.sc})`);
+        // Second front-aisle overlapping crowd packed tight beside each other and overlapping feet (y=982..998)
+        const frontCrowd = [
+          { x: 135, y: 984, sc: 1.38, view: 'right', gender: 'male', top: '#52525b', bottom: 'pajama', hair: 'short', expr: 'annoyed', poseL: 'fold', poseR: 'stretch' },
+          { x: 208, y: 992, sc: 1.40, view: 'right', gender: 'male', top: '#7f1d1d', bottom: 'pajama', hair: 'sidePart', glasses: true, expr: 'worried', poseL: 'hold', poseR: 'stretch' },
+          { x: 282, y: 986, sc: 1.38, view: 'right', gender: 'male', top: '#1e3a8a', bottom: 'pajama', hair: 'short', stubble: true, expr: 'angry', poseL: 'down', poseR: 'stretch' },
+          { x: 356, y: 994, sc: 1.40, view: 'right', gender: 'male', top: '#9a3412', bottom: 'pajama', hair: 'curly', expr: 'worried', poseL: 'hold', poseR: 'stretch' },
+          { x: 432, y: 986, sc: 1.38, view: 'right', gender: 'male', top: '#365314', bottom: 'pajama', hair: 'short', expr: 'sad', poseL: 'down', poseR: 'stretch' },
+          { x: 508, y: 994, sc: 1.40, view: 'front', gender: 'male', top: '#4b5563', bottom: 'pajama', hair: 'flat', mustache: 'thin', expr: 'annoyed', poseL: 'down', poseR: 'stretch' },
+          { x: 584, y: 988, sc: 1.38, view: 'right', gender: 'male', top: '#065f46', bottom: 'pajama', hair: 'short', expr: 'worried', poseL: 'hold', poseR: 'stretch' },
+          { x: 1320, y: 986, sc: 1.39, view: 'right', gender: 'male', top: '#4c1d95', bottom: 'pajama', hair: 'sidePart', expr: 'annoyed', poseL: 'hold', poseR: 'stretch' },
+          { x: 1396, y: 994, sc: 1.40, view: 'right', gender: 'male', top: '#0f766e', bottom: 'pajama', hair: 'short', mustache: 'thin', expr: 'worried', poseL: 'down', poseR: 'stretch' },
+          { x: 1472, y: 988, sc: 1.38, view: 'right', gender: 'male', top: '#991b1b', bottom: 'pajama', hair: 'flat', glasses: true, expr: 'angry', poseL: 'hold', poseR: 'stretch' },
+          { x: 1548, y: 994, sc: 1.40, view: 'front', gender: 'male', top: '#3f3f46', bottom: 'pajama', hair: 'short', expr: 'sad', poseL: 'stretch', poseR: 'hold' },
+          { x: 1624, y: 986, sc: 1.38, view: 'left', gender: 'male', top: '#1d4ed8', bottom: 'pajama', hair: 'curly', expr: 'worried', poseL: 'stretch', poseR: 'down' },
+          { x: 1700, y: 994, sc: 1.40, view: 'left', gender: 'male', top: '#7c2d12', bottom: 'pajama', hair: 'short', expr: 'annoyed', poseL: 'stretch', poseR: 'hold' },
+        ];
+        const bk = c?.brake ?? null, bWhip = bk?.whip ?? 0, bDir = bk?.dir ?? 1;
+        [...backCrowd, ...frontCrowd].forEach((p, i) => {
+          const jostle = Math.sin(T * 4.6 + i * 1.15) * 7 + 22 * bDir * bWhip;
+          const baseLean = Math.sin(T * 4.6 + i * 1.15) * 2.8;
+          const brkLean = 20 * bWhip;
+          const pActive = Math.abs(bWhip) > 0.2 ? { ...p, view: bDir < 0 ? 'left' : 'right', expr: bWhip > 0.25 ? 'shocked' : p.expr } : p;
+          if (pActive.poseR === 'stretch' || pActive.poseL === 'stretch') {
+            const [hx, hy] = handPos(pActive, jostle, (baseLean + brkLean) * (pActive.view === 'left' ? -1 : 1));
+            const topX = hx - bDir * 28 * bWhip;
+            const strapBot = Math.max(rodY + 24, hy - 10);
+            wall += line(topX, rodY + 4, hx, strapBot, { stroke: '#262b32', sw: 4.2 }) +
+              path(`M ${hx - 12} ${strapBot} L ${hx + 12} ${strapBot} L ${hx + 9} ${hy + 12} L ${hx - 9} ${hy + 12} Z`, '#e07a24', { sw: 2 });
+          }
+          wall += g(drawMan({ ...pActive, lean: baseLean + brkLean }, T), `translate(${(p.x + jostle).toFixed(1)} ${p.y}) scale(${p.sc})`);
         });
-        // Overhead stainless steel rod + swinging orange grab handles meeting raised hands
-        wall += rect(30, 310, W - 60, 11, '#e2e8f0', { sw: 2, rx: 5 });
-        for (let i = 0; i < 10; i++) {
-          const rx = 140 + i * 182, sw = Math.sin(T * 5.2 + i * 0.9) * 7.5;
-          wall += g(line(0, 0, 0, 62, { stroke: '#3a424a', sw: 4 }) + path('M -16 62 L 16 62 L 11 86 L -11 86 Z', '#e07a24', { sw: 2 }), `translate(${rx} 320) rotate(${sw.toFixed(1)})`);
-        }
-        bus += g(wall, `translate(0 ${jolt.toFixed(2)})`);
+        bus += g(wall, `translate(${(bDir * -10 * bWhip).toFixed(1)} ${jolt.toFixed(2)}) rotate(${((c?.vehicle?.noseDive ?? 0) * 0.18).toFixed(2)} 960 720)`);
         if (nt) bus += indoorNight(W, [[280, 60, 460, '#dff0ff', 0.45], [960, 60, 460, '#dff0ff', 0.45], [1640, 60, 460, '#dff0ff', 0.45]]);
         return bus;
+      },
+      fg: (c) => {
+        const T = c?.T ?? c?.t ?? 0, jolt = Math.sin(T * 13) * 2.2;
+        const bk = c?.brake ?? null, bWhip = bk?.whip ?? 0, bDir = bk?.dir ?? 1;
+        const doList = [].concat(c?.beat?.do ?? []);
+        const raised = new Set(doList.filter(x => /^(raise_hand|raise_hands|stretch):/.test(x)).map(x => x.split(':')[1]));
+        const st = c?.st ?? {}, facingMap = c?.beat?.facing ?? {};
+        let f = rect(600, rodY - 2, 720, 11, '#eef3f7', { sw: 2, rx: 5 });
+        const slots = new Set([680, 775.5, 855.5, 940.5, 1020, 1105]);
+        const strapDraw = (hx, hy) => {
+          const topX = hx - bDir * 30 * bWhip, strapBot = Math.max(rodY + 25, hy - 10);
+          return line(topX, rodY + 5, hx, strapBot, { stroke: '#262b32', sw: 4.5 }) +
+            path(`M ${hx - 12} ${strapBot} L ${hx + 12} ${strapBot} L ${hx + 9} ${hy + 12} L ${hx - 9} ${hy + 12} Z`, '#e07a24', { sw: 2 });
+        };
+        for (const id of raised) {
+          const s = st[id]; if (!s || !s.vis) continue;
+          const fc = bk && bWhip > 0.2 ? (bDir < 0 ? 'side_left' : 'side_right') : (facingMap[id] ?? s.view);
+          const side = (fc === 'side_left' || fc === 'left' || s.dir < 0) ? -1 : (fc === 'side_right' || fc === 'right' || s.view === 'side') ? 1 : 0;
+          const hx = s.x + 24 * bDir * bWhip + (side !== 0 ? side * 24 * sc : 51 * sc) + bDir * 44 * bWhip;
+          f += strapDraw(hx, fl - 242 * sc + Math.abs(bWhip) * 14);
+          for (const sx of [...slots]) if (Math.abs(sx - (s.x + (side !== 0 ? side * 24 * sc : 0))) < 42) slots.delete(sx);
+        }
+        for (const rx of slots) f += strapDraw(rx + bDir * 34 * bWhip, rodY + 62);
+        return g(f, `translate(0 ${jolt.toFixed(2)})`);
+      },
+    };
+  },
+  dhaka_bus_door: (spec) => {
+    const fl = 980, sc = 1.44;
+    const busPos = (c) => {
+      const T = c?.T ?? c?.t ?? 0, lt = c?.lt ?? T, dep = c?.busDepart;
+      const v = c?.vehicle ?? PH.vehicleState({ T, lt, cruiseV: 220, wheelR: 68, departAt: dep ?? null, brakeAt: c?.brake?.at ?? null });
+      return { bx: v.bx, scroll: v.scroll, moving: v.moving, wheelRad: v.wheelRad, noseDive: v.noseDive, windDrag: v.windDrag, bump: v.bump };
+    };
+    return {
+      floor: fl, sc, bw: W, indoor: false,
+      slots: { left: 760, mid: 920, right: 1320 },
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec);
+        const { bx: busX, scroll, moving, wheelRad, noseDive, windDrag, bump } = busPos(c);
+        let s = sky(spec.time ?? 'day', W, 620, c);
+        // Dhaka street & buildings (scroll gently while coasting, stay planted as solid ground once jumper lands & bus speeds away!)
+        let strip = rect(-400, 190, 4800, 28, nt ? '#2b323d' : '#96a0ab', { stroke: 'none' });
+        for (let px = -200; px < 4400; px += 440) strip += rect(px, 218, 38, 380, nt ? '#222832' : '#808a96', { stroke: 'none' });
+        for (let i = -1; i < 18; i++) {
+          const bx0 = i * 245, bh = 190 + ((Math.abs(i) * 59) % 170);
+          strip += rect(bx0, 600 - bh, 220, bh, nt ? '#1e2738' : ['#d6b896', '#9bb5c9', '#cca792', '#b6c4b0', '#dfd0a8'][Math.abs(i) % 5], { sw: 1.8 });
+          for (let wy = 620 - bh; wy < 575; wy += 42) for (let wx = bx0 + 22; wx < bx0 + 195; wx += 44) strip += rect(wx, wy, 20, 22, nt ? ((wx + wy) % 3 ? '#f4d378' : '#263042') : '#6e8ea6', { stroke: 'none' });
+        }
+        strip += rect(-400, 600, 4800, 340, nt ? '#2b2f36' : '#585e66', { stroke: 'none' });
+        for (let dx = -200; dx < 4400; dx += 200) strip += rect(dx, 760, 110, 11, '#f2eee4', { stroke: 'none', op: 0.78 });
+        s += `<g transform="translate(${scroll.toFixed(1)} 0)">${strip}</g>`;
+        s += rect(-10, 915, W + 20, 170, nt ? '#3c3832' : '#b8a892', { sw: 2.5 });
+        if (busX > 2400) return s; // Bus has already sped completely off-screen to the right!
+        // Life-sized Dhaka Local Bus Exterior + Open Folding Gate translated cleanly by busX
+        const by = 185 + bump;
+        const winClip = uid('bdw'), drvClip = uid('bdd');
+        let bus = ell(busX + 560, 985, 580, 22, 'rgba(20,18,16,0.3)', { stroke: 'none' });
+        bus += `<defs>
+          <clipPath id="${winClip}">${[0, 1].map(w => `<rect x="${30 + w * 315}" y="${by + 135}" width="290" height="290" rx="14"/>`).join('')}</clipPath>
+          <clipPath id="${drvClip}"><path d="M 965 ${by + 125} L 1100 ${by + 132} Q 1122 ${by + 185} 1122 ${by + 420} L 965 ${by + 420} Z"/></clipPath>
+        </defs>`;
+        // Bus body with cutout for OPEN doorway at x = 670..940
+        bus += path(`M -10 ${by + 20} L 1060 ${by + 20} Q 1110 ${by + 26} 1120 ${by + 110} L 1125 ${by + 740} Q 1125 ${by + 785} 1085 ${by + 785} L 940 ${by + 785} L 940 ${by + 125} L 670 ${by + 125} L 670 ${by + 785} L -10 ${by + 785} Z`, '#2d7a4f', { sw: 3 });
+        bus += rect(-10, by + 485, 680, 62, '#d94436', { sw: 2 }) + rect(940, by + 485, 184, 62, '#d94436', { sw: 2 });
+        bus += rect(360, by + 42, 460, 44, '#fff8eb', { sw: 2, rx: 6 }) + text(590, by + 72, 'মিরপুর ১০ ↔ মতিঝিল • সিটিং সার্ভিস', { size: 22, fill: '#1e2838' });
+        for (let w = 0; w < 2; w++) bus += rect(30 + w * 315, by + 135, 290, 290, nt ? '#324860' : '#a8d4ed', { sw: 2, rx: 14 });
+        const winSpecs = [
+          { top: '#475569', hair: 'short', mustache: 'thin', expr: 'worried', poseR: 'down' },
+          { top: '#b45309', hair: 'sidePart', glasses: true, expr: 'annoyed', poseR: 'stretch' },
+          { top: '#0f766e', hair: 'flat', expr: 'sad', poseR: 'down' },
+          { top: '#1d4ed8', hair: 'short', headwear: 'tupi', expr: 'worried', poseR: 'stretch' },
+          { top: '#dc2626', hair: 'sidePart', expr: 'shocked', poseR: 'down' },
+          { top: '#6d28d9', hair: 'curly', glasses: true, expr: 'annoyed', poseR: 'stretch' },
+          { top: '#047857', hair: 'short', beard: 'short', expr: 'sad', poseR: 'down' },
+          { top: '#9a3412', hair: 'flat', expr: 'worried', poseR: 'stretch' },
+        ];
+        let winPax = '';
+        for (let w = 0; w < 2; w++) {
+          const wx = 30 + w * 315;
+          for (let k = 0; k < 4; k++) {
+            const px = wx + 44 + k * 66, sp0 = winSpecs[w * 4 + k];
+            winPax += g(L.characterSide({ gender: 'male', ...sp0, poseL: 'down', noShadow: true, t: T }, 'right'), `translate(${px} ${by + 530}) scale(1.02)`);
+          }
+        }
+        bus += g(winPax, null, { clip: `url(#${winClip})` });
+        for (let w = 0; w < 2; w++) {
+          const wx = 30 + w * 315;
+          bus += rect(wx, by + 135, 290, 290, 'none', { stroke: '#1e2838', sw: 5, rx: 14 });
+          bus += line(wx, by + 245, wx + 290, by + 245, { stroke: '#3a424c', sw: 5 });
+        }
+        // Dark interior behind open doorway + steps + hanging passenger + helper during departure
+        bus += rect(670, by + 125, 270, 660, '#1e2730', { sw: 2.5 });
+        bus += g(L.characterSide({ gender: 'male', top: '#4f6d8c', hair: 'short', mustache: 'thin', expr: 'worried', poseL: 'down', poseR: 'stretch', noShadow: true, t: T }, 'right'), `translate(715 ${by + 740}) scale(1.24)`);
+        if (c?.busDepart != null) bus += g(L.characterSide({ gender: 'male', top: '#d97736', bottom: 'pajama', pajama: '#3b4252', hair: 'short', mustache: 'thin', expr: 'smug', poseL: 'down', poseR: 'stretch', noShadow: true, t: T }, 'right'), `translate(765 ${by + 775}) scale(1.36)`);
+        bus += rect(670, by + 695, 270, 42, '#475569', { sw: 2.4 }) + rect(670, by + 737, 270, 48, '#334155', { sw: 2.6 });
+        // Front windshield + side-profile driver
+        bus += path(`M 965 ${by + 125} L 1100 ${by + 132} Q 1122 ${by + 185} 1122 ${by + 420} L 965 ${by + 420} Z`, nt ? '#3b526b' : '#b8e0f6', { sw: 3 });
+        bus += g(g(L.characterSide({ gender: 'male', top: '#546373', hair: 'flat', glasses: true, mustache: 'handlebar', expr: 'determined', noShadow: true, sit: true }, 'right'), `translate(1038 ${by + 510}) scale(1.18)`), null, { clip: `url(#${drvClip})` });
+        bus += path(`M 965 ${by + 125} L 1100 ${by + 132} Q 1122 ${by + 185} 1122 ${by + 420} L 965 ${by + 420} Z`, 'none', { stroke: '#1e2838', sw: 4 });
+        // Bumper, headlight, wheels spinning at exact displacement RPM
+        bus += rect(-10, by + 768, 1142, 28, '#262a30', { sw: 2.2, rx: 5 });
+        bus += rect(1082, by + 650, 38, 42, nt ? '#fff5a0' : '#f7e588', { sw: 2, rx: 6 });
+        const spkDeg = ((wheelRad * 180) / Math.PI) % 360;
+        for (const wx of [250, 1020]) {
+          bus += circ(wx, by + 792, 68, '#20242a', { sw: 3 }) + circ(wx, by + 792, 34, '#9aa3ad', { sw: 2.2 });
+          bus += g(line(-28, 0, 28, 0, { stroke: '#4a5562', sw: 5 }) + line(0, -28, 0, 28, { stroke: '#4a5562', sw: 5 }), `translate(${wx} ${by + 792}) rotate(${spkDeg.toFixed(1)})`);
+        }
+        if (moving) {
+          // Speed lines scaled by windDrag + exhaust puffs while bus rockets rightward off screen
+          const tLoc = c?.lt ?? T, swing = Math.min(1, 0.22 + tLoc * 1.25), leafW = Math.round(135 * (1 - swing * 0.72));
+          bus += rect(670, by + 125, leafW, 650, '#1f5e3b', { sw: 2.8, rx: 4 }) + rect(940 - leafW, by + 125, leafW, 650, '#1f5e3b', { sw: 2.8, rx: 4 });
+          bus += rect(666, by + 230, 12, 495, '#e2e8f0', { sw: 2, rx: 5 }) + rect(932, by + 230, 12, 495, '#e2e8f0', { sw: 2, rx: 5 });
+          for (let k = 0; k < 4; k++) bus += line(-80 - k * 75, by + 240 + k * 145, -18 - k * 45, by + 240 + k * 145, { stroke: '#ffffff', sw: 4, op: +(0.25 + 0.35 * windDrag).toFixed(2) });
+        }
+        const pitch = noseDive ? ` rotate(${(noseDive * 0.45).toFixed(2)} 620 820)` : '';
+        return s + ((busX || noseDive) ? g(bus, `translate(${busX.toFixed(1)} 0)${pitch}`) : bus);
+      },
+      fg: (c) => {
+        const T = c?.T ?? c?.t ?? 0, bump = Math.sin(T * 11) * 1.8, by = 185 + bump;
+        const { bx: busX, moving } = busPos(c);
+        if (moving || busX > 2400) return ''; // While bus accelerates past jumper on sidewalk, draw bus behind Rakib!
+        const tLoc = c?.lt ?? c?.T ?? 1;
+        const swing = Math.min(1, 0.22 + tLoc * 1.25);
+        const leafW = Math.round(135 * (1 - swing * 0.72));
+        let fgOut = '';
+        fgOut += rect(670, by + 125, leafW, 650, '#1f5e3b', { sw: 2.8, rx: 4 }) + rect(676, by + 160, Math.max(8, leafW - 12), 210, '#8cc4e0', { sw: 2, rx: 4, op: 0.75 });
+        fgOut += rect(940 - leafW, by + 125, leafW, 650, '#1f5e3b', { sw: 2.8, rx: 4 }) + rect(946 - leafW, by + 160, Math.max(8, leafW - 12), 210, '#8cc4e0', { sw: 2, rx: 4, op: 0.75 });
+        fgOut += rect(666, by + 230, 12, 495, '#e2e8f0', { sw: 2, rx: 5 }) + rect(932, by + 230, 12, 495, '#e2e8f0', { sw: 2, rx: 5 });
+        fgOut += rect(670, by + 115, 270, 16, '#1e4e32', { sw: 2 });
+        return fgOut;
       },
     };
   },
@@ -2856,7 +3034,7 @@ function kit(spec) {
     try { const out = b.draw(c) + (b.indoor ? '' : ambientOutdoor(spec, c, k.bw)) + decorate(spec, c) + (spec.texture === false ? '' : DP.texture(spec, k, k.bw)) + post(c) + overlay({ ...spec, indoor: b.indoor }, _drawCtx, k.bw); k.lamps = LT.lampsNow(); return out; }
     finally { _drawCtx = null; }
   };
-  k.fg = (c) => fgFrame(spec, k, c);
+  k.fg = (c) => (b.fg ? b.fg(c) : '') + fgFrame(spec, k, c);
   /** doors [{x, y (threshold), w, h, col}] and seats [{type, x, y (feet), h}] of this location, read from one drawing of it */
   let anchors = null;
   k.anchors = () => {
