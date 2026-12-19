@@ -124,34 +124,61 @@ def pluck(note, dur=2.2, vol=1.0, bright=1.0):
     n = int(dur * SR); t = np.arange(n) / SR; f = nf(note)
     s = np.sin(2 * np.pi * f * t) + 0.3 * bright * np.sin(4 * np.pi * f * t) * np.exp(-t * 3) + 0.1 * bright * np.sin(6 * np.pi * f * t) * np.exp(-t * 5)
     return s * np.exp(-t * 2.2) * env(n, 0.004, 0.2) * vol
-def progression(buf, t0, t1, chords, bar, vol, arp=None, arpvol=0.0, bright=1.0, up=0):
+def bass_note(note, dur=1.2, vol=0.14):
+    n = int(dur * SR); t = np.arange(n) / SR; f = nf(note) * 0.5
+    s = np.sin(2 * np.pi * f * t) + 0.25 * np.sin(4 * np.pi * f * t) * np.exp(-t * 4)
+    return s * env(n, 0.015, min(0.28, dur * 0.45)) * vol
+def perc_hit(kind, vol=0.08):
+    if kind == 'baya':   # soft warm tabla/dholak bass thump
+        d = 0.22; n = int(d * SR); t = np.arange(n) / SR
+        f = 105 - 28 * np.clip(t / d, 0, 1)
+        return np.sin(2 * np.pi * f * t) * np.exp(-t * 14) * vol * 1.4
+    if kind == 'daya':   # crisp light wooden tap / rim
+        d = 0.11; n = int(d * SR); t = np.arange(n) / SR
+        return (np.sin(2 * np.pi * 430 * t) * np.exp(-t * 32) + 0.35 * band(rng.standard_normal(n), 1400, 3800) * np.exp(-t * 45)) * vol * 0.75
+    d = 0.06; n = int(d * SR); t = np.arange(n) / SR  # shaker
+    return band(rng.standard_normal(n), 4200, 9500) * np.exp(-t * 42) * vol * 0.35
+def progression(buf, t0, t1, chords, bar, vol, arp=None, arpvol=0.0, bright=1.0, up=0, groove=None):
     t = t0; i = 0
     while t < t1 - 0.3:
         d = min(bar, t1 - t); ch = chords[i % len(chords)]
         add(buf, pad(ch, d + 0.8, vol), t)
+        add(buf, bass_note(ch[0], min(d, bar * 0.9), vol * 0.85), t)
         if arp:
             notes = [n[:-1] + str(int(n[-1]) + up) for n in ch] + [ch[0][:-1] + str(int(ch[0][-1]) + up + 1)]
             for k, step in enumerate(arp):
                 if t + step < t1: add(buf, pluck(notes[k % len(notes)], vol=arpvol, bright=bright), t + step)
+        if groove:
+            for step, kind, gv in groove:
+                if t + step < t1 - 0.08: add(buf, perc_hit(kind, vol * gv), t + step)
         t += bar; i += 1
 AM, F, C, G, DM, E = ['A2', 'C3', 'E3'], ['F2', 'A2', 'C3'], ['C3', 'E3', 'G3'], ['G2', 'B2', 'D3'], ['D3', 'F3', 'A3'], ['E2', 'G#2', 'B2']
+GRV_LIGHT = [(0.0, 'baya', 0.55), (0.75, 'shaker', 0.45), (1.5, 'daya', 0.55), (2.25, 'shaker', 0.45)]
+GRV_HAPPY = [(0.0, 'baya', 0.65), (0.625, 'shaker', 0.45), (1.25, 'daya', 0.65), (1.56, 'baya', 0.35), (1.875, 'shaker', 0.5)]
+GRV_COMEDY = [(0.0, 'baya', 0.72), (0.5, 'daya', 0.55), (1.0, 'shaker', 0.5), (1.5, 'daya', 0.72), (2.0, 'baya', 0.6)]
+GRV_ACTION = [(0.0, 'baya', 0.95), (0.4, 'shaker', 0.6), (0.8, 'baya', 0.75), (1.2, 'daya', 0.8), (1.6, 'baya', 0.85), (2.0, 'daya', 0.75)]
 def tense(buf, t0, t1, vol):
     n = at(t1 - t0); t = np.arange(n) / SR; ramp = np.clip(t / max(0.1, t1 - t0), 0, 1)
     d = (np.sin(2 * np.pi * 55 * t) + 0.7 * np.sin(2 * np.pi * 58.27 * t) + 0.3 * np.sin(2 * np.pi * 110 * t)) * (0.6 + 0.4 * np.sin(2 * np.pi * (0.5 + 2.5 * ramp) * t) ** 2)
     add(buf, d * env(n, 2.0, 1.5) * (0.4 + 0.6 * ramp) * vol * 0.2, t0)
 MOODS = {
-    'theme':  lambda b, a, z, v: progression(b, a, z, [AM, F, C, G], 4.0, 0.16 * v, [0, 1, 2, 3], 0.09 * v),
-    'sad':    lambda b, a, z, v: progression(b, a, z, [AM, F, DM, E], 4.0, 0.14 * v, [0, 2], 0.07 * v),
-    'memory': lambda b, a, z, v: progression(b, a, z, [F, C, G, AM], 3.2, 0.15 * v, [0, .4, .8, 1.2, 1.6, 2.0, 2.4], 0.06 * v, 0.4, 1),
-    'sparse': lambda b, a, z, v: progression(b, a, z, [AM, DM], 5.0, 0.12 * v, [0], 0.06 * v),
-    'swell':  lambda b, a, z, v: progression(b, a, z, [AM, F, DM, E], 2.2, 0.18 * v, [0, .55, 1.1, 1.65], 0.08 * v),
-    'light':  lambda b, a, z, v: progression(b, a, z, [C, G, AM, F], 3.0, 0.12 * v, [0, .75, 1.5, 2.25], 0.06 * v, 0.6),
-    'happy':  lambda b, a, z, v: progression(b, a, z, [C, F, G, C], 2.5, 0.13 * v, [0, .3125, .625, .9375, 1.25, 1.5625, 1.875, 2.1875], 0.06 * v, 0.7, 1),
-    'tense':  lambda b, a, z, v: tense(b, a, z, v),
-    'none':   lambda b, a, z, v: None,
+    'theme':    lambda b, a, z, v: progression(b, a, z, [AM, F, C, G], 4.0, 0.16 * v, [0, 1, 2, 3], 0.09 * v, groove=GRV_LIGHT),
+    'sad':      lambda b, a, z, v: progression(b, a, z, [AM, F, DM, E], 4.0, 0.14 * v, [0, 2], 0.07 * v),
+    'memory':   lambda b, a, z, v: progression(b, a, z, [F, C, G, AM], 3.2, 0.15 * v, [0, .4, .8, 1.2, 1.6, 2.0, 2.4], 0.06 * v, 0.4, 1),
+    'sparse':   lambda b, a, z, v: progression(b, a, z, [AM, DM], 5.0, 0.12 * v, [0], 0.06 * v),
+    'swell':    lambda b, a, z, v: progression(b, a, z, [AM, F, DM, E], 2.2, 0.18 * v, [0, .55, 1.1, 1.65], 0.08 * v),
+    'light':    lambda b, a, z, v: progression(b, a, z, [C, G, AM, F], 3.0, 0.12 * v, [0, .75, 1.5, 2.25], 0.06 * v, 0.6, groove=GRV_LIGHT),
+    'happy':    lambda b, a, z, v: progression(b, a, z, [C, F, G, C], 2.5, 0.13 * v, [0, .3125, .625, .9375, 1.25, 1.5625, 1.875, 2.1875], 0.06 * v, 0.7, 1, groove=GRV_HAPPY),
+    'comedy':   lambda b, a, z, v: progression(b, a, z, [C, G, AM, F], 2.4, 0.12 * v, [0, .4, .8, 1.2, 1.6, 2.0], 0.085 * v, 1.1, 1, groove=GRV_COMEDY),
+    'satire':   lambda b, a, z, v: progression(b, a, z, [C, G, AM, F], 2.4, 0.12 * v, [0, .4, .8, 1.2, 1.6, 2.0], 0.085 * v, 1.1, 1, groove=GRV_COMEDY),
+    'romantic': lambda b, a, z, v: progression(b, a, z, [F, G, AM, C], 3.6, 0.14 * v, [0, .9, 1.8, 2.7], 0.065 * v, 0.5, 1),
+    'action':   lambda b, a, z, v: progression(b, a, z, [AM, G, F, E], 2.4, 0.15 * v, [0, .3, .6, .9, 1.2, 1.5, 1.8, 2.1], 0.08 * v, 1.0, 0, groove=GRV_ACTION),
+    'tense':    lambda b, a, z, v: tense(b, a, z, v),
+    'none':     lambda b, a, z, v: None,
 }
 MEL = {'theme': ['A4', 'C5', 'E5', 'D5', 'C5', 'A4', 'G4', 'A4'], 'sad': ['E5', 'D5', 'C5', 'A4', 'C5', 'B4', 'A4', 'E4'], 'memory': ['C5', 'E5', 'G5', 'E5', 'D5', 'C5', 'A4', 'G4'],
-       'happy': ['C5', 'D5', 'E5', 'G5', 'E5', 'D5', 'C5', 'G4'], 'swell': ['A4', 'B4', 'C5', 'E5', 'D5', 'C5', 'B4', 'A4'], 'light': ['G4', 'A4', 'C5', 'D5', 'C5', 'A4', 'G4', 'E4']}
+       'happy': ['C5', 'D5', 'E5', 'G5', 'E5', 'D5', 'C5', 'G4'], 'comedy': ['G4', 'E5', 'D5', 'C5', 'E5', 'G5', 'E5', 'D5'], 'satire': ['G4', 'E5', 'D5', 'C5', 'E5', 'G5', 'E5', 'D5'],
+       'romantic': ['A4', 'C5', 'E5', 'G5', 'F5', 'E5', 'D5', 'C5'], 'swell': ['A4', 'B4', 'C5', 'E5', 'D5', 'C5', 'B4', 'A4'], 'light': ['G4', 'A4', 'C5', 'D5', 'C5', 'A4', 'G4', 'E4']}
 def flute(note, dur, vol):
     n = int(dur * SR); t = np.arange(n) / SR; f = nf(note) * (1 + 0.004 * np.sin(2 * np.pi * 5.2 * t) * np.clip(t / 0.4, 0, 1))
     ph = 2 * np.pi * np.cumsum(f) / SR
@@ -265,31 +292,36 @@ def F_quack(e):
     t = e['t0']
     for k in range(2):
         d = 0.22; n = int(d * SR); s = band(harm(np.linspace(300, 260, n), n, 10, 0.6), 500, 2500) * env(n, 0.01, 0.1); add(fx, s * e.get('vol', 1) * 0.8, t); t += 0.3
-def F_horn(e):   # Dhaka car/bus horn: crisp dual-tone or deep bus air-horn
-    t = e['t0']
+def _vary(e, pct=0.07):
+    return rng.uniform(1 - pct, 1 + pct), e.get('vol', 1) * rng.uniform(0.88, 1.08)
+def F_horn(e):   # Dhaka car/bus horn: crisp dual-tone or deep bus air-horn with slight pitch variation
+    t = e['t0']; pm, vm = _vary(e, 0.06)
     is_bus = rng.random() < 0.45
-    f1, f2 = (225, 282) if is_bus else (415, 523)
+    f1, f2 = ((225, 282) if is_bus else (415, 523))
+    f1 *= pm; f2 *= pm
     for k in range(rng.integers(1, 3)):
         d = rng.uniform(0.24, 0.45) if is_bus else rng.uniform(0.16, 0.30); n = int(d * SR); tt = np.arange(n) / SR
         s = (harm(np.full(n, f1), n, 5, 0.7) + 0.9 * harm(np.full(n, f2), n, 5, 0.7)) * 0.5
-        add(fx, lowp(s, 2200) * env(n, 0.015, 0.06) * e.get('vol', 1) * (0.65 if is_bus else 0.55), t); t += d + 0.11
+        add(fx, lowp(s, 2200) * env(n, 0.015, 0.06) * vm * (0.65 if is_bus else 0.55), t); t += d + 0.11
 def F_bell(e):   # rickshaw bell: tring-tring
-    t = e['t0']
+    t = e['t0']; pm, vm = _vary(e, 0.05)
     for k in range(rng.integers(2, 4)):
         d = 0.6; n = int(d * SR); tt = np.arange(n) / SR
-        s = (np.sin(2 * np.pi * 2450 * tt) + 0.6 * np.sin(2 * np.pi * 3420 * tt) + 0.3 * np.sin(2 * np.pi * 5100 * tt)) * np.exp(-tt * 9)
-        add(fx, s * e.get('vol', 1) * 0.5, t); t += 0.13
+        s = (np.sin(2 * np.pi * 2450 * pm * tt) + 0.6 * np.sin(2 * np.pi * 3420 * pm * tt) + 0.3 * np.sin(2 * np.pi * 5100 * pm * tt)) * np.exp(-tt * 9)
+        add(fx, s * vm * 0.5, t); t += 0.13
 def F_step_hit(e):
+    pm, vm = _vary(e, 0.08)
     d = 0.065; n = int(d * SR); tt = np.arange(n) / SR
-    s = (lowp(rng.standard_normal(n), 1350) + 0.35 * np.sin(2 * np.pi * 95 * tt)) * env(n, 0.002, 0.05)
-    add(fx, s * e.get('vol', 0.8), e['t0'])
+    s = (lowp(rng.standard_normal(n), 1350 * pm) + 0.35 * np.sin(2 * np.pi * 95 * pm * tt)) * env(n, 0.002, 0.05)
+    add(fx, s * vm * 0.8, e['t0'])
 def F_steps(e):
     t = e['t0']; k = 0
     while t < e['t1']:
         d = 0.06; n = int(d * SR); s = lowp(rng.standard_normal(n), 1400) * env(n, 0.003, 0.05)
         add(fx, s * e.get('vol', 1) * (0.8 + 0.2 * (k % 2)), t); t += 0.44 + rng.uniform(-0.03, 0.03); k += 1
 def F_coins(e):
-    for k in range(3): chirp(fx, e['t0'] + k * 0.07, 3200 + k * 400, 3000, 0.05, e.get('vol', 1) * 1.2)
+    pm, vm = _vary(e, 0.06)
+    for k in range(3): chirp(fx, e['t0'] + k * 0.07, (3200 + k * 400) * pm, 3000 * pm, 0.05, vm * 1.2)
 def F_knock(e):
     for k in range(3):
         d = 0.08; n = int(d * SR); tt = np.arange(n) / SR; add(fx, (np.sin(2 * np.pi * 180 * tt) * np.exp(-tt * 40) + 0.3 * lowp(rng.standard_normal(n), 900)) * e.get('vol', 1), e['t0'] + k * 0.26)
@@ -451,6 +483,29 @@ def F_boing(e):  # springy wobble
     d = 0.5; n = int(d * SR); tt = np.arange(n) / SR
     f = 260 + 180 * np.sin(2 * np.pi * 7 * tt) * np.exp(-tt * 5) + 60 * np.exp(-tt * 3)
     add(fx, band(harm(f, n, 5, 0.8), 150, 3500) * env(n, 0.005, 0.3) * e.get('vol', 1) * 0.7, e['t0'])
+def F_bus_rev(e):  # diesel bus accelerating away (rising engine pitch + exhaust rush)
+    d = 1.6; n = int(d * SR); tt = np.arange(n) / SR; u = np.clip(tt / d, 0, 1)
+    f0 = 54 + 62 * (u ** 0.8)
+    eng = harm(f0, n, 6, 0.65) * (0.55 + 0.45 * np.sin(2 * np.pi * (11 + 8 * u) * tt))
+    rush = band(rng.standard_normal(n), 180, 1400) * (u ** 0.6) * 0.5
+    add(fx, lowp(eng * 0.65 + rush, 1600) * env(n, 0.08, 0.55) * e.get('vol', 1) * 0.85, e['t0'])
+def F_door_creak(e):  # folding bus/room door creak
+    d = 0.55; n = int(d * SR); tt = np.arange(n) / SR
+    f0 = 240 + 190 * np.sin(np.pi * tt / d) + 35 * np.sin(2 * np.pi * 17 * tt)
+    s = band(harm(f0, n, 6, 0.85) + 0.25 * rng.standard_normal(n), 280, 2600) * env(n, 0.04, 0.14)
+    add(fx, s * e.get('vol', 1) * 0.55, e['t0'])
+def F_crowd_gasp(e):  # quick startled inhale from a crowd
+    d = 0.45; n = int(d * SR)
+    s = band(rng.standard_normal(n), 450, 2800) * env(n, 0.06, 0.22)
+    add(fx, s * e.get('vol', 1) * 0.65, e['t0'])
+def F_crowd_laugh(e):  # light comedic chuckle burst
+    t = e['t0']
+    for k in range(4):
+        d = 0.12; n = int(d * SR)
+        add(fx, band(rng.standard_normal(n), 320 + k * 25, 1600) * env(n, 0.015, 0.06) * e.get('vol', 1) * 0.65, t); t += 0.16
+def F_thud_heavy(e):  # heavy suitcase / sack drop
+    d = 0.38; n = int(d * SR); tt = np.arange(n) / SR
+    add(fx, (np.sin(2 * np.pi * np.linspace(95, 36, n) * tt) * np.exp(-tt * 11) + 0.6 * lowp(rng.standard_normal(n), 520) * np.exp(-tt * 24)) * e.get('vol', 1) * 1.1, e['t0'])
 
 FX = {'moo': F_moo, 'bleat': F_bleat, 'rooster': F_rooster, 'cluck': F_cluck, 'bark': F_bark, 'caw': F_caw, 'quack': F_quack,
       'meow': F_meow, 'roar': F_roar, 'howl': F_howl, 'neigh': F_neigh, 'bray': F_bray, 'trumpet': F_trumpet, 'oink': F_oink,
@@ -459,8 +514,9 @@ FX = {'moo': F_moo, 'bleat': F_bleat, 'rooster': F_rooster, 'cluck': F_cluck, 'b
       'buzz': F_buzz, 'mosquito_buzz': F_mosquito_buzz, 'scuttle': F_scuttle, 'flutter': F_flutter, 'chatter': F_chatter, 'squeak': F_squeak,
       'sonar_squeak': F_sonar_squeak, 'dolphin_click': F_dolphin_click, 'whale_song': F_whale_song, 'seal_bark': F_seal_bark, 'splash': F_splash,
       'horn': F_horn, 'bell': F_bell, 'rickshaw_bell': F_bell, 'steps': F_steps, 'step_hit': F_step_hit, 'coins': F_coins, 'knock': F_knock, 'phone': F_phone,
-      'heartbeat': F_heartbeat, 'click': F_click, 'pop': F_pop, 'stamp': F_stamp, 'stinger': F_stinger, 'slip': F_slip, 'whoosh': F_whoosh,
-      'bonk': F_bonk, 'thud': F_thud, 'zip': F_zip, 'twinkle': F_twinkle, 'boing': F_boing}
+      'heartbeat': F_heartbeat, 'click': F_click, 'pop': F_pop, 'stamp': F_stamp, 'stinger': F_stinger, 'slip': F_slip, 'brake_screech': F_slip, 'whoosh': F_whoosh,
+      'bonk': F_bonk, 'thud': F_thud, 'thud_heavy': F_thud_heavy, 'zip': F_zip, 'twinkle': F_twinkle, 'boing': F_boing,
+      'bus_rev': F_bus_rev, 'door_creak': F_door_creak, 'crowd_gasp': F_crowd_gasp, 'crowd_laugh': F_crowd_laugh}
 
 for e in cue.get('sfx', []):
     typ = e['type']; layer = amb if typ in AMB else fx
@@ -518,6 +574,26 @@ def sidechain_env(x, atk_s=0.025, rel_s=0.38, look_s=0.04):
         out[idx] = cur
     return np.clip(out / (out.max() * 0.24 + 1e-9), 0, 1)
 
+# Auto-drop BGM briefly on comic/shock/brake punchlines so hits pop
+DROP_FX = {'bonk', 'stinger', 'slip', 'brake_screech', 'bus_rev', 'crowd_gasp'}
+music_drop = np.ones(N)
+for e in cue.get('sfx', []):
+    if e.get('type') in DROP_FX:
+        i0 = max(0, at(e['t0'] - 0.06)); i1 = min(N, at(e['t0'] + 0.42))
+        if i1 > i0 + 8:
+            d_env = np.linspace(0.28, 1.0, i1 - i0)
+            music_drop[i0:i1] = np.minimum(music_drop[i0:i1], d_env)
+# Voice-band EQ carve (gentle cut around 1–3 kHz) on music when voice is present
+if HAS_VOICE and len(score) > 64:
+    score = score - 0.34 * band(score, 1000, 3000)
+score *= music_drop
+# Indoor occlusion low-pass on ambience when acoustics says indoor/hall
+for ac in cue.get('acoustics', []):
+    if ac.get('room') in ('indoor', 'hall'):
+        i0, i1 = max(0, at(ac['t0'])), min(N, at(ac['t1']))
+        if i1 > i0 + 64:
+            amb[i0:i1] = lowp(amb[i0:i1], 1600) * 0.85
+
 if HAS_VOICE:
     voice = highp(voice, 80)
     voice = set_level(voice, L.get('voice', -20))
@@ -573,7 +649,7 @@ if pk > 0.9: mixL = np.tanh(mixL / 0.9) * 0.9; mixR = np.tanh(mixR / 0.9) * 0.9
 sf.write(OUT, np.stack([mixL, mixR], 1), SR, subtype='PCM_16')
 try:
     tmp_out = OUT + '.norm.wav'
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', OUT, '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-ar', str(SR), tmp_out], check=True)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', OUT, '-af', 'loudnorm=I=-14:TP=-1.0:LRA=11', '-ar', str(SR), tmp_out], check=True)
     os.replace(tmp_out, OUT)
 except Exception:
     pass

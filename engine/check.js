@@ -14,7 +14,7 @@ const KNOWN = {
   voice: 'audio transcript srt',
 };
 const LIST = {
-  mood: ['theme', 'sad', 'memory', 'sparse', 'swell', 'light', 'happy', 'tense', 'romantic', 'none'],
+  mood: ['theme', 'sad', 'memory', 'sparse', 'swell', 'light', 'happy', 'comedy', 'satire', 'action', 'tense', 'romantic', 'none'],
   weather: ['clear', 'rain', 'fog', 'none'], transition: ['fade', 'dip', 'white', 'cut', 'wipe', 'zoom', 'match'], angle: ['low', 'high', 'eye'],
   move: ['push', 'pull', 'still', 'pan', 'follow', 'cam_zoom_in', 'cam_zoom_out', 'cam_pan_left', 'cam_pan_right', 'cam_shake'],
   ease: ['sm', 'eio', 'eout', 'ein', 'lin', 'back', 'snappish', 'gentle', 'dramatic', 'overshoot'],
