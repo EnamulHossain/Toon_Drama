@@ -1,7 +1,7 @@
 # Environment design (`engine/envs.js`)
 
 <!-- AUTO:counts -->
-186 location types · 138 props · 42 moving stage props · 114 animal species · 30 ready characters · 21 outfits
+188 location types · 138 props · 42 moving stage props · 114 animal species · 56 ready characters · 21 outfits
 <!-- /AUTO:counts -->
 
 **Choosing a place:** pick the type from the story (lists below), then look in [§9](#9-what-each-location-offers) whether it has the door or seat your acting needs.
@@ -229,7 +229,7 @@ All location types in `engine/envs.js` automatically render multi-layer flat-2D 
 
 **`sit:a:bed`**: `room` `minimal_bedroom` `guest_room` `hospital_ward` `mahajan_gaddi` `bedroom_village` `bedroom_city` `bedroom_90s`
 
-**`extras` are drawn only here** (animals and outdoor objects; elsewhere they are silently not seen): `village_home` `tin_house` `courtyard` `room` `kitchen` `field` `road` `market` `tea_stall` `river` `pond` `mosque` `school` `bamboo_grove` `village_yard` `bamboo_bridge` `banyan_square` `ferry_ghat` `rice_mill_husking` `cattle_shed` `rail_crossing_village` `mela_fair_90s` `union_office_90s` `mango_orchard` `khejur_ras_dawn` `potter_yard` `blacksmith_forge` `brick_kiln_rural` `country_fair_bioscope` `jatra_pandal` `palm_tree_path` `tulsi_courtyard` `tubewell_bathing` `paddy_harvest_field` `cycle_repair_stall` `primary_school_field` `jute_drying_yard` `village_graveyard_edge` `open_field_football` `eid_gah_field` `mud_stove_veranda` `mustard_field` `launch_pontoon_rural` `village_mela_day` `metho_path` `fish_farming_ghat` `gher_embankment` `kids_play_afternoon` `courtyard_bloom` `golden_paddy_path`
+**`extras` are drawn only here** (animals and outdoor objects; elsewhere they are silently not seen): `village_home` `tin_house` `courtyard` `room` `kitchen` `field` `road` `market` `tea_stall` `river` `pond` `mosque` `school` `bamboo_grove` `village_yard` `bamboo_bridge` `banyan_square` `ferry_ghat` `rice_mill_husking` `cattle_shed` `rail_crossing_village` `mela_fair_90s` `union_office_90s` `mango_orchard` `khejur_ras_dawn` `potter_yard` `blacksmith_forge` `brick_kiln_rural` `country_fair_bioscope` `jatra_pandal` `palm_tree_path` `tulsi_courtyard` `tubewell_bathing` `paddy_harvest_field` `cycle_repair_stall` `primary_school_field` `jute_drying_yard` `village_graveyard_edge` `open_field_football` `eid_gah_field` `mud_stove_veranda` `mustard_field` `launch_pontoon_rural` `village_mela_day` `metho_path` `fish_farming_ghat` `gher_embankment` `kids_play_afternoon` `courtyard_bloom` `golden_paddy_path` `dhaka_bus_traffic_outside`
 <!-- /AUTO:anchors -->
 
 Plain `sit:a` uses a seat that is close by, otherwise a stool; `floor:a` sits on a mat anywhere. Where there is no door, `enter:a:door` comes from the side and `open_door:a` puts a door beside the person.
@@ -426,4 +426,6 @@ Plain `sit:a` uses a seat that is close by, otherwise a stool; `floor:a` sits on
 | `village_veranda_cozy` | 1920 | in |  |  |  |
 | `modern_duplex_garden` | 1920 | out |  |  |  |
 | `golden_paddy_path` | 1920 | out |  |  | yes |
+| `dhaka_bus_crowded` | 1920 | in |  |  |  |
+| `dhaka_bus_traffic_outside` | 1920 | out |  |  | yes |
 <!-- /AUTO:table -->

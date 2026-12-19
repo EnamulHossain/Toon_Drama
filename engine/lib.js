@@ -820,8 +820,8 @@ function characterSvg(o) {
   if (o.propSvg) { const A1 = o.propHand === 'L' ? aL : aR, hp = o.propHand === 'C' ? hc : A1.hand; props += g(o.propSvg, `translate(${hp[0]} ${hp[1]})`); if (o.propHand !== 'C' && !o.noGrip) props += gripOver(A1.hand, o.propHand === 'L' ? -1 : 1, o.skin, A1.ang); }
   if (o.headProp) props += g(o.headProp, `translate(${o.headDx ?? 0} ${headY + (o.headDy ?? 0) - R * 1.02})`);
   const shadowRx = (isWalk ? 46 - Math.abs(Math.sin(o.walk)) * 5 : 46) * (o.shSc ?? 1);
-  const shCol = o.shCol ?? `rgba(43,33,27,${(o.shOp ?? 0.19).toFixed(2)})`;
-  const shadow = o.noShadow ? '' : ell(o.shDx ?? 0, -3, shadowRx, 7.5, shCol, { stroke: 'none' });
+  const shdCol = o.shCol ?? `rgba(43,33,27,${(o.shOp ?? 0.19).toFixed(2)})`;
+  const shadow = o.noShadow ? '' : ell(o.shDx ?? 0, -3, shadowRx, 7.5, shdCol, { stroke: 'none' });
   const holding = ['hold', 'fold', 'pray'].includes(o.poseL);
   const hairBehind = (['hijab', 'hijabOld', 'keffiyeh'].includes(o.headwear)) ? '' : g(hairBack({ ...o, __hairOnly: true }, R), `translate(${r((o.headDx ?? 0) + yaw * 5)} ${headY + (o.headDy ?? 0)}) rotate(${r(hTilt)} 0 ${R * 0.9})`);
   const lean = o.lean ?? (isWalk ? (o.drag ?? o.vel ?? 0) * 4.5 : 0);

@@ -2638,6 +2638,168 @@ Object.assign(B, {
       },
     };
   },
+  dhaka_bus_crowded: (spec) => {
+    const fl = 1010, sc = 1.48;
+    return {
+      floor: fl, sc, bw: W, indoor: true,
+      slots: { left: 740, mid: 1180, right: 480 },
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec), jolt = Math.sin(T * 13) * 2.0;
+        const winId = uid('bw');
+        // 1. Moving Dhaka City Traffic & Metro Viaduct scrolling outside bus windows
+        let city = sky(spec.time ?? 'day', W, 470, c);
+        const scroll = -((T * 240) % 1920);
+        let strip = rect(-100, 155, 4200, 26, nt ? '#333b48' : '#96a0ab', { stroke: 'none' });
+        for (let px = 0; px < 4000; px += 460) strip += rect(px, 181, 34, 280, nt ? '#282f3a' : '#808a96', { stroke: 'none' });
+        for (let i = 0; i < 16; i++) {
+          const bx = i * 240, bh = 140 + ((i * 67) % 150);
+          strip += rect(bx, 455 - bh, 210, bh, nt ? '#1e283b' : ['#d6b796', '#9ab4c9', '#cca892', '#b8c6b4', '#dfc79b'][i % 5], { sw: 1.4 });
+          for (let wy = 472 - bh; wy < 435; wy += 40) for (let wx = bx + 20; wx < bx + 185; wx += 42) strip += rect(wx, wy, 20, 20, nt ? ((wx + wy) % 3 ? '#f4d378' : '#263042') : '#6e8ea6', { stroke: 'none' });
+          if (i % 3 === 1) strip += P.car(bx + 60, 445, 0.55, ['#c9483b', '#2e7d5e', '#3a6ea5'][i % 3], T * 4, nt);
+        }
+        city += `<g transform="translate(${scroll.toFixed(1)} 0)">${strip}</g><rect y="445" width="${W}" height="80" fill="${nt ? '#262830' : '#6e747c'}"/>`;
+        // 2. Bus Ceiling Perspective, Window Frames, Rubber Seals & Glass Sheen
+        let bus = `<defs><clipPath id="${winId}">${[90, 535, 980, 1425].map(wx => `<rect x="${wx}" y="128" width="405" height="310" rx="22"/>`).join('')}</clipPath></defs>`;
+        bus += g(city, null, { clip: `url(#${winId})` });
+        let wall = `<path d="M 0 0 H ${W} V 825 H 0 Z ${[90, 535, 980, 1425].map(wx => `M ${wx + 22} 128 H ${wx + 383} A 22 22 0 0 1 ${wx + 405} 150 V 416 A 22 22 0 0 1 ${wx + 383} 438 H ${wx + 22} A 22 22 0 0 1 ${wx} 416 V 150 A 22 22 0 0 1 ${wx + 22} 128 Z`).join(' ')}" fill="${nt ? '#2d3742' : '#cfdbe3'}" fill-rule="evenodd"/>`;
+        // Curved ceiling + AC duct strip + fluorescent tube lights
+        wall += path(`M 0 0 H ${W} V 104 Q 960 76 0 104 Z`, nt ? '#222a33' : '#9fb2bf', { sw: 2 });
+        for (const lx of [280, 740, 1180, 1640]) wall += rect(lx - 90, 32, 180, 22, nt ? '#eef8ff' : '#f7fafc', { sw: 1.8, rx: 8 });
+        // Ribbed anti-slip bus floor with perspective aisle lines
+        wall += rect(-5, 815, W + 10, 270, nt ? '#2a2e34' : '#434a52', { sw: 2.2 });
+        for (let y = 845; y < 1070; y += 34) wall += line(0, y, W, y, { stroke: '#272c32', sw: 1.5, op: 0.45 });
+        for (const wx of [90, 535, 980, 1425]) {
+          wall += rect(wx, 128, 405, 310, 'none', { stroke: '#2b3138', sw: 7, rx: 22 }) + rect(wx + 6, 134, 393, 298, 'none', { stroke: '#8c99a6', sw: 2.5, rx: 18 });
+          wall += line(wx, 232, wx + 405, 232, { stroke: '#4a545e', sw: 4 }) + line(wx + 202, 232, wx + 202, 438, { stroke: '#4a545e', sw: 3.5 });
+          wall += `<polygon points="${wx + 30},138 ${wx + 95},138 ${wx + 45},428 ${wx + 12},428" fill="#ffffff" opacity="0.14"/>`;
+        }
+        // Authentic Dhaka Bus Signboards (clean width)
+        wall += rect(70, 56, 300, 36, '#d94436', { sw: 1.8, rx: 5 }) + text(220, 80, 'সংরক্ষিত আসন: মহিলা ও প্রতিবন্ধী', { size: 15, fill: '#fff' });
+        wall += rect(1510, 56, 340, 36, '#fff8eb', { sw: 1.8, rx: 5 }) + text(1680, 80, 'মিরপুর ১০ ↔ ফার্মগেট ↔ মতিঝিল', { size: 15, fill: '#1e2838' });
+        // 3. Full Row of High-Back Bus Seats + Real Seated Passengers (clear expressive faces!)
+        const seatedSpecs = [
+          { x: 185, facing: '3/4R', gender: 'female', top: '#7c3aed', bottom: 'skirt', hair: 'bun', headwear: 'hijab', hijabColor: '#5b3c7a', expr: 'worried', poseL: 'hold', poseR: 'hold' },
+          { x: 430, facing: '3/4R', gender: 'male', top: '#3b82f6', bottom: 'pajama', hair: 'short', glasses: true, mustache: 'thin', expr: 'sad', poseL: 'fold', poseR: 'fold' },
+          { x: 675, facing: '3/4L', gender: 'female', age: 'elder', top: '#e2e8f0', bottom: 'skirt', hair: 'lowbun', headwear: 'hijabOld', hijabColor: '#d8d4ca', glasses: true, old: true, expr: 'neutral', poseL: 'hold', poseR: 'hold' },
+          { x: 960, facing: '3/4R', gender: 'male', top: '#e0703a', bottom: 'pajama', hair: 'sidePart', stubble: true, expr: 'annoyed', poseL: 'fold', poseR: 'phone' },
+          { x: 1245, facing: '3/4L', gender: 'female', top: '#c0396b', bottom: 'pajama', orna: '#f59e0b', hair: 'braid', lashes: true, expr: 'talking', poseL: 'hold', poseR: 'hold' },
+          { x: 1490, facing: '3/4L', gender: 'male', top: '#2f8a8a', bottom: 'pajama', hair: 'curly', expr: 'worried', poseL: 'hold', poseR: 'hold' },
+          { x: 1735, facing: '3/4L', gender: 'male', age: 'elder', top: '#f1ece0', bottom: 'pajama', headwear: 'tupi', beard: 'grey', old: true, expr: 'sad', poseL: 'fold', poseR: 'fold' },
+        ];
+        for (const p of seatedSpecs) {
+          const sx = p.x;
+          wall += rect(sx - 96, 468, 192, 342, '#245882', { sw: 2.2, rx: 18 }) + rect(sx - 82, 474, 164, 52, '#d8e0e8', { sw: 1.6, rx: 12 });
+          wall += rect(sx - 88, 456, 176, 14, '#c0cad4', { sw: 1.6, rx: 6 });
+          wall += g(L.character({ ...p, sit: true, noShadow: true, t: T }), `translate(${sx} 825) scale(1.16)`);
+          wall += rect(sx - 98, 725, 196, 88, '#1e4a6e', { sw: 2, rx: 10 });
+        }
+        // 4. Vertical Stanchion Poles + Tightly Packed Crowd Pushing/Jostling in Aisle!
+        const standSpecs = [
+          { x: 255, sc: 1.24, facing: '3/4R', gender: 'male', top: '#475569', bottom: 'pajama', hair: 'short', beard: 'short', expr: 'worried', poseL: 'down', poseR: 'stretch' },
+          { x: 390, sc: 1.28, facing: '3/4L', gender: 'male', top: '#0284c7', bottom: 'pajama', hair: 'sidePart', stubble: true, expr: 'annoyed', poseL: 'stretch', poseR: 'hold' },
+          { x: 545, sc: 1.26, facing: '3/4R', gender: 'male', top: '#f8fafc', bottom: 'pajama', tie: '#b91c1c', hair: 'sidePart', glasses: true, expr: 'worried', poseL: 'stretch', poseR: 'hold', prop: 'bag' },
+          { x: 700, sc: 1.22, facing: '3/4R', gender: 'male', top: '#4d7c0f', bottom: 'pajama', hair: 'short', mustache: 'thin', expr: 'confused', poseL: 'down', poseR: 'stretch' },
+          { x: 845, sc: 1.30, facing: '3/4L', gender: 'male', top: '#b45309', bottom: 'pajama', hair: 'short', mustache: 'handlebar', expr: 'angry', poseL: 'down', poseR: 'stretch' },
+          { x: 1020, sc: 1.25, facing: '3/4R', gender: 'male', top: '#0f766e', bottom: 'pajama', hair: 'short', stubble: true, expr: 'annoyed', poseL: 'stretch', poseR: 'down' },
+          { x: 1175, sc: 1.29, facing: '3/4L', gender: 'male', top: '#dc2626', bottom: 'pajama', hair: 'curly', expr: 'shocked', poseL: 'hold', poseR: 'stretch' },
+          { x: 1350, sc: 1.24, facing: '3/4R', gender: 'male', top: '#334155', bottom: 'pajama', hair: 'flat', glasses: true, expr: 'worried', poseL: 'down', poseR: 'stretch' },
+          { x: 1510, sc: 1.28, facing: '3/4L', gender: 'male', top: '#6d28d9', bottom: 'pajama', hair: 'short', expr: 'annoyed', poseL: 'stretch', poseR: 'down' },
+          { x: 1675, sc: 1.25, facing: '3/4L', gender: 'male', top: '#0e7490', bottom: 'pajama', hair: 'short', beard: 'short', expr: 'tired', poseL: 'stretch', poseR: 'hold' },
+        ];
+        for (const px of [360, 880, 1430]) wall += rect(px - 6, 98, 12, 725, '#dfe6ec', { sw: 1.8 }) + line(px - 2, 100, px - 2, 820, { stroke: '#fff', sw: 2, op: 0.6 });
+        standSpecs.forEach((p, i) => {
+          const jostle = Math.sin(T * 4.4 + i * 1.15) * 11;
+          const lean = Math.sin(T * 4.4 + i * 1.15) * 3.4;
+          wall += g(L.character({ ...p, expr: p.expr === 'tired' ? 'sad' : p.expr, lean, noShadow: true, t: T }), `translate(${(p.x + jostle).toFixed(1)} 920) scale(${p.sc})`);
+        });
+        // Overhead stainless steel rod + swinging orange grab handles meeting raised hands
+        wall += rect(30, 310, W - 60, 11, '#e2e8f0', { sw: 2, rx: 5 });
+        for (let i = 0; i < 10; i++) {
+          const rx = 140 + i * 182, sw = Math.sin(T * 5.2 + i * 0.9) * 7.5;
+          wall += g(line(0, 0, 0, 62, { stroke: '#3a424a', sw: 4 }) + path('M -16 62 L 16 62 L 11 86 L -11 86 Z', '#e07a24', { sw: 2 }), `translate(${rx} 320) rotate(${sw.toFixed(1)})`);
+        }
+        bus += g(wall, `translate(0 ${jolt.toFixed(2)})`);
+        if (nt) bus += indoorNight(W, [[280, 60, 460, '#dff0ff', 0.45], [960, 60, 460, '#dff0ff', 0.45], [1640, 60, 460, '#dff0ff', 0.45]]);
+        return bus;
+      },
+    };
+  },
+  dhaka_bus_traffic_outside: (spec) => {
+    const fl = 985, sc = 1.32;
+    return {
+      floor: fl, sc, bw: W, indoor: false,
+      slots: { left: 420, mid: 1460, right: 960 },
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec);
+        let s = sky(spec.time ?? 'day', W, 540, c);
+        // Elevated Dhaka Metro Rail Viaduct + City Buildings
+        let mid = rect(-100, 220, W + 200, 32, nt ? '#2b323d' : '#96a0ab', { sw: 2 });
+        for (let px = 140; px < W; px += 420) mid += rect(px, 252, 46, 300, nt ? '#222832' : '#808a96', { sw: 2 });
+        for (let i = 0; i < 9; i++) {
+          const bx = i * 225, bh = 210 + ((i * 53) % 150);
+          mid += rect(bx, 540 - bh, 205, bh, nt ? '#1e2738' : ['#d6b896', '#9bb5c9', '#cca792', '#b6c4b0', '#dfd0a8'][i % 5], { sw: 2 });
+          for (let wy = 560 - bh; wy < 515; wy += 40) for (let wx = bx + 20; wx < bx + 180; wx += 42) mid += rect(wx, wy, 20, 22, nt ? ((wx + wy) % 3 ? '#f4d378' : '#263042') : '#6e8ea6', { sw: 1 });
+        }
+        s += midParallax(mid, { bw: W }, c, 0.14);
+        // Multi-lane Dhaka Asphalt Road + Divider + Footpath Curb
+        s += rect(-20, 540, W + 40, 350, nt ? '#2b2f36' : '#585e66', { sw: 2 });
+        for (let x = 30; x < W; x += 180) s += rect(x, 700, 100, 10, '#f2eee4', { stroke: 'none', op: 0.75 });
+        s += rect(-20, 880, W + 40, 200, nt ? '#3c3832' : '#b8a892', { sw: 2.5 });
+        // Realistic Flat-Vector Dhaka Local Bus (helper) with visible passengers inside windows!
+        const drawDhakaBus = (bx, by, bodyCol, stripeCol, routeTxt, bob = 0) => {
+          let b = '';
+          b += ell(bx + 290, by + 235, 290, 16, 'rgba(20,18,16,0.28)', { stroke: 'none' });
+          // Main bus body + curved front windshield + roof dome
+          b += path(`M ${bx} ${by + 20} Q ${bx} ${by} ${bx + 28} ${by} L ${bx + 540} ${by} Q ${bx + 585} ${by + 5} ${bx + 595} ${by + 65} L ${bx + 600} ${by + 205} Q ${bx + 600} ${by + 225} ${bx + 575} ${by + 225} L ${bx + 20} ${by + 225} Q ${bx} ${by + 225} ${bx} ${by + 200} Z`, bodyCol, { sw: 2.4 });
+          b += rect(bx, by + 135, 598, 28, stripeCol, { stroke: 'none' });
+          b += rect(bx + 180, by + 10, 250, 26, '#fff8eb', { sw: 1.4, rx: 4 }) + text(bx + 305, by + 29, routeTxt, { size: 15, fill: '#1e2838' });
+          // Side windows filled with detailed flat-vector Dhaka passenger faces looking out!
+          for (let w = 0; w < 4; w++) {
+            const wx = bx + 28 + w * 112;
+            b += rect(wx, by + 44, 98, 78, nt ? '#324860' : '#a8d4ed', { sw: 2, rx: 8 });
+            const p1 = { gender: w % 2 ? 'female' : 'male', hair: w % 2 ? 'bun' : 'short', headwear: w === 1 ? 'hijab' : undefined, hijabColor: '#6b3e82', top: ['#3b6ea5', '#b54444', '#4e8a64', '#d48238'][w], expr: w % 2 ? 'worried' : 'neutral', facing: '3/4R' };
+            const p2 = { gender: 'male', hair: 'sidePart', top: ['#475569', '#0f766e', '#7c2d12', '#1d4ed8'][w], glasses: w === 2, expr: 'annoyed', facing: '3/4L' };
+            b += g(L.head({ skin: '#f0c38e', R: 22, ...p1 }, 22, L.EXPR[p1.expr]), `translate(${wx + 28} ${by + 88}) scale(0.75)`) + path(`M ${wx + 12} ${by + 120} Q ${wx + 28} ${by + 100} ${wx + 44} ${by + 120} Z`, p1.top, { stroke: 'none' });
+            b += g(L.head({ skin: '#e3ad78', R: 22, ...p2 }, 22, L.EXPR[p2.expr]), `translate(${wx + 70} ${by + 90}) scale(0.72)`) + path(`M ${wx + 54} ${by + 120} Q ${wx + 70} ${by + 102} ${wx + 86} ${by + 120} Z`, p2.top, { stroke: 'none' });
+          }
+          // Front windshield + driver + bumper + grille + door fold
+          b += path(`M ${bx + 484} ${by + 36} L ${bx + 566} ${by + 40} Q ${bx + 585} ${by + 68} ${bx + 585} ${by + 124} L ${bx + 484} ${by + 124} Z`, nt ? '#3b526b' : '#b8e0f6', { sw: 2 });
+          b += g(L.head({ skin: '#e3ad78', R: 22, hair: 'short', mustache: 'thin' }, 22, L.EXPR.neutral), `translate(${bx + 532} ${by + 92}) scale(0.74)`);
+          b += rect(bx + 482, by + 132, 34, 88, L.shade(bodyCol, -0.15), { sw: 1.8, rx: 3 }); // passenger door
+          b += rect(bx + 565, by + 178, 28, 20, nt ? '#fff5a0' : '#f7e588', { sw: 1.6, rx: 4 });
+          b += rect(bx - 4, by + 206, 608, 18, '#2b3038', { sw: 1.6, rx: 4 }); // heavy bus bumper
+          b += rect(bx + 2, by + 174, 16, 26, '#e63946', { sw: 1.4, rx: 3 });
+          for (const wx of [bx + 120, bx + 455]) b += circ(wx, by + 225, 36, '#262a30', { sw: 2.4 }) + circ(wx, by + 225, 18, '#9aa3ad', { sw: 1.8 });
+          return g(b, `translate(0 ${bob.toFixed(2)})`);
+        };
+        // Realistic Green Dhaka CNG Auto-Rickshaw
+        const drawCNG = (cx, cy) => {
+          let g0 = ell(cx + 85, cy + 122, 90, 11, 'rgba(20,18,16,0.24)', { stroke: 'none' });
+          g0 += path(`M ${cx + 12} ${cy + 45} Q ${cx + 35} ${cy} ${cx + 100} ${cy} L ${cx + 145} ${cy + 25} L ${cx + 162} ${cy + 105} L ${cx + 10} ${cy + 105} Z`, '#2a854e', { sw: 2 });
+          g0 += path(`M ${cx + 18} ${cy + 36} Q ${cx + 80} ${cy - 4} ${cx + 142} ${cy + 24} L ${cx + 132} ${cy + 44} L ${cx + 16} ${cy + 44} Z`, '#e6b830', { sw: 1.8 });
+          g0 += rect(cx + 26, cy + 48, 56, 48, '#263038', { sw: 1.6, rx: 4 }) + circ(cx + 54, cy + 68, 12, '#e3ad78', { stroke: 'none' });
+          g0 += circ(cx + 32, cy + 112, 20, '#262a30', { sw: 2 }) + circ(cx + 138, cy + 112, 20, '#262a30', { sw: 2 });
+          return g0;
+        };
+        // Lane 1 (Back lane, moving left): Bus + Car + CNG bumper-to-bumper jam
+        const creep1 = Math.sin(T * 1.4) * 14 + (T * 22) % 160;
+        s += drawDhakaBus(920 - creep1, 385, '#c93b3b', '#f2c94c', 'সদরঘাট ↔ গাজীপুর', Math.sin(T * 10) * 1.4);
+        s += P.car(340 - creep1 * 0.8, 540, 0.88, '#4a7096', T * 2, nt);
+        s += drawCNG(1580 - creep1, 470);
+        // Lane 2 (Front lane, creeping right in heavy Dhaka traffic jam!)
+        const creep2 = Math.sin(T * 1.8) * 12 + (T * 28) % 180;
+        s += P.rickshaw(80 + creep2 * 0.9, 775, 0.95);
+        s += drawCNG(340 + creep2, 650);
+        s += drawDhakaBus(620 + creep2, 575, '#2d7a4f', '#d94436', 'মিরপুর ১০ ↔ মতিঝিল', Math.sin(T * 12) * 1.8);
+        s += P.car(1340 + creep2, 745, 0.98, '#d9d4c8', T * 2, nt);
+        s += drawCNG(1680 + creep2, 655);
+        // Sidewalk pedestrians & tree along curb
+        s += P.tree(140, 895, 0.85, nt ? '#1e3820' : '#4a8540') + P.tree(1810, 895, 0.85, nt ? '#1e3820' : '#4a8540');
+        s += P.lamp_post(520, 890) + P.lamp_post(1480, 890);
+        return s + extras(spec.extras, c, { y: 950, xs: [420, 1460], s: 0.9 });
+      },
+    };
+  },
 });
 
 /** kit(spec) -> {draw(c) (scene incl. weather/time overlay), fg(c), floor, sc, slots, bw, indoor, walk, desk} */
@@ -2654,6 +2816,7 @@ const DECOR = {
   bathroom: (c) => [0, 1, 2, 3, 4].map(i => rect(120 + i * 110, 230, 100, 130, '#e8f4f7', { sw: 2 })).join('') + rect(1500, 280, 260, 12, '#9aa3ab', { sw: 2 }) + rect(1530, 292, 10, 60, '#9aa3ab', { sw: 1 }) + rect(1740, 292, 10, 60, '#9aa3ab', { sw: 1 }),
   home_hallway: (c) => rect(260, 190, 150, 110, '#f2e6c8', { sw: 4 }) + rect(280, 210, 110, 70, '#8fbcd4', { sw: 1.5 }) + rect(1500, 210, 130, 90, '#f2e6c8', { sw: 4 }) + rect(1520, 228, 90, 54, '#c9574a', { sw: 1.5 }),
   doctor_chamber: (c) => rect(260, 200, 170, 180, '#fbfdfd', { sw: 3 }) + rect(280, 225, 130, 10, '#3f7fc4', { sw: 1 }) + rect(280, 250, 130, 10, '#3f7fc4', { sw: 1 }) + rect(280, 275, 130, 10, '#3f7fc4', { sw: 1 }) + rect(1580, 200, 220, 110, '#f6efe0', { sw: 3 }),
+  dhaka_bus_crowded: () => '',
 };
 // Generic set dressing for every other indoor location: one framed picture on the back wall and a potted plant on the floor at the edge.
 // Shared set dressing for plain indoor rooms: a framed picture, a potted plant, a woven rug on the floor and a small wall shelf with jars. Drawn behind characters.
