@@ -1,7 +1,7 @@
 # Environment design (`engine/envs.js`)
 
 <!-- AUTO:counts -->
-189 location types · 138 props · 42 moving stage props · 114 animal species · 56 ready characters · 21 outfits
+195 location types · 139 props · 42 moving stage props · 114 animal species · 60 ready characters · 21 outfits
 <!-- /AUTO:counts -->
 
 **Choosing a place:** pick the type from the story (lists below), then look in [§9](#9-what-each-location-offers) whether it has the door or seat your acting needs.
@@ -429,4 +429,20 @@ Plain `sit:a` uses a seat that is close by, otherwise a stool; `floor:a` sits on
 | `dhaka_bus_crowded` | 1920 | in |  |  |  |
 | `dhaka_bus_door` | 1920 | out |  |  |  |
 | `dhaka_bus_traffic_outside` | 1920 | out |  |  | yes |
+| `bamboo_banyan_veranda` | 1920 | out |  |  | yes |
+| `mossy_graveyard_fog` | 1920 | out |  |  | yes |
+| `ruined_mud_pit` | 1920 | out |  |  |  |
+| `old_partition_room_mirror` | 1920 | in |  |  |  |
+| `old_archive_study` | 1920 | in |  |  |  |
+| `ritual_mud_chamber` | 1920 | in |  |  |  |
 <!-- /AUTO:table -->
+
+## Horror / Mystery / Vintage Locations (Visual Guide)
+| type | mood & key elements |
+|---|---|
+| `bamboo_banyan_veranda` | Dense misty bamboo grove, giant centuries-old banyan tree with swaying aerial roots, blue-grey foggy sky; foreground veranda pillar with swaying hurricane lantern and dry bamboo leaves. |
+| `mossy_graveyard_fog` | Four moss-covered masonry graves in a row, empty human-sized dark damp burnt-ash bare patch (no grass) on the west/left corner, drifting low ground fog. |
+| `ruined_mud_pit` | Crumbling mud wall ruins, 5-foot dark damp pit, thick terracotta/clay lid slid aside, curling greenish-grey rotten vapor rising from the pit. |
+| `old_partition_room_mirror` | Old wooden plank partition room, bed with draped mosquito net, deep corner shadows, antique wooden-framed wall mirror with aged stains/smudges in the corners. |
+| `old_archive_study` | Tall wooden almirah packed with old books & paper stacks, grilled window with slanted morning sunbeams, animated floating dust motes, old wooden study table. |
+| `ritual_mud_chamber` | Deep sepia & crimson mud chamber, floor geometric yantra-mandala diagram, four flickering corner clay oil lamps (`মাটির প্রদীপ`), drifting incense smoke & subtle blood splatters. |

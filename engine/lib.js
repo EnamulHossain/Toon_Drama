@@ -212,6 +212,15 @@ function face(o, R, ex) {
     s += path(`M ${r(cx + sd * hw * 0.8)} ${r(ly - (shut ? -1 : 1))} l ${sd * 5} ${shut ? 4 : -4.5} M ${r(cx + sd * hw)} ${r(ly)} l ${sd * 5.5} ${shut ? 1.5 : -2}`, 'none', { sw: 2.2 });
   }
   if (o.bindi) s += circ(fx, eyeY - 26, 3.6, o.bindi === true ? '#c0262d' : o.bindi, { stroke: 'none' });
+  if (o.tilak) s += path(`M ${fx} ${eyeY - 38} L ${fx - 4.2} ${eyeY - 19} L ${fx + 4.2} ${eyeY - 19} Z`, o.tilak === true ? '#8a1414' : o.tilak, { stroke: 'none', op: 0.94 });
+  if (o.eyeGlow) for (const sd of [-1, 1]) {
+    const gx = fx + sd * ex0 * (sd * turn > 0 ? 0.84 : 0.96);
+    s += softGlow(gx, eyeY, 24 * es, o.eyeGlow === true ? '#ff1e1e' : o.eyeGlow, 0.92, { core: '#ffbbbb', mid: '#c40808' }) + ell(gx, eyeY, 6.2 * es, 4.2 * es, '#ff2626', { stroke: 'none' }) + circ(gx, eyeY, 2.5 * es, '#fff0c2', { stroke: 'none' });
+  }
+  if (o.mala) { // rudraksha / bone bead necklace drawn below chin
+    const mc = o.mala === 'bone' ? '#dfd8c8' : '#5e2e1c';
+    for (let k = -4; k <= 4; k++) s += circ(fx + k * 7.5, R * 0.92 + Math.abs(k) * -1.4 + 4, 3.6, mc, { sw: 1.4 });
+  }
   if (o.freckles) for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) s += circ(fx + sd * (26 + k * 5), 18 + (k % 2) * 4, 1.4, '#b77a52', { stroke: 'none', op: 0.8 });
   // nose (directional 3/4 turn profile when rotated)
   const nDir = Math.abs(turn) > 0.25 ? Math.sign(turn) : -1;
@@ -1242,6 +1251,39 @@ function postFX(w = W, h = H, o = {}) {
   <rect width="${w}" height="${h}" fill="url(#vig)" opacity="${o.vig ?? 1}"/>`;
 }
 
-module.exports = { withLW, ANCHOR, hull, lap, drapedKantha, limbPublic: (...a) => limb(...a), C, E, EXPR, POSES, uid, resetUid: () => { UID = 0; }, el, path, circ, ell, rect, line, g, text, character, characterBack, characterSide, head, shade,
+/** Smooth radial light halo fading seamlessly to opacity 0 (screen blend, no hard ring). */
+function softGlow(cx, cy, r, color = '#ffbf5a', op = 0.65, opts = {}) {
+  const id = uid('sg'), mid = opts.mid ?? color, core = opts.core ?? '#fff8d6', blend = opts.blend ?? 'screen';
+  const a0 = +Math.max(0, Math.min(1, op)).toFixed(3), a1 = +(a0 * 0.62).toFixed(3), a2 = +(a0 * 0.24).toFixed(3);
+  return `<defs><radialGradient id="${id}" cx="50%" cy="50%" r="50%">` +
+    `<stop offset="0%" stop-color="${core}" stop-opacity="${a0}"/>` +
+    `<stop offset="22%" stop-color="${color}" stop-opacity="${a1}"/>` +
+    `<stop offset="56%" stop-color="${mid}" stop-opacity="${a2}"/>` +
+    `<stop offset="100%" stop-color="${mid}" stop-opacity="0"/>` +
+    `</radialGradient></defs>` +
+    `<circle cx="${(+cx).toFixed(1)}" cy="${(+cy).toFixed(1)}" r="${(+r).toFixed(1)}" fill="url(#${id})" style="mix-blend-mode:${blend};pointer-events:none"/>`;
+}
+/** Smooth elliptical fog / smoke / vapor puff fading seamlessly to opacity 0. */
+function softFog(cx, cy, rx, ry, color = '#dce6ea', op = 0.34) {
+  const id = uid('sf'), a0 = +Math.max(0, Math.min(1, op)).toFixed(3), a1 = +(a0 * 0.55).toFixed(3);
+  return `<defs><radialGradient id="${id}" cx="50%" cy="50%" r="50%">` +
+    `<stop offset="0%" stop-color="${color}" stop-opacity="${a0}"/>` +
+    `<stop offset="50%" stop-color="${color}" stop-opacity="${a1}"/>` +
+    `<stop offset="100%" stop-color="${color}" stop-opacity="0"/>` +
+    `</radialGradient></defs>` +
+    `<ellipse cx="${(+cx).toFixed(1)}" cy="${(+cy).toFixed(1)}" rx="${(+rx).toFixed(1)}" ry="${(+ry).toFixed(1)}" fill="url(#${id})" style="pointer-events:none"/>`;
+}
+/** Smooth downward light cone for lamps, street lights, and bulbs. */
+function lightCone(x, y, topW, botW, h, color = '#ffe494', op = 0.24) {
+  const id = uid('lc'), a0 = +Math.max(0, Math.min(1, op)).toFixed(3);
+  return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">` +
+    `<stop offset="0%" stop-color="${color}" stop-opacity="${a0}"/>` +
+    `<stop offset="45%" stop-color="${color}" stop-opacity="${(a0 * 0.45).toFixed(3)}"/>` +
+    `<stop offset="100%" stop-color="${color}" stop-opacity="0"/>` +
+    `</linearGradient></defs>` +
+    `<path d="M ${x - topW / 2} ${y} L ${x + topW / 2} ${y} L ${x + botW / 2} ${y + h} L ${x - botW / 2} ${y + h} Z" fill="url(#${id})" style="mix-blend-mode:screen;pointer-events:none"/>`;
+}
+
+module.exports = { withLW, ANCHOR, hull, lap, drapedKantha, limbPublic: (...a) => limb(...a), C, E, EXPR, POSES, uid, resetUid: () => { UID = 0; }, el, path, circ, ell, rect, line, g, text, softGlow, softFog, lightCone, character, characterBack, characterSide, head, shade,
   sceneVillage, sceneInteriorNight, sceneDesert, sceneCargo, sceneField, sceneMember, sceneHospital, bubble, defsCommon, postFX,
   coconut, banana, haystack, goat, lantern, mudHouse, tinHouse, barWindow, W, H };

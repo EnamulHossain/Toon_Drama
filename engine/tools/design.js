@@ -72,7 +72,8 @@ function locSheet(id, loc) {
   let s = header('ENVIRONMENT', `${loc.name ?? id}  ·  ${loc.type}`, `${loc.time ?? 'day'}${loc.weather ? ' · ' + loc.weather : ''} · extras: ${(loc.extras || []).join(', ') || '—'}`);
   const plate = (spec, x, y, w) => {
     const k = E.kit(spec), vx = k.bw > 1920 ? (k.bw - 1920) / 2 : 0, h = w * 9 / 16;
-    const p = k.draw({ T: 1.2, lt: 1, ta: 1, cx: k.bw / 2 });
+    const c0 = { T: 1.2, lt: 1, ta: 1, cx: k.bw / 2 };
+    const p = k.draw(c0) + (k.fg ? k.fg(c0) : '');
     return `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${vx} 0 1920 1080">${p}</svg>` + rect(x, y, w, h, 'none', { sw: 3 });
   };
   s += plate({ ...loc }, 40, 140, 1240) + text(660, 870, `${loc.time ?? 'day'} (main)`, { size: 26 });

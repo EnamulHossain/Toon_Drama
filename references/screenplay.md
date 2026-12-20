@@ -36,7 +36,7 @@ A key starting with `_` is a note and is ignored.
 ```
 
 <!-- AUTO:counts -->
-189 location types · 138 props · 42 moving stage props · 114 animal species · 56 ready characters · 21 outfits
+195 location types · 139 props · 42 moving stage props · 114 animal species · 60 ready characters · 21 outfits
 <!-- /AUTO:counts -->
 
 ## Scene fields
@@ -170,7 +170,7 @@ Pictures of every pose, face, hand shape and walking style: `assets/motion_refer
 | `look:b>a:0.5` | turns the head towards a at that moment |
 
 Props (`engine/props.js` — usable in `hold`, `give`, and `insert: { type: "object", prop }`):
-- **Core:** `money kantha kantha_folded needle letter phone bag file baby sweets pot plate umbrella flower book glass roti_plate claw_plate floating_roti lantern`
+- **Core:** `money kantha kantha_folded needle letter phone bag file baby sweets pot plate umbrella flower book glass roti_plate claw_plate floating_roti lantern spade`
 - **Tea & Beverages:** `tea_cup tea_pot clay_cup porcelain_cup brass_kettle iced_coffee green_tea iced_tea breakfast_tea tea_leaf`
 - **Mobile & Tech:** `smartphone smartphone_charging smartphone_call smartphone_camera smartphone_map button_phone earbuds laptop laptop_code laptop_closed monitor headphones desk_lamp smartwatch keyboard_mouse tablet_stylus headset coffee_maker`
 - **Books & Study:** `open_book book_stack notebook fountain_pen highlighter diary kids_book desk_calendar sticky_notes invoice checklist globe microscope lab_flask`

@@ -125,6 +125,16 @@ def('BABY_1Y', '1-year-old baby, chubby cheeks, bob hair, big round eyes, peach-
 def('BABY_2Y', '2-year-old toddler, chubby cheeks, curly hair, round eyes, skyblue t-shirt + denim shorts (render at scale x0.62)',
   { skin: '#f0c38e', headShape: 'chubby', hair: 'curly', eyeShape: 'round', eyeSize: 1.12, nose: 'button', blush: true, top: '#7aa6e0', sleeve: '#7aa6e0', sleeveShort: true, bottom: 'shorts', shorts: '#3d5e8c', torsoW: 45, R: 31, expr: 'happy', __scale: 0.62 });
 
+// ---------- horror / mystery / rural thriller cast (distinct silhouettes & faces) ----------
+def('MOKBUL', 'Mokbul Mia (kamla sardar / lead laborer) 50+, sun-baked coppery skin, lean muscular build, old faded red-white gamchha tied on head, dirty ganji, knotted earth-brown lungi (#7D5A44/#8E3B3B), stubble, worried pale stare, holds spade (kodal)',
+  { skin: '#9e6847', headShape: 'egg', hair: 'short', hairColor: '#2a2420', headwear: 'headband', eyeShape: 'round', browShape: 'bushy', nose: 'broad', mustache: 'grey', stubble: true, lidAdd: 0.08, top: '#c9beab', topDetail: 'ganji', sleeve: 'skin', bottom: 'lungi', lungi: '#7D5A44', border: '#8E3B3B', lungiLen: 52, torsoW: 48, R: 29, expr: 'worried', prop: 'spade' });
+def('HAKIM_CHACHA', 'Abdul Hakim Chacha (puthi scholar) 72-75, warm aged ivory skin, long white beard, white tupi, old round-framed glasses, loose warm-ivory panjabi (#E5DEC9), dark-wood shawl (#3B2F2F), grave wise anxious face',
+  { skin: '#cfa277', old: true, headShape: 'oval', hair: 'short', hairColor: '#e2ddd2', headwear: 'tupi', glasses: true, glassesColor: '#4a3a2a', eyeShape: 'almond', browShape: 'bushy', browColor: '#c9c4b8', nose: 'long', beard: 'grey', beardLen: 36, mustache: 'grey', lidAdd: 0.22, top: '#E5DEC9', sleeve: '#E5DEC9', topLen: 68, topDetail: 'placket', orna: '#3B2F2F', bottom: 'pajama', pajama: '#d8cfb8', torsoW: 50, R: 30, expr: 'worried', prop: 'magic_book' });
+def('BHAIRAB', 'Tantrik Bhairabnath (flashback gaunt occultist), tall skeletal frame, wild messy hair, ash-grey skin, dried crimson blood tilak on forehead, rudraksha/bone mala, coal-red eyes (#FF1E1E), pitch-black cloth (#08080A)',
+  { skin: '#6e5f58', headShape: 'jaw', hair: 'messy', hairColor: '#171516', volume: 1.24, eyeShape: 'almond', eyeGlow: '#FF1E1E', browShape: 'bushy', browColor: '#1c181a', nose: 'long', tilak: '#8a1414', mala: 'bone', beard: 'black', beardLen: 20, mustache: 'thin', top: '#08080A', sleeve: '#18181b', topLen: 66, topDetail: 'placket', orna: '#2B2D30', bottom: 'lungi', lungi: '#0d0d10', border: '#8a1414', torsoW: 44, R: 29, expr: 'angry', __scale: 1.12 });
+def('BHAIRAB_SHADOW', 'Tantrik Bhairabnath (present 9-ft dark smoke shadow entity), towering pitch-black silhouette (#08080A), ash-smoke edges (#2B2D30), blazing coal-red ember eyes (#FF1E1E), wide sinister jaw',
+  { skin: '#08080A', headShape: 'jaw', hair: 'messy', hairColor: '#2B2D30', volume: 1.32, eyeGlow: '#FF1E1E', tilak: '#b81c1c', mala: 'bone', top: '#08080A', sleeve: '#141518', topLen: 72, orna: '#2B2D30', bottom: 'pajama', pajama: '#08080A', torsoW: 52, R: 31, expr: 'angry', __scale: 1.28 });
+
 // generic extras (crowds, candidates, villagers)
 P.CAND = [
   { skin: '#e3ab78', hair: 'short', top: '#d9d4c4', sleeve: '#d9d4c4', topDetail: 'collar', bottom: 'pajama', pajama: '#3a3f4a', expr: 'worried' },

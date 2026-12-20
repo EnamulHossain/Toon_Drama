@@ -2,7 +2,7 @@
 // PROPS[name](o) -> svg.  Used by the screenplay director for hand-held props (hold/give) and inserts.
 const L = require('./lib');
 const S = require('./scenes');
-const { C, g, rect, path, circ, ell, line, text } = L;
+const { C, g, rect, path, circ, ell, line, text, softGlow } = L;
 
 function kanthaPattern(w, h, base = '#c9352b', thread = '#f4e2b0') {
   let s = rect(-w / 2, -h / 2, w, h, base, { sw: 2.6, rx: 4 }) + rect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12, 'none', { stroke: thread, sw: 2, rx: 2 });
@@ -105,7 +105,7 @@ const PROPS = {
   lantern: (o = {}) => {
     const lit = o.lit !== false, t = o.t ?? 0, fl = 1 + Math.sin(t * 12.56) * 0.08;
     return g(
-      (lit ? circ(0, -14, 48 * fl, '#ffb838', { stroke: 'none', op: 0.25 + Math.sin(t * 12.56) * 0.05 }) : '') +
+      (lit ? softGlow(0, -14, 108 * fl, '#ffaa38', +(0.58 + Math.sin(t * 12.56) * 0.08).toFixed(2), { core: '#fff6c8', mid: '#df621a' }) : '') +
       rect(-16, 12, 32, 10, '#4a3525', { sw: 2.2, rx: 3 }) +
       path('M -12 12 L -16 -24 L 16 -24 L 12 12 Z', lit ? '#ffd97a' : '#4a5260', { sw: 2.2, op: lit ? 0.9 : 0.6 }) +
       (lit ? ell(0, -6, 6 * fl, 11 * fl, '#fff3b0', { stroke: 'none' }) + ell(0, -4, 3.5 * fl, 6 * fl, '#ff8811', { stroke: 'none' }) : '') +
@@ -221,7 +221,7 @@ const PROPS = {
   smartphone: (o = {}) => {
     const t = o.t ?? 0, pulse = Math.sin(t * 6.28);
     return g(
-      (o.lit ? circ(0, 0, 56 + pulse * 3, '#7fe0d0', { stroke: 'none', op: 0.22 + pulse * 0.05 }) : '') +
+      (o.lit ? softGlow(0, 0, 98 + pulse * 4, '#7fe0d0', +(0.46 + pulse * 0.06).toFixed(2), { core: '#e6fffb', mid: '#2fa8a0' }) : '') +
       rect(-22, -42, 44, 84, '#242933', { rx: 8, sw: 2.8 }) +
       rect(-18, -34, 36, 68, o.screen ?? '#9fe0d0', { rx: 4, sw: 1.6 }) +
       rect(-8, -39, 16, 3, '#11141a', { rx: 1.5, stroke: 'none' }) +
@@ -494,7 +494,7 @@ const PROPS = {
   candle: (o = {}) => {
     const fl = 1 + Math.sin((o.t ?? 0) * 14) * 0.08;
     return g(
-      circ(0, -24, 34 * fl, '#ffcf66', { stroke: 'none', op: 0.3 }) +
+      softGlow(0, -24, 78 * fl, '#ffae42', 0.62, { core: '#fff5c2', mid: '#d9621a' }) +
       rect(-14, -8, 28, 44, '#f6efe0', { sw: 2.4, rx: 3 }) +
       path('M -14 -8 Q -6 2 0 -4 Q 6 4 14 -8', '#fffaf0', { sw: 1.6 }) +
       line(0, -8, 0, -15, { sw: 2 }) +
@@ -561,7 +561,7 @@ const PROPS = {
     const t = o.t ?? 0, gp = Math.sin(t * 6.28);
     return g(
       circ(0, 0, 38, '#f6dca5', { sw: 2.8 }) +
-      circ(0, 2, 22 + gp * 3, '#ffd27a', { stroke: 'none', op: 0.35 + gp * 0.08 }) +
+      softGlow(0, 2, 56 + gp * 5, '#ffbe55', +(0.56 + gp * 0.08).toFixed(2), { core: '#fff5c8', mid: '#e07a24' }) +
       path('M -36 8 A 36 36 0 0 0 36 8 Z', '#6f9fb8', { sw: 2 }) +
       path('M -18 8 A 18 18 0 0 1 18 8 Z', '#f28c38', { sw: 2 }) +
       line(-30, 8, 30, 8, { sw: 2 }) +
@@ -1090,11 +1090,17 @@ const PROPS = {
     rect(2, 2, 24, 24, '#4f86c6', { sw: 2.4, rx: 3 }) + text(14, 20, 'B', { size: 16, fill: '#fff' }) +
     rect(-12, -24, 24, 24, '#f6c94c', { sw: 2.4, rx: 3 }) + text(0, -6, 'C', { size: 16, fill: C.ink })
   ),
+  spade: () => g( // Bangladeshi kodal (কোদাল) — long wooden handle + curved iron digging blade
+    line(-4, -56, -4, 34, { stroke: '#7b5230', sw: 8.5 }) +
+    line(-6, -54, -6, 32, { stroke: '#9c6c42', sw: 2.5, op: 0.6 }) +
+    path('M -22 24 L 18 24 L 22 50 Q 0 60 -24 50 Z', '#4c5259', { sw: 2.4 }) +
+    path('M -18 28 L 14 28 L 15 36 L -19 36 Z', '#737b85', { stroke: 'none', op: 0.55 })
+  ),
 };
 /** framed portrait of a character head; deceased:true adds a flower garland and dark frame */
 // Props are drawn at icon size (for inserts). In a character's hand they need human scale: adult = 261 units ≈ 160 cm,
 // slightly enlarged so they stay readable. Anything not listed keeps its drawn size.
-const HELD_SCALE = {tea_cup: 0.48, porcelain_cup: 0.48, clay_cup: 0.51, green_tea: 0.5, hot_chocolate: 0.51, iced_coffee: 0.53, iced_tea: 0.64, juice_glass: 0.59, milk_biscuit: 0.72, soup_bowl: 0.57, noodles: 0.57, money: 0.64, invoice: 0.68, flower: 0.85, popcorn: 0.72, headphones: 0.55, headset: 0.62, checklist: 0.64, smartphone: 0.43, smartphone_charging: 0.36, smartphone_call: 0.41, smartphone_camera: 0.41, smartphone_map: 0.41, pill_box: 0.41, button_phone: 0.43, sunglasses: 0.45, eyeglasses: 0.39, alarm_clock: 0.63, phone: 0.69, coins: 0.64, fountain_pen: 0.51, blister_pack: 0.6, wristwatch: 0.27, smartwatch: 0.3, inhaler: 0.38, dropper_bottle: 0.42, capsules: 0.39, keys: 0.52, earbuds: 0.5, perfume: 0.39, medicine_bottle: 0.47, highlighter: 0.4, mango: 0.47, glass: 0.64, crystal: 0.5, syrup_bottle: 0.52, wallet: 0.48, chocolate_bar: 0.5, butterfly: 0.52, needle: 0.47, sticky_notes: 0.59, book: 0.7, diary: 0.53, notebook: 0.62, water_bottle: 0.57, ice_cream: 0.49, pizza_slice: 0.7, candle: 0.43, coconut_drink: 0.57, honey_jar: 0.58, letter: 0.62, cleaning_spray: 0.72, water_jug: 0.64, open_book: 0.65, kids_book: 0.67, magic_book: 0.7, book_stack: 0.74, plate: 0.67, tea_pot: 0.55, brass_kettle: 0.61, pot: 0.77, biryani_pot: 0.63, breakfast_tea: 0.57, lantern: 0.65, fruit_basket: 0.91, egg_pan: 0.67, roti_tawa: 0.65, watermelon: 0.86, samosa_plate: 0.67, sweets: 0.7, cake: 0.67, pancakes: 0.74, file: 0.86, tablet_stylus: 0.78, kitchen_knife: 0.78, gift_box: 0.88, trophy: 0.92, magic_lantern: 0.82, globe: 0.81, roti_plate: 0.67, laptop: 0.62, laptop_code: 0.62, laptop_closed: 0.62, kantha_folded: 0.75, kantha: 0.73, mortar_pestle: 0.87, lab_flask: 0.81, potted_plant: 0.68, flower_vase: 0.68, paint_palette: 0.81};
+const HELD_SCALE = {tea_cup: 0.48, porcelain_cup: 0.48, clay_cup: 0.51, green_tea: 0.5, hot_chocolate: 0.51, iced_coffee: 0.53, iced_tea: 0.64, juice_glass: 0.59, milk_biscuit: 0.72, soup_bowl: 0.57, noodles: 0.57, money: 0.64, invoice: 0.68, flower: 0.85, popcorn: 0.72, headphones: 0.55, headset: 0.62, checklist: 0.64, smartphone: 0.43, smartphone_charging: 0.36, smartphone_call: 0.41, smartphone_camera: 0.41, smartphone_map: 0.41, pill_box: 0.41, button_phone: 0.43, sunglasses: 0.45, eyeglasses: 0.39, alarm_clock: 0.63, phone: 0.69, coins: 0.64, fountain_pen: 0.51, blister_pack: 0.6, wristwatch: 0.27, smartwatch: 0.3, inhaler: 0.38, dropper_bottle: 0.42, capsules: 0.39, keys: 0.52, earbuds: 0.5, perfume: 0.39, medicine_bottle: 0.47, highlighter: 0.4, mango: 0.47, glass: 0.64, crystal: 0.5, syrup_bottle: 0.52, wallet: 0.48, chocolate_bar: 0.5, butterfly: 0.52, needle: 0.47, sticky_notes: 0.59, book: 0.7, diary: 0.53, notebook: 0.62, water_bottle: 0.57, ice_cream: 0.49, pizza_slice: 0.7, candle: 0.43, coconut_drink: 0.57, honey_jar: 0.58, letter: 0.62, cleaning_spray: 0.72, water_jug: 0.64, open_book: 0.65, kids_book: 0.67, magic_book: 0.7, book_stack: 0.74, plate: 0.67, tea_pot: 0.55, brass_kettle: 0.61, pot: 0.77, biryani_pot: 0.63, breakfast_tea: 0.57, lantern: 0.65, fruit_basket: 0.91, egg_pan: 0.67, roti_tawa: 0.65, watermelon: 0.86, samosa_plate: 0.67, sweets: 0.7, cake: 0.67, pancakes: 0.74, file: 0.86, tablet_stylus: 0.78, kitchen_knife: 0.78, gift_box: 0.88, trophy: 0.92, magic_lantern: 0.82, globe: 0.81, roti_plate: 0.67, laptop: 0.62, laptop_code: 0.62, laptop_closed: 0.62, kantha_folded: 0.75, kantha: 0.73, mortar_pestle: 0.87, lab_flask: 0.81, potted_plant: 0.68, flower_vase: 0.68, paint_palette: 0.81, spade: 1.15};
 /** a prop at the size it has in someone's hand */
 const held = (name, o = {}) => { const s = PROPS[name](o), k = HELD_SCALE[name]; return k ? g(s, `scale(${k})`) : s; };
 

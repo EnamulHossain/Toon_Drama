@@ -13,7 +13,7 @@ const DP = require('./depth');
 const PH = require('./physics');
 const { DYN, DYN_NAMES } = require('./anim_props');
 const { animal, SPECIES: ALL_SPECIES } = require('./animals');
-const { C, g, rect, text, line, path, ell, circ, shade, uid } = L;
+const { C, g, rect, text, line, path, ell, circ, shade, uid, softGlow, softFog, lightCone } = L;
 const W = 1920, H = 1080;
 let _drawCtx = null;
 const ctxNow = (c) => c ?? _drawCtx ?? { T: 0 };
@@ -553,8 +553,8 @@ function winBox(x, y, w, h, sp, opts = {}) {
   let s = rect(x - 10, y - 10, w + 20, h + 20, opts.frame ?? '#6a462c', { sw: 3, rx: 4 });
   s += rect(x, y, w, h, skyCol, { sw: 2.6 });
   if (nt) {
-    s += circ(x + w * 0.72, y + h * 0.28, 38, '#fff7cf', { stroke: 'none', op: 0.16 });
-    s += circ(x + w * 0.72, y + h * 0.28, 22, '#f6efd2', { stroke: 'none', op: 0.85 });
+    s += softGlow(x + w * 0.72, y + h * 0.28, 86, '#c8daf0', 0.42, { core: '#fffdf2', mid: '#9eb6d4' });
+    s += circ(x + w * 0.72, y + h * 0.28, 22, '#f6efd2', { stroke: 'none', op: 0.9 });
     if (opts.city) for (let i = 0; i < 6; i++) s += rect(x + i * (w / 6), y + h * 0.55 + (i % 2) * 18, w / 6 - 4, h * 0.45 - (i % 2) * 18, '#26304a', { sw: 1.5 });
   } else {
     s += ell(x + w * 0.35 + Math.sin(T * 0.2) * 8, y + h * 0.3, 44, 16, '#ffffff', { stroke: 'none', op: 0.7 });
@@ -661,7 +661,7 @@ function shelf(x, y, w = 260, h = 380, rows = 4, col = '#7b4d2f') {
 function pendantLamp(x, y = 0, len = 180, lit = true, col = '#d9a448') {
   return line(x, y, x, y + len, { stroke: '#2c2420', sw: 3 }) +
     path(`M ${x - 44} ${y + len + 34} Q ${x} ${y + len - 6} ${x + 44} ${y + len + 34} Z`, col, { sw: 2.6 }) +
-    (lit ? circ(x, y + len + 36, 12, '#fff4b0', { sw: 1.6 }) + path(`M ${x - 24} ${y + len + 36} L ${x + 24} ${y + len + 36} L ${x + 180} ${H} L ${x - 180} ${H} Z`, '#ffe494', { stroke: 'none', op: 0.16 }) : '');
+    (lit ? circ(x, y + len + 36, 12, '#fff4b0', { sw: 1.6 }) + softGlow(x, y + len + 36, 110, '#ffd478', 0.45, { mid: '#ff9f40' }) + lightCone(x, y + len + 36, 48, 360, H - (y + len + 36), '#ffe494', 0.22) : '');
 }
 
 function floorLamp(x, y, lit = true) {
@@ -676,7 +676,7 @@ function fairyLights(x1, x2, y, dip = 36, lit = true, step = 46) {
   const n = Math.max(2, Math.floor((x2 - x1) / step));
   for (let i = 1; i < n; i++) {
     const t = i / n, x = x1 + (x2 - x1) * t, yy = y + Math.sin(t * Math.PI) * dip * 0.55;
-    if (lit) s += circ(x, yy + 6, 14, '#ffd97a', { stroke: 'none', op: 0.35 });
+    if (lit) s += softGlow(x, yy + 6, 36, '#ffd97a', 0.65, { mid: '#ff9b38' });
     s += circ(x, yy + 6, 5.5, lit ? '#fff2a0' : '#d8d4c8', { sw: 1.4 });
   }
   return s;
@@ -906,7 +906,7 @@ B.roadside_tea_stall = outScene(W, 990, 1.48, [720, 1220, 960, 460], (sp) => {
   s += rect(580, 410, 760, 160, '#3a281c', { sw: 2.6 }) + rect(540, 570, 840, 110, '#9a6e44', { sw: 3 });
   for (let k = 0; k < 5; k++) s += rect(620 + k * 52, 460, 38, 56, '#f4e2b0', { sw: 2, rx: 6 });
   s += path('M 1140 550 L 1154 486 Q 1190 468 1226 486 L 1240 550 Z', '#9aa3a8', { sw: 2.6 }) + P.bench(960, 860, 1.35);
-  if (nt) s += circ(960, 350, 16, '#fff4a0', { sw: 2 }) + circ(960, 350, 180, '#ffd478', { stroke: 'none', op: 0.35 });
+  if (nt) s += circ(960, 350, 14, '#fff8c8', { sw: 1.6 }) + softGlow(960, 350, 260, '#ffd478', 0.62, { mid: '#ff9638' });
   return s;
 });
 
@@ -1625,7 +1625,7 @@ B.banyan_square = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) =>
   for (const [cx, cy, cr] of [[1920, 190, 260], [1620, 260, 175], [2220, 260, 175], [1400, 320, 120], [2440, 320, 120]]) s += circ(cx, cy, cr, '#487a34', { sw: 3 });
   // brick circular pedestal around trunk (বটতলার বেদি)
   s += rect(1480, 650, 880, 82, '#c06a4a', { sw: 3, rx: 6 }) + rect(1465, 638, 910, 22, '#d8c8b0', { sw: 2.6, rx: 4 });
-  if (nt) s += circ(1920, 440, 140, '#ffe890', { stroke: 'none', op: 0.2 }) + rect(1908, 390, 24, 34, '#ffda6a', { sw: 2, rx: 4 });
+  if (nt) s += softGlow(1920, 440, 210, '#ffe082', 0.48, { mid: '#ff9d3b' }) + rect(1908, 390, 24, 34, '#ffda6a', { sw: 2, rx: 4 });
   s += P.bench(980, 740, 1.2) + P.bench(2860, 740, 1.2);
   return s + extras(sp.extras, c, { y: 780, xs: [600, 3200], s: 0.9 });
 });
@@ -1703,7 +1703,7 @@ B.cattle_shed = outScene(W, 995, 1.5, [760, 1180, 480, 1460], (sp, c) => {
   // cattle feed trough + smoky mosquito smudge fire pot (ধুঁয়োনি)
   s += rect(460, 590, 260, 60, '#7b5230', { sw: 2.8, rx: 6 }) + P.haystack(1140, 660, 0.85);
   s += ell(1480, 670, 34, 14, '#5a3a28', { sw: 2.4 });
-  if (nt) s += circ(1480, 664, 24, '#ff9038', { stroke: 'none', op: 0.45 });
+  if (nt) s += softGlow(1480, 664, 58, '#ff9038', 0.68, { core: '#fff2b2', mid: '#e85d1a' });
   for (let k = 0; k < 3; k++) s += path(`M ${1468 + k * 12} 650 q 14 -24 0 -48`, 'none', { stroke: '#d8d8d4', sw: 4, op: 0.45 + 0.25 * Math.sin(T * 2.5 + k) });
   return s + extras(sp.extras, c, { y: 760, xs: [740, 1280, 380], s: 1.0 });
 });
@@ -1809,7 +1809,7 @@ B.blacksmith_forge = outScene(W, 995, 1.5, [760, 1180, 480, 1460], (sp, c) => {
   s += rect(320, 260, 1140, 380, '#6a584a', { sw: 3 }) + path('M 250 270 L 890 130 L 1530 270 Z', '#4a403a', { sw: 3 });
   // glowing charcoal hearth + bellows + anvil
   s += rect(460, 500, 260, 140, '#443832', { sw: 2.8 }) + ell(590, 500, 74, 18, '#281612', { sw: 2 });
-  s += circ(590, 488, 36 * fl, '#ff6820', { stroke: 'none', op: nt ? 0.85 : 0.55 }) + circ(590, 486, 18 * fl, '#ffe468', { stroke: 'none' });
+  s += softGlow(590, 488, 95 * fl, '#ff7828', nt ? 0.8 : 0.48, { core: '#fff2a6', mid: '#d94814' }) + circ(590, 486, 16 * fl, '#ffe468', { stroke: 'none' });
   // anvil (নেহাই)
   s += path('M 940 640 L 960 560 L 920 535 L 1060 535 L 1030 560 L 1045 640 Z', '#383c44', { sw: 2.8 });
   return s + extras(sp.extras, c, { y: 780, xs: [1580, 300], s: 0.9 });
@@ -1886,7 +1886,7 @@ B.tulsi_courtyard = outScene(W, 995, 1.5, [760, 1160, 480, 1460], (sp, c) => {
   s += path('M 1270 500 Q 1245 450 1255 430 M 1270 500 Q 1295 450 1285 430 M 1270 500 L 1270 420', 'none', { stroke: '#3b8238', sw: 4 });
   if (nt || sp.time === 'dusk') {
     const fl = 0.8 + 0.2 * Math.sin(T * 14);
-    s += ell(1270, 576, 18, 8, '#a0422e', { sw: 1.8 }) + circ(1270, 564, 9 * fl, '#ffcf58', { stroke: 'none' }) + circ(1270, 564, 34, '#ffe288', { stroke: 'none', op: 0.28 });
+    s += ell(1270, 576, 18, 8, '#a0422e', { sw: 1.8 }) + circ(1270, 564, 8 * fl, '#ffcf58', { stroke: 'none' }) + softGlow(1270, 564, 88 * fl, '#ffb84d', 0.58, { mid: '#e66c22' });
   }
   return s + P.tree(1680, 660, 1.15) + extras(sp.extras, c, { y: 780, xs: [940, 1520], s: 0.9 });
 });
@@ -2978,6 +2978,346 @@ Object.assign(B, {
       },
     };
   },
+
+  // 1. ঘন বাঁশঝাড়, শতবর্ষী বটগাছের ঝুরি, কুয়াশাচ্ছন্ন ধূসর-নীল আকাশ + ফোরগ্রাউন্ডে শুকনো বাঁশপাতা ও দুলতে থাকা হারিকেন
+  bamboo_banyan_veranda: (spec) => {
+    const fl = 990, sc = 1.44;
+    return {
+      floor: fl, sc, bw: W, indoor: false,
+      slots: { left: 640, mid: 960, right: 1280 },
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec), gid = uid('bbv');
+        let s = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${nt ? '#1c2633' : '#7f93a3'}"/><stop offset="0.55" stop-color="${nt ? '#2b3949' : '#aebcc7'}"/><stop offset="1" stop-color="${nt ? '#394857' : '#d2dbe0'}"/></linearGradient></defs>`;
+        s += rect(-10, -10, W + 20, 740, `url(#${gid})`, { stroke: 'none' });
+        // Distant misty hill & bamboo silhouette haze
+        s += path(`M 0 560 Q 420 480 920 545 T 1920 510 L 1920 760 L 0 760 Z`, nt ? '#223036' : '#6f8580', { stroke: 'none', op: 0.55 });
+        // Dense multi-layered Bamboo Grove (বাঁশঝাড়)
+        const r = rng(41);
+        for (let i = 0; i < 34; i++) {
+          const bx = r() * W, bw = 10 + r() * 11, sway = Math.sin(T * 1.1 + i * 0.7) * 5;
+          const cl = nt ? ['#1e2f24', '#263a2c', '#18261e'][i % 3] : ['#4c6648', '#3c543b', '#5d7854'][i % 3];
+          s += path(`M ${bx} 750 Q ${bx + sway * 0.4} 380 ${bx + sway} -10 L ${bx + bw + sway} -10 Q ${bx + bw + sway * 0.4} 380 ${bx + bw} 750 Z`, cl, { sw: 1.5, op: i % 3 === 0 ? 0.65 : 0.92 });
+          for (let y = 70; y < 720; y += 85) s += line(bx + sway * (1 - y / 750), y, bx + bw + sway * (1 - y / 750), y, { stroke: '#232e22', sw: 1.4, op: 0.5 });
+        }
+        // Misty atmospheric veil separating bamboo grove from giant banyan tree
+        s += rect(-10, 420, W + 20, 310, nt ? '#3c4c5c' : '#d6dfe4', { stroke: 'none', op: 0.24 });
+        // Giant Centuries-Old Banyan Tree (শতবর্ষী বিশাল বটগাছ) & hanging aerial roots (ঝুরি)
+        const trCol = nt ? '#1e1916' : '#3d332c', lfCol = nt ? '#1b2b20' : '#2f4a32';
+        s += path(`M 1180 760 Q 1240 520 1210 260 Q 1190 120 1050 40 L 1660 40 Q 1540 160 1520 340 Q 1500 540 1590 760 Z`, trCol, { sw: 2.8 });
+        s += path(`M 1220 260 Q 940 240 620 210 Q 880 180 1210 150 Z`, trCol, { sw: 2.2 });
+        // Lush dark misty canopy overhanging top
+        for (const [cx, cy, rx, ry] of [[860, 120, 290, 105], [1160, 85, 340, 120], [1480, 110, 360, 130], [1760, 170, 260, 100], [560, 150, 240, 85]]) {
+          s += ell(cx, cy, rx, ry, lfCol, { sw: 2.2, op: 0.94 });
+        }
+        // Hanging aerial banyan roots (ঝুরি) gently swaying in mist
+        for (let i = 0; i < 18; i++) {
+          const rx = 640 + i * 62 + (i % 3) * 14, len = 260 + ((i * 73) % 240), sw = Math.sin(T * 1.4 + i * 0.9) * 8;
+          s += path(`M ${rx} 145 Q ${rx + sw * 0.5} ${145 + len * 0.5} ${rx + sw} ${145 + len}`, 'none', { stroke: nt ? '#2b241f' : '#4a3d33', sw: 2.5 + (i % 3), op: 0.85 });
+        }
+        // Ground: damp soil + mossy courtyard + veranda ledge
+        s += rect(-10, 720, W + 20, 370, nt ? '#232622' : '#5e6150', { sw: 2.4 });
+        s += path(`M 0 740 Q 520 710 1120 745 T 1920 730 L 1920 820 L 0 820 Z`, nt ? '#1e241d' : '#4b5241', { stroke: 'none', op: 0.6 });
+        // Low drifting fog bands (soft radial mist)
+        for (let i = 0; i < 3; i++) {
+          const fx = ((T * (18 + i * 8) + i * 620) % (W + 700)) - 350;
+          s += softFog(fx, 690 + i * 44, 420, 48 + i * 10, nt ? '#647686' : '#e4ebee', nt ? 0.22 : 0.36);
+        }
+        return s + extras(spec.extras, c, { y: 860, xs: [460, 1440], s: 0.9 });
+      },
+      fg: (c) => {
+        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec);
+        let f = '';
+        // Veranda wooden pillar (left foreground) + swaying vintage hurricane lantern (দুলতে থাকা হারিকেন)
+        f += rect(110, -10, 68, 1100, nt ? '#261a14' : '#4a3324', { sw: 3 });
+        f += rect(118, -10, 16, 1100, nt ? '#33231b' : '#5c4130', { stroke: 'none', op: 0.65 });
+        f += rect(170, 210, 78, 14, nt ? '#261a14' : '#4a3324', { sw: 2.2, rx: 3 });
+        const sw = Math.sin(T * 1.9) * 7.5, flick = 0.86 + 0.14 * Math.sin(T * 14);
+        const lx = 236, ly = 224;
+        const lan = line(0, 0, 0, 34, { stroke: '#1e1b18', sw: 4 }) +
+          path('M -22 34 L 22 34 L 16 52 L -16 52 Z', '#3a3028', { sw: 2.2 }) +
+          rect(-18, 52, 36, 48, '#ffd47e', { sw: 2.4, rx: 10, op: flick }) +
+          ell(0, 76, 8, 14, '#fff4bf', { stroke: 'none', op: flick }) +
+          path('M -24 100 L 24 100 L 20 124 L -20 124 Z', '#2e251e', { sw: 2.4 }) +
+          softGlow(0, 76, 220, '#ffaa44', +(0.58 * flick).toFixed(2), { core: '#fff5c2', mid: '#e86a1f' });
+        f += g(lan, `translate(${lx} ${ly}) rotate(${sw.toFixed(1)})`);
+        LT.lamp(lx, ly + 74, 340, '#ffba52', 0.48 * flick);
+        // Dry fallen bamboo leaves (শুকনো বাঁশপাতা) along foreground bottom edge
+        const r = rng(73);
+        for (let i = 0; i < 24; i++) {
+          const x = 60 + r() * (W - 120), y = 995 + r() * 75, ang = (r() - 0.5) * 55;
+          f += g(path('M -24 0 Q 0 -7 24 0 Q 0 7 -24 0 Z', i % 2 ? '#8f7748' : '#735e37', { sw: 1.4 }), `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)})`);
+        }
+        return f;
+      },
+    };
+  },
+
+  // 2. চারটি শ্যাওলা ধরা পাকা কবর + পশ্চিম কোণে ঘাসহীন কালচে পোড়া ছাইয়ের ফাঁকা জায়গা + নিচু কুয়াশা (Ground Fog)
+  mossy_graveyard_fog: (spec) => {
+    const fl = 985, sc = 1.42;
+    return {
+      floor: fl, sc, bw: W, indoor: false,
+      slots: { left: 420, mid: 1020, right: 1520 },
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec), gid = uid('mgf');
+        let s = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${nt ? '#141a24' : '#5e6b75'}"/><stop offset="0.6" stop-color="${nt ? '#222b38' : '#8d9ca6'}"/><stop offset="1" stop-color="${nt ? '#303b48' : '#bcc8cf'}"/></linearGradient></defs>`;
+        s += rect(-10, -10, W + 20, 620, `url(#${gid})`, { stroke: 'none' });
+        if (nt) s += softGlow(1540, 140, 210, '#a8c2e0', 0.44, { core: '#f2f6ff', mid: '#5f7da6' }) + circ(1540, 140, 46, '#e8e4d4', { stroke: 'none', op: 0.92 });
+        // Distant silhouettes of crooked trees & brick boundary wall
+        s += path('M 0 560 Q 480 510 960 555 T 1920 520 L 1920 620 L 0 620 Z', nt ? '#1a2420' : '#4a5a4e', { stroke: 'none' });
+        s += rect(-10, 560, W + 20, 90, nt ? '#2b2d2c' : '#6c6f68', { sw: 2 });
+        // Ground grass & damp soil
+        s += rect(-10, 645, W + 20, 445, nt ? '#1e2820' : '#4c5c44', { sw: 2.4 });
+        // West (left) corner: human-sized empty bare patch, NO grass, dark burnt-ash damp earth!
+        s += ell(310, 815, 190, 54, nt ? '#12100f' : '#2a2422', { sw: 2, op: 0.92 });
+        s += ell(310, 815, 140, 34, nt ? '#0b0a09' : '#1b1716', { stroke: 'none', op: 0.85 });
+        for (let k = 0; k < 14; k++) {
+          const ax = 175 + ((k * 37) % 270), ay = 788 + ((k * 19) % 52);
+          s += ell(ax, ay, 7 + (k % 3) * 4, 2.5, '#46413e', { stroke: 'none', op: 0.55 });
+        }
+        // Subtle marker grass tufts everywhere EXCEPT the bare west ash patch
+        for (const [gx, gy] of [[560, 720], [790, 930], [1080, 940], [1360, 920], [1690, 890], [1760, 740], [640, 880]]) {
+          s += path(`M ${gx} ${gy} L ${gx - 8} ${gy - 22} M ${gx} ${gy} L ${gx + 2} ${gy - 26} M ${gx} ${gy} L ${gx + 10} ${gy - 18}`, 'none', { stroke: nt ? '#2b3d2b' : '#3a4f34', sw: 2.5 });
+        }
+        // Four moss-covered brick/plaster graves lined up in a neat eerie row
+        const graves = [660, 940, 1220, 1500];
+        graves.forEach((gx, idx) => {
+          const baseCol = nt ? '#424745' : '#8e9188', darkCol = nt ? '#2c302e' : '#656962', moss = nt ? '#263d28' : '#4a6b42';
+          s += ell(gx, 808, 108, 22, 'rgba(10,12,10,0.42)', { stroke: 'none' });
+          // Stepped masonry grave base + domed top
+          s += rect(gx - 95, 760, 190, 48, darkCol, { sw: 2.2, rx: 4 });
+          s += path(`M ${gx - 78} 760 L ${gx - 78} 695 Q ${gx} 642 ${gx + 78} 695 L ${gx + 78} 760 Z`, baseCol, { sw: 2.4 });
+          // Vertical arched headstone tablet
+          s += path(`M ${gx - 28} 680 L ${gx - 28} 605 Q ${gx} 576 ${gx + 28} 605 L ${gx + 28} 680 Z`, baseCol, { sw: 2.2 });
+          // Heavy moss patches & weathering cracks
+          s += ell(gx - 42, 745, 34, 12, moss, { stroke: 'none', op: 0.78 }) + ell(gx + 38, 718, 28, 10, moss, { stroke: 'none', op: 0.72 }) + ell(gx - 8, 622, 18, 8, moss, { stroke: 'none', op: 0.65 });
+          s += line(gx + 14, 704, gx + 28, 744, { stroke: '#2b2b28', sw: 1.6, op: 0.6 });
+          if (idx === 1) s += path(`M ${gx - 30} 775 L ${gx + 10} 768`, 'none', { stroke: '#222', sw: 1.8 });
+        });
+        // Drifting layered low Ground Fog (soft radial mist)
+        for (let i = 0; i < 6; i++) {
+          const fx = ((T * (16 + i * 5) + i * 380) % (W + 760)) - 380;
+          const fy = 770 + (i % 3) * 62 + Math.sin(T * 0.9 + i) * 8;
+          s += softFog(fx, fy, 330 + (i % 2) * 100, 46 + (i % 3) * 14, nt ? '#8094a6' : '#e8f0f2', nt ? 0.24 : 0.40);
+        }
+        return s + extras(spec.extras, c, { y: 900, xs: [600, 1400], s: 0.85 });
+      },
+      fg: (c) => {
+        const T = c?.T ?? c?.t ?? 0;
+        let f = '';
+        for (let i = 0; i < 3; i++) {
+          const fx = ((T * (24 + i * 9) + i * 710) % (W + 800)) - 400;
+          f += softFog(fx, 1015 + (i % 2) * 28, 440, 60, isNight(spec) ? '#708496' : '#dce6ea', isNight(spec) ? 0.24 : 0.34);
+        }
+        return f;
+      },
+    };
+  },
+
+  // 3. ভাঙা মাটির দেয়ালের ধ্বংসস্তূপ + ৫ ফুট গভীর অন্ধকার গর্ত + পোড়ামাটির ঢাকনা ও সবুজ-ধূসর পচা বাষ্প
+  ruined_mud_pit: (spec) => {
+    const fl = 965, sc = 1.42;
+    return {
+      floor: fl, sc, bw: W, indoor: false,
+      slots: { left: 460, mid: 1380, right: 1580 },
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec), gid = uid('rmp');
+        let s = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${nt ? '#161c22' : '#6c7570'}"/><stop offset="1" stop-color="${nt ? '#2b312f' : '#aeb5ac'}"/></linearGradient></defs>`;
+        s += rect(-10, -10, W + 20, 620, `url(#${gid})`, { stroke: 'none' });
+        // Damp ruined mud walls (ভাঙা মাটির দেয়ালের ধ্বংসস্তূপ)
+        const wallCol = nt ? '#3c3027' : '#7c624d', darkWall = nt ? '#29201a' : '#594535';
+        s += path(`M 0 680 L 0 280 L 140 285 L 220 355 L 310 340 L 420 430 L 540 420 L 660 540 L 740 680 Z`, wallCol, { sw: 3 });
+        s += path(`M 1220 680 L 1280 510 L 1410 470 L 1540 350 L 1660 365 L 1760 265 L 1920 275 L 1920 680 Z`, wallCol, { sw: 3 });
+        // Cracks, fallen mud chunks & dark moss
+        s += path('M 180 390 L 210 465 L 185 520 M 1560 410 L 1595 490 L 1575 560', 'none', { stroke: '#231b15', sw: 2.2, op: 0.7 });
+        s += rect(-10, 650, W + 20, 440, nt ? '#26211d' : '#6b5a4a', { sw: 2.4 });
+        // Scattered mud rubble bricks around the pit
+        for (const [rx, ry, rw, rh] of [[320, 725, 48, 22], [385, 745, 38, 18], [1340, 735, 54, 24], [1425, 710, 40, 20], [1265, 760, 42, 18]]) {
+          s += rect(rx, ry, rw, rh, darkWall, { sw: 2, rx: 4 });
+        }
+        // Deep dark damp 5-foot pit (পাঁচ ফুট গভীর অন্ধকার স্যাঁতসেঁতে গর্ত)
+        s += ell(940, 820, 290, 92, darkWall, { sw: 3.5 });
+        s += ell(940, 832, 265, 78, '#0f1210', { sw: 2.5 });
+        // Inner vertical pit walls fading to deep black + damp streaks
+        s += path(`M 676 832 Q 940 760 1204 832 Q 940 908 676 832 Z`, '#151c17', { stroke: 'none' });
+        s += ell(940, 868, 205, 42, '#090b0a', { stroke: 'none' });
+        // Thick terracotta/clay lid slid aside (পুরু পোড়ামাটির ঢাকনা)
+        const lidShift = 215 + Math.sin(T * 0.5) * 2;
+        s += ell(940 + lidShift, 875, 162, 46, 'rgba(10,8,6,0.35)', { stroke: 'none' });
+        s += path(`M ${940 + lidShift - 160} 852 A 160 44 0 0 1 ${940 + lidShift + 160} 852 L ${940 + lidShift + 160} 878 A 160 44 0 0 1 ${940 + lidShift - 160} 878 Z`, '#7a4228', { sw: 2.6 });
+        s += ell(940 + lidShift, 852, 160, 44, '#9a5838', { sw: 2.6 });
+        s += ell(940 + lidShift, 852, 108, 26, 'none', { stroke: '#63331e', sw: 2 });
+        // Rising greenish-grey rotten vapor / smoke curling out of the pit (সবুজ-ধূসর বাষ্প)
+        for (let i = 0; i < 8; i++) {
+          const ph = ((T * 0.35 + i * 0.125) % 1);
+          const vx = 830 + (i % 4) * 72 + Math.sin(T * 1.4 + i * 1.7) * 38;
+          const vy = 840 - ph * 340;
+          const rad = 36 + ph * 68;
+          const op = Math.sin(Math.PI * ph) * (nt ? 0.34 : 0.40);
+          s += softFog(vx, vy, rad * 1.25, rad * 0.72, i % 2 ? '#7b8f74' : '#9aa694', +op.toFixed(2));
+        }
+        return s;
+      },
+    };
+  },
+
+  // 4. কাঠের পুরোনো পার্টিশন দেওয়া ঘর, খাটের ওপর মশারি, কোণে ঘন অন্ধকার + প্রাচীন কাঠের ফ্রেমের আয়না (কোণে দাগ ও ময়লা)
+  old_partition_room_mirror: (spec) => {
+    const fl = 995, sc = 1.46;
+    return {
+      floor: fl, sc, bw: W, indoor: true,
+      slots: { left: 740, mid: 1080, right: 1460 },
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec);
+        let s = roomShell(W, nt ? '#2b2019' : '#6f5542', nt ? '#1e1611' : '#523d2e', nt ? '#211813' : '#4d3828', nt ? '#16100c' : '#38281c', 785);
+        // Old wooden plank partition wall seams (কাঠের পুরোনো পার্টিশন)
+        for (let x = 80; x < W; x += 84) {
+          s += line(x, 0, x, 785, { stroke: '#231710', sw: 2.2, op: 0.6 });
+          if ((x / 84) % 3 === 0) s += rect(x + 12, 120, 60, 420, '#3a291e', { stroke: 'none', op: 0.14 });
+        }
+        s += rect(1200, 0, 18, 785, nt ? '#1f1510' : '#3d2a1e', { sw: 2.2 }); // thick partition post
+        // Wooden bed (খাট) on left with draped translucent mosquito net (মশারি)
+        s += rect(120, 560, 520, 235, '#4c3222', { sw: 2.8, rx: 4 });
+        s += rect(108, 495, 24, 305, '#3b2619', { sw: 2.6 }) + rect(628, 495, 24, 305, '#3b2619', { sw: 2.6 });
+        s += rect(132, 650, 496, 62, '#c8c2b4', { sw: 2, rx: 8 }); // mattress
+        s += rect(150, 616, 120, 42, '#ded9ce', { sw: 1.8, rx: 12 }); // pillow
+        // Mosquito net draped from ceiling hooks
+        s += line(126, 110, 126, 260, { stroke: '#8c7e70', sw: 2 }) + line(634, 110, 634, 260, { stroke: '#8c7e70', sw: 2 });
+        s += path(`M 120 260 L 640 260 L 656 715 L 106 715 Z`, '#eef1f0', { sw: 1.8, op: nt ? 0.24 : 0.38 });
+        s += path(`M 120 260 Q 380 282 640 260`, 'none', { stroke: '#d6dbd9', sw: 3, op: 0.5 });
+        for (let mx = 190; mx < 620; mx += 75) s += line(mx, 265, mx + (mx > 380 ? 8 : -8), 710, { stroke: '#d4dad8', sw: 1.4, op: 0.32 });
+        // Ancient wooden-framed mirror on right veranda/partition wall (twist prop!)
+        const mx = 1480, my = 215, mw = 240, mh = 370;
+        s += rect(mx - 24, my - 24, mw + 48, mh + 48, '#3d281b', { sw: 3.4, rx: 10 });
+        s += rect(mx - 10, my - 10, mw + 20, mh + 20, '#5a3c28', { sw: 2, rx: 6 });
+        s += rect(mx, my, mw, mh, nt ? '#3c4a4c' : '#8ea2a4', { sw: 2.2, rx: 4 });
+        // Diagonal subtle mirror sheen
+        s += `<polygon points="${mx + 22},${my} ${mx + 78},${my} ${mx + 24},${my + mh} ${mx},${my + mh}" fill="#e6f0ee" opacity="0.16"/>`;
+        // Aged stains & dirt smudges at mirror corners (কোণে হালকা দাগ ও ময়লা)
+        s += ell(mx + 28, my + 32, 34, 28, '#2b241c', { stroke: 'none', op: 0.38 });
+        s += ell(mx + mw - 24, my + mh - 30, 42, 34, '#241e18', { stroke: 'none', op: 0.42 });
+        s += ell(mx + 34, my + mh - 24, 30, 22, '#2d261e', { stroke: 'none', op: 0.34 });
+        s += path(`M ${mx + mw - 55} ${my + 18} L ${mx + mw - 24} ${my + 68} L ${mx + mw - 38} ${my + 92}`, 'none', { stroke: '#1d1c1b', sw: 1.5, op: 0.4 });
+        // Deep corner shadows (ঘরের কোণে ঘন অন্ধকার)
+        const shId = uid('ops');
+        s += `<defs><radialGradient id="${shId}L" cx="0%" cy="15%" r="55%"><stop offset="0" stop-color="#050404" stop-opacity="${nt ? 0.85 : 0.62}"/><stop offset="1" stop-color="#050404" stop-opacity="0"/></radialGradient></defs>`;
+        s += rect(0, 0, W, H, `url(#${shId}L)`, { stroke: 'none' });
+        s += rect(0, 0, 140, H, '#080605', { stroke: 'none', op: nt ? 0.55 : 0.32 });
+        s += rect(W - 150, 0, 150, H, '#080605', { stroke: 'none', op: nt ? 0.55 : 0.32 });
+        // Subtle dim bulb / flicker overhead
+        const flk = 0.88 + 0.12 * Math.sin(T * 7.3);
+        s += line(960, 0, 960, 120, { stroke: '#221c18', sw: 3 }) + softGlow(960, 134, 150, '#ffd478', +(0.48 * flk).toFixed(2), { core: '#fff7cc', mid: '#e89038' }) + circ(960, 134, 12, '#f8e3a0', { sw: 1.8, op: flk });
+        if (nt) LT.lamp(960, 134, 480, '#ffd485', 0.42 * flk);
+        return s;
+      },
+    };
+  },
+
+  // 5. কাঠের আলমারি ভর্তি পুরোনো বই ও কাগজের স্তূপ, সকালের তির্যক আলোয় ধুলোকণা ভাসছে, পুরোনো কাঠের টেবিল
+  old_archive_study: (spec) => {
+    const fl = 995, sc = 1.46;
+    return {
+      floor: fl, sc, bw: W, indoor: true,
+      slots: { left: 740, mid: 1080, right: 1460 },
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec);
+        let s = roomShell(W, nt ? '#2b241d' : '#c9b796', nt ? '#1e1914' : '#aa9470', nt ? '#2e2219' : '#6e5238', nt ? '#1e1510' : '#523c28', 785);
+        // Wooden almirah/bookshelf packed with old books & paper stacks (কাঠের আলমারি ভর্তি পুরোনো বই)
+        s += rect(110, 140, 480, 645, '#4a3121', { sw: 3.2, rx: 6 });
+        const bkCols = ['#7c352d', '#3e5440', '#584433', '#2e4359', '#9c7d48', '#6b3b4e'];
+        const r = rng(19);
+        for (let sh = 0; sh < 5; sh++) {
+          const sy = 245 + sh * 104;
+          s += rect(130, sy, 440, 14, '#362216', { sw: 2 });
+          let bx = 138;
+          while (bx < 548) {
+            const bw = 18 + Math.floor(r() * 14), bh = 62 + Math.floor(r() * 24);
+            if (r() < 0.16 && bx + 64 < 556) {
+              // Stacked yellowed papers
+              s += rect(bx, sy - 22, 58, 22, '#e3d3ae', { sw: 1.4 }) + rect(bx + 4, sy - 38, 52, 16, '#d8c59b', { sw: 1.4 });
+              bx += 66;
+            } else {
+              s += rect(bx, sy - bh, bw, bh, bkCols[Math.floor(r() * bkCols.length)], { sw: 1.5, rx: 2 });
+              bx += bw + 3;
+            }
+          }
+        }
+        // Grilled window letting in slanted morning sunbeams (জানালার গ্রিল দিয়ে সকালের তির্যক আলো)
+        s += rect(1290, 130, 380, 320, nt ? '#1e283b' : '#f4e6b8', { sw: 4 });
+        for (let gx = 1340; gx < 1660; gx += 58) s += line(gx, 130, gx, 450, { stroke: '#2c2824', sw: 6 });
+        for (let gy = 210; gy < 430; gy += 80) s += line(1290, gy, 1670, gy, { stroke: '#2c2824', sw: 5 });
+        s += rect(1278, 446, 404, 24, '#5a3d2a', { sw: 2.6 });
+        // Old wooden study table with scattered papers & stack of dusty books
+        s += rect(760, 625, 520, 26, '#5c3c28', { sw: 2.8, rx: 4 });
+        s += rect(790, 651, 28, 138, '#462d1e', { sw: 2.4 }) + rect(1222, 651, 28, 138, '#462d1e', { sw: 2.4 });
+        s += rect(810, 608, 76, 17, '#e2d2ad', { sw: 1.6 }) + rect(816, 594, 68, 14, '#d3bf94', { sw: 1.6 });
+        s += rect(1090, 578, 92, 47, '#6b352d', { sw: 1.8 }) + rect(1098, 558, 78, 20, '#3a5440', { sw: 1.8 });
+        // Slanted golden sunbeam shafts from window across room
+        if (!nt) {
+          s += `<polygon points="1290,130 1670,130 1080,1080 560,1080" fill="#fff1bd" opacity="0.20"/>`;
+          s += `<polygon points="1360,130 1560,130 980,1080 720,1080" fill="#ffe694" opacity="0.14"/>`;
+          // Floating dust motes animated inside the sunbeam
+          for (let i = 0; i < 22; i++) {
+            const dx = 760 + ((i * 83 + Math.sin(T * 0.7 + i) * 28) % 820);
+            const dy = 180 + ((i * 61 + T * (12 + (i % 5) * 4)) % 720);
+            const rad = 2 + (i % 3) * 1.3;
+            s += circ(dx, dy, rad, '#fff8d6', { stroke: 'none', op: +(0.32 + 0.25 * Math.sin(T * 2 + i)).toFixed(2) });
+          }
+        }
+        return s;
+      },
+    };
+  },
+
+  // 6. সম্পূর্ণ সেপিয়া ও গাঢ় লালচে টোন, মাটিতে আঁকা রহস্যময় যন্ত্র-মণ্ডল, চার কোণে মাটির প্রদীপের শিখা, ধোঁয়া ও রক্তের ছিটা
+  ritual_mud_chamber: (spec) => {
+    const fl = 995, sc = 1.46;
+    return {
+      floor: fl, sc, bw: W, indoor: true,
+      slots: { left: 540, mid: 960, right: 1380 },
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, gid = uid('rmc');
+        let s = `<defs><radialGradient id="${gid}" cx="50%" cy="62%" r="65%"><stop offset="0" stop-color="#6e3627"/><stop offset="0.58" stop-color="#3c1b16"/><stop offset="1" stop-color="#1a0907"/></radialGradient></defs>`;
+        // Deep sepia & crimson mud chamber shell
+        s += rect(-10, -10, W + 20, 725, `url(#${gid})`, { stroke: 'none' });
+        s += rect(-10, 715, W + 20, 380, '#2e1612', { sw: 2.6 });
+        // Mud wall cracks & dark hand-drawn scratches
+        s += path('M 240 160 L 265 260 L 245 340 M 1620 200 L 1595 310 L 1630 410 M 820 120 L 840 200', 'none', { stroke: '#1b0907', sw: 2.5, op: 0.72 });
+        // Mysterious geometric Yantra / Mandala drawn on mud floor (রহস্যময় যন্ত্র-মণ্ডল)
+        const mx = 960, my = 865;
+        s += ell(mx, my, 360, 108, 'none', { stroke: '#d89b6e', sw: 3.6, op: 0.72 });
+        s += ell(mx, my, 295, 88, 'none', { stroke: '#b83c2e', sw: 2.6, op: 0.75 });
+        s += ell(mx, my, 175, 52, 'none', { stroke: '#e2b587', sw: 2.2, op: 0.72 });
+        // Interlocking sacred triangles inside ellipse perspective
+        s += path(`M ${mx} ${my - 86} L ${mx - 245} ${my + 52} L ${mx + 245} ${my + 52} Z`, 'none', { stroke: '#e6b888', sw: 2.8, op: 0.8 });
+        s += path(`M ${mx} ${my + 86} L ${mx - 245} ${my - 52} L ${mx + 245} ${my - 52} Z`, 'none', { stroke: '#c94a38', sw: 2.8, op: 0.8 });
+        s += circ(mx, my, 16, '#c23026', { stroke: '#e6b888', sw: 2 });
+        // Subtle crimson blood splatters (রক্তের ছিটা) near ritual circle & corners
+        for (const [bx, by, rx, ry] of [[680, 915, 28, 9], [1220, 895, 34, 11], [760, 845, 14, 5], [1145, 938, 22, 8], [520, 870, 18, 6], [1390, 920, 24, 7], [910, 965, 16, 5]]) {
+          s += ell(bx, by, rx, ry, '#7a1111', { stroke: 'none', op: 0.72 });
+        }
+        // Four corner clay oil lamps (মাটির প্রদীপ) with flickering warm flames
+        const lamps = [[360, 775], [1560, 775], [460, 965], [1460, 965]];
+        lamps.forEach(([lx, ly], i) => {
+          const flk = 0.84 + 0.16 * Math.sin(T * (12 + i * 2.1) + i);
+          const fh = 26 + 8 * Math.sin(T * 15 + i * 1.4);
+          s += path(`M ${lx - 26} ${ly} Q ${lx} ${ly + 24} ${lx + 26} ${ly} L ${lx + 18} ${ly - 4} L ${lx - 18} ${ly - 4} Z`, '#8a4a2d', { sw: 2 });
+          s += path(`M ${lx} ${ly - 4} Q ${lx - 12} ${ly - fh * 0.55} ${lx} ${ly - fh} Q ${lx + 12} ${ly - fh * 0.55} ${lx} ${ly - 4} Z`, '#ffaa44', { stroke: 'none', op: flk });
+          s += ell(lx, ly - fh * 0.35, 5, 9, '#fff0b3', { stroke: 'none', op: flk });
+          s += softGlow(lx, ly - 14, 175, '#ff8e38', +(0.54 * flk).toFixed(2), { core: '#fff2b3', mid: '#c43a18' });
+          LT.lamp(lx, ly - 20, 260, '#ff8e47', 0.42 * flk);
+        });
+        // Drifting eerie incense / ritual smoke (soft radial wisps)
+        for (let i = 0; i < 7; i++) {
+          const ph = ((T * 0.28 + i * 0.14) % 1);
+          const sx = mx + (i - 3) * 145 + Math.sin(T * 1.1 + i * 1.9) * 44;
+          const sy = 920 - ph * 560;
+          s += softFog(sx, sy, 92 + ph * 115, 38 + ph * 46, '#9c7868', +(Math.sin(Math.PI * ph) * 0.28).toFixed(2));
+        }
+        return s;
+      },
+    };
+  },
 });
 
 /** kit(spec) -> {draw(c) (scene incl. weather/time overlay), fg(c), floor, sc, slots, bw, indoor, walk, desk} */
@@ -2990,11 +3330,14 @@ const DECOR = {
   office: (c) => rect(230, 760, 130, 240, '#8fa3b8', { sw: 3 }) + rect(240, 780, 110, 40, '#6f8294', { sw: 1.5 }) + rect(240, 830, 110, 40, '#6f8294', { sw: 1.5 }) + rect(240, 880, 110, 40, '#6f8294', { sw: 1.5 }) + rect(248, 800, 14, 6, '#f2d16b', { sw: 1 }) + rect(248, 850, 14, 6, '#f2d16b', { sw: 1 }) + rect(248, 900, 14, 6, '#f2d16b', { sw: 1 }) + rect(560, 330, 150, 96, '#9fd0e0', { sw: 3 }) + rect(560, 330, 150, 14, '#c9574a', { sw: 1 }),
   corridor: (c) => rect(330, 180, 160, 200, '#fff7e4', { sw: 3 }) + rect(350, 205, 120, 12, '#3f7fc4', { sw: 1 }) + rect(350, 230, 90, 8, '#8a8f99', { sw: 1 }) + rect(360, 250, 100, 8, '#8a8f99', { sw: 1 }) + rect(1100, 260, 140, 100, '#d9e5ea', { sw: 2 }) + rect(1100, 360, 140, 12, '#8c6a3d', { sw: 1.5 }) + rect(640, 600, 54, 14, '#2e7d4f', { sw: 2 }) + rect(610, 640, 24, 80, '#c9574a', { sw: 2 }) + rect(616, 626, 12, 14, '#3b3f47', { sw: 1.5 }) + rect(1500, 170, 150, 46, '#2e7d4f', { sw: 3 }) + rect(1514, 184, 122, 18, '#e8f8ec', { sw: 1 }) + rect(1700, 140, 70, 14, '#9aa3ab', { sw: 1.5 }) + circ(1740, 160, 26, '#fbf7ec', { sw: 2.5 }) + line(1740, 160, 1740, 146, { sw: 2.5, stroke: '#3b3f47' }) + line(1740, 160, 1752, 166, { sw: 2.5, stroke: '#3b3f47' }),
   field: (c) => [[260, 900], [420, 930], [700, 960], [1100, 940], [1420, 900], [1700, 930]].map(([x, y], i) => circ(x, y, 9, i % 2 ? '#fff3a3' : '#f7a8c4', { sw: 1, stroke: 'none' }) + line(x, y, x, y + 40, { sw: 2, stroke: '#4f8a3a' })).join('') + path('M 0 1000 Q 600 960 960 1000 T 1920 980 L 1920 1080 L 0 1080 Z', '#d7b27a', { sw: 0, op: 0.7 }),
-  mosque: (c) => [[150, 780], [1770, 780]].map(([x, y]) => rect(x - 4, y - 150, 8, 150, '#7a4d2c', { sw: 1.5 }) + rect(x - 22, y - 170, 44, 30, '#f2c94c', { sw: 2 }) + circ(x, y - 155, 14, '#ffd27a', { stroke: 'none', op: 0.5 })).join(''),
+  mosque: (c) => [[150, 780], [1770, 780]].map(([x, y]) => rect(x - 4, y - 150, 8, 150, '#7a4d2c', { sw: 1.5 }) + rect(x - 22, y - 170, 44, 30, '#f2c94c', { sw: 2 }) + softGlow(x, y - 155, 62, '#ffd27a', 0.55, { mid: '#ff9638' })).join(''),
   bathroom: (c) => [0, 1, 2, 3, 4].map(i => rect(120 + i * 110, 230, 100, 130, '#e8f4f7', { sw: 2 })).join('') + rect(1500, 280, 260, 12, '#9aa3ab', { sw: 2 }) + rect(1530, 292, 10, 60, '#9aa3ab', { sw: 1 }) + rect(1740, 292, 10, 60, '#9aa3ab', { sw: 1 }),
   home_hallway: (c) => rect(260, 190, 150, 110, '#f2e6c8', { sw: 4 }) + rect(280, 210, 110, 70, '#8fbcd4', { sw: 1.5 }) + rect(1500, 210, 130, 90, '#f2e6c8', { sw: 4 }) + rect(1520, 228, 90, 54, '#c9574a', { sw: 1.5 }),
   doctor_chamber: (c) => rect(260, 200, 170, 180, '#fbfdfd', { sw: 3 }) + rect(280, 225, 130, 10, '#3f7fc4', { sw: 1 }) + rect(280, 250, 130, 10, '#3f7fc4', { sw: 1 }) + rect(280, 275, 130, 10, '#3f7fc4', { sw: 1 }) + rect(1580, 200, 220, 110, '#f6efe0', { sw: 3 }),
   dhaka_bus_crowded: () => '',
+  old_partition_room_mirror: () => '',
+  old_archive_study: () => '',
+  ritual_mud_chamber: () => '',
 };
 // Generic set dressing for every other indoor location: one framed picture on the back wall and a potted plant on the floor at the edge.
 // Shared set dressing for plain indoor rooms: a framed picture, a potted plant, a woven rug on the floor and a small wall shelf with jars. Drawn behind characters.

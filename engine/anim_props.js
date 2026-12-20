@@ -3,7 +3,7 @@
 //  Usable directly in envs.js scenes OR via beat stageFx / do: ["prop:<name>"]
 // ============================================================================
 const L = require('./lib');
-const { C, path, circ, ell, rect, line, g, text } = L;
+const { C, path, circ, ell, rect, line, g, text, softGlow } = L;
 
 const DYN = {
   // 1-8: Home, Kitchen & Indoor Life
@@ -11,7 +11,7 @@ const DYN = {
     const fl = 0.85 + 0.15 * Math.sin(T * 14) * Math.cos(T * 7);
     const sway = Math.sin(T * 9) * 2.5;
     return g(
-      circ(0, -48, 36 * fl, '#ffd478', { stroke: 'none', op: 0.38 }) +
+      softGlow(0, -48, 86 * fl, '#ffaa44', 0.62, { core: '#fff6c2', mid: '#e06018' }) +
       rect(-12, -8, 24, 10, '#c89b3c', { sw: 2.2, rx: 3 }) +
       rect(-7, -38, 14, 30, '#fbf6ea', { sw: 2.2, rx: 2 }) +
       path(`M 0 -38 Q ${-8 + sway} -50 0 ${-64 * fl} Q ${8 + sway} -50 0 -38 Z`, '#ff9c2a', { sw: 1.6, stroke: '#c94a18' }) +
@@ -239,7 +239,7 @@ const DYN = {
       const mx = Math.cos(ang) * (24 + i * 6), my = Math.sin(ang * 1.3) * 14;
       m += circ(mx, my, 2.2, '#f8e6a0', { stroke: 'none', op: 0.85 });
     }
-    return g(circ(0, 0, 54, '#ffe28a', { stroke: 'none', op: 0.24 }) + circ(0, 0, 12, '#fff8c8', { sw: 1.8 }) + m, `translate(${x} ${y}) scale(${s})`);
+    return g(softGlow(0, 0, 118, '#ffd478', 0.52, { core: '#fff8cc', mid: '#e89638' }) + circ(0, 0, 11, '#fff8c8', { sw: 1.6 }) + m, `translate(${x} ${y}) scale(${s})`);
   },
   train_signal: (x, y, s = 1, T = 0) => {
     const alt = Math.sin(T * 6) > 0;
@@ -286,7 +286,7 @@ const DYN = {
     return g(
       line(0, -70, 0, -34, { sw: 2 }) +
       g(
-        circ(0, 0, 44 * glow, '#ffcf70', { stroke: 'none', op: 0.32 }) +
+        softGlow(0, 0, 96 * glow, '#ffaf4a', 0.58, { core: '#fff5c2', mid: '#e06c20' }) +
         L.lantern(0, 14, 0.72),
         `rotate(${sw.toFixed(1)} 0 -34)`
       ),
