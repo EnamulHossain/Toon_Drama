@@ -290,6 +290,15 @@ function build(cfg) {
     else if (b.move === 'cam_zoom_out' || b.stageFx?.includes('cam_zoom_out')) { b.camStart = { ...b.camStart, z: b.camStart.z * 1.18 }; b.camEnd = { ...b.camStart, z: Math.max(1, b.camStart.z / 1.18) }; }
     else if (b.move === 'cam_pan_left' || b.stageFx?.includes('cam_pan_left')) b.camEnd = { ...b.camStart, x: b.camStart.x - 240 };
     else if (b.move === 'cam_pan_right' || b.stageFx?.includes('cam_pan_right')) b.camEnd = { ...b.camStart, x: b.camStart.x + 240 };
+    else if (b.move === 'drone_pan' || b.move === 'drone_pan_right' || b.move === 'drone_pan_left') {
+      const wide = b.kit.bw > W + 200;
+      const z0 = wide ? 1.12 : 1.18, z1 = wide ? 1.0 : 1.06;
+      const xL = wide ? Math.max(960, OUT_W / (2 * z0)) : 820;
+      const xR = wide ? Math.min(b.kit.bw - 960, b.kit.bw - OUT_W / (2 * z1)) : 1100;
+      const rev = b.move === 'drone_pan_left';
+      b.camStart = { x: rev ? xR : xL, y: 515, z: z0 };
+      b.camEnd = { x: rev ? xL : xR, y: 545, z: z1 };
+    }
     else {
       if (b.move === 'pull' && b.cut) b.camStart = { ...b.camStart, z: b.camStart.z * 1.06 };
       const zEnd = b.move === 'still' ? b.camStart.z : b.move === 'pull' ? Math.max(1, b.camStart.z / 1.06) : b.camStart.z * 1.06;
@@ -306,7 +315,7 @@ function build(cfg) {
     const camEase = b.ease ? F.easeBy(b.ease) : eio;
     let target = b.camStart;
     const follow = Object.keys(st).filter(i => (b.tl[i] ?? []).length && ([].concat(b.on ?? []).includes(i) || !b.on));
-    if (follow.length || b.move === 'follow') {
+    if ((follow.length && !String(b.move).startsWith('drone_pan')) || b.move === 'follow') {
       let f = frame(b, st, b.shot, b.on);
       if (['medium', 'close', 'extreme', 'ots'].includes(b.shot)) { // near a face the camera is steadied: the head shifts at once when a body turns to its side view
         const l = [-0.36, -0.27, -0.18, -0.09, 0, 0.09, 0.18, 0.27, 0.36].map((o, i) => [frame(b, stateAt(b, clamp(lt + o, 0, d - 0.001)), b.shot, b.on), 5 - Math.abs(i - 4)]), avg = (q) => l.reduce((a, [c, w]) => a + c[q] * w, 0) / 25;

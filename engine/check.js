@@ -16,7 +16,7 @@ const KNOWN = {
 const LIST = {
   mood: ['theme', 'sad', 'memory', 'sparse', 'swell', 'light', 'happy', 'comedy', 'satire', 'action', 'tense', 'romantic', 'none'],
   weather: ['clear', 'rain', 'fog', 'none'], transition: ['fade', 'dip', 'white', 'cut', 'wipe', 'zoom', 'match'], angle: ['low', 'high', 'eye'],
-  move: ['push', 'pull', 'still', 'pan', 'follow', 'cam_zoom_in', 'cam_zoom_out', 'cam_pan_left', 'cam_pan_right', 'cam_shake'],
+  move: ['push', 'pull', 'still', 'pan', 'follow', 'cam_zoom_in', 'cam_zoom_out', 'cam_pan_left', 'cam_pan_right', 'cam_shake', 'drone_pan', 'drone_pan_left', 'drone_pan_right'],
   ease: ['sm', 'eio', 'eout', 'ein', 'lin', 'back', 'snappish', 'gentle', 'dramatic', 'overshoot'],
   style: ['normal', 'thought', 'angry', 'shout', 'phone', 'whisper'], facing: ['front', 'left', 'right', '3/4L', '3/4R', 'side_left', 'side_right', 'back'],
   insert: ['photo', 'money', 'text', 'letter', 'object', 'clock', 'card'], acoustics: ['indoor', 'hall', 'street', 'outdoor'], dof: ['off', 'soft', 'strong'],

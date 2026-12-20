@@ -3418,6 +3418,397 @@ Object.assign(B, {
       },
     };
   },
+
+  // 8. পরিত্যক্ত জমিদারবাড়ি (3840px প্যানোরামা)
+  abandoned_zamindar_palace_pan: (spec) => {
+    const bw = 3840, fl = 985, sc = 1.44;
+    return {
+      floor: fl, sc, bw, indoor: false, walk: true,
+      slots: [1900, 2240, 1560, 2580],
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec);
+        let s = sky(nt ? 'night' : (spec.time || 'dusk'), bw, 680);
+        if (nt) s += softGlow(620, 150, 210, '#b5cce6', 0.42, { core: '#f4f8ff', mid: '#637ea3' }) + circ(620, 150, 44, '#e8e4d4', { stroke: 'none', op: 0.9 });
+        s += path('M -40 620 Q 640 530 1440 590 T 2880 560 T 3900 600 L 3900 740 L -40 740 Z', nt ? '#1a241e' : '#4a5a48', { stroke: 'none', op: 0.72 });
+        s += ground(690, nt ? '#222820' : '#586248', nt ? '#171c16' : '#424a36', bw);
+        // Left: Broken mossy lion-gate & jungle
+        const wallCol = nt ? '#3c3934' : '#8a8274', moss = nt ? '#213522' : '#476640';
+        s += rect(120, 460, 110, 280, wallCol, { sw: 2.6 }) + rect(480, 460, 110, 280, wallCol, { sw: 2.6 });
+        s += path('M 110 460 L 240 460 L 220 420 L 130 420 Z M 470 460 L 600 460 L 580 420 L 490 420 Z', nt ? '#2d2b27' : '#6e6659', { sw: 2.2 });
+        s += rect(590, 560, 560, 180, wallCol, { sw: 2.4 }) + ell(350, 600, 180, 18, '#282522', { stroke: 'none', op: 0.4 });
+        for (const [mx, my, rx, ry] of [[165, 580, 35, 16], [520, 520, 30, 18], [740, 640, 75, 22], [960, 610, 65, 20]]) s += ell(mx, my, rx, ry, moss, { stroke: 'none', op: 0.72 });
+        // Center: Crumbling Zamindar Mansion with colonnade arches & banyan roots
+        const mx = 1320, my = 740, palCol = nt ? '#494037' : '#a8967c', darkArch = nt ? '#1b1815' : '#3a322a';
+        s += rect(mx, my - 390, 1180, 390, palCol, { sw: 3 });
+        s += rect(mx - 30, my - 420, 1240, 36, nt ? '#332d26' : '#7d6e58', { sw: 2.6 });
+        s += path(`M ${mx + 390} ${my - 420} L ${mx + 590} ${my - 535} L ${mx + 790} ${my - 420} Z`, nt ? '#3a332b' : '#8f7d64', { sw: 2.8 });
+        for (let i = 0; i < 6; i++) {
+          const ax = mx + 70 + i * 185;
+          s += path(`M ${ax} ${my} L ${ax} ${my - 230} Q ${ax + 65} ${my - 295} ${ax + 130} ${my - 230} L ${ax + 130} ${my} Z`, darkArch, { sw: 2.4 });
+          s += rect(ax + 15, my - 365, 100, 65, darkArch, { sw: 2 });
+        }
+        // Overgrown banyan roots creeping down mansion wall
+        s += ell(mx + 220, my - 440, 260, 95, nt ? '#18261c' : '#2f4830', { sw: 2.2 });
+        for (let i = 0; i < 8; i++) {
+          const rx = mx + 90 + i * 52, sw = Math.sin(T * 1.2 + i) * 5;
+          s += path(`M ${rx} ${my - 410} Q ${rx + sw} ${my - 230} ${rx + sw * 0.5} ${my - 40}`, 'none', { stroke: nt ? '#2b241d' : '#4a3d31', sw: 3, op: 0.85 });
+        }
+        // Right: Dark misty pond ghat & cracked stone steps
+        s += path('M 2780 730 L 3860 730 L 3860 1000 L 2700 1000 Z', nt ? '#141e26' : '#3a5566', { sw: 2.2 });
+        for (let st = 0; st < 5; st++) s += rect(2780 + st * 28, 725 + st * 26, 260 - st * 18, 22, wallCol, { sw: 2 });
+        for (let i = 0; i < 5; i++) {
+          const fx = ((T * (14 + i * 5) + i * 740) % (bw + 800)) - 400;
+          s += softFog(fx, 705 + (i % 3) * 48, 460, 50, nt ? '#5e7080' : '#dce4e8', nt ? 0.2 : 0.32);
+        }
+        return s + extras(spec.extras, c, { y: 870, xs: [1580, 2420], s: 0.9 });
+      },
+    };
+  },
+
+  // 9. মাঝরাতের কুয়াশাচ্ছন্ন নদী, নিঃসঙ্গ নৌকা, কাশবন ও পোড়ো খেয়াঘাট (3840px প্যানোরামা)
+  midnight_river_fog_ghat: (spec) => {
+    const bw = 3840, fl = 985, sc = 1.44;
+    return {
+      floor: fl, sc, bw, indoor: false, walk: true,
+      slots: [2540, 2860, 2220, 3180],
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0;
+        let s = sky('night', bw, 560);
+        s += softGlow(880, 145, 220, '#a8c2e0', 0.44, { core: '#f2f6ff', mid: '#5f7da6' }) + circ(880, 145, 45, '#e8e4d4', { stroke: 'none', op: 0.92 });
+        // Left & Center: Wide misty night river
+        s += rect(-20, 550, bw + 40, 310, '#182534', { stroke: 'none' });
+        for (let i = 0; i < 16; i++) s += line(120 + i * 220 + Math.sin(T * 1.4 + i) * 18, 600 + (i % 4) * 45, 240 + i * 220, 600 + (i % 4) * 45, { stroke: '#4c6882', sw: 2, op: 0.4 });
+        // Lone boat with flickering hurricane lantern on left-center river
+        const bx = 760 + Math.sin(T * 0.7) * 18, by = 675 + Math.sin(T * 1.6) * 5, flk = 0.85 + 0.15 * Math.sin(T * 14);
+        s += g(path('M -120 0 Q 0 38 120 0 L 90 22 L -90 22 Z', '#3b281d', { sw: 2.4 }) + rect(-35, -36, 70, 36, '#523828', { sw: 2, rx: 8 }) + line(45, 0, 45, -42, { stroke: '#261b14', sw: 3 }) + rect(39, -32, 12, 16, '#ffd275', { sw: 1.5, op: flk }) + softGlow(45, -24, 150, '#ffaa44', +(0.52 * flk).toFixed(2), { core: '#fff5c2', mid: '#e86a1f' }), `translate(${bx.toFixed(1)} ${by.toFixed(1)})`);
+        LT.lamp(bx + 45, by - 24, 240, '#ffba52', 0.4 * flk);
+        // Center: Swaying white-grey kashful reeds & rickety bamboo footbridge
+        s += path('M 1400 840 Q 2500 760 3860 790 L 3860 1090 L 1300 1090 Z', '#222a24', { sw: 2.4 });
+        for (let i = 0; i < 28; i++) {
+          const kx = 1480 + i * 42, sw = Math.sin(T * 1.8 + i * 0.5) * 9;
+          s += path(`M ${kx} 830 Q ${kx + sw * 0.5} 740 ${kx + sw} 670`, 'none', { stroke: '#3a4a3a', sw: 2.5 });
+          s += ell(kx + sw, 665, 6, 18, '#b8c0c8', { stroke: 'none', op: 0.72 });
+        }
+        // Bamboo bridge & weathered ferry ghat on the right
+        for (let i = 0; i < 7; i++) s += rect(1820 + i * 110, 740, 14, 150, '#4f3a28', { sw: 2 });
+        s += rect(1780, 745, 720, 14, '#6b5038', { sw: 2.2 }) + rect(1780, 795, 720, 12, '#5c432e', { sw: 2 });
+        // Right: Banyan tree & wooden ghat shed
+        s += rect(3080, 580, 360, 190, '#30261e', { sw: 2.6 }) + path('M 3040 580 L 3260 480 L 3480 580 Z', '#261e17', { sw: 2.8 });
+        s += ell(3520, 290, 260, 110, '#18241c', { sw: 2 }) + rect(3480, 360, 70, 410, '#261d17', { sw: 2.4 });
+        for (let i = 0; i < 6; i++) {
+          const fx = ((T * (18 + i * 5) + i * 640) % (bw + 800)) - 400;
+          s += softFog(fx, 690 + (i % 3) * 52, 490, 54, '#6a7c8c', 0.28);
+        }
+        return s + extras(spec.extras, c, { y: 885, xs: [2520, 2960], s: 0.9 });
+      },
+    };
+  },
+
+  // 10. কুয়াশাঢাকা চা বাগান ও পুরোনো কাঠের ডাকবাংলো (3840px প্যানোরামা)
+  haunted_tea_estate_bungalow: (spec) => {
+    const bw = 3840, fl = 985, sc = 1.44;
+    return {
+      floor: fl, sc, bw, indoor: false, walk: true,
+      slots: [1900, 2240, 1560, 2580],
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec);
+        let s = sky(nt ? 'night' : (spec.time || 'dawn'), bw, 640);
+        // Layered tea-garden hills across left & center
+        s += path('M -20 620 Q 520 380 1120 520 T 2260 460 T 3300 540 L 3880 480 L 3880 760 L -20 760 Z', nt ? '#1b2c20' : '#4a7042', { sw: 2.2 });
+        s += path('M -20 700 Q 480 510 1040 620 T 2120 580 T 3200 660 L 3880 620 L 3880 860 L -20 860 Z', nt ? '#15241a' : '#3a5c34', { sw: 2.4 });
+        // Tea bush rows
+        for (let row = 0; row < 4; row++) {
+          for (let bx = 40; bx < 2200; bx += 130) {
+            s += ell(bx + row * 35, 620 + row * 48, 62, 26, nt ? '#1d3322' : '#4d7a3f', { sw: 1.6 });
+          }
+        }
+        s += ground(740, nt ? '#222a20' : '#526b3c', nt ? '#192017' : '#40562e', bw);
+        s += path('M -20 900 Q 1200 820 2400 870 T 3880 840 L 3880 1090 L -20 1090 Z', nt ? '#2c2620' : '#968060', { sw: 2.2 });
+        // Center shade trees
+        for (const tx of [1460, 1840, 2220]) s += rect(tx - 16, 460, 32, 300, nt ? '#261e17' : '#4d3a2c', { sw: 2 }) + ell(tx, 410, 145, 78, nt ? '#19291d' : '#355436', { sw: 2 });
+        // Right: Old wooden colonial dak-bungalow
+        const hx = 2660, hy = 760;
+        s += rect(hx - 40, hy - 35, 960, 42, nt ? '#332922' : '#7a624c', { sw: 2.4 });
+        s += rect(hx, hy - 295, 880, 260, nt ? '#3d3026' : '#8c694a', { sw: 2.8 });
+        s += path(`M ${hx - 85} ${hy - 290} L ${hx + 170} ${hy - 470} L ${hx + 710} ${hy - 470} L ${hx + 965} ${hy - 290} Z`, nt ? '#2f1c18' : '#75382c', { sw: 3 });
+        for (const px of [hx + 18, hx + 290, hx + 590, hx + 852]) s += rect(px, hy - 290, 18, 255, nt ? '#261c15' : '#573d2a', { sw: 2 });
+        s += rect(hx + 380, hy - 230, 120, 195, nt ? '#241a13' : '#4f3624', { sw: 2.4 });
+        s += rect(hx + 110, hy - 210, 120, 95, nt ? '#ffd680' : '#96b4c4', { sw: 2.4, op: nt ? 0.78 : 0.9 });
+        if (nt) s += softGlow(hx + 170, hy - 165, 190, '#ffaa44', 0.48, { core: '#fff5c2', mid: '#e86a1f' });
+        for (let i = 0; i < 6; i++) {
+          const fx = ((T * (16 + i * 5) + i * 640) % (bw + 800)) - 400;
+          s += softFog(fx, 630 + (i % 3) * 65, 480, 56, nt ? '#647686' : '#e6ecee', nt ? 0.22 : 0.35);
+        }
+        return s + extras(spec.extras, c, { y: 880, xs: [1680, 2540], s: 0.9 });
+      },
+    };
+  },
+
+  // 11. পড়ন্ত বিকেলে সোনালি কাশফুলের চর, পালতোলা নৌকা ও দূরের গ্রাম (3840px প্যানোরামা)
+  sunset_kashful_char_pan: (spec) => {
+    const bw = 3840, fl = 985, sc = 1.44;
+    return {
+      floor: fl, sc, bw, indoor: false, walk: true,
+      slots: [1900, 2240, 1560, 2580],
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0;
+        let s = sky('golden', bw, 600);
+        s += softGlow(780, 380, 260, '#ffd478', 0.55, { core: '#fff8db', mid: '#f29b4b' }) + circ(780, 380, 64, '#ffe9a3', { stroke: 'none', op: 0.9 });
+        // Distant river & far char huts on the right
+        s += rect(-20, 580, bw + 40, 160, '#6a96ad', { stroke: 'none' });
+        for (const hx of [3020, 3260, 3480]) {
+          s += rect(hx, 540, 130, 58, '#b89468', { sw: 2 }) + path(`M ${hx - 14} 540 L ${hx + 65} 492 L ${hx + 144} 540 Z`, '#8a6c40', { sw: 2.2 });
+        }
+        // Moored sailboat at center-right
+        const bx = 2420 + Math.sin(T * 0.9) * 12, by = 660 + Math.sin(T * 1.5) * 4;
+        s += g(path('M -110 0 Q 0 34 110 0 L 82 20 L -82 20 Z', '#5c3c24', { sw: 2.4 }) + line(0, 0, 0, -145, { stroke: '#3b2616', sw: 4 }) + path('M 2 -140 L 88 -42 L 2 -25 Z', '#f5ebd6', { sw: 2 }), `translate(${bx.toFixed(1)} ${by.toFixed(1)})`);
+        // Sandy char bank & dense swaying kashful meadow on left & center
+        s += path('M -20 715 Q 960 660 1920 725 Q 2880 785 3860 720 L 3860 1090 L -20 1090 Z', '#c8b07e', { sw: 2.4 });
+        for (let i = 0; i < 64; i++) {
+          const kx = 40 + i * 38 + (i % 3) * 12, ky = 740 + (i % 4) * 55, sw = Math.sin(T * 2.1 + i * 0.4) * 11;
+          s += path(`M ${kx} ${ky} Q ${kx + sw * 0.5} ${ky - 65} ${kx + sw} ${ky - 130}`, 'none', { stroke: '#5a7842', sw: 2.2 });
+          s += ell(kx + sw, ky - 135, 8, 22, '#f8f5ec', { stroke: 'none', op: 0.92 });
+        }
+        return s + extras(spec.extras, c, { y: 880, xs: [1640, 2320], s: 0.9 });
+      },
+    };
+  },
+
+  // 12. শীতের ঘন কুয়াশায় খেজুর গাছ, সরিষা ক্ষেত ও গ্রামীণ উঠান (3840px প্যানোরামা)
+  winter_date_palm_fog_pan: (spec) => {
+    const bw = 3840, fl = 985, sc = 1.44;
+    return {
+      floor: fl, sc, bw, indoor: false, walk: true,
+      slots: [1900, 2240, 1560, 2580],
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0;
+        let s = sky('dawn', bw, 650);
+        s += ground(640, '#e3c73c', '#c9aa24', bw);
+        // Left: Date palm trees with earthen sap pots (খেজুর গাছ ও রসের হাঁড়ি)
+        for (const [px, py, lean] of [[240, 720, -25], [560, 710, 30], [880, 730, -18], [1220, 715, 22]]) {
+          s += path(`M ${px - 14} ${py} Q ${px + lean * 0.5} ${py - 200} ${px + lean} ${py - 380} L ${px + lean + 18} ${py - 380} Q ${px + lean * 0.5 + 14} ${py - 200} ${px + 14} ${py} Z`, '#6b533b', { sw: 2.2 });
+          s += circ(px + lean - 10, py - 325, 16, '#b85c38', { sw: 2 });
+          for (let a = -65; a <= 65; a += 26) s += path(`M ${px + lean + 8} ${py - 380} Q ${px + lean + a * 1.4} ${py - 430} ${px + lean + a * 2.1} ${py - 365}`, 'none', { stroke: '#3f6e34', sw: 5 });
+        }
+        // Winding dewy path
+        s += path('M -20 900 Q 960 800 1920 860 Q 2880 920 3860 840 L 3860 1090 L -20 1090 Z', '#bca272', { sw: 2.4 });
+        // Right: Haystack & rural cottage with morning stove smoke
+        s += path('M 2720 740 Q 2840 530 2960 740 Z', '#d4b254', { sw: 2.4 });
+        s += rect(3120, 520, 440, 210, '#c4a678', { sw: 2.6 }) + path('M 3070 520 L 3340 400 L 3610 520 Z', '#8f7242', { sw: 2.8 });
+        for (let i = 0; i < 6; i++) {
+          const fx = ((T * (15 + i * 5) + i * 640) % (bw + 800)) - 400;
+          s += softFog(fx, 650 + (i % 3) * 55, 480, 56, '#eaf0f2', 0.36);
+        }
+        return s + extras(spec.extras, c, { y: 885, xs: [1680, 2480], s: 0.9 });
+      },
+    };
+  },
+
+  // 13. বর্ষায় জলমগ্ন গ্রাম, বাঁশের সাঁকো ও কলাগাছের ভেলা (3840px প্যানোরামা)
+  monsoon_flooded_village_pan: (spec) => {
+    const bw = 3840, fl = 985, sc = 1.44;
+    return {
+      floor: fl, sc, bw, indoor: false, walk: true,
+      slots: [1900, 2240, 1560, 2580],
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0;
+        let s = sky('dusk', bw, 560);
+        // Flooded water sheet
+        s += rect(-20, 550, bw + 40, 540, '#4d788a', { stroke: 'none' });
+        for (let i = 0; i < 20; i++) s += line(80 + i * 190 + Math.sin(T * 1.6 + i) * 14, 620 + (i % 5) * 70, 200 + i * 190, 620 + (i % 5) * 70, { stroke: '#7ca8ba', sw: 2, op: 0.45 });
+        // Left: Long bamboo footbridge over flooded paddy
+        for (let i = 0; i < 12; i++) s += rect(120 + i * 120, 690, 12, 160, '#6e5236', { sw: 2 });
+        s += rect(80, 710, 1460, 12, '#8c6b46', { sw: 2.2 }) + rect(80, 760, 1460, 10, '#785a3a', { sw: 2 });
+        // Center: Raised earthen mound with tin-roofed village house
+        s += path('M 1580 860 Q 1780 730 2280 730 Q 2680 730 2860 860 L 2860 1090 L 1580 1090 Z', '#8f7958', { sw: 2.6 });
+        s += rect(1840, 520, 560, 210, '#d8c8a8', { sw: 2.6 }) + path('M 1790 520 L 2120 400 L 2450 520 Z', '#5e707d', { sw: 2.8 });
+        s += rect(2060, 585, 110, 145, '#593b25', { sw: 2.4 });
+        // Right: Banana-trunk raft tied to post
+        const rx = 3180, ry = 830 + Math.sin(T * 1.8) * 4;
+        s += g(rect(-110, -14, 220, 28, '#7a9644', { sw: 2.2, rx: 8 }) + rect(-110, 4, 220, 14, '#5e7832', { sw: 2, rx: 6 }), `translate(${rx} ${ry.toFixed(1)})`);
+        return s + extras(spec.extras, c, { y: 855, xs: [1920, 2420], s: 0.9 });
+      },
+    };
+  },
+
+  // 14. ৯০-এর দশকের গ্রামীণ রেলগেট ও ছোট মফস্বল স্টেশন (3840px প্যানোরামা)
+  village_rail_crossing_90s: (spec) => {
+    const bw = 3840, fl = 985, sc = 1.44;
+    return {
+      floor: fl, sc, bw, indoor: false, walk: true,
+      slots: [1900, 2240, 1560, 2580],
+      draw: (c) => {
+        let s = sky(spec.time || 'day', bw, 640);
+        s += ground(640, '#729c46', '#5c8634', bw);
+        // Railway track running across horizon
+        s += rect(-20, 740, bw + 40, 34, '#6e665c', { stroke: 'none' });
+        for (let tx = 0; tx < bw; tx += 46) s += rect(tx, 738, 18, 36, '#4d3a2c', { sw: 1.4 });
+        s += line(-20, 744, bw + 20, 744, { stroke: '#3a3d42', sw: 4 }) + line(-20, 766, bw + 20, 766, { stroke: '#3a3d42', sw: 4 });
+        // Left: Telegraph poles
+        for (const px of [240, 760, 1280]) s += rect(px, 380, 12, 340, '#5a4636', { sw: 2 }) + rect(px - 36, 405, 84, 8, '#4a382a', { sw: 1.6 });
+        // Center: Crossing gate & gateman's small brick hut
+        s += rect(1540, 560, 200, 165, '#c99e76', { sw: 2.4 }) + path('M 1520 560 L 1640 500 L 1760 560 Z', '#8f4438', { sw: 2.4 });
+        s += rect(1820, 770, 520, 12, '#f0f0f0', { sw: 2 });
+        for (let bx = 1840; bx < 2320; bx += 60) s += rect(bx, 770, 30, 12, '#c93832', { stroke: 'none' });
+        // Right: Mofussil railway station & tea stall
+        s += rect(2720, 490, 760, 235, '#e8d8b8', { sw: 2.8 }) + rect(2690, 470, 820, 26, '#8f4438', { sw: 2.6 });
+        s += rect(2960, 515, 280, 56, '#f2c94c', { sw: 2.4 });
+        s += rect(2800, 565, 110, 160, '#573d2b', { sw: 2.2 }) + rect(3260, 565, 110, 160, '#573d2b', { sw: 2.2 });
+        return s + extras(spec.extras, c, { y: 880, xs: [1880, 2360], s: 0.9 });
+      },
+    };
+  },
+
+  // 15. পুরান ঢাকার সরু গলি, রিকশার জট ও ঐতিহাসিক গেট (3840px প্যানোরামা)
+  old_dhaka_alley_pan: (spec) => {
+    const bw = 3840, fl = 995, sc = 1.48;
+    return {
+      floor: fl, sc, bw, indoor: false, walk: true,
+      slots: [1900, 2240, 1560, 2580],
+      draw: (c) => {
+        const nt = isNight(spec);
+        let s = sky(nt ? 'night' : (spec.time || 'day'), bw, 620);
+        // Old brick buildings lining the lane
+        const cols = ['#b86b52', '#c99468', '#a85a46', '#c2a67a', '#9e5444', '#b8825e'];
+        for (let i = 0; i < 6; i++) {
+          const bx = 40 + i * 540, bh = 460 + (i % 2) * 80;
+          s += rect(bx, 740 - bh, 510, bh, cols[i], { sw: 2.6 });
+          for (let wy = 740 - bh + 60; wy < 620; wy += 130) {
+            s += rect(bx + 60, wy, 90, 95, nt ? '#ffd67a' : '#4a3c34', { sw: 2.2, op: nt ? 0.8 : 0.95 });
+            s += rect(bx + 210, wy, 90, 95, nt ? '#ffd67a' : '#4a3c34', { sw: 2.2, op: nt ? 0.75 : 0.95 });
+            s += rect(bx + 360, wy, 90, 95, '#4a3c34', { sw: 2.2 });
+          }
+        }
+        // Overhead tangled utility wires
+        for (let w = 0; w < 4; w++) s += path(`M 0 ${260 + w * 24} Q 960 ${320 + w * 18} 1920 ${270 + w * 22} T 3840 ${280 + w * 16}`, 'none', { stroke: '#1e1e22', sw: 2.2, op: 0.75 });
+        // Right: Historic Mughal-style arched gate
+        s += rect(3280, 320, 480, 420, '#b5563c', { sw: 3 }) + path('M 3400 740 L 3400 500 Q 3520 390 3640 500 L 3640 740 Z', '#2a221e', { sw: 2.8 });
+        s += ground(740, '#6a6c72', '#54565c', bw);
+        return s + extras(spec.extras, c, { y: 890, xs: [1680, 2480], s: 0.9 });
+      },
+    };
+  },
+
+  // 16. রাতের বৃষ্টিস্নাত ঢাকার ফ্লাইওভার ও জলমগ্ন রাস্তা (3840px প্যানোরামা)
+  dhaka_flyover_rain_night: (spec) => {
+    const bw = 3840, fl = 995, sc = 1.48;
+    return {
+      floor: fl, sc, bw, indoor: false, walk: true,
+      slots: [1900, 2240, 1560, 2580],
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0;
+        let s = sky('night', bw, 660) + skyline(bw, 660, true, 12);
+        // Elevated flyover deck across left & center
+        s += rect(-20, 390, 2900, 72, '#4a5058', { sw: 2.6 });
+        for (const px of [240, 880, 1520, 2160]) s += rect(px, 462, 76, 300, '#3a4048', { sw: 2.6 });
+        for (let lx = 180; lx < 2800; lx += 320) {
+          s += line(lx, 390, lx, 315, { stroke: '#222', sw: 4 }) + softGlow(lx, 315, 130, '#ffd47e', 0.48, { core: '#fff5c2', mid: '#e88b2e' });
+          LT.lamp(lx, 315, 210, '#ffd47e', 0.36);
+        }
+        // Waterlogged asphalt road below
+        s += ground(760, '#2a343e', '#1e262e', bw);
+        for (let i = 0; i < 18; i++) s += ell(180 + i * 210, 860 + (i % 3) * 45, 70 + (i % 2) * 35, 10, '#465c70', { stroke: 'none', op: 0.45 });
+        // Right: Lit-up city shops & apartments
+        s += rect(2960, 420, 760, 340, '#2c3440', { sw: 2.6 });
+        for (let sx = 3010; sx < 3660; sx += 220) s += rect(sx, 600, 180, 160, '#ffd478', { sw: 2.4, op: 0.78 });
+        // Rain streaks
+        for (let i = 0; i < 48; i++) {
+          const rx = ((i * 197 + T * 240) % bw), ry = ((i * 131 + T * 620) % 980);
+          s += line(rx, ry, rx - 14, ry + 42, { stroke: '#a8c6e0', sw: 1.4, op: 0.38 });
+        }
+        return s + extras(spec.extras, c, { y: 895, xs: [1680, 2480], s: 0.9 });
+      },
+    };
+  },
+
+  // 17. সন্ধ্যায় ছুটির সময়ে গার্মেন্টস কারখানা ও চায়ের টং মোড় (3840px প্যানোরামা)
+  garment_shift_evening_pan: (spec) => {
+    const bw = 3840, fl = 995, sc = 1.48;
+    return {
+      floor: fl, sc, bw, indoor: false, walk: true,
+      slots: [1900, 2240, 1560, 2580],
+      draw: (c) => {
+        let s = sky('dusk', bw, 680);
+        // Left: Multi-story Garment Factory building & main gate
+        s += rect(120, 220, 1280, 520, '#9aa4ae', { sw: 3 });
+        for (let wy = 270; wy < 620; wy += 95) {
+          for (let wx = 180; wx < 1320; wx += 145) s += rect(wx, wy, 105, 58, '#ffd47a', { sw: 2, op: 0.82 });
+        }
+        s += rect(620, 590, 260, 150, '#3a424c', { sw: 2.6 });
+        // Center: Row of evening tea stalls & street food carts
+        for (const cx of [1720, 2180]) {
+          s += rect(cx, 590, 240, 150, '#6e4e34', { sw: 2.4 }) + rect(cx - 18, 565, 276, 30, '#2e6e8e', { sw: 2.2 });
+          s += softGlow(cx + 120, 625, 130, '#ffba52', 0.45, { core: '#fff5c2', mid: '#e87d2e' });
+        }
+        // Right: Urban intersection & streetlights
+        s += skyline(1200, 680, true, 6);
+        s += ground(740, '#666b72', '#52565c', bw);
+        for (const lx of [2820, 3360]) s += line(lx, 740, lx, 440, { stroke: '#2c3038', sw: 6 }) + softGlow(lx, 440, 140, '#ffd47e', 0.45);
+        return s + extras(spec.extras, c, { y: 895, xs: [1660, 2480], s: 0.9 });
+      },
+    };
+  },
+
+  // 18. পাহাড়ি উপত্যকা, ভাসমান মেঘ ও কাঠের মাচাং পাড়া (3840px প্যানোরামা)
+  hill_tracts_cloud_valley_pan: (spec) => {
+    const bw = 3840, fl = 985, sc = 1.44;
+    return {
+      floor: fl, sc, bw, indoor: false, walk: true,
+      slots: [1900, 2240, 1560, 2580],
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0;
+        let s = sky(spec.time || 'morning', bw, 680);
+        // Layered green mountain ridges
+        s += path('M -20 620 Q 640 300 1280 540 T 2560 440 T 3860 560 L 3860 800 L -20 800 Z', '#4d7c64', { sw: 2 });
+        s += path('M -20 720 Q 520 480 1160 660 T 2420 560 T 3860 680 L 3860 860 L -20 860 Z', '#386346', { sw: 2.2 });
+        // Floating valley clouds on left-center
+        for (let i = 0; i < 6; i++) {
+          const cx = ((T * (16 + i * 4) + i * 480) % (bw + 600)) - 300;
+          s += softFog(cx, 540 + (i % 3) * 48, 360, 48, '#ffffff', 0.45);
+        }
+        s += ground(750, '#5a8240', '#486c32', bw);
+        // Winding hill road across center
+        s += path('M -20 920 Q 1200 810 2200 880 T 3860 850 L 3860 1090 L -20 1090 Z', '#b59a6e', { sw: 2.4 });
+        // Right: Bamboo/wooden machang stilt houses
+        for (const [mx, my] of [[2740, 740], [3220, 750]]) {
+          for (let p = 0; p < 4; p++) s += rect(mx + p * 84, my - 70, 12, 80, '#5a3d28', { sw: 2 });
+          s += rect(mx - 10, my - 210, 290, 140, '#8c6b48', { sw: 2.4 }) + path(`M ${mx - 35} ${my - 210} L ${mx + 135} ${my - 310} L ${mx + 305} ${my - 210} Z`, '#6b5432', { sw: 2.6 });
+        }
+        return s + extras(spec.extras, c, { y: 880, xs: [1680, 2480], s: 0.9 });
+      },
+    };
+  },
+
+  // 19. উপকূলীয় বেড়িবাঁধ, উত্তাল ঢেউ ও ঘূর্ণিঝড় আশ্রয়কেন্দ্র (3840px প্যানোরামা)
+  coastal_cyclone_shore_pan: (spec) => {
+    const bw = 3840, fl = 985, sc = 1.44;
+    return {
+      floor: fl, sc, bw, indoor: false, walk: true,
+      slots: [1900, 2240, 1560, 2580],
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0;
+        let s = sky('dusk', bw, 560);
+        // Left: Rough sea/river waves
+        s += rect(-20, 550, 1800, 380, '#2a4a5e', { stroke: 'none' });
+        for (let i = 0; i < 12; i++) {
+          const wy = 590 + (i % 4) * 58, wx = 120 + i * 130 + Math.sin(T * 2.5 + i) * 20;
+          s += path(`M ${wx} ${wy} Q ${wx + 45} ${wy - 18} ${wx + 90} ${wy}`, 'none', { stroke: '#8fb4c8', sw: 2.8, op: 0.65 });
+        }
+        // Center: Coastal embankment & swaying jhau trees
+        s += path('M 1420 1090 L 1760 710 L 3880 710 L 3880 1090 Z', '#8c7a5c', { sw: 2.6 });
+        for (const tx of [1860, 2120, 2380]) {
+          const sw = Math.sin(T * 2.8 + tx) * 14;
+          s += path(`M ${tx} 720 Q ${tx + sw * 0.5} 550 ${tx + sw} 400`, 'none', { stroke: '#4d3a2c', sw: 9 });
+          s += ell(tx + sw, 420, 65, 95, '#2b4a2e', { sw: 2 });
+        }
+        // Right: Concrete cyclone shelter & coastal fishing huts
+        s += rect(2780, 410, 480, 300, '#c8ccd0', { sw: 2.8 });
+        for (let p = 0; p < 4; p++) s += rect(2810 + p * 125, 610, 24, 100, '#8a9096', { sw: 2 });
+        s += rect(3380, 560, 280, 150, '#b59468', { sw: 2.4 }) + path('M 3350 560 L 3520 475 L 3690 560 Z', '#785a38', { sw: 2.6 });
+        return s + extras(spec.extras, c, { y: 860, xs: [1880, 2480], s: 0.9 });
+      },
+    };
+  },
 });
 
 /** kit(spec) -> {draw(c) (scene incl. weather/time overlay), fg(c), floor, sc, slots, bw, indoor, walk, desk} */

@@ -436,6 +436,18 @@ Plain `sit:a` uses a seat that is close by, otherwise a stool; `floor:a` sits on
 | `old_archive_study` | 1920 | in |  |  |  |
 | `ritual_mud_chamber` | 1920 | in |  |  |  |
 | `dawn_banyan_mud_house` | 3840 | out |  |  | yes |
+| `abandoned_zamindar_palace_pan` | 3840 | out |  |  | yes |
+| `midnight_river_fog_ghat` | 3840 | out |  |  | yes |
+| `haunted_tea_estate_bungalow` | 3840 | out |  |  | yes |
+| `sunset_kashful_char_pan` | 3840 | out |  |  | yes |
+| `winter_date_palm_fog_pan` | 3840 | out |  |  | yes |
+| `monsoon_flooded_village_pan` | 3840 | out |  |  | yes |
+| `village_rail_crossing_90s` | 3840 | out |  |  | yes |
+| `old_dhaka_alley_pan` | 3840 | out |  |  | yes |
+| `dhaka_flyover_rain_night` | 3840 | out |  |  | yes |
+| `garment_shift_evening_pan` | 3840 | out |  |  | yes |
+| `hill_tracts_cloud_valley_pan` | 3840 | out |  |  | yes |
+| `coastal_cyclone_shore_pan` | 3840 | out |  |  | yes |
 <!-- /AUTO:table -->
 
 ## Horror / Mystery / Vintage Locations (Visual Guide)
