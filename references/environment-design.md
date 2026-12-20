@@ -435,11 +435,13 @@ Plain `sit:a` uses a seat that is close by, otherwise a stool; `floor:a` sits on
 | `old_partition_room_mirror` | 1920 | in |  |  |  |
 | `old_archive_study` | 1920 | in |  |  |  |
 | `ritual_mud_chamber` | 1920 | in |  |  |  |
+| `dawn_banyan_mud_house` | 3840 | out |  |  | yes |
 <!-- /AUTO:table -->
 
 ## Horror / Mystery / Vintage Locations (Visual Guide)
 | type | mood & key elements |
 |---|---|
+| `dawn_banyan_mud_house` | 3840px wide panoramic dawn shot for `drone_pan`: misty dawn glow, dense bamboo grove, centuries-old banyan tree with swaying aerial roots shading an old thatched mud house with veranda lantern, clay pitcher, and drifting morning fog. |
 | `bamboo_banyan_veranda` | Dense misty bamboo grove, giant centuries-old banyan tree with swaying aerial roots, blue-grey foggy sky; foreground veranda pillar with swaying hurricane lantern and dry bamboo leaves. |
 | `mossy_graveyard_fog` | Four moss-covered masonry graves in a row, empty human-sized dark damp burnt-ash bare patch (no grass) on the west/left corner, drifting low ground fog. |
 | `ruined_mud_pit` | Crumbling mud wall ruins, 5-foot dark damp pit, thick terracotta/clay lid slid aside, curling greenish-grey rotten vapor rising from the pit. |

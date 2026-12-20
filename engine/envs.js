@@ -3318,6 +3318,106 @@ Object.assign(B, {
       },
     };
   },
+
+  // 7. কুয়াশাচ্ছন্ন ভোরে বাঁশঝাড় ও শতবর্ষী বটগাছের ছায়ায় পুরোনো মাটির বাড়ি (3840px প্রশস্ত ড্রোন-প্যান প্যানোরামা)
+  dawn_banyan_mud_house: (spec) => {
+    const bw = 3840, fl = 985, sc = 1.44;
+    return {
+      floor: fl, sc, bw, indoor: false, walk: true,
+      slots: [1900, 2240, 1560, 2580],
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec), gid = uid('dbm');
+        let s = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${nt ? '#141d29' : '#5e748a'}"/><stop offset="0.52" stop-color="${nt ? '#233142' : '#9eb3c2'}"/><stop offset="1" stop-color="${nt ? '#324254' : '#e6cfc0'}"/></linearGradient></defs>`;
+        s += rect(-10, -10, bw + 20, 740, `url(#${gid})`, { stroke: 'none' });
+        // Soft dawn sun glow peeking through morning mist on the left horizon
+        if (!nt) s += softGlow(540, 470, 380, '#ffdfb3', 0.48, { core: '#fff5de', mid: '#e8b98a' });
+        // Distant misty treeline silhouette with gentle parallax
+        const farHills = path('M -60 590 Q 420 500 940 565 T 1980 520 T 3020 560 T 3900 515 L 3900 760 L -60 760 Z', nt ? '#1b262c' : '#6f8580', { stroke: 'none', op: 0.52 });
+        s += midParallax(farHills, { bw }, c, 0.14);
+        // Dense multi-layered Bamboo Grove (left x: 40..1380 & right edge x: 3220..3810)
+        const r = rng(107);
+        const drawBamboo = (x0, x1, count) => {
+          for (let i = 0; i < count; i++) {
+            const bx = x0 + r() * (x1 - x0), w = 10 + r() * 11, sway = Math.sin(T * 1.05 + i * 0.65) * 5;
+            const cl = nt ? ['#1b2c21', '#223628', '#16241b'][i % 3] : ['#4c6748', '#3c543b', '#5d7a55'][i % 3];
+            s += path(`M ${bx} 755 Q ${bx + sway * 0.4} 380 ${bx + sway} -10 L ${bx + w + sway} -10 Q ${bx + w + sway * 0.4} 380 ${bx + w} 755 Z`, cl, { sw: 1.4, op: i % 3 === 0 ? 0.62 : 0.9 });
+            for (let y = 75; y < 720; y += 88) s += line(bx + sway * (1 - y / 755), y, bx + w + sway * (1 - y / 755), y, { stroke: '#232e22', sw: 1.3, op: 0.45 });
+            if (i % 2 === 0) {
+              const lx = bx + sway * 0.7, ly = 140 + (i * 67) % 340;
+              s += path(`M ${lx} ${ly} Q ${lx - 32} ${ly + 12} ${lx - 50} ${ly + 32} Q ${lx - 20} ${ly + 24} ${lx} ${ly} Z`, cl, { stroke: 'none', op: 0.78 });
+            }
+          }
+        };
+        drawBamboo(30, 1360, 28);
+        drawBamboo(3240, 3810, 14);
+        // Atmospheric dawn mist veil
+        s += rect(-10, 410, bw + 20, 330, nt ? '#344454' : '#dce4e8', { stroke: 'none', op: 0.22 });
+        // Damp earthen courtyard & winding morning path
+        s += rect(-10, 720, bw + 20, 370, nt ? '#222620' : '#656c54', { sw: 2.2 });
+        s += path('M -20 905 Q 920 820 1920 875 Q 2820 925 3860 855 L 3860 1090 L -20 1090 Z', nt ? '#2e2923' : '#9c8666', { sw: 2, op: 0.88 });
+        // Giant Centuries-Old Banyan Tree (x: 1520..2550) casting shade over the old mud house
+        const trCol = nt ? '#1e1915' : '#40342b', lfCol = nt ? '#18281d' : '#2f4c32';
+        s += path('M 1640 745 Q 1690 520 1670 280 Q 1650 130 1520 30 L 2040 30 Q 1940 160 1920 340 Q 1900 540 1980 745 Z', trCol, { sw: 2.8 });
+        s += path('M 1890 270 Q 2220 230 2580 190 Q 2280 160 1890 150 Z', trCol, { sw: 2.2 });
+        s += path('M 1680 260 Q 1400 225 1120 195 Q 1380 160 1690 155 Z', trCol, { sw: 2.2 });
+        for (const [cx, cy, rx, ry] of [[1260, 140, 270, 95], [1560, 95, 340, 120], [1880, 75, 370, 130], [2240, 105, 350, 125], [2560, 150, 280, 100]]) {
+          s += ell(cx, cy, rx, ry, lfCol, { sw: 2.2, op: 0.94 });
+        }
+        // Swaying aerial banyan roots (ঝুরি)
+        for (let i = 0; i < 16; i++) {
+          const rx = 1240 + i * 86 + (i % 3) * 12, len = 240 + ((i * 71) % 230), sw = Math.sin(T * 1.35 + i * 0.85) * 7.5;
+          s += path(`M ${rx} 145 Q ${rx + sw * 0.5} ${145 + len * 0.5} ${rx + sw} ${145 + len}`, 'none', { stroke: nt ? '#2b231d' : '#4c3e33', sw: 2.4 + (i % 3), op: 0.84 });
+        }
+        // Old Traditional Mud House (পুরোনো মাটির বাড়ি) nestled under banyan shade (x: 2080..3080)
+        const hx = 2120, hy = 740;
+        // Mud plinth (উঁচু মাটির দাওয়া)
+        s += rect(hx - 40, hy - 36, 980, 44, nt ? '#362c24' : '#856b52', { sw: 2.4, rx: 3 });
+        // Weathered mud walls & shaded veranda recess
+        s += rect(hx, hy - 310, 900, 274, nt ? '#473a2f' : '#b89a74', { sw: 2.8 });
+        s += rect(hx + 30, hy - 290, 280, 254, nt ? '#2d241d' : '#8c7051', { sw: 2.2 });
+        // Subtle wall cracks & damp base weathering
+        s += path(`M ${hx + 460} ${hy - 220} L ${hx + 478} ${hy - 170} L ${hx + 466} ${hy - 125}`, 'none', { stroke: nt ? '#261e18' : '#735a40', sw: 1.8, op: 0.7 });
+        s += rect(hx, hy - 80, 900, 44, nt ? '#322921' : '#786248', { stroke: 'none', op: 0.48 });
+        // Pitched thatched chala roof (খড়ের চাল)
+        s += path(`M ${hx - 80} ${hy - 300} L ${hx + 160} ${hy - 470} L ${hx + 760} ${hy - 470} L ${hx + 980} ${hy - 300} Z`, nt ? '#382f22' : '#967c4e', { sw: 3 });
+        s += path(`M ${hx + 160} ${hy - 470} L ${hx + 760} ${hy - 470}`, 'none', { stroke: nt ? '#241e15' : '#634f2e', sw: 5 });
+        for (let tx = hx - 20; tx <= hx + 900; tx += 55) s += line(tx, hy - 305, tx + 20, hy - 445, { stroke: nt ? '#2a2319' : '#705a35', sw: 1.5, op: 0.42 });
+        // Wooden veranda pillars, old carved wooden door & small shuttered window
+        for (const px of [hx + 12, hx + 295, hx + 595, hx + 876]) s += rect(px, hy - 304, 18, 268, nt ? '#261b14' : '#573d2b', { sw: 2 });
+        s += rect(hx + 380, hy - 235, 118, 199, nt ? '#2b1e16' : '#63442e', { sw: 2.6 });
+        s += rect(hx + 394, hy - 218, 90, 174, nt ? '#201610' : '#4d3423', { sw: 1.8 });
+        s += circ(hx + 476, hy - 132, 4.5, '#c4a86b', { stroke: 'none' });
+        s += rect(hx + 665, hy - 215, 112, 92, nt ? '#1e1612' : '#4a3324', { sw: 2.4 });
+        s += line(hx + 702, hy - 215, hx + 702, hy - 123, { stroke: '#2c1e15', sw: 2.2 }) + line(hx + 740, hy - 215, hx + 740, hy - 123, { stroke: '#2c1e15', sw: 2.2 });
+        // Clay water pitcher (কলসি) on the mud plinth
+        s += ell(hx + 56, hy - 54, 18, 22, nt ? '#4d2b1e' : '#a85b3a', { sw: 2 }) + ell(hx + 56, hy - 76, 9, 4, nt ? '#381e15' : '#804128', { sw: 1.8 });
+        // Swaying warm hurricane lantern on the veranda pillar
+        const sw = Math.sin(T * 1.7) * 6.5, flick = 0.86 + 0.14 * Math.sin(T * 13);
+        const lx = hx + 324, ly = hy - 245;
+        const lan = line(0, 0, 0, 26, { stroke: '#1e1b18', sw: 3 }) +
+          rect(-12, 26, 24, 34, '#ffd47e', { sw: 2, rx: 7, op: flick }) +
+          ell(0, 43, 6, 10, '#fff4bf', { stroke: 'none', op: flick }) +
+          softGlow(0, 43, 190, '#ffaa44', +(0.54 * flick).toFixed(2), { core: '#fff5c2', mid: '#e86a1f' });
+        s += g(lan, `translate(${lx} ${ly}) rotate(${sw.toFixed(1)})`);
+        LT.lamp(lx, ly + 43, 300, '#ffba52', 0.44 * flick);
+        // Drifting low morning fog across the 3840px panorama
+        for (let i = 0; i < 6; i++) {
+          const fx = ((T * (16 + i * 6) + i * 640) % (bw + 800)) - 400;
+          s += softFog(fx, 685 + (i % 3) * 46, 480, 52 + (i % 2) * 14, nt ? '#647686' : '#e6ecee', nt ? 0.2 : 0.34);
+        }
+        return s + extras(spec.extras, c, { y: 865, xs: [1520, 2480], s: 0.9 });
+      },
+      fg: (c) => {
+        let f = '';
+        const r = rng(131);
+        for (let i = 0; i < 36; i++) {
+          const x = 80 + r() * (bw - 160), y = 995 + r() * 75, ang = (r() - 0.5) * 55;
+          f += g(path('M -22 0 Q 0 -6 22 0 Q 0 6 -22 0 Z', i % 2 ? '#8c7548' : '#705c36', { sw: 1.3 }), `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)})`);
+        }
+        return f;
+      },
+    };
+  },
 });
 
 /** kit(spec) -> {draw(c) (scene incl. weather/time overlay), fg(c), floor, sc, slots, bw, indoor, walk, desk} */
