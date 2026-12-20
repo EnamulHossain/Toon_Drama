@@ -250,3 +250,13 @@ Use as `{ "id": "baba", "preset": "BABA", "name": "আব্বা", "speaker": 
 3. **Background contrast:** Avoid `#d9b35c` / `#c98a52` mud-wall colours on clothes for village scenes, or `#1f1d22` black tops in unlit `night` scenes unless using `silhouette: true`.
 4. **Height & 2.5D depth hierarchy:** Keep `elder`, `teen`, `child`, `toddler`, `baby`, and tall adults (`scale: 1.06`) visually distinct in `output/design/lineup.jpg`. For multi-plane blocking in scenes, place background characters with `@back` (`0.84x` perspective scale) or foreground with `@front` (`1.08x`) in `scene.cast`.
 5. **Expressions, facing & FX:** Characters support **21 expressions** (`neutral, happy, sad, angry, talking, surprised, crying, smug, worried, sleepy, scared, laughing, shy, confused, sick, love, shocked, determined, relieved, annoyed, excited`), **9 FX tags** (`sweat_drop, eye_sparkle, anger_vein, question_mark, heart_pop, blush_glow, bang_mark, zzz, sigh_wave`), per-beat `facing` overrides (`front, left, right, 3/4L, 3/4R, back` — auto `3/4` turned when walking or looking), automatic directional rim light, and inertia follow-through sway on loose hair/clothing (`coat`, `orna`, `hijab`, `keffiyeh`, `tie`, `bag`, `braid`, `skirt`).
+
+## 6. Automatic Role-Based Face Archetypes & Horror/Body Traits (`engine/designer.js`)
+When a character does **not** specify `headShape`, `face.eyeShape`, `face.browShape`, or `face.nose`, `engine/designer.js` automatically assigns a **distinct, story-role-matching face**:
+- **তান্ত্রিক / ভিলেন / ডাকাত / অশুভ** (`villain`, `tantrik`, `ghost`): `jaw` head, `almond` eyes, `bushy` brows, `long` nose.
+- **নেতা / দালাল / পুলিশ / জমিদার** (`politician`, `broker`, `member`, `corrupt`): `squircle` head, `almond` eyes, `arched` brows, `broad` nose, wider frame.
+- **পুঁথি-বিশারদ / শিক্ষক / ডাক্তার / অফিসার** (`scholar`, `teacher`, `doctor`, `boss`): `oval`/`egg` head, `almond` eyes, `thin` brows, `long` nose.
+- **কামলা / কৃষক / শ্রমিক / রিকশা / মাঝি** (`farmer`, `worker`, `laborer`, `rickshaw`): `egg` head, `round` eyes, `bushy` brows, `broad` nose, sun-baked skin pool.
+- **মজার / পেটুক / দুষ্টু** (`funny`, `comedy`, `goofy`, `chubby`): `chubby` head, `round` eyes, `button` nose, slightly larger eyes.
+- **Extra traits supported on `face` (or preset):** `tilak` (hex/bool), `eyeGlow` (soft radial glowing eyes, e.g. `#FF1E1E`), `mala` (`'rudraksha'` or `'bone'`), `kori: true` (white cowrie-shell wrist bracelets), and `belly` (seamless curved pot-belly width in both front and side views).
+- Explicit fields in `screenplay.json` (`headShape`, `face.eyeShape`, `face.nose`, `face.browShape`, `skin`, `variety: false`) always override the auto-archetype.

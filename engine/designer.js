@@ -57,6 +57,35 @@ const OUTFIT = {
 
 /** a stable random number 0..1 from a name + a label: the same person always gets the same variation */
 const vr = (id, k) => { let h = 2166136261; for (const ch of String(id) + '|' + k) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return ((h >>> 0) % 10000) / 10000; };
+const pick = (id, k, arr) => arr[Math.floor(vr(id, k) * arr.length) % arr.length];
+
+/** Infer fitting facial/body archetype from role, description, name, id & outfit (Bangla + English). */
+function inferArchetype(spec, female, age) {
+  const txt = `${spec.role ?? ''} ${spec.description ?? ''} ${spec.name ?? ''} ${spec.id ?? ''} ${spec.outfit?.type ?? ''}`.toLowerCase();
+  const has = (re) => re.test(txt);
+  if (has(/তান্ত্রিক|অশুভ|ভৈরব|ভূত|প্রেত|ডাকাত|গুণ্ডা|মাস্তান|ভিলেন|villain|tantrik|ghost|evil|thug|dacoit|killer|monster/)) {
+    return { headShape: 'jaw', eyeShape: 'almond', browShape: 'bushy', nose: 'long', eyeSize: 0.96, frameAdd: 2 };
+  }
+  if (has(/নেতা|মেম্বার|দালাল|ধূর্ত|জমিদার|পুলিশ|politician|member|broker|dalal|smug|police|corrupt|landlord/)) {
+    return { headShape: 'squircle', eyeShape: 'almond', browShape: 'arched', nose: 'broad', eyeSize: 0.98, frameAdd: 6 };
+  }
+  if (has(/পুঁথি|বিশারদ|শিক্ষক|অধ্যাপক|ডাক্তার|অফিসার|ম্যানেজার|scholar|teacher|professor|doctor|boss|manager|officer|clerk|judge|lawyer/)) {
+    return { headShape: female ? 'oval' : 'egg', eyeShape: 'almond', browShape: 'thin', nose: 'long', eyeSize: 0.98, glasses: !female && age !== 'child' ? 'round' : undefined };
+  }
+  if (has(/কামলা|শ্রমিক|কৃষক|মাঝি|রিকশা|হেল্পার|জেলে|দিনমজুর|farmer|worker|laborer|kamla|rickshaw|boatman|fisherman|driver|helper/)) {
+    return { headShape: 'egg', eyeShape: 'round', browShape: 'bushy', nose: 'broad', eyeSize: 1.0, skinPool: ['#b57a52', '#a86f49', '#c98e62', '#9e6847'] };
+  }
+  if (has(/মজার|হাস্যকর|পেটুক|দুষ্টু|হাবলু|বোকাসোকা|funny|comedy|goofy|chubby|joker|mischievous/)) {
+    return { headShape: 'chubby', eyeShape: 'round', browShape: 'normal', nose: 'button', eyeSize: 1.08, frameAdd: 4 };
+  }
+  if (female && !['baby', 'child', 'elder'].includes(age)) {
+    return { headShape: pick(spec.id, 'fhd', ['heart', 'oval', 'circle']), eyeShape: pick(spec.id, 'fey', ['almond', 'round']), browShape: pick(spec.id, 'fbr', ['arched', 'thin']), nose: pick(spec.id, 'fns', ['button', 'default']), eyeSize: +(0.98 + vr(spec.id, 'fesz') * 0.08).toFixed(2) };
+  }
+  if (age === 'child' || age === 'baby') {
+    return { headShape: pick(spec.id, 'chd', ['chubby', 'circle', 'oval']), eyeShape: 'round', browShape: 'thin', nose: 'button', eyeSize: +(1.04 + vr(spec.id, 'cesz') * 0.08).toFixed(2) };
+  }
+  return null;
+}
 
 function design(spec) {
   if (spec.kind === 'animal') return { __animal: true, species: spec.species ?? 'goat', color: spec.color, spots: spec.spots, __scale: spec.scale ?? 1, __desc: spec.description ?? spec.species, __name: spec.name ?? spec.id, __id: spec.id };
@@ -86,20 +115,27 @@ function design(spec) {
   const hc = hex(hair.color, HAIRC, old ? '#cfc9bd' : C.hair);
   if (hc !== C.hair) o.hairColor = hc;
   if (hair.volume) o.volume = hair.volume;
-  // variety: unless the screenplay says otherwise, each person differs a little from the others (stable per name)
+  // variety + story-role archetype: every character gets a distinct, role-appropriate face (explicit fields always win)
   const V = spec.variety !== false && !spec.params;
+  const arch = V ? inferArchetype(spec, female, age) : null;
   if (V) {
     if (!hair.volume && !old) o.volume = +(0.98 + vr(spec.id, 'vol') * 0.26).toFixed(3);            // hair fuller or flatter; above 1.15 a quiff
     if (female && !hair.style && vr(spec.id, 'fringe') < 0.5) o.fringe = true;                       // some women have a fringe
-    if (!spec.build && age !== 'baby' && age !== 'child') {                                          // body frame, a little wider or narrower
-      const d = Math.round((vr(spec.id, 'frame') - 0.5) * 8); o.torsoW = o.torsoW + d; if (o.torsoBW) o.torsoBW += d;
+    if (!spec.build && age !== 'baby' && age !== 'child') {                                          // body frame, a little wider or narrower + archetype offset
+      const d = Math.round((vr(spec.id, 'frame') - 0.5) * 8) + (arch?.frameAdd ?? 0); o.torsoW = o.torsoW + d; if (o.torsoBW) o.torsoBW += d;
     }
     o.folds = 2 + Math.floor(vr(spec.id, 'folds') * 3);
     o.restSpread = [Math.round((vr(spec.id, 'restA') - 0.5) * 14), Math.round((vr(spec.id, 'restB') - 0.5) * 14)];  // the resting arms hang a little more in or out
     o.handScale = +(0.9 + vr(spec.id, 'hand') * 0.2).toFixed(3);                                             // hands a little bigger or smaller
-    if (!spec.headShape && age !== 'baby' && age !== 'child' && vr(spec.id, 'head') < 0.35) o.headShape = 'egg';        // some heads are egg-shaped, the rest as before
+    if (!spec.headShape) o.headShape = arch?.headShape ?? pick(spec.id, 'head2', ['oval', 'egg', 'squircle', 'jaw', 'chubby', 'heart']);
+    if (!spec.skin && arch?.skinPool) o.skin = pick(spec.id, 'skn', arch.skinPool);
+    else if (!spec.skin && !old) o.skin = pick(spec.id, 'skn', ['#f2c592', '#ecb886', '#e3ad78', '#d9a46f', '#f4caa0']);
+    if (!spec.face?.eyeShape) o.eyeShape = arch?.eyeShape ?? pick(spec.id, 'eysh', ['normal', 'round', 'almond']);
+    if (!spec.face?.browShape) o.browShape = arch?.browShape ?? pick(spec.id, 'brsh', female ? ['arched', 'thin', 'normal'] : ['normal', 'bushy', 'thin', 'arched']);
+    if (!spec.face?.nose) o.nose = arch?.nose ?? pick(spec.id, 'nssh', female ? ['button', 'default'] : ['default', 'broad', 'long', 'button']);
+    if (!o.eyeSize) o.eyeSize = arch?.eyeSize ?? +(0.94 + vr(spec.id, 'esz') * 0.14).toFixed(2);
     if (age !== 'baby' && age !== 'child') o.armScale = +(0.95 + vr(spec.id, 'arm') * 0.1).toFixed(3);                // arms a little longer or shorter
-    if (!spec.scale && age === 'adult' || age === 'middle' || age === 'young' || age === 'elder') o.heightJit = +(0.96 + vr(spec.id, 'height') * 0.08).toFixed(3);   // height: 4% shorter .. 4% taller                                              // 2..4 folds in the saree / skirt / lungi
+    if (!spec.scale && (age === 'adult' || age === 'middle' || age === 'young' || age === 'elder')) o.heightJit = +(0.96 + vr(spec.id, 'height') * 0.08).toFixed(3);   // height: 4% shorter .. 4% taller
   }
   if (old) o.browColor = '#a69f92';
   // face
@@ -107,7 +143,8 @@ function design(spec) {
   if (f.beard === 'stubble') o.stubble = true; else if (f.beard === 'grey' || (f.beard === 'long' && old)) o.beard = 'grey'; else if (f.beard === 'black' || f.beard === 'long') { o.beard = 'black'; o.beardLen = f.beardLen ?? 24; } else if (f.beard === 'short') { o.beard = 'black'; o.beardLen = 8; }
   if (f.beard && f.beardColor === 'grey') o.beard = 'grey';
   if (f.mustache && f.mustache !== 'none') o.mustache = f.mustache === 'grey' || (old && f.mustache === true) ? 'grey' : f.mustache === true ? 'thin' : f.mustache;
-  for (const k of ['glasses', 'blush', 'freckles', 'nosePin', 'earrings', 'eyeShape', 'nose', 'browShape']) if (f[k]) o[k] = f[k];
+  for (const k of ['glasses', 'blush', 'freckles', 'nosePin', 'earrings', 'eyeShape', 'nose', 'browShape', 'tilak', 'eyeGlow', 'mala', 'kori', 'belly']) if (f[k] !== undefined && f[k] !== false) o[k] = f[k];
+  if (spec.belly && !o.belly) o.belly = spec.belly;
   if (female && f.lashes !== false) o.lashes = true;
   if (female && f.lips !== false && age !== 'baby' && age !== 'child') o.lips = typeof f.lips === 'string' ? f.lips : '#9e3b43';
   if (f.bindi) o.bindi = f.bindi;
