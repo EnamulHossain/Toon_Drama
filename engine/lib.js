@@ -217,9 +217,10 @@ function face(o, R, ex) {
     const gx = fx + sd * ex0 * (sd * turn > 0 ? 0.84 : 0.96);
     s += softGlow(gx, eyeY, 24 * es, o.eyeGlow === true ? '#ff1e1e' : o.eyeGlow, 0.92, { core: '#ffbbbb', mid: '#c40808' }) + ell(gx, eyeY, 6.2 * es, 4.2 * es, '#ff2626', { stroke: 'none' }) + circ(gx, eyeY, 2.5 * es, '#fff0c2', { stroke: 'none' });
   }
-  if (o.mala) { // rudraksha / bone bead necklace drawn below chin
-    const mc = o.mala === 'bone' ? '#dfd8c8' : '#5e2e1c';
-    for (let k = -4; k <= 4; k++) s += circ(fx + k * 7.5, R * 0.92 + Math.abs(k) * -1.4 + 4, 3.6, mc, { sw: 1.4 });
+  if (o.mala) { // rudraksha / bone bead necklace drawn prominently below chin
+    const mc = o.mala === 'bone' ? '#dfd8c8' : '#6b331c';
+    const mSc = o.mala === 'rudraksha' ? 4.4 : 3.6;
+    for (let k = -5; k <= 5; k++) s += circ(fx + k * 7.2, R * 0.96 + (25 - k * k) * 0.22, mSc, mc, { sw: 1.5, stroke: '#2b160d' });
   }
   if (o.freckles) for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) s += circ(fx + sd * (26 + k * 5), 18 + (k % 2) * 4, 1.4, '#b77a52', { stroke: 'none', op: 0.8 });
   // nose (directional 3/4 turn profile when rotated)
@@ -560,6 +561,10 @@ function arm(side, pose, sx, sy, o) {
   } else {
     s += limb([[ex, ey], [hx, hy]], o.skin, 6.4) + limbs([[[[sx, sy], [ex, ey]], sleeve, 10.5], [[[ex, ey], [wx, wy]], sleeve, 9]]);
   }
+  if (o.kori) { // white cowrie-shell wrist mala (সাদা কড়ির মালা)
+    const bx = ex + (hx - ex) * 0.84, by = ey + (hy - ey) * 0.84, nx = -(hy - ey) / (Math.hypot(hx - ex, hy - ey) || 1), ny = (hx - ex) / (Math.hypot(hx - ex, hy - ey) || 1);
+    for (const u of [-4.2, -1.4, 1.4, 4.2]) s += ell(bx + nx * u, by + ny * u, 2.7, 2.0, '#f4efe6', { sw: 1.2, stroke: '#5a4d3f' });
+  }
   return { svg: s, hand: [hx, hy], ang: -side * a2 };
 }
 
@@ -755,6 +760,11 @@ function characterSvg(o) {
     torso += path(`M ${rD * (tw * 0.22)} ${shoulderY + 2} Q ${rD * (tw * 0.5)} ${shoulderY + 3} ${rD * (tw * 0.5)} ${shoulderY + 42}`, 'none', { stroke: o.rim.col, sw: 4.2, op: (o.rim.op ?? 0.55) * 0.85 });
   }
   if (o.topLen && !sit && tb - hipY > 20) for (const u of [-0.3, 0.28]) torso += path(`M ${r(u * tw)} ${hipY + 6} Q ${r(u * tw2 * 1.05 + topLag * 0.3)} ${r((hipY + tb) / 2 + 4)} ${r(u * tw2 * 1.2 + topLag)} ${tb - 2}`, 'none', { stroke: tone(o.top, -0.3), sw: 1.8, op: 0.5 });
+  if (o.belly) {
+    const bw = o.belly * 0.35;
+    torso += path(`M ${-tw / 2} ${shoulderY + 12} Q ${-tw2 / 2 - bw} ${hipY - 32} ${-tw2 / 2} ${tb} L ${tw2 / 2} ${tb} Q ${tw2 / 2 + bw} ${hipY - 32} ${tw / 2} ${shoulderY + 12} Z`, o.top, { sw: 2.8 });
+    torso += path(`M ${-tw2 * 0.32} ${hipY - 6} Q 0 ${hipY + 8} ${tw2 * 0.32} ${hipY - 6}`, 'none', { stroke: '#000', sw: 2.0, op: 0.22 });
+  }
   const torso0 = torso; torso = '';                              // details on the middle of the chest follow the turn of the body
   if (o.topDetail === 'buttons') for (let i = 0; i < 3; i++) torso += circ(0, shoulderY + 18 + i * 18, 1.8, C.ink, { stroke: 'none', op: 0.7 });
   if (o.topDetail === 'placket') torso += line(0, shoulderY + 6, 0, shoulderY + 42, { sw: 1.8, op: 0.7 }) + circ(0, shoulderY + 18, 1.8, C.ink, { stroke: 'none' }) + circ(0, shoulderY + 32, 1.8, C.ink, { stroke: 'none' });
@@ -783,6 +793,9 @@ function characterSvg(o) {
   if (o.vest) for (const sd of [-1, 1]) torso += path(`M ${sd * (tw / 2 - 1)} ${shoulderY + 6} Q ${sd * (tw / 2 - 2)} ${shoulderY - 1} ${sd * (tw / 2 - 10)} ${shoulderY} L ${r(sd * 10 + mx)} ${shoulderY} L ${r(sd * 6 + mx)} ${shoulderY + 82} L ${sd * (tw / 2 - 1)} ${shoulderY + 82} Z`, o.vest, { sw: 2.6 });
   if (o.belt) torso += line(-tbw / 2 + 2, hipY - 4, tbw / 2 - 2, hipY - 4, { sw: 2, op: 0.6 });
   if (o.badge) torso += rect(-9, shoulderY + 22, 18, 22, '#2f7a4a', { sw: 2 }) + circ(0, shoulderY + 33, 5, 'none', { stroke: '#e6d27a', sw: 1.8 });
+  if (o.mala === 'rudraksha' && !o.__back) { // prominent brown rudraksha mala hanging over the chest/orna
+    for (let k = -6; k <= 6; k++) torso += circ(k * 5.2, shoulderY + 56 - k * k * 1.15, 4.8, '#8a4220', { sw: 1.5, stroke: '#2b160d' });
+  }
 
   // arms (auto-swing naturally if walking and pose is 'down')
   const pL = isWalk && o.poseL === 'down' ? [6 + 18 * Math.sin(o.walk), 8 + 24 * Math.sin(o.walk)] : o.poseL;
@@ -968,7 +981,10 @@ function characterSideSvg(o, dir) {
   }
   // ---- torso: one shape with the tail of a long shirt / dress, so there is no seam at the waist
   const skirts = (len, w0, w1, fill, opt) => cloth([...waist, ...both(len, w0, w1)], fill, { color: fill, ...opt });
-  const body = `M ${-tw / 2 + 4} ${shoulderY + 2} Q ${-tw / 2} ${shoulderY + 4} ${-tw / 2} ${shoulderY + 12} L ${-tbw / 2} ${hipY} L ${tbw / 2} ${hipY} L ${tw / 2} ${shoulderY + 12} Q ${tw / 2} ${shoulderY + 4} ${tw / 2 - 4} ${shoulderY + 2} Z`;
+  const bExt = o.belly ? o.belly * 0.52 : 0;
+  const frontCurve = sd > 0 ? `Q ${r(tbw / 2 + bExt)} ${shoulderY + 62} ${r(tbw / 2 + bExt * 0.25)} ${hipY}` : `L ${tbw / 2} ${hipY}`;
+  const backCurve = sd < 0 ? `Q ${r(-tbw / 2 - bExt)} ${shoulderY + 62} ${r(-tbw / 2 - bExt * 0.25)} ${hipY}` : `L ${-tbw / 2} ${hipY}`;
+  const body = `M ${-tw / 2 + 4} ${shoulderY + 2} Q ${-tw / 2} ${shoulderY + 4} ${-tw / 2} ${shoulderY + 12} ${backCurve} L ${r(sd > 0 ? tbw / 2 + bExt * 0.25 : tbw / 2)} ${hipY} ${sd > 0 ? `Q ${r(tbw / 2 + bExt)} ${shoulderY + 62} ${tw / 2} ${shoulderY + 12}` : `L ${tw / 2} ${shoulderY + 12}`} Q ${tw / 2} ${shoulderY + 4} ${tw / 2 - 4} ${shoulderY + 2} Z`;
   const sNeckDy = Math.min(0, (o.neck ?? 0) + (o.headDy ?? 0));
   const neck = path(`M ${r(-11 * sd)} ${r(shoulderY - 34 + sNeckDy)} L ${r(8 * sd)} ${r(shoulderY - 24 + sNeckDy)} Q ${6 * sd} ${shoulderY - 8} ${9 * sd} ${shoulderY + 5} L ${-9 * sd} ${shoulderY + 5} Q ${-7 * sd} ${shoulderY - 12} ${r(-11 * sd)} ${r(shoulderY - 34 + sNeckDy)} Z`, o.skin, { sw: 2.2 });
   const wing = (col, border, len, w, back) => { // hangs from the shoulder by gravity, whatever the body does
