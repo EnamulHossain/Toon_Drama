@@ -143,6 +143,18 @@ function build(cfg) {
   const kits = {};
   const kitFor = (sc) => { const key = sc.location + (sc.time ?? '') + (sc.weather ?? ''); return kits[key] ?? (kits[key] = E.kit({ ...locs[sc.location], ...(sc.time ? { time: sc.time } : {}), ...(sc.weather ? { weather: sc.weather } : {}) })); };
   const litOf = (b) => { const o = b.lighting ?? b.sc.lighting ?? SPraw.lighting; if (o === false || o === 'off') return null; return LT.sceneLight(b.sc.time ?? locs[b.sc.location].time ?? 'day', b.kit.indoor, b.sc.weather ?? locs[b.sc.location].weather, b.kit.lamps); };
+  const WIND_LOC_RE = /river|ghat|shore|coast|cyclone|field|paddy|rooftop|char|valley|desert|hill|bridge|island|sea|beach|kashful|meadow|banyan|pond|lake|boat/i;
+  const windOf = (b, T = 0) => {
+    const exp = b.wind ?? b.sc.wind ?? SPraw.wind;
+    if (exp !== undefined && exp !== null) return exp === false ? 0 : exp;
+    const wth = b.sc.weather ?? locs[b.sc.location].weather;
+    if (wth === 'rain' || wth === 'storm') return +(0.58 + Math.sin(T * 0.72) * 0.24).toFixed(3);
+    if (b.kit.indoor) return 0.03;
+    if (wth === 'fog') return +(0.12 + Math.sin(T * 0.35) * 0.05).toFixed(3);
+    const lName = `${b.sc.location ?? ''} ${locs[b.sc.location]?.type ?? ''}`;
+    if (WIND_LOC_RE.test(lName)) return +(0.26 + Math.sin(T * 0.55) * 0.14).toFixed(3);
+    return +(0.14 + Math.sin(T * 0.45) * 0.08).toFixed(3);
+  };
   const posX = (k, p, i) => {
     if (typeof p === 'number') return p;
     const off = k.bw > W ? (k.bw - W) / 2 : 0, slots = Array.isArray(k.slots) ? k.slots : Object.values(k.slots ?? { c: W / 2 });
@@ -267,16 +279,41 @@ function build(cfg) {
       default: return { x: mid, y: 540, z: 1.0 };
     }
   };
-  // default shot choice + continuity plan
-  let prev = null;
+  // default shot choice + continuity plan + cinematography director rules
+  const PUNCH_ACTS = new Set(['snatch', 'grab_shoulder', 'give']);
+  const CLASH_ACTS = new Set(['slap', 'shove', 'fight']);
+  const HIGH_ANGLE_ACTS = new Set(['descend', 'fall', 'faint']);
+  const LOW_ANGLE_ACTS = new Set(['climb_out', 'step_up', 'ascend']);
+  const actListOf = (b) => Object.values(b.tl ?? {}).flatMap(l => (l ?? []).filter(sg => sg.act && sg.kind !== 'set').map(sg => sg.act));
+  const estFocalOf = (b, st) => {
+    const k = b.kit, anc = k.anchors?.() ?? {};
+    const vis = Object.keys(st).filter(i => st[i]?.vis);
+    const pts = [];
+    for (const i of vis) pts.push({ x: st[i].x, y: groundY(k, st[i]) - 150 * unitOf(k, i, st[i]), kind: 'char' });
+    for (const z of anc.zones ?? []) pts.push({ x: (z.x + z.x2) / 2, y: Math.min(H - 180, k.floor - 130), kind: 'zone' });
+    for (const bd of anc.beds ?? []) pts.push({ x: bd.x, y: bd.y - 40, kind: 'bed' });
+    for (const wn of anc.windows ?? []) pts.push({ x: wn.x, y: wn.y, kind: 'window' });
+    for (const p of anc.pillars ?? []) pts.push({ x: p.x, y: clamp((p.top + p.bottom) / 2, 260, 740), kind: 'pillar' });
+    for (const d of anc.doors ?? []) pts.push({ x: d.x, y: d.y - d.h * 0.5, kind: 'door' });
+    return pts;
+  };
+  let prev = null, estRun = 0;
   beats.forEach((b, k) => {
     const st = stateAt(b, 0);
     const speaker = b.by && b.by !== 'narrator' && !b.vo ? b.by : null;
     const others = Object.keys(st).filter(i => st[i].vis && i !== speaker && !chars[i].__animal);
     b.speaker = speaker;
-    let talkedWith = null;                                                               // the last other person who spoke in this scene, also across silent beats
+    let talkedWith = null;
     for (let q = prev; speaker && q && q.si === b.si && !talkedWith; q = q.prevBeat) if (q.speaker && q.speaker !== speaker && st[q.speaker]?.vis) talkedWith = q.speaker;
     b.listener = speaker ? talkedWith ?? others[0] ?? null : null;
+    const acts = actListOf(b);
+    const hasBodyAct = acts.length > 0 || Object.values(b.tl ?? {}).some(l => (l ?? []).some(sg => sg.kind === 'move' || sg.kind === 'post'));
+    const cineOn = b.cinematography !== false && b.sc.cinematography !== false && SPraw.cinematography !== false;
+    const userShot = b.shot;
+    const userMove = b.move;
+    if (!prev || prev.si !== b.si) estRun = 0;
+    const isEstCandidate = cineOn && !b.insert && !Array.isArray(b.split) && !speaker && !hasBodyAct && !userMove && !b.pan && (!userShot || userShot === 'wide');
+    if (isEstCandidate) estRun++; else estRun = 0;
     if (!b.shot) {
       const emo = b.emotion;
       if (b.insert) b.shot = 'insert';
@@ -289,11 +326,22 @@ function build(cfg) {
       else b.shot = 'full';
     }
     if (!b.on && b.shot !== 'insert') b.on = ['two', 'full'].includes(b.shot) ? (speaker && b.listener ? [speaker, b.listener] : null) : (speaker ?? (b.anim.find(a => a.id)?.id) ?? (b.kit.bw > W ? Object.keys(b.tl ?? {}).find(i => b.tl[i].some(q => q.kind !== 'set') && st[i]) : undefined) ?? Object.keys(st).find(i => st[i].vis));
+    // Reverse-action shot rule on single-action beats (auto angle & hand/prop punch-in)
+    if (cineOn && !b.insert && !Array.isArray(b.split)) {
+      if (!b.angle) {
+        if (acts.some(a => HIGH_ANGLE_ACTS.has(a))) b.angle = 'high';
+        else if (acts.some(a => LOW_ANGLE_ACTS.has(a))) b.angle = 'low';
+      }
+      if (acts.some(a => PUNCH_ACTS.has(a)) && !userMove) {
+        b.focus = b.focus ?? 'hands_prop';
+        b.punchZoom = b.punchZoom ?? 1.45;
+      }
+    }
     b.key = b.shot + ':' + [].concat(b.on ?? []).join(',');
     b.cut = !prev || prev.si !== b.si || prev.key !== b.key || prev.shot === 'insert' || b.shot === 'insert';
     b.move = b.move ?? (b.shot === 'wide' ? 'push' : b.cut ? (k % 3 === 2 ? 'pull' : 'push') : 'push');
     b.camStart = frame(b, st, b.shot, b.on);
-    if (!b.cut && prev && prev.camEnd) { b.camStart = Object.keys(prev.tl ?? {}).length ? { ...frame(b, st, b.shot, b.on), z: prev.camEnd.z } : prev.camEnd; b.heldFrom = prev; }      // the camera went along with the people: stay where they are now
+    if (!b.cut && prev && prev.camEnd) { b.camStart = Object.keys(prev.tl ?? {}).length ? { ...frame(b, st, b.shot, b.on), z: prev.camEnd.z } : prev.camEnd; b.heldFrom = prev; }
     if (b.move === 'pan' && prev && prev.camEnd && prev.si === b.si) { b.panFrom = prev.camEnd; b.cut = false; }
     if (b.move === 'cam_zoom_in' || b.stageFx?.includes('cam_zoom_in')) b.camEnd = { ...b.camStart, z: b.camStart.z * 1.18 };
     else if (b.move === 'cam_zoom_out' || b.stageFx?.includes('cam_zoom_out')) { b.camStart = { ...b.camStart, z: b.camStart.z * 1.18 }; b.camEnd = { ...b.camStart, z: Math.max(1, b.camStart.z / 1.18) }; }
@@ -311,8 +359,49 @@ function build(cfg) {
     else {
       if (b.move === 'pull' && b.cut) b.camStart = { ...b.camStart, z: b.camStart.z * 1.06 };
       const zEnd = b.move === 'still' ? b.camStart.z : b.move === 'pull' ? Math.max(1, b.camStart.z / 1.06) : b.camStart.z * 1.06;
-      const zMax = Math.max(frame(b, st, b.shot, b.on).z * 1.1, b.cut ? 0 : Math.min(b.camStart.z, frame(b, st, b.shot, b.on).z * 1.1));   // a framing held over many beats must not creep in for ever
+      const zMax = Math.max(frame(b, st, b.shot, b.on).z * 1.1, b.cut ? 0 : Math.min(b.camStart.z, frame(b, st, b.shot, b.on).z * 1.1));
       b.camEnd = { ...b.camStart, z: Math.min(zEnd, zMax) };
+    }
+    // Establishing motion rule: break up 2+ consecutive empty/descriptive wide beats
+    // with Ken Burns choreography (wide -> detail_pan -> close_corner -> reverse_wide)
+    if (isEstCandidate && estRun >= 2) {
+      const phase = (estRun - 2) % 3; // 0: detail_pan, 1: close_corner, 2: reverse_wide
+      const cycle = Math.floor((estRun - 2) / 3);
+      const pts = estFocalOf(b, st);
+      const bw = b.kit.bw ?? W;
+      const dir = (cycle % 2 === 0 ? 1 : -1);
+      b.cut = true;
+      b.heldFrom = null;
+      if (phase === 0) {
+        // Detail pan across midground focal point
+        const fp = pts.length ? pts[cycle % pts.length] : { x: bw * 0.5, y: 560 };
+        const z0 = 1.28, z1 = 1.38;
+        const span = Math.min(260, bw * 0.16);
+        b.estMode = 'detail_pan';
+        b.camStart = { x: clamp(fp.x - dir * span * 0.5, OUT_W / (2 * z0), bw - OUT_W / (2 * z0)), y: clamp(fp.y, OUT_H / (2 * z0), H - OUT_H / (2 * z0)), z: z0 };
+        b.camEnd = { x: clamp(fp.x + dir * span * 0.5, OUT_W / (2 * z1), bw - OUT_W / (2 * z1)), y: clamp(fp.y - 24, OUT_H / (2 * z1), H - OUT_H / (2 * z1)), z: z1 };
+      } else if (phase === 1) {
+        // Close corner crop & slow drift (picks a corner anchor or atmospheric far corner)
+        const cornerX = dir > 0 ? bw * 0.78 : bw * 0.22;
+        const nearPt = pts.length ? [...pts].sort((a, c) => Math.abs(a.x - cornerX) - Math.abs(c.x - cornerX))[0] : { x: cornerX, y: 610 };
+        const z0 = 1.54, z1 = 1.64;
+        const tx = nearPt && Math.abs(nearPt.x - cornerX) < bw * 0.35 ? nearPt.x : cornerX;
+        const ty = nearPt && Math.abs(nearPt.x - cornerX) < bw * 0.35 ? nearPt.y : 600;
+        b.estMode = 'close_corner';
+        b.camStart = { x: clamp(tx - dir * 55, OUT_W / (2 * z0), bw - OUT_W / (2 * z0)), y: clamp(ty + 18, OUT_H / (2 * z0), H - OUT_H / (2 * z0)), z: z0 };
+        b.camEnd = { x: clamp(tx + dir * 40, OUT_W / (2 * z1), bw - OUT_W / (2 * z1)), y: clamp(ty - 16, OUT_H / (2 * z1), H - OUT_H / (2 * z1)), z: z1 };
+      } else {
+        // Reverse wide slow pull-out reveal
+        const z0 = 1.18, z1 = 1.02;
+        const cx0 = bw * (dir > 0 ? 0.56 : 0.44);
+        b.estMode = 'reverse_wide';
+        b.camStart = { x: clamp(cx0, OUT_W / (2 * z0), bw - OUT_W / (2 * z0)), y: 520, z: z0 };
+        b.camEnd = { x: clamp(bw * 0.5, OUT_W / (2 * z1), bw - OUT_W / (2 * z1)), y: 540, z: z1 };
+      }
+      b.key = `est:${b.estMode}:${estRun}`;
+    } else if (isEstCandidate && estRun === 1) {
+      b.estMode = 'wide_establish';
+      b.camEnd = { ...b.camStart, z: Math.min(1.08, b.camStart.z * 1.07) };
     }
     b.zK = b.camStart.z / frame(b, st, b.shot, b.on).z;
     b.prevBeat = prev;
@@ -334,11 +423,22 @@ function build(cfg) {
         if (!act || sg.kind === 'set') continue;
         // Skip passive mirror partners when active partner already represents the same exchange
         if (act === 'take' || act === 'snatched' || act === 'shaken' || act === 'shoved') continue;
-        let shot = null, on = id;
-        if (TWO_ACTS.has(act)) { shot = 'two'; on = sg.other ? [id, sg.other] : id; }
-        else if (WIDE_ACTS.has(act)) { shot = 'wide'; on = id; }
-        else if (MED_ACTS.has(act)) { shot = 'medium'; on = id; }
-        if (shot) evs.push({ t0: sg.t0, t1: sg.t1, act, shot, on });
+        let shot = null, on = id, focus = null, punchZoom = null, angle = null, yShift = 0, impactShake = false;
+        if (TWO_ACTS.has(act)) {
+          shot = 'two';
+          on = sg.other ? [id, sg.other] : id;
+          if (PUNCH_ACTS.has(act)) { focus = 'hands_prop'; punchZoom = 1.45; yShift = -0.04; }
+          else if (CLASH_ACTS.has(act)) { focus = 'hands_prop'; punchZoom = 1.28; impactShake = true; }
+        } else if (WIDE_ACTS.has(act)) {
+          shot = 'wide';
+          on = id;
+          if (HIGH_ANGLE_ACTS.has(act)) { angle = 'high'; yShift = 0.08; }
+          else if (LOW_ANGLE_ACTS.has(act)) { angle = 'low'; yShift = -0.08; }
+        } else if (MED_ACTS.has(act)) {
+          shot = 'medium';
+          on = id;
+        }
+        if (shot) evs.push({ t0: sg.t0, t1: sg.t1, act, shot, on, focus, punchZoom, angle, yShift, impactShake });
       }
     }
     if (evs.length < 2) return null;
@@ -364,33 +464,76 @@ function build(cfg) {
       if (t1 - t0 < 1.15) return null;
       const midSt = stateAt(b, clamp((t0 + t1) / 2, 0, d - 0.001));
       const f0 = frame(b, midSt, kept[i].shot, kept[i].on);
-      cuts.push({ t0: +t0.toFixed(3), t1: +t1.toFixed(3), act: kept[i].act, shot: kept[i].shot, on: kept[i].on, camStart: f0, camEnd: { ...f0, z: Math.min(f0.z * 1.045, f0.z + 0.08) } });
+      const pz = kept[i].punchZoom ? clamp(Math.max(f0.z * kept[i].punchZoom, kept[i].punchZoom), 1.35, 2.35) : f0.z;
+      const fy = f0.y + (kept[i].yShift ?? 0) * OUT_H / Math.max(1, pz);
+      cuts.push({
+        t0: +t0.toFixed(3), t1: +t1.toFixed(3),
+        act: kept[i].act, shot: kept[i].shot, on: kept[i].on,
+        ...(kept[i].focus ? { focus: kept[i].focus } : {}),
+        ...(kept[i].punchZoom ? { punchZoom: kept[i].punchZoom } : {}),
+        ...(kept[i].angle ? { angle: kept[i].angle } : {}),
+        ...(kept[i].yShift ? { yShift: kept[i].yShift } : {}),
+        ...(kept[i].impactShake ? { impactShake: true } : {}),
+        camStart: { x: f0.x, y: fy, z: pz },
+        camEnd: { x: f0.x, y: fy, z: Math.min(pz * 1.055, pz + 0.1) },
+      });
     }
-    // Skip if every sub-cut would resolve to the exact same shot & actor set
-    const sigs = new Set(cuts.map(c => c.shot + '|' + [].concat(c.on).sort().join(',')));
+    const sigs = new Set(cuts.map(c => c.shot + '|' + (c.angle ?? '') + '|' + [].concat(c.on).sort().join(',')));
     return sigs.size >= 2 ? cuts : null;
   }
+  const handsMidOf = (k, st, ids) => {
+    const arr = [].concat(ids ?? []).filter(i => st[i]?.vis);
+    if (!arr.length) return null;
+    const xs = arr.map(i => st[i].x);
+    const ys = arr.map(i => groundY(k, st[i]) - 135 * unitOf(k, i, st[i]));
+    return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: ys.reduce((a, c) => a + c, 0) / ys.length };
+  };
   const camAt = (b, lt, st) => {
     const d = D(b);
     const camEase = b.ease ? F.easeBy(b.ease) : eio;
-    // Active auto sub-beat camera cut (clean hard cut between distinct action phases)
+    // Active auto sub-beat camera cut (reverse-action punch-in + low/high angle cuts)
     const sub = b.subCuts?.find(q => lt >= q.t0 && lt < q.t1) ?? (b.subCuts ? b.subCuts[b.subCuts.length - 1] : null);
     if (sub) {
       const sd = Math.max(0.1, sub.t1 - sub.t0), su = camEase(clamp((lt - sub.t0) / sd));
       const f = frame(b, st, sub.shot, sub.on);
-      let c = { x: f.x, y: f.y, z: f.z * (1 + 0.045 * su) };
+      let z = sub.punchZoom ? clamp(Math.max(f.z * sub.punchZoom, sub.punchZoom), 1.35, 2.35) : f.z;
+      let cx = f.x, cy = f.y;
+      if (sub.focus === 'hands_prop') {
+        const hm = handsMidOf(b.kit, st, sub.on);
+        if (hm) { cx = hm.x; cy = hm.y - 24; }
+      }
+      z = z * (1 + 0.05 * su);
+      if (sub.angle === 'high') { cy += 0.095 * OUT_H / Math.max(1, z); z *= 1.06; }
+      else if (sub.angle === 'low') { cy -= 0.1 * OUT_H / Math.max(1, z); z *= 1.08; }
+      else if (sub.yShift) cy += sub.yShift * OUT_H / Math.max(1, z);
+      let c = { x: cx, y: cy, z };
+      if (sub.angle === 'high') c.tilt = -1.2;
+      else if (sub.angle === 'low') c.tilt = 1.2;
       const k = b.kit, hw = OUT_W / 2, hh = OUT_H / 2;
       c.z = Math.max(1, c.z);
       c.x = clamp(c.x, hw / c.z, Math.max(hw / c.z, k.bw - hw / c.z));
       if (!VERT || c.z >= OUT_H / H) c.y = clamp(c.y, hh / c.z, H - hh / c.z);
-      if (b.shake && lt < 0.55) c.z *= 1 + Math.sin((lt / 0.55) * Math.PI) * 0.055 * Math.exp(-2.2 * lt);
+      if ((b.shake || sub.impactShake) && (lt - sub.t0) < 0.55) c.z *= 1 + Math.sin(((lt - sub.t0) / 0.55) * Math.PI) * 0.055 * Math.exp(-2.2 * (lt - sub.t0));
+      return c;
+    }
+    // Establishing Ken Burns pan/crop beats bypass actor follow-lock
+    if (b.estMode && b.estMode !== 'wide_establish') {
+      const u = camEase(clamp(lt / Math.max(0.5, d)));
+      const k = b.kit, hw = OUT_W / 2, hh = OUT_H / 2;
+      let c = {
+        x: b.camStart.x + (b.camEnd.x - b.camStart.x) * u,
+        y: b.camStart.y + (b.camEnd.y - b.camStart.y) * u,
+        z: Math.max(1, b.camStart.z + (b.camEnd.z - b.camStart.z) * u),
+      };
+      c.x = clamp(c.x, hw / c.z, Math.max(hw / c.z, k.bw - hw / c.z));
+      if (!VERT || c.z >= OUT_H / H) c.y = clamp(c.y, hh / c.z, H - hh / c.z);
       return c;
     }
     let target = b.camStart;
     const follow = Object.keys(st).filter(i => (b.tl[i] ?? []).length && ([].concat(b.on ?? []).includes(i) || !b.on));
     if ((follow.length && !String(b.move).startsWith('drone_pan')) || b.move === 'follow') {
       let f = frame(b, st, b.shot, b.on);
-      if (['medium', 'close', 'extreme', 'ots'].includes(b.shot)) { // near a face the camera is steadied: the head shifts at once when a body turns to its side view
+      if (['medium', 'close', 'extreme', 'ots'].includes(b.shot)) {
         const l = [-0.36, -0.27, -0.18, -0.09, 0, 0.09, 0.18, 0.27, 0.36].map((o, i) => [frame(b, stateAt(b, clamp(lt + o, 0, d - 0.001)), b.shot, b.on), 5 - Math.abs(i - 4)]), avg = (q) => l.reduce((a, [c, w]) => a + c[q] * w, 0) / 25;
         f = { x: avg('x'), y: avg('y'), z: avg('z') };
       }
@@ -402,6 +545,12 @@ function build(cfg) {
       y: target.y + (b.camEnd.y - b.camStart.y) * u,
       z: target.z + (b.camEnd.z - b.camStart.z) * u,
     };
+    if (b.punchZoom && b.focus === 'hands_prop') {
+      const hm = handsMidOf(b.kit, st, b.on);
+      const zP = clamp(Math.max(c.z * b.punchZoom, b.punchZoom), 1.35, 2.35);
+      c.z = zP;
+      if (hm) { c.x = hm.x; c.y = hm.y - 24; }
+    }
     if (b.heldFrom && b.heldFrom.kit === b.kit && lt < 0.8) { // same framing as the beat before: glide on from where its camera stopped
       const h = b.heldFrom, l = h.camLast ?? (h.camLast = camAt(h, D(h), stateAt(h, D(h) - 0.001), true)), v = sm(lt / 0.8);
       c = { x: l.x + (c.x - l.x) * v, y: l.y + (c.y - l.y) * v, z: l.z + (c.z - l.z) * v };
@@ -864,6 +1013,17 @@ function build(cfg) {
       if (inHand.name === 'umbrella') {
         ov.poseR = [24, 152]; ov.poseL = 'down'; ov.propHand = 'R';
         ov.propSvg = g((PROPS.umbrella)(propOpts('umbrella', inHand.value)), 'translate(4 -152) scale(1.22)');
+      } else if (inHand.name === 'flashlight' || inHand.name === 'torch') {
+        const dir = (ov.look ?? 0) < -0.15 ? -1 : 1;
+        if (s.view === 'side') {
+          ov.propHand = 'N'; ov.poseN = [74, 82]; ov.handN = 'grip';
+          ov.propAngle = 6;
+          ov.propSvg = held(inHand.name, { ...propOpts(inHand.name, inHand.value), dir: 1, beam: inHand.lit !== false });
+        } else {
+          if (dir < 0) { ov.poseL = [74, 82]; ov.propHand = 'L'; ov.handL = 'grip'; ov.propAngle = -6; }
+          else { ov.poseR = [74, 82]; ov.propHand = 'R'; ov.handR = 'grip'; ov.propAngle = 6; }
+          ov.propSvg = held(inHand.name, { ...propOpts(inHand.name, inHand.value), dir, beam: inHand.lit !== false });
+        }
       } else {
         const pName = PROPS[inHand.name] ? inHand.name : 'money';
         const lk = gripOf(pName);
@@ -911,20 +1071,76 @@ function build(cfg) {
       if (x.type === 'cook') { ov.poseR = [55, -20 + 25 * Math.sin(c.T * 5)]; ov.look = toward; }
       if (x.type === 'lean') {
         const sd = x.arg === 'right' ? 1 : -1;
-        ov.lean = (ov.lean ?? 0) + sd * 12;
-        ov.headTilt = (ov.headTilt ?? 0) + sd * 5;
-        ov[sd < 0 ? 'poseL' : 'poseR'] = [62, 108];
-        ov[sd < 0 ? 'handL' : 'handR'] = 'open_palm';
-        ov[sd < 0 ? 'poseR' : 'poseL'] = [16, -24];
+        ov.lean = (ov.lean ?? 0) + sd * 10;
+        ov.headTilt = (ov.headTilt ?? 0) + sd * 4;
+        if (x.anchor) {
+          // Exact world-to-figure-space IK lock onto real pillar/door/window anchor
+          const u = unitOf(b.kit, id, s);
+          const gy = groundY(b.kit, s);
+          const fx = clamp((x.anchor.x - s.x) / u, -82, 82);
+          const fy = clamp((x.anchor.y - gy) / u, -205, -75);
+          if (s.view === 'side') {
+            ov.handToN = [fx * (s.dir || 1), fy, 1, -1];
+            ov.handN = 'open_palm';
+          } else {
+            const pKey = sd < 0 ? 'handToL' : 'handToR';
+            ov[pKey] = [fx, fy, 1, -1];
+            ov[sd < 0 ? 'handL' : 'handR'] = 'open_palm';
+            ov[sd < 0 ? 'poseR' : 'poseL'] = [16, -24];
+          }
+        } else {
+          ov[sd < 0 ? 'poseL' : 'poseR'] = [62, 108];
+          ov[sd < 0 ? 'handL' : 'handR'] = 'open_palm';
+          ov[sd < 0 ? 'poseR' : 'poseL'] = [16, -24];
+        }
       }
       if (x.type === 'peek') {
         const sd = x.arg === 'left' ? -1 : 1, sway = Math.sin(c.T * 1.8) * 2;
-        ov.lean = (ov.lean ?? 0) + sd * (14 + sway);
-        ov.headDx = (ov.headDx ?? 0) + sd * 10;
-        ov.headTilt = (ov.headTilt ?? 0) + sd * 7;
+        ov.lean = (ov.lean ?? 0) + sd * (13 + sway);
+        ov.headDx = (ov.headDx ?? 0) + sd * 9;
+        ov.headTilt = (ov.headTilt ?? 0) + sd * 6;
         ov.look = sd * 0.85;
-        ov[sd > 0 ? 'poseR' : 'poseL'] = [48, 92];
-        ov[sd > 0 ? 'handR' : 'handL'] = 'open_palm';
+        if (x.anchor) {
+          const u = unitOf(b.kit, id, s);
+          const gy = groundY(b.kit, s);
+          const fx = clamp((x.anchor.x - s.x) / u, -82, 82);
+          const fy = clamp((x.anchor.y - gy) / u, -210, -85);
+          if (s.view === 'side') {
+            ov.handToN = [fx * (s.dir || 1), fy, 1, -1];
+            ov.handN = 'open_palm';
+          } else {
+            const pKey = sd > 0 ? 'handToR' : 'handToL';
+            ov[pKey] = [fx, fy, 1, -1];
+            ov[sd > 0 ? 'handR' : 'handL'] = 'open_palm';
+          }
+        } else {
+          ov[sd > 0 ? 'poseR' : 'poseL'] = [48, 92];
+          ov[sd > 0 ? 'handR' : 'handL'] = 'open_palm';
+        }
+      }
+      if (x.type === 'hold_railing') {
+        ov.lean = (ov.lean ?? 0) + (s.view === 'side' ? (s.dir || 1) * 5 : 0);
+        ov.headDy = (ov.headDy ?? 0) + 2;
+        ov.handL = ov.handR = 'grip';
+        if (x.anchor) {
+          const u = unitOf(b.kit, id, s);
+          const gy = groundY(b.kit, s);
+          const samePlane = x.anchor.floorY == null || Math.abs(x.anchor.floorY - gy) < 80;
+          const fy = samePlane
+            ? clamp((x.anchor.y - gy) / u, -195, -80)
+            : clamp(-((x.anchor.floorY - x.anchor.y) / u), -175, -108);
+          if (s.view === 'side') {
+            ov.handToN = [38, fy, 1, -1];
+            ov.handToF = [28, fy, 1, -1];
+          } else {
+            const cxOff = clamp((x.anchor.x - s.x) / u, -24, 24);
+            ov.handToL = [cxOff - 28, fy, 1, 1];
+            ov.handToR = [cxOff + 28, fy, 1, 1];
+          }
+        } else {
+          ov.poseL = [46, 18];
+          ov.poseR = [46, 18];
+        }
       }
       if (x.type === 'kneel_dig') {
         const p1 = Math.sin(c.T * 7.5), p2 = Math.cos(c.T * 7.5);
@@ -1154,15 +1370,18 @@ function build(cfg) {
     if (s.floor || s.mat > 0.02) svg += g(ell(0, 14, 134, 16, '#2b211b', { stroke: 'none', op: 0.16 }) + rect(-120, -24, 240, 40, '#d9c38e', { sw: 2.6, rx: 4 }) + [...Array(10)].map((_, i) => line(-110 + i * 24, -22, -110 + i * 24, 14, { stroke: '#a88f58', sw: 1.4 })).join(''), `translate(${s.x} ${baseFloor + 4}) scale(${sc * ageScale})`, { op: s.mat !== undefined && s.mat < 1 ? +s.mat.toFixed(2) : undefined });
     if ((s.sit || s.seat) && !s.floor && !s.seatOn && !(view === 'side' && s.carried)) svg += g(ell(0, 2, 62, 12, '#2b211b', { stroke: 'none', op: 0.18 }) + rect(-48, -78, 96, 14, '#8a5634', { rx: 3 }) + line(-40, -64, -40, -4, { stroke: '#5e3820', sw: 6 }) + line(40, -64, 40, -4, { stroke: '#5e3820', sw: 6 }), `translate(${s.x} ${baseFloor}) scale(${sc * ageScale})`);
     const lit = litOf(b), shV = LT.groundShadow(E.shadowVec(b.sc.time ?? locs[b.sc.location].time ?? 'day'), lit, s.x);
+    const cLight = lit ? LT.charLight(lit, cx) : null;
+    const cWind = windOf(b, c.T);
     if (s.floor && view !== 'side') { // cross-legged on the mat: the lap is part of the figure, so hands and props rest ON it
       ov.floorSit = true;
       const sewing = a.some(x => x.type === 'sew' && x.id === id);
       const c0 = [o.lungi, o.skirt, o.pajama, o.bottom === 'shorts' ? o.skin : null, o.top].find(x => typeof x === 'string' && x.startsWith('#')) ?? '#c9352b';
-      ov.lapSvg = L.lap({ color: c0, border: o.border, skin: o.skin }) + (sewing ? L.drapedKantha() : '');
+      ov.lapSvg = L.lap({ color: c0, border: o.border, skin: o.skin, light: cLight }) + (sewing ? L.drapedKantha() : '');
     }
     const activeZ = (k.anchors?.().zones ?? []).find(z => z.id === s.zone || ((s.elev ?? 0) < -12 && z.elev < 0 && s.x >= z.x - 24 && s.x <= z.x2 + 24));
     const pitClip = activeZ && activeZ.clipBottom && (s.elev ?? 0) < -8;
-    const actorSvg = LT.wrap(sq(P.actor(o, { ...ov, __draw: drawFn, shDx: shV.dx, shSc: shV.sc, shOp: shV.op, noShadow: s.floor || s.sit || s.seat || s.bedK > 0 || !!s.ride || !!s.mounting || s.carried > 0.1 || !!activeZ?.occlude }, c, 0, 0, sc * ageScale / (o.__scale ?? 1), (id.length * 7) % 11), cx, y), lit, cx, 9 * sc * ageScale, L.uid);
+    const actorOpts = { ...ov, __draw: drawFn, light: cLight, wind: cWind, seed: (id.length * 7.3 + (id.charCodeAt(0) || 0) * 0.41), ...(lit ? {} : { noCel: true, noRim: true }), shDx: shV.dx, shSc: shV.sc, shOp: shV.op, noShadow: s.floor || s.sit || s.seat || s.bedK > 0 || !!s.ride || !!s.mounting || s.carried > 0.1 || !!activeZ?.occlude };
+    const actorSvg = LT.wrap(sq(P.actor(o, actorOpts, c, 0, 0, sc * ageScale / (o.__scale ?? 1), (id.length * 7) % 11), cx, y), lit, cx, 9 * sc * ageScale, L.uid, { skipCel: !!cLight });
     if (pitClip) {
       const cpId = L.uid('zclip'), clipTop = -400, clipBot = (activeZ.rimY ?? (k.floor - 90)) + 52;
       svg += `<clipPath id="${cpId}"><rect x="${Math.round(activeZ.x - 160)}" y="${clipTop}" width="${Math.round((activeZ.x2 - activeZ.x) + 320)}" height="${Math.round(clipBot - clipTop)}"/></clipPath>` + g(actorSvg, null, { clip: `url(#${cpId})` });
@@ -1431,9 +1650,11 @@ function build(cfg) {
       if (u < 0.5) s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#e8944a" opacity="${(0.24 * Math.sin(u * 2 * Math.PI)).toFixed(2)}" style="mix-blend-mode:multiply"/>`;
       s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#1a2448" opacity="${(0.44 * u).toFixed(2)}" style="mix-blend-mode:multiply"/>`;
     }
+    // Hurricane lanterns and hanging scene lamps use natural radial softGlow (no downward spotlight cone).
+    // Directional volumetric cones are strictly reserved for windows (envs.js winBox) and handheld torches (props.js).
     if (b.lightTo && LT.TIMES[b.lightTo]) { // the light of the scene changes during the beat: 'lightTo: dusk' goes from the scene's time to that time
       const u = sm(lt / Math.max(0.5, D(b))), amb = LT.TIMES[b.lightTo].amb;
-      if (amb) s += `<rect width="${OUT_W}" height="${OUT_H}" fill="${amb[0]}" opacity="${(amb[1] * u).toFixed(3)}" style="mix-blend-mode:multiply"/>`;
+      if (amb) s += LT.darkFX(Math.min(1, amb[1] * u * 1.4), OUT_W, OUT_H, { tint: amb[0], uid: L.uid });
     }
     if (b.sc.memory) s += memoryFX(1, OUT_W, OUT_H);
     if (b.sc.tint) s += F.tintFX(b.sc.tint, 0.25, OUT_W, OUT_H);
@@ -1442,7 +1663,8 @@ function build(cfg) {
     if (gradeName) s += F.gradeFX(gradeName, OUT_W, OUT_H);
     if (b.vignette !== false) {
       const vigId = L.uid('vig');
-      s += `<defs><radialGradient id="${vigId}" cx="50%" cy="50%" r="72%"><stop offset="62%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="0.28"/></radialGradient></defs><rect width="${OUT_W}" height="${OUT_H}" fill="url(#${vigId})" pointer-events="none"/>`;
+      const vMax = ['cool_thriller', 'golden_drama', 'vintage_sepia', 'noir_mono', 'tense'].includes(gradeName) ? 0.14 : 0.26;
+      s += `<defs><radialGradient id="${vigId}" cx="50%" cy="50%" r="72%"><stop offset="62%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="${vMax}"/></radialGradient></defs><rect width="${OUT_W}" height="${OUT_H}" fill="url(#${vigId})" pointer-events="none"/>`;
     }
     if (b.lowerThird) { // a name strip that slides in at the bottom left: "নাম | পরিচয়"
       const [nm, sub] = String(b.lowerThird).split('|').map(x => x.trim()), t0 = 0.35, t1 = Math.min(D(b) - 0.2, 3.6);
@@ -1646,7 +1868,7 @@ function build(cfg) {
   P.beats = beats; P.story = ST;
   P.captions = P.SENTS.filter(s => !s.tag && s.t).map(s => ({ s: +A(s.s).toFixed(3), e: +A(s.e).toFixed(3), text: s.t }));
   P.chapters = beats.filter(b => b.newScene).map((b, i) => ({ t: +b.T0.toFixed(2), title: b.sc.title || `${b.sc.location} (${locs[b.sc.location]?.type ?? ''})` }));
-  P.emphasis = emphasis; P.strokeAt = strokeAt; P.heardBy = heardBy; P.toldTo = toldTo; P.exprAt = exprAt; P.stateAt = stateAt;                                      // for tests and the check
+  P.emphasis = emphasis; P.strokeAt = strokeAt; P.heardBy = heardBy; P.toldTo = toldTo; P.exprAt = exprAt; P.stateAt = stateAt; P.camAt = (b, lt) => camAt(b, lt, stateAt(b, lt)); P.outSize = [OUT_W, OUT_H];
   P.actorPosAt = (T) => {
     const b = beats.find(x => T >= x.T0 && T < x.T1) || beats[beats.length - 1];
     if (!b) return [];

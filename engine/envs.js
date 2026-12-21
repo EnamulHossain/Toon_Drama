@@ -280,12 +280,12 @@ function overlay(spec, c, w = W) {
   const ctx = ctxNow(c), T = ctx.T ?? 0;
   let s = '';
   const t = spec.time ?? 'day';
-  if (t === 'dusk') s += `<rect width="${w}" height="${H}" fill="#3a3560" opacity=".25" style="mix-blend-mode:multiply"/>`;
-  if (t === 'night' && !spec.indoor) s += `<rect width="${w}" height="${H}" fill="#1b2140" opacity=".52" style="mix-blend-mode:multiply"/>`;
-  if (t === 'golden') s += `<rect width="${w}" height="${H}" fill="#f0b060" opacity=".18" style="mix-blend-mode:multiply"/>`;
+  if (t === 'dusk') s += `<rect width="${w}" height="${H}" fill="#3a3560" opacity=".18" style="mix-blend-mode:multiply"/><rect width="${w}" height="${H}" fill="#f2a47a" opacity=".06" style="mix-blend-mode:screen"/>`;
+  if (t === 'night' && !spec.indoor) s += LT.darkFX(0.62, w, H, { tint: '#16244a', uid }) + `<rect width="${w}" height="${H}" fill="#6aa6e8" opacity=".05" style="mix-blend-mode:screen"/>`;
+  if (t === 'golden') s += `<rect width="${w}" height="${H}" fill="#e69e48" opacity=".12" style="mix-blend-mode:multiply"/><rect width="${w}" height="${H}" fill="#ffe49a" opacity=".09" style="mix-blend-mode:screen"/>`;
   s += drawParticles(spec, ctx, w);
   if (spec.weather === 'rain') {
-    s += `<rect width="${w}" height="${H}" fill="#3b4a5a" opacity=".28" style="mix-blend-mode:multiply"/>`;
+    s += `<rect width="${w}" height="${H}" fill="#2b3f54" opacity=".20" style="mix-blend-mode:multiply"/>`;
     const r = rng(5); let d = '';
     for (let i = 0; i < 160; i++) { const x = (r() * (w + 200) + T * 900 * (0.8 + r() * 0.4)) % (w + 200) - 100, y = (r() * H + T * 1400) % H; d += `M ${x.toFixed(0)} ${y.toFixed(0)} l -10 34 `; }
     s += `<path d="${d}" stroke="#dfe8f0" stroke-width="2" opacity=".55" fill="none"/>`;
@@ -297,16 +297,12 @@ function overlay(spec, c, w = W) {
     }
   }
   if (spec.weather === 'fog') {
-    for (let i = 0; i < 4; i++) {
-      const fx = (((i * 420 + T * (14 + i * 5)) % (w + 900)) - 450);
-      const fy = 460 + i * 135;
-      s += ell(fx + 380, fy, 520, 95, '#eef3f6', { stroke: 'none', op: 0.22 });
-    }
-    s += `<rect width="${w}" height="${H}" fill="#e8ecef" opacity=".24"/>`;
+    // Ground-band feathered fog ONLY (keeps sky, eyes, and faces crisp — never a flat grey wash!)
+    s += LT.groundFogBand(w, H, T, { nt: isNight(spec), topY: Math.round(H * 0.72), op: isNight(spec) ? 0.30 : 0.40, uid });
   }
-  // gentle edge framing vignette
+  // gentle edge framing vignette (contrast-safe, lighter on top of gradeFX/darkFX)
   const vg = uid('vg');
-  const vOp = t === 'night' || t === 'dusk' ? 0.34 : 0.16;
+  const vOp = t === 'night' || t === 'dusk' ? 0.24 : 0.14;
   s += `<defs><radialGradient id="${vg}" cx=".5" cy=".48" r=".72"><stop offset=".58" stop-color="#1d140e" stop-opacity="0"/><stop offset="1" stop-color="#1d140e" stop-opacity="${vOp}"/></radialGradient></defs>`;
   s += `<rect width="${w}" height="${H}" fill="url(#${vg})"/>`;
   return s;
@@ -549,6 +545,7 @@ function indoorNight(w, lamps = [], opts = {}) {
 }
 
 function winBox(x, y, w, h, sp, opts = {}) {
+  L.ANCHOR.add('window', { x: x + w / 2, y: y + h / 2, left: x, right: x + w, top: y, bottom: y + h, w, h });
   const nt = isNight(sp), T = ctxNow().T ?? 0;
   const skyCol = nt ? '#182242' : sp.time === 'golden' ? '#f5cf8f' : sp.time === 'dusk' ? '#9088a8' : '#bfe2f2';
   let s = rect(x - 10, y - 10, w + 20, h + 20, opts.frame ?? '#6a462c', { sw: 3, rx: 4 });
@@ -569,17 +566,15 @@ function winBox(x, y, w, h, sp, opts = {}) {
     s += path(`M ${x - 8} ${y - 6} L ${x + 48} ${y - 6} Q ${x + 34 + sw} ${y + h * 0.5} ${x + 56 + sw * 1.2} ${y + h + 40} L ${x - 8} ${y + h + 40} Z`, cc, { sw: 2.4 });
     s += path(`M ${x + w + 8} ${y - 6} L ${x + w - 48} ${y - 6} Q ${x + w - 34 + sw} ${y + h * 0.5} ${x + w - 56 + sw * 1.2} ${y + h + 40} L ${x + w + 8} ${y + h + 40} Z`, cc, { sw: 2.4 });
   }
-  if (!nt && opts.sunbeam !== false) {
-    const sb = uid('sb'), sop = isWarmDay(sp) ? 0.3 : 0.17;
-    s += `<defs><linearGradient id="${sb}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6d8" stop-opacity="${sop}"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0.02"/></linearGradient></defs>`;
-    s += `<path d="M ${x + 10} ${y + 10} L ${x + w - 10} ${y + 10} L ${x + w + 260} ${H} L ${x - 80} ${H} Z" fill="url(#${sb})"/>`;
-    if (isWarmDay(sp)) {
-      for (let i = 0; i < 7; i++) {
-        const mx = x + 40 + ((i * 67 + T * 8) % Math.max(80, w + 120));
-        const my = y + 60 + ((i * 89 + T * 5) % 380);
-        s += circ(mx, my, 2.5 + (i % 2), '#fff8de', { stroke: 'none', op: 0.42 });
-      }
-    }
+  if (opts.sunbeam !== false) {
+    // Volumetric screen-blended window light cone (warm sunbeam by day/golden, cool moonlight ray by night!)
+    const rayCol = nt ? '#a8d0ff' : sp.time === 'golden' ? '#ffd985' : '#fff5d6';
+    const rayOp = nt ? 0.28 : isWarmDay(sp) ? 0.28 : 0.20;
+    const wCid = uid('wc');
+    s += `<defs><clipPath id="${wCid}"><rect x="0" y="${y + 4}" width="${W}" height="${Math.max(200, H - y)}"/></clipPath></defs>` +
+      `<g clip-path="url(#${wCid})">` +
+      LT.volumetricCone(x + w / 2, y + 4, { kind: 'window', topW: w * 0.94, botW: w * 1.95, len: Math.max(420, H - y), angle: -10, color: rayCol, op: rayOp, dust: true, dustCount: nt ? 5 : 7, T, uid }) +
+      `</g>`;
   }
   return s;
 }
@@ -604,6 +599,7 @@ function sofa(x, y, w = 420, col = '#4f7a8a') {
 
 function bed(x, y, w = 480, col = '#6a82a6') {
   L.ANCHOR.add('seat', { type: 'bed', x: x + w * 0.66, y, h: 78 });
+  L.ANCHOR.add('bed', { id: 'bed', x: x + w * 0.42, pillowX: x + 85, left: x + 22, right: x + w - 22, y: y - 74, floorY: y, w: w - 44, h: 74 });
   return g(
     shadowEll(w / 2, 8, w * 0.52, 15) +
     rect(0, -160, 26, 160, '#6a4428', { sw: 2.8, rx: 4 }) +
@@ -767,6 +763,7 @@ B.dining_room = inScene(W, 1000, 1.55, [620, 1300, 960, 360], (sp) => {
 
 B.balcony = outScene(W, 980, 1.55, [760, 1140, 520, 1400], (sp) => {
   const nt = isNight(sp);
+  L.ANCHOR.add('ledge', { id: 'railing', x: 960, left: 20, right: W - 20, x2: W - 20, y: 500, floorY: 680, h: 180, railKind: 'railing' });
   let s = sky(sp.time, W, 740) + skyline(W, 740, nt, 5);
   s += rect(-5, 680, W + 10, 405, '#c9b498', { sw: 3 }) + rect(-5, 500, W + 10, 22, '#4a3c34', { sw: 2.6 });
   for (let x = 60; x < W; x += 90) s += rect(x, 522, 10, 160, '#4a3c34', { sw: 2 });
@@ -778,6 +775,7 @@ B.balcony = outScene(W, 980, 1.55, [760, 1140, 520, 1400], (sp) => {
 
 B.rooftop_terrace = outScene(3840, 990, 1.48, [1900, 2220, 1580, 2540], (sp) => {
   const nt = isNight(sp);
+  L.ANCHOR.add('ledge', { id: 'parapet', x: 1920, left: 20, right: 3820, x2: 3820, y: 550, floorY: 660, h: 110, railKind: 'parapet' });
   let s = sky(sp.time, 3840, 680) + skyline(3840, 680, nt, 9);
   s += rect(-5, 660, 3850, 430, '#b8b2a6', { sw: 3 }) + rect(-5, 550, 3850, 110, '#d2cbbd', { sw: 3 });
   s += rect(320, 320, 260, 230, '#2a3444', { sw: 3, rx: 14 }) + rect(310, 300, 280, 24, '#3a4658', { sw: 2.4 });
@@ -1639,6 +1637,7 @@ B.veranda_90s = inScene(W, 995, 1.55, [760, 1140, 480, 1460], (sp, c) => {
   for (let x = 100; x < 1440; x += 60) s += line(x, 82, x - 20, 194, { stroke: '#5c6b80', sw: 2 });
   s += door(320, 260, 210, 540, '#3f8ea2') + winBox(720, 260, 240, 200, sp, { grill: true, sunbeam: false });
   // bamboo pillar + veranda mud floor raised lip
+  L.ANCHOR.add('pillar', { id: 'bamboo_pillar', x: 1394, w: 28, top: 190, bottom: 800, y: 800 });
   s += rect(1380, 190, 28, 610, '#6a4428', { sw: 2.6 }) + rect(-5, 795, W + 10, 290, '#b58d60', { sw: 3 });
   // 90s table with transistor radio & hurricane lantern
   s += table(980, 805, 220, 110, '#7b4d2f') + rect(1020, 650, 84, 46, '#38363a', { sw: 2.2, rx: 4 }) + circ(1044, 673, 12, '#d8cfb8', { sw: 1.6 }) + line(1090, 650, 1126, 595, { stroke: '#aeb4b8', sw: 3 });
@@ -2556,7 +2555,10 @@ Object.assign(B, {
         // Open scenic courtyard archway + wooden veranda pillars + hanging vines & lantern
         s += rect(1080, 160, 520, 440, nt ? '#141e30' : '#a8dbf7', { sw: 3, rx: 6 });
         s += L.coconut(1460, 560, 220, 0.65, 10 + sw * 0.4);
-        for (const px of [180, 980, 1700]) s += rect(px, 0, 28, fl - 120, '#784b2a', { sw: 2 });
+        for (const px of [180, 980, 1700]) {
+          L.ANCHOR.add('pillar', { id: `pillar_${px}`, x: px + 14, w: 28, top: 0, bottom: fl - 120, y: fl - 120 });
+          s += rect(px, 0, 28, fl - 120, '#784b2a', { sw: 2 });
+        }
         s += rect(260, fl - 150, 460, 30, '#8d5e3a', { sw: 2, rx: 4 }) + ell(1320, fl - 145, 32, 38, '#b55635', { sw: 2 });
         if (nt) s += indoorNight(W, [[1000, 280, 520, '#ffd47a', 0.58]]);
         return s;
@@ -3012,8 +3014,14 @@ Object.assign(B, {
           s += path(`M ${bx} 750 Q ${bx + sway * 0.4} 380 ${bx + sway} -10 L ${bx + bw + sway} -10 Q ${bx + bw + sway * 0.4} 380 ${bx + bw} 750 Z`, cl, { sw: 1.5, op: i % 3 === 0 ? 0.65 : 0.92 });
           for (let y = 70; y < 720; y += 85) s += line(bx + sway * (1 - y / 750), y, bx + bw + sway * (1 - y / 750), y, { stroke: '#232e22', sw: 1.4, op: 0.5 });
         }
-        // Misty atmospheric veil separating bamboo grove from giant banyan tree
-        s += rect(-10, 420, W + 20, 310, nt ? '#3c4c5c' : '#d6dfe4', { stroke: 'none', op: 0.24 });
+        // Misty atmospheric veil separating bamboo grove from giant banyan tree (feathered, no hard horizontal seam)
+        const mvId = uid('bbmv'), mvCol = nt ? '#3c4c5c' : '#d6dfe4';
+        s += `<defs><linearGradient id="${mvId}" x1="0" y1="0" x2="0" y2="1">` +
+          `<stop offset="0%" stop-color="${mvCol}" stop-opacity="0"/>` +
+          `<stop offset="52%" stop-color="${mvCol}" stop-opacity="${nt ? '0.18' : '0.24'}"/>` +
+          `<stop offset="100%" stop-color="${mvCol}" stop-opacity="${nt ? '0.06' : '0.12'}"/>` +
+          `</linearGradient></defs>` +
+          rect(-10, 360, W + 20, 380, `url(#${mvId})`, { stroke: 'none' });
         // Giant Centuries-Old Banyan Tree (শতবর্ষী বিশাল বটগাছ) & hanging aerial roots (ঝুরি)
         const trCol = nt ? '#1e1916' : '#3d332c', lfCol = nt ? '#1b2b20' : '#2f4a32';
         s += path(`M 1180 760 Q 1240 520 1210 260 Q 1190 120 1050 40 L 1660 40 Q 1540 160 1520 340 Q 1500 540 1590 760 Z`, trCol, { sw: 2.8 });
@@ -3043,7 +3051,8 @@ Object.assign(B, {
           const rx = 590 + i * 58 + (i % 3) * 14, len = 260 + ((i * 73) % 250), sw = Math.sin(T * 1.4 + i * 0.9) * 8;
           s += path(`M ${rx} 145 Q ${rx + sw * 0.5} ${145 + len * 0.5} ${rx + sw} ${145 + len}`, 'none', { stroke: nt ? '#2b241f' : '#4a3d33', sw: 2.2 + (i % 3), op: 0.82 });
         }
-        // Midground wooden veranda pillar at x:602 so characters standing near slot left (720-740) can truly lean/hold it
+        // Midground wooden veranda pillar at x:608 so characters standing near slot left (720-740) can truly lean/hold it
+        L.ANCHOR.add('pillar', { id: 'veranda_pillar', x: 608, w: 44, top: 0, bottom: 960, y: 960 });
         s += rect(586, 0, 44, 960, nt ? '#231812' : '#4b3424', { sw: 2.6 });
         s += rect(592, 0, 10, 960, nt ? '#32231a' : '#634532', { stroke: 'none', op: 0.6 });
         // Ground: damp soil + mossy courtyard + veranda ledge
@@ -3171,14 +3180,10 @@ Object.assign(B, {
           }
           s += path(`M ${gx + 12} ${696 + dy} L ${gx + 24} ${728 + dy} L ${gx + 18} ${748 + dy}`, 'none', { stroke: '#292926', sw: 1.5, op: 0.6 });
         });
-        // Drifting layered low Ground Fog (soft radial mist — dynamically scaled by envState.fog)
+        // Drifting layered low Ground Fog (strictly confined below grave/knee band — never over faces)
         const fRaw = c?.envState?.fog ?? spec.fog;
         const fogMul = fRaw === false || fRaw === 'none' || fRaw === 0 ? 0 : fRaw === 'light' || fRaw === 'low' ? 0.55 : fRaw === 'heavy' || fRaw === 'thick' ? 1.65 : typeof fRaw === 'number' ? Math.max(0, Math.min(2.2, fRaw)) : 1;
-        if (fogMul > 0) for (let i = 0; i < 6; i++) {
-          const fx = ((T * (16 + i * 5) + i * 380) % (W + 760)) - 380;
-          const fy = 770 + (i % 3) * 62 + Math.sin(T * 0.9 + i) * 8;
-          s += softFog(fx, fy, 330 + (i % 2) * 100, 46 + (i % 3) * 14, nt ? '#8094a6' : '#e8f0f2', +Math.min(0.88, (nt ? 0.24 : 0.40) * fogMul).toFixed(2));
-        }
+        if (fogMul > 0) s += LT.groundFogBand(W, H, T, { nt, topY: 790, op: Math.min(0.62, (nt ? 0.28 : 0.40) * fogMul), uid });
         return s + extras(spec.extras, c, { y: 900, xs: [600, 1400], s: 0.85 });
       },
       fg: (c) => {
@@ -3319,7 +3324,10 @@ Object.assign(B, {
           if ((x / 84) % 3 === 0) s += rect(x + 12, 120, 60, 420, '#3a291e', { stroke: 'none', op: 0.14 });
         }
         s += rect(1200, 0, 18, 785, nt ? '#1f1510' : '#3d2a1e', { sw: 2.2 }); // thick partition post
+        L.ANCHOR.add('pillar', { id: 'partition_post', x: 1209, w: 18, top: 0, bottom: 785, y: 785 });
         // Wooden bed (খাট) on left with draped translucent mosquito net (মশারি)
+        L.ANCHOR.add('bed', { id: 'bed', x: 380, pillowX: 210, left: 132, right: 628, y: 650, floorY: 795, w: 496, h: 62 });
+        L.ANCHOR.add('seat', { type: 'bed', x: 460, y: 795, h: 110 });
         s += rect(120, 560, 520, 235, '#4c3222', { sw: 2.8, rx: 4 });
         s += rect(108, 495, 24, 305, '#3b2619', { sw: 2.6 }) + rect(628, 495, 24, 305, '#3b2619', { sw: 2.6 });
         s += rect(132, 650, 496, 62, '#c8c2b4', { sw: 2, rx: 8 }); // mattress
@@ -3540,8 +3548,12 @@ Object.assign(B, {
         s += path(`M ${hx + 160} ${hy - 470} L ${hx + 760} ${hy - 470}`, 'none', { stroke: nt ? '#241e15' : '#634f2e', sw: 5 });
         for (let tx = hx - 20; tx <= hx + 900; tx += 55) s += line(tx, hy - 305, tx + 20, hy - 445, { stroke: nt ? '#2a2319' : '#705a35', sw: 1.5, op: 0.42 });
         // Wooden veranda pillars, old carved wooden door & small shuttered window
-        for (const px of [hx + 12, hx + 295, hx + 595, hx + 876]) s += rect(px, hy - 304, 18, 268, nt ? '#261b14' : '#573d2b', { sw: 2 });
+        for (const px of [hx + 12, hx + 295, hx + 595, hx + 876]) {
+          L.ANCHOR.add('pillar', { id: `veranda_pillar_${px}`, x: px + 9, w: 18, top: hy - 304, bottom: hy - 36, y: hy - 36 });
+          s += rect(px, hy - 304, 18, 268, nt ? '#261b14' : '#573d2b', { sw: 2 });
+        }
         const doorOpen = !!(c?.envState?.doorOpen ?? spec.doorOpen);
+        L.ANCHOR.add('door', { x: hx + 439, y: hy - 36, w: 118, h: 199, col: '#63442e', leaves: 1 });
         s += rect(hx + 380, hy - 235, 118, 199, nt ? '#2b1e16' : '#63442e', { sw: 2.6 });
         if (doorOpen) {
           // Open dark doorway revealing pitch-black interior + ajar wooden door leaf
@@ -3551,6 +3563,7 @@ Object.assign(B, {
           s += rect(hx + 394, hy - 218, 90, 174, nt ? '#201610' : '#4d3423', { sw: 1.8 });
           s += circ(hx + 476, hy - 132, 4.5, '#c4a86b', { stroke: 'none' });
         }
+        L.ANCHOR.add('window', { x: hx + 721, y: hy - 169, left: hx + 665, right: hx + 777, top: hy - 215, bottom: hy - 123, w: 112, h: 92 });
         s += rect(hx + 665, hy - 215, 112, 92, nt ? '#1e1612' : '#4a3324', { sw: 2.4 });
         s += line(hx + 702, hy - 215, hx + 702, hy - 123, { stroke: '#2c1e15', sw: 2.2 }) + line(hx + 740, hy - 215, hx + 740, hy - 123, { stroke: '#2c1e15', sw: 2.2 });
         // Clay water pitcher (কলসি) on the mud plinth
@@ -3700,7 +3713,12 @@ Object.assign(B, {
         s += rect(hx - 40, hy - 35, 960, 42, nt ? '#332922' : '#7a624c', { sw: 2.4 });
         s += rect(hx, hy - 295, 880, 260, nt ? '#3d3026' : '#8c694a', { sw: 2.8 });
         s += path(`M ${hx - 85} ${hy - 290} L ${hx + 170} ${hy - 470} L ${hx + 710} ${hy - 470} L ${hx + 965} ${hy - 290} Z`, nt ? '#2f1c18' : '#75382c', { sw: 3 });
-        for (const px of [hx + 18, hx + 290, hx + 590, hx + 852]) s += rect(px, hy - 290, 18, 255, nt ? '#261c15' : '#573d2a', { sw: 2 });
+        for (const px of [hx + 18, hx + 290, hx + 590, hx + 852]) {
+          L.ANCHOR.add('pillar', { id: `bungalow_pillar_${px}`, x: px + 9, w: 18, top: hy - 290, bottom: hy - 35, y: hy - 35 });
+          s += rect(px, hy - 290, 18, 255, nt ? '#261c15' : '#573d2a', { sw: 2 });
+        }
+        L.ANCHOR.add('door', { x: hx + 440, y: hy - 35, w: 120, h: 195, col: '#4f3624', leaves: 1 });
+        L.ANCHOR.add('window', { x: hx + 170, y: hy - 162, left: hx + 110, right: hx + 230, top: hy - 210, bottom: hy - 115, w: 120, h: 95 });
         s += rect(hx + 380, hy - 230, 120, 195, nt ? '#241a13' : '#4f3624', { sw: 2.4 });
         s += rect(hx + 110, hy - 210, 120, 95, nt ? '#ffd680' : '#96b4c4', { sw: 2.4, op: nt ? 0.78 : 0.9 });
         if (nt) s += softGlow(hx + 170, hy - 165, 190, '#ffaa44', 0.48, { core: '#fff5c2', mid: '#e86a1f' });
@@ -4279,12 +4297,7 @@ function hybridFogBands(spec, c, bw) {
   if (!fRaw || fRaw === 'none' || fRaw === 0) return '';
   const T = c?.T ?? c?.t ?? 0, nt = isNight(spec);
   const fogMul = fRaw === 'light' || fRaw === 'low' ? 0.55 : fRaw === 'heavy' || fRaw === 'thick' ? 1.65 : typeof fRaw === 'number' ? Math.max(0, Math.min(2.2, fRaw)) : 1;
-  let s = '';
-  for (let i = 0; i < 4; i++) {
-    const fx = ((T * (16 + i * 6) + i * 520) % (bw + 700)) - 350;
-    s += softFog(fx, 760 + (i % 3) * 65, 420, 48 + (i % 2) * 14, nt ? '#647686' : '#e6ecee', +Math.min(0.82, (nt ? 0.22 : 0.34) * fogMul).toFixed(2));
-  }
-  return s;
+  return LT.groundFogBand(bw, H, T, { nt, topY: 790, op: Math.min(0.62, (nt ? 0.26 : 0.36) * fogMul), uid });
 }
 
 /** kit(spec) -> {draw(c) (scene incl. weather/time overlay), fg(c), floor, sc, slots, bw, indoor, walk, desk} */
@@ -4413,7 +4426,7 @@ function kit(spec) {
     };
   }
   k.fg = (c) => (!replaceBg && b.fg ? b.fg(c) : '') + (fgHref ? layerEl(fgHref, c, pxFg) : '') + fgFrame(spec, k, c);
-  /** doors [{x, y (threshold), w, h, col}], seats [{type, x, y (feet), h}], zones, pillars */
+  /** doors [{x, y (threshold), w, h, col}], seats [{type, x, y (feet), h}], zones, pillars, beds, windows, ledges */
   let anchors = null;
   k.anchors = () => {
     if (anchors) return anchors;
@@ -4431,9 +4444,60 @@ function kit(spec) {
       const x1 = Number(z.x ?? 0), x2 = Number(z.x2 ?? (x1 + 300));
       zoneMap.set(z.id, { ...z, x: Math.min(x1, x2), x2: Math.max(x1, x2), elev: Number(z.elev ?? 0), yOff: z.yOff !== undefined ? Number(z.yOff) : undefined, kind: z.kind ?? (Number(z.elev ?? 0) < 0 ? 'pit' : 'platform') });
     }
-    const pillars = [...(E1.pillars ?? []), ...(SA.pillars ?? spec.pillars ?? [])].map(p => typeof p === 'number' ? { x: p, w: 48 } : { w: 48, ...p });
+    const normPillar = (p) => {
+      if (typeof p === 'number') return { kind: 'pillar', x: p, w: 48, top: 0, bottom: k.floor, y: k.floor };
+      const w = Number(p.w ?? 48), bottom = Number(p.bottom ?? p.y ?? k.floor);
+      return { kind: 'pillar', top: 0, ...p, x: Number(p.x ?? 0), w, bottom, y: Number(p.y ?? bottom) };
+    };
+    const normBed = (bd) => {
+      if (Array.isArray(bd)) {
+        const [x, y, w = 480, h = 74] = bd;
+        return { kind: 'bed', id: 'bed', x: x + w * 0.42, pillowX: x + 85, left: x, right: x + w, y, floorY: k.floor, w, h };
+      }
+      const w = Number(bd.w ?? 480), x = Number(bd.x ?? 0), left = Number(bd.left ?? x - w * 0.42), right = Number(bd.right ?? left + w);
+      return { kind: 'bed', id: 'bed', h: 74, floorY: k.floor, ...bd, x, pillowX: Number(bd.pillowX ?? left + 85), left, right, y: Number(bd.y ?? k.floor - 74), w };
+    };
+    const normWindow = (wn) => {
+      if (Array.isArray(wn)) {
+        const [x, y, w = 240, h = 200] = wn;
+        return { kind: 'window', x: x + w / 2, y: y + h / 2, left: x, right: x + w, top: y, bottom: y + h, w, h };
+      }
+      const w = Number(wn.w ?? 240), h = Number(wn.h ?? 200);
+      const x = Number(wn.x ?? ((wn.left ?? 0) + w / 2)), y = Number(wn.y ?? ((wn.top ?? 0) + h / 2));
+      return { kind: 'window', ...wn, x, y, left: Number(wn.left ?? x - w / 2), right: Number(wn.right ?? x + w / 2), top: Number(wn.top ?? y - h / 2), bottom: Number(wn.bottom ?? y + h / 2), w, h };
+    };
+    const normLedge = (lg) => {
+      if (Array.isArray(lg)) {
+        const [left, right, y, floorY = k.floor, kind = 'railing'] = lg;
+        return { kind, id: kind, left, right, x: (left + right) / 2, x2: right, y, floorY, h: Math.max(0, floorY - y) };
+      }
+      const left = Number(lg.left ?? lg.x ?? 0), right = Number(lg.right ?? lg.x2 ?? left + 400);
+      const floorY = Number(lg.floorY ?? k.floor), y = Number(lg.y ?? floorY - Number(lg.h ?? 140));
+      const rKind = lg.railKind ?? (lg.kind && lg.kind !== 'ledge' ? lg.kind : 'railing');
+      return { id: rKind, ...lg, kind: rKind, left: Math.min(left, right), right: Math.max(left, right), x: (left + right) / 2, x2: Math.max(left, right), y, floorY, h: Math.max(0, floorY - y) };
+    };
+    const dedupe = (arr, tol = 20) => {
+      const out = [];
+      for (const a of arr) { if (!out.some(b => (a.id && b.id && a.id === b.id) || (Math.abs(a.x - b.x) < tol && Math.abs((a.y ?? 0) - (b.y ?? 0)) < tol))) out.push(a); }
+      return out;
+    };
+    const pillars = dedupe([...list.filter(a => a.kind === 'pillar'), ...(E1.pillars ?? []), ...(SA.pillars ?? spec.pillars ?? [])].map(normPillar), 24);
+    const beds = dedupe([...list.filter(a => a.kind === 'bed'), ...(E1.beds ?? []), ...(SA.beds ?? spec.beds ?? [])].map(normBed), 36);
+    const windows = dedupe([...list.filter(a => a.kind === 'window'), ...(E1.windows ?? []), ...(SA.windows ?? spec.windows ?? [])].map(normWindow), 36);
+    const ledges = dedupe([...list.filter(a => a.kind === 'ledge'), ...(E1.ledges ?? []), ...(SA.ledges ?? spec.ledges ?? [])].map(normLedge), 48);
     const at = (a) => a.x > 40 && a.x < k.bw - 40 && a.y > k.floor - 460 && a.y < 1090;
-    return anchors = { doors: list.filter(a => a.kind === 'door' && at(a) && a.h > 150), seats: list.filter(a => a.kind === 'seat' && at(a)), zones: [...zoneMap.values()], pillars };
+    const atPillar = (a) => a.x > 20 && a.x < k.bw - 20;
+    const atWin = (a) => a.x > 20 && a.x < k.bw - 20 && a.top < k.floor && a.bottom > 0;
+    const atBed = (a) => a.right > 20 && a.left < k.bw - 20 && a.y > 100 && a.y < 1090;
+    return anchors = {
+      doors: list.filter(a => a.kind === 'door' && at(a) && a.h > 150),
+      seats: list.filter(a => a.kind === 'seat' && at(a)),
+      zones: [...zoneMap.values()],
+      pillars: pillars.filter(atPillar),
+      beds: beds.filter(atBed),
+      windows: windows.filter(atWin),
+      ledges: ledges.filter(lg => lg.right > 20 && lg.left < k.bw - 20),
+    };
   };
   return k;
 }

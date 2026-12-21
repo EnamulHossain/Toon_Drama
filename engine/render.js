@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
 const fpsArg = (() => { const i = process.argv.indexOf('--fps'); return i >= 0 && process.argv[i + 1] ? +process.argv[i + 1] : null; })();
 const fastFlag = process.argv.includes('--fast');
 const losslessFlag = process.argv.includes('--lossless') || process.argv.includes('--png');
-const FPS = Math.max(10, Math.min(60, fpsArg ?? (fastFlag ? 24 : 30)));
+const FPS = Math.max(10, Math.min(60, fpsArg ?? 24));
 
 function fontDir() { // Hind Siliguri (OFL) is bundled in engine/fonts
   const d = path.join(__dirname, 'fonts');

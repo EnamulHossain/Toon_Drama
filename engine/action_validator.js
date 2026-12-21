@@ -25,6 +25,7 @@ const RULES = [
   { id: 'stagger',       label: 'staggering / limping (খুঁড়িয়ে/টলতে হাঁটা)', pattern: /খুঁড়িয়ে|খুঁড়িয়ে|টলতে\s*টলতে|ল্যাংচা/, accept: ['stagger'], minDur: 1.4, suggest: 'stagger:actor>to' },
   { id: 'lean',          label: 'leaning on pillar/wall (খুঁটি/দেয়ালে হেলান)', pattern: /খুঁটি\s*ধরে|দেয়ালে\s*হেলান|দেয়ালে\s*হেলান|হেলান\s*(?:দিয়ে|দিয়ে)/, accept: ['lean'], minDur: 1.0, suggest: 'lean:actor:left' },
   { id: 'peek',          label: 'peeking (উঁকি দেওয়া)',                pattern: /উঁকি\s*(?:দিল|দিয়ে|দিয়ে|মারে|মেরে)/, accept: ['peek'], minDur: 1.0, suggest: 'peek:actor:right' },
+  { id: 'hold_railing',  label: 'holding railing/ledge (রেলিং/কার্নিশ ধরা)', pattern: /রেলিং\s*(?:ধর|ধরে|চেপে)|গ্রিল\s*(?:ধর|ধরে)|কার্নিশ\s*(?:ধর|ধরে)|জানালার\s*(?:গ্রিল|রেলিং|শিক)\s*(?:ধর|ধরে)/, accept: ['hold_railing'], minDur: 1.0, suggest: 'hold_railing:actor' },
   { id: 'grab_shoulder', label: 'grabbing/shaking shoulder (কাঁধ ধরা)', pattern: /কাঁধ\s*(?:ধর|চেপে|ঝাঁক)|কাঁধে\s*হাত/, accept: ['grab_shoulder', 'console'], minDur: 1.5, suggest: 'grab_shoulder:actor>other:shake' },
   { id: 'hug',           label: 'hugging (জড়িয়ে ধরা)',                 pattern: /জড়িয়ে\s*ধর|জড়িয়ে\s*ধর|আলিঙ্গন/, accept: ['hug'], minDur: 1.6, suggest: 'hug:a,b' },
   { id: 'slap',          label: 'slapping (চড় মারা)',                  pattern: /চড়\s*(?:মার|বস|দিল)|চড়\s*(?:মার|বস|দিল)/, accept: ['slap'], minDur: 1.0, suggest: 'slap:actor:other' },

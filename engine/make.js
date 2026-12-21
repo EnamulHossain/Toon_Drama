@@ -28,12 +28,12 @@ const run = (cmd, args, opts = {}) => new Promise((res, rej) => { const p = spaw
   const vertical = !!arg('vertical') || ['9:16', 'vertical', 'portrait', 'shorts', 'reels'].includes(asp);
   const fast = !!arg('fast');
   const lossless = !!arg('lossless') || !!arg('png');
-  // delivery profiles: youtube (default: 30 fps, -16/-18 LUFS) | broadcast (25 fps, -23 LUFS, true peak -1 dB, plus a ProRes 422 HQ .mov)
+  // delivery profiles: youtube (default: 24 fps, -16/-18 LUFS) | broadcast (25 fps, -23 LUFS, true peak -1 dB, plus a ProRes 422 HQ .mov)
   const PROFILES = { youtube: {}, broadcast: { fps: 25, lufs: -23, tp: -1, prores: true } };
   const profName = typeof arg('profile') === 'string' ? String(arg('profile')).toLowerCase() : null;
   if (profName && !PROFILES[profName]) { console.error(`unknown --profile "${profName}": use ${Object.keys(PROFILES).join(' or ')}`); process.exit(1); }
   const prof = profName ? PROFILES[profName] : {};
-  const fps = Math.max(10, Math.min(60, +arg('fps', prof.fps ?? (fast ? 24 : 30))));
+  const fps = Math.max(10, Math.min(60, +arg('fps', prof.fps ?? 24)));
   // --json + --srt together: word times and speakers from the JSON, spelling from the SRT
   const trArg = arg('json') || arg('srt'), srtArg = arg('json') && arg('srt') ? path.resolve(String(arg('srt'))) : null;
   if (arg('plan')) { // visual.md -> visual_plan.json (+ optional --scaffold -> screenplay.draft.json)
@@ -232,9 +232,15 @@ if (arg('design')) { // character + environment design sheets from the story bib
   }
   if (arg('thumb')) {
     const thArg = arg('thumb');
-    const beatsList = P.beats || [];
-    const climax = beatsList.find(b => ['shocked', 'crying', 'surprised', 'angry', 'happy'].includes(b.emotion) || Object.values(b.face || {}).some(v => ['shocked', 'crying', 'surprised', 'angry'].includes(String(v).split('>')[0]))) || beatsList[Math.floor(beatsList.length / 2)];
-    const tThumb = (thArg !== true && !isNaN(+thArg)) ? +thArg : (climax ? (climax.T0 + climax.T1) / 2 : total * 0.45);
+    let tThumb = total * 0.45;
+    if (thArg !== true && !isNaN(+thArg)) {
+      tThumb = +thArg;
+    } else {
+      const { pickBestThumb } = require(path.join(ENGINE, 'thumb'));
+      const pick = pickBestThumb(P);
+      tThumb = pick.t;
+      if (pick.beat) console.log(`thumb auto-pick: scene ${pick.beat.si} beat ${pick.beat.bi} (t=${tThumb.toFixed(2)}s, score=${pick.score}: ${pick.tags.join(' + ')})`);
+    }
     const titleStr = (P.story?.titleCard?.text || P.story?.raw?.title || '').trim();
     const thOut = final.replace(/\.mp4$/, '_thumb.jpg');
     await run('node', [path.join(ENGINE, 'render.js'), '--thumb', sb, tThumb.toFixed(2), thOut, titleStr, ...(vertical ? ['--vertical'] : [])], { env: renderEnv });

@@ -287,24 +287,11 @@ function bub(x, y, lines, o = {}) {
   return g(s, `translate(${x} ${y}) scale(${o.sc ?? 1})`);
 }
 const pop = (t, t0, dur = 0.25) => back((t - t0) / dur);
-const memoryFX = (k = 1, w = W, h = H) => `<rect width="${w}" height="${h}" fill="#f2cf8a" opacity="${0.28 * k}" style="mix-blend-mode:multiply"/><rect width="${w}" height="${h}" fill="url(#memEdge)" opacity="${k}"/>`;
-const darkFX = (k, w = W, h = H) => `<rect width="${w}" height="${h}" fill="#121a2e" opacity="${0.45 * k}" style="mix-blend-mode:multiply"/>`;
+const LT = require('./lighting');
+const memoryFX = (k = 1, w = W, h = H) => `<rect width="${w}" height="${h}" fill="#f2cf8a" opacity="${0.22 * k}" style="mix-blend-mode:multiply"/><rect width="${w}" height="${h}" fill="#fff3d6" opacity="${0.08 * k}" style="mix-blend-mode:screen"/><rect width="${w}" height="${h}" fill="url(#memEdge)" opacity="${k}"/>`;
+const darkFX = (k, w = W, h = H) => LT.darkFX(k, w, h, { uid: L.uid });
 const tintFX = (color, k, w = W, h = H) => `<rect width="${w}" height="${h}" fill="${color}" opacity="${k}" style="mix-blend-mode:multiply"/>`;
-function gradeFX(preset, w = W, h = H) {
-  switch (preset) {
-    case 'vintage_sepia': return `<rect width="${w}" height="${h}" fill="#b88642" opacity=".22" style="mix-blend-mode:multiply"/><rect width="${w}" height="${h}" fill="#fff0cf" opacity=".08" style="mix-blend-mode:screen"/>`;
-    case 'cool_thriller': return `<rect width="${w}" height="${h}" fill="#244c6e" opacity=".30" style="mix-blend-mode:multiply"/><rect width="${w}" height="${h}" fill="#8ad0ff" opacity=".06" style="mix-blend-mode:screen"/>`;
-    case 'golden_drama':  return `<rect width="${w}" height="${h}" fill="#e69b3a" opacity=".18" style="mix-blend-mode:multiply"/><rect width="${w}" height="${h}" fill="#ffe29a" opacity=".10" style="mix-blend-mode:screen"/>`;
-    case 'noir_mono':     return `<rect width="${w}" height="${h}" fill="#1a1d24" opacity=".52" style="mix-blend-mode:color"/><rect width="${w}" height="${h}" fill="#121620" opacity=".22" style="mix-blend-mode:multiply"/>`;
-    case 'vibrant_morning': return `<rect width="${w}" height="${h}" fill="#fff4d4" opacity=".12" style="mix-blend-mode:screen"/><rect width="${w}" height="${h}" fill="#5cc8d8" opacity=".07" style="mix-blend-mode:multiply"/>`;
-    // subtle grades that automatic mood selection uses
-    case 'cool': return `<rect width="${w}" height="${h}" fill="#7fa3c4" opacity=".16" style="mix-blend-mode:multiply"/>`;
-    case 'tense': return `<rect width="${w}" height="${h}" fill="#56708c" opacity=".20" style="mix-blend-mode:multiply"/>`;
-    case 'warm': return `<rect width="${w}" height="${h}" fill="#ffd79a" opacity=".16" style="mix-blend-mode:multiply"/>`;
-    case 'memory': return `<rect width="${w}" height="${h}" fill="#d8b27a" opacity=".16" style="mix-blend-mode:multiply"/>`;
-    default: return '';
-  }
-}
+const gradeFX = (preset, w = W, h = H) => LT.gradeFX(preset, w, h, { uid: L.uid });
 function silhouette(inner, rim = true) { return (rim ? g(inner, 'translate(-4 -2)', { filter: 'url(#rim)' }) : '') + g(inner, null, { filter: 'url(#sil)' }); }
 /** split-screen panel: draw a full scene, camera cm, into a sub-rectangle */
 const panel = (inner, cm, x0, pw = 960, y0 = 0, ph = 1080) => `<defs><clipPath id="pc${x0}_${y0}"><rect x="${x0}" y="${y0}" width="${pw}" height="${ph}"/></clipPath></defs>` + g(g(inner, `translate(${x0 + pw / 2} ${y0 + ph / 2}) scale(${cm.z}) translate(${-cm.x} ${-cm.y})`), null, { clip: `url(#pc${x0}_${y0})` });

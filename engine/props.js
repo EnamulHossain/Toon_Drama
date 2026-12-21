@@ -2,6 +2,7 @@
 // PROPS[name](o) -> svg.  Used by the screenplay director for hand-held props (hold/give) and inserts.
 const L = require('./lib');
 const S = require('./scenes');
+const LT = require('./lighting');
 const { C, g, rect, path, circ, ell, line, text, softGlow } = L;
 
 function kanthaPattern(w, h, base = '#c9352b', thread = '#f4e2b0') {
@@ -113,6 +114,46 @@ const PROPS = {
       path('M -14 -28 Q 0 -52 14 -28', 'none', { stroke: '#3a2a20', sw: 2.6 })
     );
   },
+  // Handheld flashlight / torch with grip centered at (0,0) and volumetric beam anchored directly at the lens (+20, 0).
+  // Because the beam lives inside the prop's own SVG group, it ALWAYS stays 100% locked to the character's hand, flip, scale, and angle.
+  flashlight: (o = {}) => {
+    const lit = o.lit !== false && o.beam !== false;
+    const dir = o.dir === -1 ? -1 : 1;
+    const bLen = o.beamLen ?? 340;
+    const bOp = o.beamOp ?? 0.28;
+    const bAngle = o.beamAngle ?? 0;
+    const bodyCol = o.color ?? '#2f3946';
+    const trimCol = o.trim ?? '#5c6b7a';
+    const beam = lit
+      ? LT.volumetricCone(20, 0, {
+          kind: 'torch',
+          angle: -90 + bAngle,
+          topW: 16,
+          botW: o.beamWidth ?? Math.round(bLen * 0.56),
+          len: bLen,
+          color: o.beamColor ?? '#ffe6a3',
+          op: bOp,
+          dust: o.dust !== false,
+          dustCount: o.dustCount ?? 6,
+          T: o.t ?? 0,
+          uid: L.uid,
+        })
+      : '';
+    const inner =
+      beam +
+      // Rubber grip barrel centered on palm origin (0,0)
+      rect(-16, -6, 26, 12, bodyCol, { sw: 2.2, rx: 3 }) +
+      rect(-11, -5, 4, 10, '#1e252e', { stroke: 'none', op: 0.55 }) +
+      rect(-4, -5, 4, 10, '#1e252e', { stroke: 'none', op: 0.55 }) +
+      // Power switch on top
+      rect(-5, -9, 8, 3.5, '#d6513c', { sw: 1.3, rx: 1.2 }) +
+      // Flared bezel head extending to lens at x = +20
+      path('M 10 -6 L 20 -11 L 20 11 L 10 6 Z', trimCol, { sw: 2.2 }) +
+      // Curved glass lens cap
+      ell(20, 0, 3.2, 9.5, lit ? '#fff8d4' : '#7b8794', { sw: 1.8 });
+    return dir < 0 ? g(inner, 'scale(-1 1)') : g(inner);
+  },
+  torch: (o = {}) => PROPS.flashlight(o),
 
   // ---------- 1. Tea Cups & Beverages ----------
   tea_cup: (o = {}) => g(
@@ -1314,6 +1355,8 @@ const PROP_GRIP = {
   shopping_bag:  { twoHand: false, mode: 'hang', g1: [0, -24] },
   lantern:       { twoHand: false, mode: 'hang', g1: [0, -30] },
   magic_lantern: { twoHand: false, mode: 'hang', g1: [0, -30] },
+  flashlight:    { twoHand: false, mode: 'single', g1: [0, 0] },
+  torch:         { twoHand: false, mode: 'single', g1: [0, 0] },
 };
 /** Scaled grip descriptor in figure-space coordinates for a held prop */
 function gripOf(name) {

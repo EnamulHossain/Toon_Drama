@@ -8,7 +8,7 @@
 const M = require('./motion');
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const EXPRS = ['neutral', 'happy', 'sad', 'angry', 'talking', 'surprised', 'crying', 'smug', 'worried', 'sleepy', 'scared', 'laughing', 'shy', 'confused', 'sick', 'love', 'shocked', 'determined', 'relieved', 'annoyed', 'excited', 'cry', 'smile', 'possessed'];
-const GESTURES = ['point', 'pointing', 'wave', 'pray', 'phone', 'scroll_phone', 'read', 'cook', 'dig', 'lean', 'peek', 'sew', 'sip', 'pour', 'stir', 'laptop', 'gaming', 'write', 'present', 'think', 'rub_eyes', 'stretch', 'check_watch', 'take_medicine', 'nod', 'shake', 'shake_head', 'bow', 'shame', 'wipe', 'eat', 'fx', 'hand', 'clap', 'raise_hand', 'raise_hands', 'akimbo', 'shrug', 'salam', 'count', 'fist', 'thumbs_up', 'gasp', 'sigh', 'dance', 'react'];
+const GESTURES = ['point', 'pointing', 'wave', 'pray', 'phone', 'scroll_phone', 'read', 'cook', 'dig', 'lean', 'peek', 'hold_railing', 'sew', 'sip', 'pour', 'stir', 'laptop', 'gaming', 'write', 'present', 'think', 'rub_eyes', 'stretch', 'check_watch', 'take_medicine', 'nod', 'shake', 'shake_head', 'bow', 'shame', 'wipe', 'eat', 'fx', 'hand', 'clap', 'raise_hand', 'raise_hands', 'akimbo', 'shrug', 'salam', 'count', 'fist', 'thumbs_up', 'gasp', 'sigh', 'dance', 'react'];
 const REACTIONS = ['startle', 'flinch', 'eyes_down', 'look_away', 'lean_in', 'gasp', 'sigh', 'freeze', 'recoil'];
 const STAGE = ['cam_zoom_in', 'cam_zoom_out', 'cam_pan_left', 'cam_pan_right', 'cam_shake', 'lamp_on', 'lamp_off', 'day_to_night', 'steam_rise', 'screen_glow', 'page_flip', 'door_open', 'curtain_sway', 'brake', 'bus_depart'];
 const POSTURE = { sit: 'sit', sit_down: 'sit', floor: 'floor', stand: 'stand', stand_up: 'stand', lie: 'lie', sleep: 'lie', wake: 'sit_up', sit_up: 'sit_up', kneel: 'kneel', kneel_one: 'kneel_one', kneel_sit: 'kneel_sit', squat: 'squat', sajda: 'sajda', ruku: 'ruku' };
@@ -44,7 +44,44 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
   const need = (x, raw) => { if (!state[x]) err(`${where} "${raw}": "${x}" is not in the scene cast (add it to cast, use @off to enter later)`); return state[x]; };
   const others = (id) => Object.keys(state).filter(i => i !== id && state[i].vis && !state[i].on);
   const doors = () => k.anchors?.().doors ?? [], seats = () => k.anchors?.().seats ?? [], zones = () => k.anchors?.().zones ?? [];
+  const pillars = () => k.anchors?.().pillars ?? [], beds = () => k.anchors?.().beds ?? [], windows = () => k.anchors?.().windows ?? [], ledges = () => k.anchors?.().ledges ?? [];
   const nearest = (l, x) => [...l].sort((p, q) => Math.abs(p.x - x) - Math.abs(q.x - x))[0];
+  /** resolve a bed anchor (k.anchors().beds first, BEDS fallback) */
+  const findBed = (id, place) => {
+    const s = state[id], bs = beds();
+    if (bs.length) {
+      const byId = place && !['bed', 'floor', 'sleep'].includes(place) ? bs.find(b0 => b0.id === place) : null;
+      const b0 = byId ?? nearest(bs, s.x);
+      if (b0) {
+        const px = b0.pillowX ?? b0.x;
+        const bx = clamp(px + 129 * unit(id), (b0.left ?? px) + 40, (b0.right ?? (px + 260)) - 40);
+        return { y: b0.y, x: bx, id: b0.id };
+      }
+    }
+    const B = BEDS[k.spec?.type];
+    return B ? { y: B.y, x: B.x + 129 * unit(id) } : null;
+  };
+  /** resolve a vertical edge/post anchor for lean/peek: pillar, door frame, or window frame */
+  const findEdgeAnchor = (x, arg, prefer = ['pillar', 'door', 'window'], maxDist = 560) => {
+    const pools = { pillar: pillars(), door: doors(), window: windows(), ledge: ledges() };
+    const wantDir = arg === 'left' ? -1 : arg === 'right' ? 1 : 0;
+    const namedKind = prefer.includes(arg) ? arg : null;
+    const explicit = !!(arg && !wantDir && arg !== 'here');
+    const all = [];
+    for (const kind of (namedKind ? [namedKind] : prefer)) {
+      for (const a of pools[kind] ?? []) {
+        if (explicit && !namedKind && a.id !== arg) continue;
+        all.push({ ...a, _kind: kind });
+      }
+    }
+    if (!all.length) return null;
+    if (wantDir) {
+      const onSide = all.filter(a => Math.sign(a.x - x) === wantDir && Math.abs(a.x - x) <= maxDist);
+      return onSide.length ? nearest(onSide, x) : null;
+    }
+    const pool = explicit ? all : all.filter(a => Math.abs(a.x - x) <= maxDist);
+    return pool.length ? nearest(pool, x) : null;
+  };
   /** resolve an elevation zone by id, kind, or nearest zone matching direction ('down' | 'up') */
   const findZone = (name, x, dir) => {
     const zs = zones(); if (!zs.length) return null;
@@ -113,8 +150,7 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
     const s = state[id], first = b.newScene && !(tl[id] ?? []).length && at(id) === 0;
     let bed = null;
     if (post === 'lie' || post === 'sit_up') {
-      const B = BEDS[k.spec?.type];
-      bed = s.bed ?? (post === 'lie' && place !== 'floor' && s.post === 'stand' && B ? { y: B.y, x: B.x + 129 * unit(id) } : null);
+      bed = s.bed ?? (post === 'lie' && place !== 'floor' && s.post === 'stand' ? findBed(id, place) : null);
       if (place === 'bed' && !bed) warn(`${where}: this location has no bed, ${id} lies on the floor`);
     }
     const f = { post, bed, vset: null, fdir: bed ? 1 : to === 'left' ? -1 : to === 'right' ? 1 : state[to] ? Math.sign(state[to].x - s.x) || 1 : faceOf(id), sleep };
@@ -393,7 +429,101 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
         const it = items[items.length - 1]; if (it?.dropOf === id) { delete it.dropOf; it.since = tl[id][tl[id].length - 1]; it.frac = 0.45; }
         break;
       }
-      case 'lie_down': { // smart lie down: uses bed automatically if present (unless ":floor")
+      case 'lean': { // anchor-locked lean onto real pillar / door frame / window edge (walks to it if far)
+        const targetArg = a1 || rhs;
+        const anc = findEdgeAnchor(st.x, targetArg, ['pillar', 'door', 'window']);
+        if (anc) {
+          const halfW = anc._kind === 'pillar' ? (anc.w ?? 48) / 2 : (anc.w ?? 160) / 2;
+          const u = unit(id);
+          const side = targetArg === 'left' ? 1 : targetArg === 'right' ? -1 : (st.x >= anc.x ? 1 : -1); // +1 = stand to right of post, lean left
+          const standX = clamp(anc.x + side * (halfW + 52 * u), 70, k.bw - 70);
+          const faceX = anc.x + side * Math.min(halfW, 22);
+          const groundHere = k.floor + (st.yOff ?? 0) * k.sc - (st.elev ?? 0);
+          const topBound = anc.top ?? 0, botBound = anc.bottom ?? anc.y ?? groundHere;
+          const contactY = clamp(groundHere - 142 * u, topBound + 30, botBound - 24);
+          if (Math.abs(st.x - standX) > 48 && targetArg !== 'here') {
+            standUp(id);
+            move(id, { x: standX });
+          }
+          const leanDir = faceX < state[id].x ? 'left' : 'right';
+          const t0 = at(id);
+          for (const q of anim) if (q.id === id && q.open && q.t0 < t0 - 0.01) { q.t1 = t0 + 0.25; q.open = false; }
+          anim.push({
+            type: 'lean', id, arg: leanDir,
+            anchor: { kind: anc._kind, id: anc.id, x: faceX, y: contactY, rawX: anc.x, w: anc.w },
+            t0, open: true,
+          });
+          Object.assign(state[id], { fdir: leanDir === 'left' ? -1 : 1 });
+        } else {
+          const t0 = at(id);
+          for (const q of anim) if (q.id === id && q.open && q.t0 < t0 - 0.01) { q.t1 = t0 + 0.25; q.open = false; }
+          anim.push({ type: 'lean', id, arg: targetArg ?? 'left', t0, open: true });
+        }
+        break;
+      }
+      case 'peek': { // anchor-locked peek around real window, door frame, or pillar edge
+        const targetArg = a1 || rhs;
+        const anc = findEdgeAnchor(st.x, targetArg, ['window', 'door', 'pillar']);
+        if (anc) {
+          const u = unit(id);
+          const leftEdge = anc.left ?? (anc.x - (anc.w ?? 48) / 2);
+          const rightEdge = anc.right ?? (anc.x + (anc.w ?? 48) / 2);
+          const useLeft = targetArg === 'left' ? true : targetArg === 'right' ? false : (Math.abs(st.x - leftEdge) <= Math.abs(st.x - rightEdge));
+          const edgeX = useLeft ? leftEdge : rightEdge;
+          const peekDir = useLeft ? 'right' : 'left'; // stand beside frame and peek INWARD past edge
+          const standX = clamp(edgeX + (useLeft ? -40 : 40) * u, 60, k.bw - 60);
+          const groundHere = k.floor + (st.yOff ?? 0) * k.sc - (st.elev ?? 0);
+          const topBound = anc.top ?? 0, botBound = anc.bottom ?? anc.y ?? groundHere;
+          const contactY = clamp(anc._kind === 'window' ? (anc.y ?? groundHere - 140 * u) : (groundHere - 148 * u), topBound + 24, botBound - 20);
+          if (Math.abs(st.x - standX) > 48 && targetArg !== 'here') {
+            standUp(id);
+            move(id, { x: standX });
+          }
+          const t0 = at(id);
+          for (const q of anim) if (q.id === id && q.open && q.t0 < t0 - 0.01) { q.t1 = t0 + 0.25; q.open = false; }
+          anim.push({
+            type: 'peek', id, arg: peekDir,
+            anchor: { kind: anc._kind, id: anc.id, x: edgeX, y: contactY, rawX: anc.x, w: anc.w },
+            t0, open: true,
+          });
+          Object.assign(state[id], { fdir: peekDir === 'left' ? -1 : 1 });
+        } else {
+          const t0 = at(id);
+          for (const q of anim) if (q.id === id && q.open && q.t0 < t0 - 0.01) { q.t1 = t0 + 0.25; q.open = false; }
+          anim.push({ type: 'peek', id, arg: targetArg ?? 'right', t0, open: true });
+        }
+        break;
+      }
+      case 'hold_railing': { // anchor-locked hands gripping real balcony/terrace railing or window sill
+        const targetArg = a1 || rhs;
+        const ls = ledges(), ws = windows();
+        const namedLedge = targetArg && !['left', 'right', 'here'].includes(targetArg) ? ls.find(l => l.id === targetArg || l.kind === targetArg) : null;
+        const lg = namedLedge ?? (ls.length ? nearest(ls, st.x) : null);
+        const wn = !lg && ws.length ? nearest(ws, st.x) : null;
+        let anchor = null;
+        if (lg) {
+          const u = unit(id);
+          const lx = clamp(st.x, lg.left + 64 * u, lg.right - 64 * u);
+          if (Math.abs(st.x - lx) > 36 && targetArg !== 'here') {
+            standUp(id);
+            move(id, { x: lx });
+          }
+          anchor = { kind: 'ledge', id: lg.id, x: lx, y: lg.y, floorY: lg.floorY, left: lg.left, right: lg.right, railKind: lg.kind };
+        } else if (wn) {
+          const u = unit(id);
+          const lx = clamp(wn.x, wn.left + 20, wn.right - 20);
+          if (Math.abs(st.x - lx) > 54 && targetArg !== 'here') {
+            standUp(id);
+            move(id, { x: lx });
+          }
+          anchor = { kind: 'window', id: wn.id, x: lx, y: wn.bottom, left: wn.left, right: wn.right };
+        }
+        const t0 = at(id);
+        for (const q of anim) if (q.id === id && q.open && q.t0 < t0 - 0.01) { q.t1 = t0 + 0.25; q.open = false; }
+        anim.push({ type: 'hold_railing', id, arg: targetArg ?? 'railing', ...(anchor ? { anchor } : {}), t0, open: true });
+        break;
+      }
+      case 'lie_down': { // smart lie down: uses bed anchor automatically if present (unless ":floor")
         posture(id, 'lie', { place: a1, sleep: a2 === 'sleep' || a1 === 'sleep' }); break;
       }
       case 'stagger': { // exhausted, injured, or uncanny possessed staggering walk
