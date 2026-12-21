@@ -36,16 +36,21 @@ const run = (cmd, args, opts = {}) => new Promise((res, rej) => { const p = spaw
   const fps = Math.max(10, Math.min(60, +arg('fps', prof.fps ?? (fast ? 24 : 30))));
   // --json + --srt together: word times and speakers from the JSON, spelling from the SRT
   const trArg = arg('json') || arg('srt'), srtArg = arg('json') && arg('srt') ? path.resolve(String(arg('srt'))) : null;
-  if (arg('plan')) { // visual.md -> visual_plan.json
+  if (arg('plan')) { // visual.md -> visual_plan.json (+ optional --scaffold -> screenplay.draft.json)
     const vf = typeof arg('plan') === 'string' ? path.resolve(arg('plan')) : null;
     const outDir = arg('out') ? path.resolve(arg('out')) : null;
-    try { const { plan } = require('./visualplan'); const r = plan({ file: vf, out: outDir }); console.log('visual_plan.json ->', r.dest); }
+    try {
+      const { plan } = require('./visualplan');
+      const r = plan({ file: vf, out: outDir, scaffold: !!arg('scaffold') });
+      console.log('visual_plan.json ->', r.dest);
+      if (r.scaffoldPath) console.log('draft screenplay ->', r.scaffoldPath);
+    }
     catch (e) { console.error('plan: ' + e.message); process.exit(1); }
     return;
   }
   if (arg('start')) { // voice + JSON / SRT -> a draft screenplay with every line in its place
     const f = (k) => typeof arg(k) === 'string' ? path.resolve(arg(k)) : undefined;
-    try { require('./start').start({ dir: f('start'), voice: f('voice'), json: f('json'), srt: f('srt'), guide: f('guide'), out: f('out'), title: typeof arg('title') === 'string' ? arg('title') : undefined, vertical }); }
+    try { require('./start').start({ dir: f('start'), voice: f('voice'), json: f('json'), srt: f('srt'), guide: f('guide'), visual: f('visual'), out: f('out'), title: typeof arg('title') === 'string' ? arg('title') : undefined, vertical }); }
     catch (e) { console.error('start: ' + e.message); process.exit(1); }
     return;
   }

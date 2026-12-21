@@ -536,8 +536,15 @@ def F_crowd_laugh(e):  # light comedic chuckle burst
 def F_thud_heavy(e):  # heavy suitcase / sack drop
     d = 0.38; n = int(d * SR); tt = np.arange(n) / SR
     add(fx, (np.sin(2 * np.pi * np.linspace(95, 36, n) * tt) * np.exp(-tt * 11) + 0.6 * lowp(rng.standard_normal(n), 520) * np.exp(-tt * 24)) * e.get('vol', 1) * 1.1, e['t0'])
+def F_dig(e):  # spade slicing damp soil + dirt clod thud + metallic scrape overtone
+    d = 0.55; n = int(d * SR); tt = np.arange(n) / SR
+    env1 = np.exp(-tt * 14.0) * (1.0 - np.exp(-tt * 160.0))
+    soil = lowp(rng.standard_normal(n), 950) * env1 * 0.85
+    thud = np.sin(2 * np.pi * (82 * np.exp(-tt * 12) + 42) * tt) * np.exp(-tt * 17.0) * 0.72
+    scrape = np.sin(2 * np.pi * 1100 * tt + 2.5 * np.sin(2 * np.pi * 85 * tt)) * np.exp(-tt * 26.0) * 0.1
+    add(fx, (soil + thud + scrape) * e.get('vol', 1) * 0.9, e['t0'])
 
-FX = {'moo': F_moo, 'bleat': F_bleat, 'rooster': F_rooster, 'cluck': F_cluck, 'bark': F_bark, 'caw': F_caw, 'quack': F_quack,
+FX = {'moo': F_moo, 'bleat': F_bleat, 'rooster': F_rooster, 'cluck': F_cluck, 'bark': F_bark, 'caw': F_caw, 'crow': F_caw, 'quack': F_quack,
       'meow': F_meow, 'roar': F_roar, 'howl': F_howl, 'neigh': F_neigh, 'bray': F_bray, 'trumpet': F_trumpet, 'oink': F_oink,
       'chirp_song': F_chirp_song, 'squawk': F_squawk, 'cuckoo': F_cuckoo, 'hoot': F_hoot, 'coo': F_coo, 'eagle_cry': F_eagle_cry,
       'peacock_call': F_peacock_call, 'honk': F_honk, 'gobble': F_gobble, 'peep': F_peep, 'croak': F_croak, 'hiss': F_hiss,
@@ -545,7 +552,7 @@ FX = {'moo': F_moo, 'bleat': F_bleat, 'rooster': F_rooster, 'cluck': F_cluck, 'b
       'sonar_squeak': F_sonar_squeak, 'dolphin_click': F_dolphin_click, 'whale_song': F_whale_song, 'seal_bark': F_seal_bark, 'splash': F_splash,
       'horn': F_horn, 'bell': F_bell, 'rickshaw_bell': F_bell, 'steps': F_steps, 'step_hit': F_step_hit, 'coins': F_coins, 'knock': F_knock, 'phone': F_phone,
       'heartbeat': F_heartbeat, 'click': F_click, 'pop': F_pop, 'stamp': F_stamp, 'stinger': F_stinger, 'slip': F_slip, 'brake_screech': F_slip, 'whoosh': F_whoosh,
-      'bonk': F_bonk, 'thud': F_thud, 'thud_heavy': F_thud_heavy, 'zip': F_zip, 'twinkle': F_twinkle, 'boing': F_boing,
+      'bonk': F_bonk, 'thud': F_thud, 'thud_heavy': F_thud_heavy, 'dig': F_dig, 'zip': F_zip, 'twinkle': F_twinkle, 'boing': F_boing,
       'bus_rev': F_bus_rev, 'door_creak': F_door_creak, 'crowd_gasp': F_crowd_gasp, 'crowd_laugh': F_crowd_laugh}
 
 for e in cue.get('sfx', []):
@@ -617,6 +624,20 @@ for e in cue.get('sfx', []):
 if HAS_VOICE and len(score) > 64:
     score = score - 0.34 * band(score, 1000, 3000)
 score *= music_drop
+# Pre-scare silence drops: smoothly duck BOTH music AND ambience right before horror stingers
+silence_env = np.ones(N)
+for sd in cue.get('silenceDrops', []):
+    i0 = max(0, at(sd.get('t0', 0))); i1 = min(N, at(sd.get('t1', 0)))
+    if i1 <= i0 + 8:
+        continue
+    fd = min(int(0.06 * SR), (i1 - i0) // 3)
+    fr = min(int(0.08 * SR), (i1 - i0) // 3)
+    seg = np.full(i1 - i0, 0.025)
+    if fd > 1: seg[:fd] = np.linspace(1.0, 0.025, fd)
+    if fr > 1: seg[-fr:] = np.linspace(0.025, 1.0, fr)
+    silence_env[i0:i1] = np.minimum(silence_env[i0:i1], seg)
+score *= silence_env
+amb *= silence_env
 # Indoor occlusion low-pass on ambience when acoustics says indoor/hall
 for ac in cue.get('acoustics', []):
     if ac.get('room') in ('indoor', 'hall'):
@@ -638,6 +659,40 @@ scoreL, scoreR = stereo_widen(score, 12, 0.16)
 ambL, ambR = stereo_widen(amb, 19, 0.28)
 # Scene-level acoustic room reflections & natural EQ on voice & spatial FX
 voiceL, voiceR = voice.copy(), voice.copy()
+# Horror / character voice Post-FX: possessed (-5 semitone pitch-down layer), whisper, echo
+def pitch_down_layer(sig, ratio=0.75):
+    L0 = len(sig)
+    if L0 < 64: return np.zeros_like(sig)
+    # Resample slower & tile-fold to match original duration cleanly without extra libs
+    idx = np.linspace(0, L0 - 1, max(1, int(L0 / ratio)))
+    slow = np.interp(idx, np.arange(L0), sig)[:L0]
+    if len(slow) < L0: slow = np.pad(slow, (0, L0 - len(slow)))
+    return lowp(slow, 1400)
+for vfx in cue.get('voiceFx', []):
+    if not HAS_VOICE:
+        break
+    i0, i1 = max(0, at(vfx.get('t0', 0))), min(N, at(vfx.get('t1', 0)))
+    if i1 <= i0 + 64:
+        continue
+    dry = voice[i0:i1]; kind = vfx.get('fx', 'possessed')
+    if kind == 'possessed':
+        dbl = pitch_down_layer(dry, 0.749) * 0.48  # ~ -5 semitones
+        d1 = int(0.045 * SR); d2 = int(0.11 * SR)
+        tail = np.zeros_like(dry)
+        if len(dry) > d1: tail[d1:] += dbl[:-d1] * 0.65
+        if len(dry) > d2: tail[d2:] += dbl[:-d2] * 0.35
+        voiceL[i0:i1] += dbl + tail * 0.8
+        voiceR[i0:i1] += np.roll(dbl, min(int(0.012 * SR), len(dbl) - 1)) + tail * 0.9
+    elif kind == 'whisper':
+        wh = band(dry, 900, 5200) * 0.55
+        voiceL[i0:i1] = dry * 0.62 + wh
+        voiceR[i0:i1] = dry * 0.62 + np.roll(wh, min(int(0.008 * SR), len(wh) - 1))
+    elif kind == 'echo':
+        for dt_s, g_e in [(0.18, 0.38), (0.36, 0.22), (0.54, 0.12)]:
+            ds = int(dt_s * SR)
+            if i1 - i0 > ds:
+                voiceL[i0 + ds:i1] += dry[:-ds] * g_e
+                voiceR[i0 + ds:i1] += dry[:-ds] * (g_e * 0.85)
 ROOM_TAPS = {
     'indoor': ([(0.011, 0.18), (0.019, 0.12), (0.031, 0.08), (0.047, 0.05)], 0.16, 3600),
     'hall':   ([(0.022, 0.24), (0.043, 0.19), (0.071, 0.14), (0.108, 0.09), (0.156, 0.05)], 0.26, 4400),

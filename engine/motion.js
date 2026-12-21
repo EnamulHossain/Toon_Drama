@@ -84,6 +84,7 @@ const GAITS = {
   angry: { speed: 215, A: 40, duty: 0.55, lift: 11, torso: 10, head: -2, arm: 36, fist: true },
   happy: { speed: 190, A: 36, duty: 0.55, lift: 14, torso: -1, head: -3, arm: 32, bob: 1.5 },
   limp: { speed: 92, A: 24, duty: 0.6, lift: 6, torso: 8, head: 0, arm: 12, limp: 1 },
+  stagger: { speed: 78, A: 22, duty: 0.64, lift: 8, torso: 14, head: 8, arm: 16, limp: 1.4, stagger: 1, crouch: 6 },
   sneak: { speed: 80, A: 31, duty: 0.62, lift: 20, torso: 20, head: -14, arm: 8, crouch: 12 },
   load: { speed: 130, A: 29, duty: 0.6, lift: 7, torso: 2, head: 0, arm: 12 },
   push: { speed: 95, A: 33, duty: 0.64, lift: 6, torso: 26, head: -14, arm: 0, crouch: 8 },
@@ -109,10 +110,12 @@ function gait(phase, cyc, G, k = 1) {
   let drop = G.run ? 7 + 7 * Math.cos(4 * Math.PI * (phase - G.duty / 2)) : mix(1.2, Math.max(low, 4), 0.5 + 0.5 * c) * (G.bob ?? 1);
   drop += G.crouch ?? 0;
   let torso = G.torso + (G.run ? 2 * c : 1.2 * c);
-  if (G.limp) { const st = Math.max(0, Math.sin(2 * Math.PI * (phase + 0.02))); drop += 7 * st; torso += 9 * st; }
-  const sw = Math.cos(2 * Math.PI * phase), el = G.run ? 78 : 14;
-  const g = R({ drop, torso, head: G.head, nx: n.x, ny: n.y, na: n.a, fx: f.x, fy: f.y, fa: f.a,
-    n1: -G.arm * sw, n2: -G.arm * 0.8 * sw + el + (G.run ? 0 : 6), f1: G.arm * sw, f2: G.arm * 0.8 * sw + el + (G.run ? 0 : 6) });
+  if (G.limp) { const st = Math.max(0, Math.sin(2 * Math.PI * (phase + 0.02))); drop += 7 * st * G.limp; torso += 9 * st * G.limp; }
+  const stagSway = G.stagger ? Math.sin(2 * Math.PI * phase * 0.5) : 0;
+  if (G.stagger) { torso += stagSway * 10; drop += Math.abs(stagSway) * 5; }
+  const sw = Math.cos(2 * Math.PI * phase), el = G.run ? 78 : G.stagger ? 24 : 14;
+  const g = R({ drop, torso, head: G.head + (G.stagger ? stagSway * 6 : 0), nx: n.x, ny: n.y, na: n.a, fx: f.x, fy: f.y, fa: f.a,
+    n1: -G.arm * sw + (G.stagger ? 12 : 0), n2: -G.arm * 0.8 * sw + el + (G.run ? 0 : 6), f1: G.arm * sw + (G.stagger ? 10 : 0), f2: G.arm * 0.8 * sw + el + (G.run ? 0 : 6) });
   return k >= 1 ? g : rigMix(RIG.stand, g, k);
 }
 /** accelerate – cruise – brake: position 0..1 at time lt of a move lasting T seconds */
@@ -147,9 +150,24 @@ function bodyPath(from, to) {
 }
 const JUMP = [[0, RIG.stand], [0.26, RIG.crouch], [0.4, RIG.air], [0.66, RIG.air], [0.78, RIG.crouch], [1, RIG.stand]];
 const FALL = [[0, RIG.stand], [0.24, RIG.sway], [0.6, RIG.tumble], [0.82, RIG.lie], [1, RIG.lie]];
+const FAINT_DIZZY = R({ jx: -5, drop: 14, torso: -10, head: 10, nx: 8, fx: -8, n1: 30, n2: 148, f1: 12, f2: 24 });
+const FAINT_BUCKLE = R({ jx: -10, drop: 44, torso: 18, head: 18, nx: 12, fx: -12, n1: 16, n2: 40, f1: -10, f2: 18 });
+const FAINT = [[0, RIG.stand], [0.22, FAINT_DIZZY], [0.46, FAINT_BUCKLE], [0.72, RIG.ground_sit], [0.9, RIG.lie], [1, RIG.lie]];
 const SHOVED = [[0, RIG.stand], [0.2, RIG.stand], [0.42, RIG.sway], [0.72, RIG.crouch], [1, RIG.stand]];
 const LUNGE = R({ jx: 8, drop: 8, torso: 16, head: -8, nx: 34, fx: -28, fy: ANK - 4, fa: 20 });
 const PICK = [[0, RIG.stand], [0.42, RIG.bend], [0.58, RIG.bend], [1, RIG.stand]];
+// Vertical movement rigs: lowering into pits, hoisting out onto rims, stepping onto plinths, climbing elevations
+const DESCEND_STEP = R({ jx: 2, drop: 18, torso: 14, head: 10, nx: 22, ny: ANK + 18, na: 8, fx: -14, fy: ANK - 10, fa: 6, n1: 36, n2: 46, f1: -18, f2: 12 });
+const DESCEND_LAND = R({ jx: -4, drop: 26, torso: 16, head: -4, nx: 12, ny: ANK, fx: -10, fy: ANK, n1: 22, n2: 28, f1: -14, f2: 16 });
+const DESCEND = [[0, RIG.stand], [0.18, RIG.crouch], [0.48, DESCEND_STEP], [0.76, DESCEND_LAND], [0.9, RIG.crouch], [1, RIG.stand]];
+const CLIMB_BRACE = hands(R({ jx: -6, drop: 38, torso: 36, head: -18, nx: 8, ny: ANK, fx: -10, fy: ANK }), [42, -92], [32, -88]);
+const CLIMB_HOIST = R({ jx: 4, drop: 22, torso: 26, head: -12, nx: 30, ny: ANK - 24, na: 16, fx: -14, fy: ANK + 8, n1: 52, n2: 18, f1: 34, f2: -10 });
+const CLIMB_OUT = [[0, RIG.stand], [0.16, RIG.crouch], [0.34, CLIMB_BRACE], [0.62, CLIMB_HOIST], [0.84, RIG.crouch], [1, RIG.stand]];
+const STEP_UP_MID = R({ jx: 4, drop: 14, torso: 12, head: -6, nx: 24, ny: ANK - 22, na: 12, fx: -12, fy: ANK + 6, n1: 24, n2: 34, f1: -16, f2: 10 });
+const STEP_UP = [[0, RIG.stand], [0.22, RIG.crouch], [0.54, STEP_UP_MID], [0.82, R({ ...RIG.stand, torso: 6, drop: 8 })], [1, RIG.stand]];
+const ASCEND_A = R({ jx: 3, drop: 12, torso: 14, head: -8, nx: 26, ny: ANK - 20, na: 14, fx: -14, fy: ANK + 4, n1: 30, n2: 40, f1: -20, f2: 8 });
+const ASCEND_B = R({ jx: 3, drop: 10, torso: 12, head: -6, nx: -12, ny: ANK + 4, fx: 24, fy: ANK - 18, fa: 14, n1: -18, n2: 10, f1: 28, f2: 36 });
+const ASCEND = [[0, RIG.stand], [0.16, RIG.crouch], [0.38, ASCEND_A], [0.64, ASCEND_B], [0.86, R({ ...RIG.stand, torso: 6, drop: 8 })], [1, RIG.stand]];
 
 /** state of a character at time lt of its timeline. start = state at the beginning of the beat, segs = ordered segments */
 function sample(start, segs, lt) {
@@ -177,9 +195,14 @@ function sample(start, segs, lt) {
     const A = seg.ant ?? 0, tm = Math.max(0, t - A), Tm = T - A;                       // A seconds of getting ready, then the walk itself
     const e0 = A ? (seg.antK ?? 1) * sm(t / (A * 0.72)) * (1 - sm((t - A) / 0.24)) : 0;
     const p = seg.ease ? seg.ease(clamp(tm / Tm)) : travel(tm, Tm), a = seg.from, z = seg.to, trav = Math.sign(z.x - a.x) || 1;
-    s.vset = null; s.x = mix(a.x, z.x, p); s.zScale = mix(a.zScale, z.zScale, p); s.yOff = mix(a.yOff, z.yOff, p); s.depth = p < 0.5 ? a.depth : z.depth;
+    s.vset = null; s.x = mix(a.x, z.x, p); s.zScale = mix(a.zScale, z.zScale, p); s.yOff = mix(a.yOff, z.yOff, p); s.depth = p < 0.5 ? a.depth : z.depth; s.zone = p < 0.5 ? (a.zone ?? null) : (z.zone ?? null);
     if (seg.avoid) for (const o of seg.avoid) { const q = clamp(1 - Math.abs(s.x - o.x) / o.w), v = q * q * (3 - 2 * q); s.yOff += 26 * v; s.zScale *= 1 + 0.05 * v; }   // pass in front of people, not through them
-    s.walking = true; s.running = !!seg.G.run; s.vis = true; s.phase = seg.ph0 + seg.n * p * (seg.back ? -1 : 1); s.G = seg.G;
+    s.walking = true; s.running = !!seg.G.run; s.vis = true;
+    // Optional 12 FPS stepped uncanny cadence for horror / possessed staggering
+    const phRaw = seg.ph0 + seg.n * p * (seg.back ? -1 : 1);
+    s.phase = seg.uncanny ? Math.floor(phRaw * 12) / 12 : phRaw;
+    s.G = seg.G;
+    if (seg.uncanny) s.uncanny = true;
     s.vel = clamp((seg.G.run ? 1.3 : 0.75) * Math.min(1, tm / 0.3, (T - t) / 0.25), 0, 1.4) * trav;
     if (seg.ride) { // the vehicle rolls, the legs turn the pedals
       const q = (seg.q0 ?? 0) + seg.turns * p; s.ride = { ...seg.ride, q, p }; s.walking = false; s.vel *= 0.8; s.rig = rideRig(seg.ride.veh, seg.ride.role, q, 1); s.view = 'side'; s.dir = seg.ride.dir; Object.assign(s, headOf(s.rig)); s.hx *= s.dir; return s;
@@ -230,6 +253,40 @@ function sample(start, segs, lt) {
     else if (seg.act === 'fight') { const a = t * 5.2 + (seg.lead ? 0 : Math.PI), k = sm(Math.min(t / 0.35, (T - t) / 0.35)); rig = rigMix(RIG.stand, { ...LUNGE, torso: 15 + 6 * Math.sin(a), drop: 10 + 4 * Math.cos(a * 2), nx: 26 + 7 * Math.sin(a * 0.5), fx: -24 + 5 * Math.cos(a * 0.5) }, k); s.x += Math.sin(t * 2.6) * 16 * k; }
     else if (seg.act === 'lift') { const z = Math.sin(Math.PI * clamp(u * 1.1)); rig = rigMix(RIG.stand, RIG.bend, 0.75 * sm(u < 0.4 ? u / 0.4 : (0.95 - u) / 0.45)); s.lifting = z; }
     else if (seg.act === 'fall') { rig = rigKeys(u, FALL); if (seg.to.x !== seg.from.x) s.x = mix(seg.from.x, seg.to.x, sm(u / 0.8)); }
+    else if (seg.act === 'faint') { rig = rigKeys(u, FAINT); s.lidAdd = sm((u - 0.14) / 0.25); if (seg.to.x !== seg.from.x) s.x = mix(seg.from.x, seg.to.x, sm(u / 0.85)); }
+    else if (seg.act === 'descend') {
+      rig = rigKeys(u, DESCEND);
+      const pv = sm((u - 0.14) / 0.62);
+      s.x = mix(seg.from.x, seg.to.x, pv);
+      s.yOff = mix(seg.from.yOff, seg.to.yOff, pv);
+      s.zScale = mix(seg.from.zScale, seg.to.zScale, pv);
+      s.elev = mix(seg.from.elev ?? 0, seg.to.elev ?? 0, pv);
+      s.zone = pv > 0.35 ? (seg.to.zone ?? null) : (seg.from.zone ?? null);
+    } else if (seg.act === 'climb_out') {
+      rig = rigKeys(u, CLIMB_OUT);
+      const pv = sm((u - 0.2) / 0.6), px = sm((u - 0.36) / 0.52);
+      s.x = mix(seg.from.x, seg.to.x, px);
+      s.yOff = mix(seg.from.yOff, seg.to.yOff, pv);
+      s.zScale = mix(seg.from.zScale, seg.to.zScale, pv);
+      s.elev = mix(seg.from.elev ?? 0, seg.to.elev ?? 0, pv);
+      s.zone = pv > 0.65 ? (seg.to.zone ?? null) : (seg.from.zone ?? null);
+    } else if (seg.act === 'step_up') {
+      rig = rigKeys(u, STEP_UP);
+      const pv = sm((u - 0.14) / 0.58);
+      s.x = mix(seg.from.x, seg.to.x, pv);
+      s.yOff = mix(seg.from.yOff, seg.to.yOff, pv);
+      s.zScale = mix(seg.from.zScale, seg.to.zScale, pv);
+      s.elev = mix(seg.from.elev ?? 0, seg.to.elev ?? 0, pv);
+      s.zone = pv > 0.5 ? (seg.to.zone ?? null) : (seg.from.zone ?? null);
+    } else if (seg.act === 'ascend') {
+      rig = rigKeys(u, ASCEND);
+      const pv = sm((u - 0.12) / 0.72), ripple = Math.sin(pv * Math.PI * 4) * 2.5 * Math.sin(pv * Math.PI);
+      s.x = mix(seg.from.x, seg.to.x, pv);
+      s.yOff = mix(seg.from.yOff, seg.to.yOff, pv);
+      s.zScale = mix(seg.from.zScale, seg.to.zScale, pv);
+      s.elev = mix(seg.from.elev ?? 0, seg.to.elev ?? 0, pv) + ripple;
+      s.zone = pv > 0.45 ? (seg.to.zone ?? null) : (seg.from.zone ?? null);
+    }
     else if (seg.act === 'pick' || seg.act === 'put') rig = rigKeys(u, PICK);
     else if (seg.act === 'turn') { // change of view in place: gentle turn without squashing the body flat
       const w = rest(u < 0.5 ? seg.from : seg.to); return { ...w, seg, squash: 1 - 0.06 * Math.sin(Math.PI * u) };

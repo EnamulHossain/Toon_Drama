@@ -7,12 +7,12 @@
 // =====================================================================================
 const M = require('./motion');
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-const EXPRS = ['neutral', 'happy', 'sad', 'angry', 'talking', 'surprised', 'crying', 'smug', 'worried', 'sleepy', 'scared', 'laughing', 'shy', 'confused', 'sick', 'love', 'shocked', 'determined', 'relieved', 'annoyed', 'excited', 'cry', 'smile'];
-const GESTURES = ['point', 'pointing', 'wave', 'pray', 'phone', 'scroll_phone', 'read', 'cook', 'sew', 'sip', 'pour', 'stir', 'laptop', 'gaming', 'write', 'present', 'think', 'rub_eyes', 'stretch', 'check_watch', 'take_medicine', 'nod', 'shake', 'shake_head', 'bow', 'shame', 'wipe', 'eat', 'fx', 'hand', 'clap', 'raise_hand', 'raise_hands', 'akimbo', 'shrug', 'salam', 'count', 'fist', 'thumbs_up', 'gasp', 'sigh', 'dance', 'react'];
+const EXPRS = ['neutral', 'happy', 'sad', 'angry', 'talking', 'surprised', 'crying', 'smug', 'worried', 'sleepy', 'scared', 'laughing', 'shy', 'confused', 'sick', 'love', 'shocked', 'determined', 'relieved', 'annoyed', 'excited', 'cry', 'smile', 'possessed'];
+const GESTURES = ['point', 'pointing', 'wave', 'pray', 'phone', 'scroll_phone', 'read', 'cook', 'dig', 'lean', 'peek', 'sew', 'sip', 'pour', 'stir', 'laptop', 'gaming', 'write', 'present', 'think', 'rub_eyes', 'stretch', 'check_watch', 'take_medicine', 'nod', 'shake', 'shake_head', 'bow', 'shame', 'wipe', 'eat', 'fx', 'hand', 'clap', 'raise_hand', 'raise_hands', 'akimbo', 'shrug', 'salam', 'count', 'fist', 'thumbs_up', 'gasp', 'sigh', 'dance', 'react'];
 const REACTIONS = ['startle', 'flinch', 'eyes_down', 'look_away', 'lean_in', 'gasp', 'sigh', 'freeze', 'recoil'];
 const STAGE = ['cam_zoom_in', 'cam_zoom_out', 'cam_pan_left', 'cam_pan_right', 'cam_shake', 'lamp_on', 'lamp_off', 'day_to_night', 'steam_rise', 'screen_glow', 'page_flip', 'door_open', 'curtain_sway', 'brake', 'bus_depart'];
 const POSTURE = { sit: 'sit', sit_down: 'sit', floor: 'floor', stand: 'stand', stand_up: 'stand', lie: 'lie', sleep: 'lie', wake: 'sit_up', sit_up: 'sit_up', kneel: 'kneel', kneel_one: 'kneel_one', kneel_sit: 'kneel_sit', squat: 'squat', sajda: 'sajda', ruku: 'ruku' };
-const BODY = ['enter', 'enter_left', 'enter_right', 'exit', 'exit_left', 'exit_right', 'walk', 'run', 'run_left', 'run_right', 'pace', 'come', 'away', 'backstep', 'walk_with', 'walk_hand', 'climb', 'push', 'pull', 'jump', 'fall', 'pick', 'put', 'give', 'throw', 'hug', 'open_door', 'face', 'headload', 'unload', 'hold', 'carry', 'drop', 'look', 'turn', 'prop', 'then', 'wait',
+const BODY = ['enter', 'enter_left', 'enter_right', 'exit', 'exit_left', 'exit_right', 'walk', 'run', 'run_left', 'run_right', 'stagger', 'pace', 'come', 'away', 'backstep', 'walk_with', 'walk_hand', 'climb', 'descend', 'ascend', 'climb_out', 'step_up', 'push', 'pull', 'jump', 'fall', 'faint', 'lie_down', 'kneel_dig', 'grab_shoulder', 'pick', 'put', 'give', 'snatch', 'throw', 'hug', 'open_door', 'face', 'headload', 'unload', 'hold', 'carry', 'drop', 'look', 'turn', 'prop', 'then', 'wait',
   'ride', 'get_off', 'hold_child', 'put_down', 'shove', 'slap', 'fight', 'console', 'support', 'close_door'];
 const TOONFX = ['dust', 'speedlines', 'stars', 'impact', 'pop'];
 const COMBO = ['bonk', 'crash', 'slip', 'chase', 'zip_out'];                                     // several verbs and effects in one word                                    // see toonfx.js
@@ -43,8 +43,25 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
   const at = (id) => Math.max(cur[id] ?? 0, floorT);
   const need = (x, raw) => { if (!state[x]) err(`${where} "${raw}": "${x}" is not in the scene cast (add it to cast, use @off to enter later)`); return state[x]; };
   const others = (id) => Object.keys(state).filter(i => i !== id && state[i].vis && !state[i].on);
-  const doors = () => k.anchors?.().doors ?? [], seats = () => k.anchors?.().seats ?? [];
+  const doors = () => k.anchors?.().doors ?? [], seats = () => k.anchors?.().seats ?? [], zones = () => k.anchors?.().zones ?? [];
   const nearest = (l, x) => [...l].sort((p, q) => Math.abs(p.x - x) - Math.abs(q.x - x))[0];
+  /** resolve an elevation zone by id, kind, or nearest zone matching direction ('down' | 'up') */
+  const findZone = (name, x, dir) => {
+    const zs = zones(); if (!zs.length) return null;
+    if (name && isNaN(+name)) {
+      const byId = zs.find(z => z.id === name); if (byId) return byId;
+      const byKind = zs.filter(z => z.kind === name); if (byKind.length) return byKind.sort((a, c) => Math.abs((a.x + a.x2) / 2 - x) - Math.abs((c.x + c.x2) / 2 - x))[0];
+      return null;
+    }
+    const pool = dir === 'down' ? zs.filter(z => z.elev < 0) : dir === 'up' ? zs.filter(z => z.elev > 0) : zs;
+    if (!pool.length) return null;
+    return pool.sort((a, c) => Math.abs((a.x + a.x2) / 2 - x) - Math.abs((c.x + c.x2) / 2 - x))[0];
+  };
+  /** nearest point on the edge of a zone (with optional inset) */
+  const zoneRimX = (z, fromX, inset = 0) => {
+    const mid = (z.x + z.x2) / 2, useLeft = fromX <= mid;
+    return clamp(useLeft ? z.x + inset : z.x2 - inset, Math.min(z.x, z.x2) + Math.min(0, inset), Math.max(z.x, z.x2) - Math.min(0, inset));
+  };
   /** where a person stands in the threshold of a door of the location, at the size that fits the door */
   const doorSpot = (d) => ({ depth: 0, zScale: clamp(d.h * 0.88 / (272 * k.sc), 0.4, 0.95), yOff: (d.y + 4 - k.floor) / k.sc });
   /** a free chair / sofa / bench / bed of the location: by name from anywhere, otherwise only one that is close */
@@ -85,6 +102,7 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
     if (state[id].headProp) return 'load';
     const o = chars[id], e = b.face?.[id] ?? (b.by === id ? b.emotion : null);
     if (o.gait && M.GAITS[o.gait]) return o.gait;
+    if (o.bodyProfile?.gait && M.GAITS[o.bodyProfile.gait] && o.bodyProfile.gait !== 'normal') return o.bodyProfile.gait;
     if (o.old || o.prop === 'stick') return 'old';
     if (e === 'angry') return 'angry';
     if (['sad', 'crying', 'sick', 'sleepy'].includes(e)) return 'tired';
@@ -112,7 +130,7 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
   };
   const standUp = (id) => { if (state[id].post !== 'stand') posture(id, 'stand'); };
   /** locomotion to x and/or another depth layer */
-  function move(id, { x, depth, style, run, back, hide, d, extra, elev }) {
+  function move(id, { x, depth, style, run, back, hide, d, extra, elev, zone }) {
     const s = state[id]; if (s.ride) getOff(id); standUp(id);
     if (!depth && s.back) depth = s.back; if (s.back) s.back = null;                                    // from the sofa or the door back to the own layer
     const u = depth ? (unit(id) + k.sc * depth.zScale * (chars[id].__scale ?? 1)) / 2 : unit(id), tx = x ?? s.x, dz = depth ? (depth.yOff - s.yOff) * k.sc * 3.2 : 0, dx = tx - s.x, dist = Math.hypot(dx, dz);
@@ -131,7 +149,7 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
     return push(id, { kind: 'move', view: inDepth ? (dz > 0 !== !!back ? 'front' : 'back') : 'side', d: dur, dist: dist / u, G, dir: fdir, back,
       ...(ant ? { antF: ant / dur, antK: G.run ? 1.35 : G === M.GAITS.angry ? 1.2 : [M.GAITS.old, M.GAITS.tired, M.GAITS.load, M.GAITS.limp].includes(G) ? 0.55 : 1 } : {}),
       turnIn, turnOut: !hide, ...(extra ?? {}) },
-      { x: tx, vset: null, fdir, ...(depth ?? {}), ...(elev !== undefined ? { elev } : {}), ...(hide ? { vis: false } : {}) });
+      { x: tx, vset: null, fdir, ...(depth ?? {}), ...(elev !== undefined ? { elev } : {}), ...(zone !== undefined ? { zone } : {}), ...(hide ? { vis: false } : {}) });
   }
   /** "900", "b", "left", "900@back", "@front" -> { x, depth }. Next to a person = talking distance, on their layer */
   const target = (spec, id) => {
@@ -278,6 +296,75 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
         const it = addItem(id, { kind: 'stairs', x0: st.x, dir: Math.sign(dx) || 1, half: Math.abs(dx) / n, n, rise: 17 * u });
         move(id, { x: x1, style: 'climb', elev: n * it.rise, extra: { stairs: { it, unit: u } } }); break;
       }
+      case 'descend': { // "descend:a[:pit][>x]" or "descend:a:120" lowers into a pit zone or steps down from a raised platform
+        standUp(id);
+        const u = unit(id), curElev = st.elev ?? 0, curZ = st.zone ? findZone(st.zone, st.x) : null;
+        const explicitNum = a1 !== undefined && !isNaN(+a1) ? Math.abs(+a1) : null;
+        const wantsDownToGround = !a1 && curElev > 4;
+        const z = wantsDownToGround ? null : (a1 && isNaN(+a1) ? findZone(a1, st.x, 'down') : (!explicitNum ? findZone(null, st.x, 'down') : null));
+        if (a1 && isNaN(+a1) && !z) warn(`${where}: unknown zone "${a1}" in "${raw}" (known: ${zones().map(q => q.id).join(', ') || 'none'})`);
+        if (z) {
+          const targetElev = z.elev, targetYOff = z.yOff ?? st.yOff;
+          const rimX = zoneRimX(z, st.x, -42 * u);
+          const insideX = rhs !== undefined ? clamp(target(rhs, id).x, z.x + 28 * u, z.x2 - 28 * u) : clamp(zoneRimX(z, st.x, 82 * u), z.x + 28 * u, z.x2 - 28 * u);
+          const dir = Math.sign(insideX - st.x) || faceOf(id);
+          if (st.zone !== z.id && Math.abs(st.x - rimX) > 36 * u && (st.x < z.x - 10 || st.x > z.x2 + 10)) move(id, { x: rimX });
+          const drop = Math.max(20, Math.abs(curElev - targetElev));
+          push(id, { kind: 'act', act: 'descend', d: clamp(0.85 + drop / 260, 0.9, 1.85), dir, zone: z.id, turnIn: true, turnOut: true },
+            { x: insideX, fdir: dir, elev: targetElev, yOff: targetYOff, zone: z.id, vset: null });
+        } else {
+          const targetElev = wantsDownToGround ? 0 : curElev - (explicitNum ?? 110);
+          const targetX = rhs !== undefined ? target(rhs, id).x : (wantsDownToGround && curZ ? zoneRimX(curZ, st.x, -56 * u) : st.x + faceOf(id) * 44 * u);
+          const dir = Math.sign(targetX - st.x) || faceOf(id);
+          const drop = Math.max(20, Math.abs(curElev - targetElev));
+          push(id, { kind: 'act', act: 'descend', d: clamp(0.85 + drop / 260, 0.9, 1.85), dir, turnIn: true, turnOut: true },
+            { x: targetX, fdir: dir, elev: targetElev, yOff: wantsDownToGround ? 0 : st.yOff, zone: targetElev === 0 ? null : st.zone ?? null, vset: null });
+        }
+        break;
+      }
+      case 'climb_out': { // "climb_out:a[>x]" hoists up out of a pit or lowered zone back onto ground level (elev = 0)
+        standUp(id);
+        const u = unit(id), curElev = st.elev ?? 0;
+        if (curElev >= -4 && !st.zone) { warn(`${where}: "${raw}": ${id} is not in a lowered zone or pit`); break; }
+        const curZ = st.zone ? findZone(st.zone, st.x) : findZone(null, st.x, 'down');
+        const dstX = rhs !== undefined ? target(rhs, id).x : (curZ ? zoneRimX(curZ, st.x, -76 * u) : st.x + faceOf(id) * 90 * u);
+        if (curZ) {
+          const exitSide = dstX <= (curZ.x + curZ.x2) / 2 ? curZ.x : curZ.x2;
+          const insideEdge = exitSide + (dstX <= (curZ.x + curZ.x2) / 2 ? 54 * u : -54 * u);
+          if (Math.abs(st.x - insideEdge) > 36 * u) move(id, { x: clamp(insideEdge, curZ.x + 24 * u, curZ.x2 - 24 * u) });
+        }
+        const dir = Math.sign(dstX - st.x) || faceOf(id);
+        const rise = Math.max(24, Math.abs(curElev));
+        push(id, { kind: 'act', act: 'climb_out', d: clamp(1.0 + rise / 210, 1.05, 2.0), dir, turnIn: true, turnOut: true },
+          { x: dstX, fdir: dir, elev: 0, yOff: 0, zone: null, vset: null });
+        break;
+      }
+      case 'step_up': case 'ascend': { // "step_up:a[:veranda][>x]" or "ascend:a[:zone|elev][>x]" raises onto a plinth/platform/stairs
+        standUp(id);
+        const u = unit(id), curElev = st.elev ?? 0, isStep = verb === 'step_up';
+        const explicitNum = a1 !== undefined && !isNaN(+a1) ? Math.abs(+a1) : null;
+        const wantsGround = !a1 && curElev < -4;
+        const z = wantsGround ? null : (a1 && isNaN(+a1) ? findZone(a1, st.x, 'up') : (!explicitNum ? findZone(null, st.x, 'up') : null));
+        if (a1 && isNaN(+a1) && !z) warn(`${where}: unknown zone "${a1}" in "${raw}" (known: ${zones().map(q => q.id).join(', ') || 'none'})`);
+        if (z) {
+          const targetElev = z.elev, targetYOff = z.yOff ?? st.yOff;
+          const rimX = zoneRimX(z, st.x, -44 * u);
+          const insideX = rhs !== undefined ? clamp(target(rhs, id).x, z.x + 28 * u, z.x2 - 28 * u) : clamp(zoneRimX(z, st.x, 86 * u), z.x + 28 * u, z.x2 - 28 * u);
+          const dir = Math.sign(insideX - st.x) || faceOf(id);
+          if (st.zone !== z.id && Math.abs(st.x - rimX) > 36 * u && (st.x < z.x - 10 || st.x > z.x2 + 10)) move(id, { x: rimX });
+          const rise = Math.max(16, Math.abs(targetElev - curElev));
+          push(id, { kind: 'act', act: isStep || rise < 52 ? 'step_up' : 'ascend', d: clamp((isStep ? 0.72 : 0.95) + rise / 240, 0.75, 1.9), dir, zone: z.id, turnIn: true, turnOut: true },
+            { x: insideX, fdir: dir, elev: targetElev, yOff: targetYOff, zone: z.id, vset: null });
+        } else {
+          const targetElev = wantsGround ? 0 : curElev + (explicitNum ?? (isStep ? 36 : 84));
+          const targetX = rhs !== undefined ? target(rhs, id).x : st.x + faceOf(id) * (isStep ? 46 : 74) * u;
+          const dir = Math.sign(targetX - st.x) || faceOf(id);
+          const rise = Math.max(16, Math.abs(targetElev - curElev));
+          push(id, { kind: 'act', act: isStep || rise < 52 ? 'step_up' : 'ascend', d: clamp((isStep ? 0.72 : 0.95) + rise / 240, 0.75, 1.9), dir, turnIn: true, turnOut: true },
+            { x: targetX, fdir: dir, elev: targetElev, yOff: wantsGround ? 0 : st.yOff, zone: targetElev === 0 ? null : st.zone ?? null, vset: null });
+        }
+        break;
+      }
       case 'push': case 'pull': {
         standUp(id);
         const name = a1 ?? 'cardboard_box', u = unit(id), side = verb === 'pull' ? -1 : 1, t = target(rhs, id), it = openItem(name); knownProp(name);
@@ -298,6 +385,33 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
         push(id, { kind: 'act', act: 'fall', d: 1.15, dir: fdir, turnIn: true }, { post: 'lie', prop: null, bed: null, fdir, vset: null, sleep: false });
         const it = items[items.length - 1]; if (it?.dropOf === id) { delete it.dropOf; it.since = tl[id][tl[id].length - 1]; it.frac = 0.3; }
         break;
+      }
+      case 'faint': { // dizzy hand to forehead, knees buckle, slumps unconscious onto floor
+        standUp(id); if (st.prop) { const dp = st.prop; addItem(id, { name: dp.name, value: dp.value, x: st.x + faceOf(id) * 48 * unit(id), dropOf: id }); }
+        const fdir = a1 === 'left' ? 1 : a1 === 'right' ? -1 : faceOf(id);
+        push(id, { kind: 'act', act: 'faint', d: 1.75, dir: fdir, turnIn: true }, { post: 'lie', prop: null, bed: null, fdir, vset: null, sleep: true });
+        const it = items[items.length - 1]; if (it?.dropOf === id) { delete it.dropOf; it.since = tl[id][tl[id].length - 1]; it.frac = 0.45; }
+        break;
+      }
+      case 'lie_down': { // smart lie down: uses bed automatically if present (unless ":floor")
+        posture(id, 'lie', { place: a1, sleep: a2 === 'sleep' || a1 === 'sleep' }); break;
+      }
+      case 'stagger': { // exhausted, injured, or uncanny possessed staggering walk
+        const uncanny = a1 === 'uncanny' || a2 === 'uncanny';
+        move(id, { ...spot(rhs, id), style: 'stagger', extra: uncanny ? { uncanny: true } : undefined }); break;
+      }
+      case 'kneel_dig': { // drop to knees and frantically dig/scratch earth with bare hands
+        if (st.post !== 'kneel') posture(id, 'kneel', { to: rhs || a1 });
+        anim.push({ type: 'kneel_dig', id, t0: at(id), arg: a1, open: true });
+        break;
+      }
+      case 'grab_shoulder': { // approach and place hands firmly onto another character's shoulder (optional :shake)
+        const c = (rhs ?? parts[1] ?? a1 ?? '').split(':')[0], doShake = a1 === 'shake' || a2 === 'shake';
+        need(c, raw); standUp(id); sync(id, c); approach(id, c, 94); sync(id, c);
+        const dir = Math.sign(state[c].x - st.x) || 1;
+        const seg = push(id, { kind: 'act', act: 'grab_shoulder', d: doShake ? 2.2 : 1.7, dir, other: c, shake: doShake, lean: 7, turnIn: M.FRONT.has(st.post), turnOut: M.FRONT.has(st.post) }, { fdir: dir });
+        if (doShake) push(c, { kind: 'act', act: 'shaken', d: 2.2, dir: -dir, other: id, turnIn: false, turnOut: false }, { fdir: -dir });
+        hugs.push([id, seg]); break;
       }
       case 'pick': {
         standUp(id); const name = a1 ?? 'bag', u = unit(id); knownProp(name);
@@ -324,6 +438,17 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
         push(id, { kind: 'act', act: 'give', d: 1.7, dir, other: bb, prop: pr, lean: 5, turnIn: M.FRONT.has(st.post), turnOut: M.FRONT.has(st.post) }, { prop: null });
         push(bb, { kind: 'act', act: 'take', d: 1.7, dir: -dir, other: id, prop: pr, lean: 3, turnIn: M.FRONT.has(state[bb].post), turnOut: M.FRONT.has(state[bb].post) }, { prop: pr });
         if (pr.name === 'money') b.autoSfx = (b.autoSfx || []).concat('coins'); break;
+      }
+      case 'snatch': {
+        const bb = (rhs ?? '').split(':')[0]; need(bb, raw);
+        const pr = { name: a1 ?? state[bb].prop?.name ?? 'spade', value: a2 ?? state[bb].prop?.value };
+        for (const i of [id, bb]) if (!['stand', 'sit', 'floor', 'kneel', 'kneel_one', 'squat'].includes(state[i].post)) posture(i, 'stand');
+        sync(id, bb); const gap = Math.abs(state[bb].x - st.x) / ((unit(id) + unit(bb)) / 2);
+        if (gap > 136 || (gap < 76 && M.FRONT.has(st.post)) || st.yOff !== state[bb].yOff) approach(id, bb, 102);
+        const dir = Math.sign(state[bb].x - st.x) || 1; setHold(bb, pr); sync(id, bb);
+        push(id, { kind: 'act', act: 'snatch', d: 1.4, dir, other: bb, prop: pr, lean: 10, turnIn: M.FRONT.has(st.post), turnOut: M.FRONT.has(st.post) }, { prop: pr });
+        push(bb, { kind: 'act', act: 'snatched', d: 1.4, dir: -dir, other: id, prop: pr, lean: -6, turnIn: M.FRONT.has(state[bb].post), turnOut: M.FRONT.has(state[bb].post) }, { prop: null });
+        break;
       }
       case 'hug': {
         const bb = parts[1] ?? rhs; need(bb, raw); standUp(id); if (!['sit', 'floor', 'kneel', 'kneel_one', 'kneel_sit'].includes(state[bb].post)) standUp(bb); sync(id, bb); approach(id, bb, 74);

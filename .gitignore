@@ -4,3 +4,4 @@ _page*.html
 grain*.png
 output/
 node_modules/
+test/

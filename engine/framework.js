@@ -130,23 +130,23 @@ function project(opts) {
       const ms = mouthShape(oo.spk, ctx.ta, ctx.gap), m = ms && ms.m;
       if (m) {
         ex.mouth = m; if (ms.from) { ex.mouthFrom = ms.from; ex.mouthW = ms.w; }
-        if (!oo.stress) {                                          // older storyboards: a small bob while the mouth moves
-          headDy += Math.sin(ctx.T * 8.5 + seed) * 1.3;
-          if (m === 'open' || m === 'o') oo.headTilt = (oo.headTilt ?? 0) + Math.sin(ctx.T * 5.2 + seed) * 1.3;
+        if (!oo.stress && !oo.calmMotion) {                        // older storyboards: subtle bob only on lively speech, never during sad/slow scenes
+          headDy += Math.sin(ctx.T * 6.0 + seed) * 0.75;
+          if (m === 'open' || m === 'o') oo.headTilt = (oo.headTilt ?? 0) + Math.sin(ctx.T * 3.8 + seed) * 0.8;
         }
-        // subtle conversational hand gesture when standing/sitting idle while speaking
+        // subtle conversational hand gesture when standing/sitting idle while speaking (disabled in calm/sad mode)
         const idleL = !oo.poseL || oo.poseL === 'down', idleR = !oo.poseR || oo.poseR === 'down';
-        if (m !== 'line' && !oo.noTalkGesture && oo.walk === undefined && !oo.rig && !oo.rigArms && !oo.prop && !oo.propSvg && !oo.handToL && !oo.handToR && idleL && idleR) {
+        if (m !== 'line' && !oo.noTalkGesture && !oo.calmMotion && oo.walk === undefined && !oo.rig && !oo.rigArms && !oo.prop && !oo.propSvg && !oo.handToL && !oo.handToR && idleL && idleR) {
           const en = energyAt(ctx.ta) ?? 0.6;
-          const gAmt = clamp(en * 0.85, 0.22, 0.82);
-          const gPose = [14 + gAmt * (15 + 6 * Math.sin(ctx.T * 3.4 + seed)), 18 + gAmt * (40 + 14 * Math.sin(ctx.T * 4.8 + seed * 1.7))];
+          const gAmt = clamp(en * 0.55, 0.15, 0.55);
+          const gPose = [10 + gAmt * (8 + 3 * Math.sin(ctx.T * 3.0 + seed)), 12 + gAmt * (18 + 8 * Math.sin(ctx.T * 4.0 + seed * 1.7))];
           if (seed % 2 === 0) oo.poseR = gPose; else oo.poseL = gPose;
         }
       }
     }
-    if (oo.walk === undefined && !oo.rig) oo.headTilt = (oo.headTilt ?? 0) + Math.sin(ctx.T * 1.3 + seed * 2.1) * 0.45;
+    if (oo.walk === undefined && !oo.rig) oo.headTilt = (oo.headTilt ?? 0) + Math.sin(ctx.T * (oo.calmMotion ? 0.85 : 1.2) + seed * 2.1) * (oo.calmMotion ? 0.18 : 0.35);
     oo.exprOverride = ex; oo.headDy = headDy;
-    const br = 1 + 0.007 * Math.sin(ctx.T * 2.3 + seed * 2);
+    const br = 1 + 0.007 * (oo.breathAmp ?? 1) * Math.sin(ctx.T * 2.3 * (oo.breathRate ?? 1) + seed * 2);
     const s2 = sc * (base.__scale ?? 1);
     const draw = oo.__draw ?? character; delete oo.__draw;
     const svg = g(draw(oo), `translate(${x} ${y}) scale(${s2} ${s2 * br})`);

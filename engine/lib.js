@@ -75,6 +75,7 @@ const EXPR = {
   relieved:   { brow: [3, 1],   lid: 0,    mouth: 'smile', eyeStyle: 'calm_arc', fx: ['sigh_wave'] },
   annoyed:    { brow: [-5, 2],  lid: 0.42, mouth: 'tight', fx: ['anger_vein'] },
   excited:    { brow: [6, 5],   lid: 0,    mouth: 'laugh', eye: 1.14, blush: 1, fx: ['eye_sparkle'] },
+  possessed:  { brow: [-8, 6],  lid: 0.14, mouth: 'possessed_grin', eyeStyle: 'white_rolled', eye: 1.12 },
 };
 
 /** an expression on its way to another one (w = 0..1): brows, lids and eyes are numbers, the mouth morphs, eyes close before they turn into arcs or hearts */
@@ -92,7 +93,7 @@ function mixExpr(from, to, w) {
 }
 const exprOf = (o) => { const ex = o.exprFrom && o.exprW < 1 ? mixExpr(o.exprFrom, o.expr, o.exprW) : { ...(EXPR[o.expr] ?? EXPR.neutral) }; if (o.exprOverride) { Object.assign(ex, o.exprOverride); if (o.exprOverride.mouth) ex.mouthW = o.exprOverride.mouthW ?? 1; } return ex; };
 // every mouth as [half width, left corner, upper curve, lower curve, right corner]: only used while one mouth turns into another
-const MOUTHS = { line: [7, 0, 0, 0, 0], smile: [11, -3, 9, 9, -3], frown: [10, 3, -5, -5, 3], tight: [10, 2, -2, -2, 3], wavy: [10, 0, -1, 1, 0], smirk: [9, 1, 2, 2, -4], mid: [8, -2, -3, 10, -2], o: [5.5, 2, -11, 15, 2], u: [3.8, 1, -8, 12, 1], fv: [7, 0, -1, 4, 0], dent: [8, -1, -3, 7, -1], open: [11, -3, -5, 24, -3], wide: [12, -1, -3, 11, -1], laugh: [14, -4, -1, 30, -4], jaw_drop: [8, 4, -18, 26, 4], wavy_open: [12, 2, -4, 15, 2], cry: [12, 6, -6, 3, 6] };
+const MOUTHS = { line: [7, 0, 0, 0, 0], smile: [11, -3, 9, 9, -3], frown: [10, 3, -5, -5, 3], tight: [10, 2, -2, -2, 3], wavy: [10, 0, -1, 1, 0], smirk: [9, 1, 2, 2, -4], mid: [8, -2, -3, 10, -2], o: [5.5, 2, -11, 15, 2], u: [3.8, 1, -8, 12, 1], fv: [7, 0, -1, 4, 0], dent: [8, -1, -3, 7, -1], open: [11, -3, -5, 24, -3], wide: [12, -1, -3, 11, -1], laugh: [14, -4, -1, 30, -4], jaw_drop: [7.5, 4, -14, 22, 4], wavy_open: [10, 4, -6, 9, 4], cry: [11, 5, -6, 4, 5], possessed_grin: [14, -2, -3, 10, -2] };
 function mouthMorph(ex, my, ink) {
   const a = MOUTHS[ex.mouthFrom] ?? MOUTHS.line, z = MOUTHS[ex.mouth] ?? MOUTHS.line, m = z.map((v, i) => a[i] + (v - a[i]) * ex.mouthW), [w, l, u, d, q] = m;
   if (d - u < 3) return path(`M ${r(-w)} ${r(my + l)} Q 0 ${r(my + (u + d) / 2)} ${r(w)} ${r(my + q)}`, 'none', { sw: 2.6, stroke: ink });
@@ -155,6 +156,14 @@ function face(o, R, ex) {
       s += path(`M ${r(cx - rx)} ${eyeY - 1} Q ${r(cx)} ${eyeY + ry * 0.9} ${r(cx + rx)} ${eyeY - 1}`, 'none', { sw: 3.0 });
     } else if (ex.eyeStyle === 'heart') {
       s += path(`M ${r(cx)} ${eyeY + 8} C ${r(cx - 13)} ${eyeY - 1} ${r(cx - 10)} ${eyeY - 12} ${r(cx)} ${eyeY - 4} C ${r(cx + 10)} ${eyeY - 12} ${r(cx + 13)} ${eyeY - 1} ${r(cx)} ${eyeY + 8} Z`, '#e03a5a', { sw: 2 });
+    } else if (ex.eyeStyle === 'white_rolled') {
+      // Horror possessed eye: dark under-eye ring, eerie white sclera, faint rolled iris tucked under top lid
+      const wpId = uid('wpe');
+      s += ell(cx, eyeY + 3, rx * 1.15, ry * 1.12, '#2d262b', { stroke: 'none', op: 0.32 });
+      s += `<clipPath id="${wpId}"><ellipse cx="${r(cx)}" cy="${eyeY}" rx="${r(rx)}" ry="${r(ry)}"/></clipPath>`;
+      s += ell(cx, eyeY, rx, ry, '#eef3f0', { stroke: 'none' }) +
+        g(circ(cx, eyeY - ry * 0.9, 3.6 * es, '#b9c4c0', { stroke: 'none', op: 0.5 }), null, { clip: `url(#${wpId})` }) +
+        ell(cx, eyeY, rx, ry, 'none', { sw: 2.4 });
     } else {
       const lid = Math.max(0, ex.lid * (o.lidMul ?? 1) + (o.lidAdd ?? 0));
       if (lid >= 0.9) { // closed: one soft downward lash line
@@ -265,13 +274,19 @@ function face(o, R, ex) {
   if (m === 'laugh') mouthSvg += path(`M -14 ${my - 4} Q 0 ${my - 1} 14 ${my - 4} Q 12 ${my + 15} 0 ${my + 15} Q -12 ${my + 15} -14 ${my - 4} Z`, C.mouth, { sw: 2.4 }) +
     path(`M -11 ${my - 3} Q 0 ${my - 1} 11 ${my - 3} L 10 ${my + 2} Q 0 ${my + 4} -10 ${my + 2} Z`, '#fffaf4', { stroke: 'none' }) +
     path(`M -7 ${my + 10} Q 0 ${my + 5} 7 ${my + 10} Q 3 ${my + 13} 0 ${my + 13} Q -3 ${my + 13} -7 ${my + 10} Z`, C.tongue, { stroke: 'none' });
-  if (m === 'jaw_drop') mouthSvg += ell(0, my + 4, 8, 12, C.mouth, { sw: 2.4 }) + ell(0, my + 10, 4.5, 4, C.tongue, { stroke: 'none' });
-  if (m === 'wavy_open') mouthSvg += path(`M -12 ${my + 2} Q -6 ${my - 4} 0 ${my + 2} Q 6 ${my - 4} 12 ${my + 2} Q 9 ${my + 10} 0 ${my + 8} Q -9 ${my + 10} -12 ${my + 2} Z`, C.mouth, { sw: 2.2 });
-  if (m === 'cry') mouthSvg += path(`M -12 ${my + 6} Q 0 ${my - 6} 12 ${my + 6} Q 0 ${my + 2} -12 ${my + 6} Z`, C.mouth, { sw: 2.4 });
-  // the same sound is shaped by the feeling: an angry 'আ' is wide and clenched with teeth, a crying one is tall, trembling and turned down
+  if (m === 'jaw_drop') mouthSvg += ell(0, my + 4, 7.5, 10.5, '#2c1414', { sw: 2.3 }) +
+    path(`M -5 ${my - 4} Q 0 ${my - 6.5} 5 ${my - 4} L 4.6 ${my - 1.4} Q 0 ${my - 2.6} -4.6 ${my - 1.4} Z`, '#fffaf4', { stroke: 'none' }) +
+    ell(0, my + 9.5, 4.2, 3.2, '#7d3a3a', { stroke: 'none' });
+  if (m === 'wavy_open') mouthSvg += path(`M -10 ${my + 4} Q 0 ${my - 6} 10 ${my + 4} Q 5 ${my + 9} 0 ${my + 7} Q -5 ${my + 9} -10 ${my + 4} Z`, '#2c1414', { sw: 2.2 }) +
+    path(`M -6.5 ${my + 1.5} Q 0 ${my - 2.5} 6.5 ${my + 1.5} L 5.5 ${my + 3} Q 0 ${my + 0.5} -5.5 ${my + 3} Z`, '#fffaf4', { stroke: 'none' });
+  if (m === 'cry') mouthSvg += path(`M -11 ${my + 6} Q 0 ${my - 6} 11 ${my + 6} Q 6 ${my + 4} 0 ${my + 3.5} Q -6 ${my + 4} -11 ${my + 6} Z`, '#2c1414', { sw: 2.3 }) +
+    path(`M -6 ${my + 1.2} Q 0 ${my - 2.5} 6 ${my + 1.2} L 5.2 ${my + 2.8} Q 0 ${my + 0.4} -5.2 ${my + 2.8} Z`, '#fffaf4', { stroke: 'none' });
+  if (m === 'possessed_grin') mouthSvg += path(`M -14 ${my + 1} Q 0 ${my + 9} 14 ${my + 1} Q 10 ${my + 11} 0 ${my + 12} Q -10 ${my + 11} -14 ${my + 1} Z`, '#1b1416', { sw: 2.2 }) +
+    path(`M -10 ${my + 3} Q 0 ${my + 8} 10 ${my + 3} L 9 ${my + 6.4} Q 0 ${my + 10} -9 ${my + 6.4} Z`, '#dcd7cc', { stroke: 'none' });
+  // the same sound is shaped by the feeling: an angry 'আ' is wide and clenched with teeth, a crying one is gentle and downturned
   const EM = SPEECH_SHAPES.has(m) ? EMO_MOUTH[o.expr] : null;
   if (EM && mouthSvg) {
-    const wob = EM.tremble ? 1 + EM.tremble * Math.sin((o.t ?? 0) * 19) : 1;
+    const wob = EM.tremble ? 1 + EM.tremble * Math.sin((o.t ?? 0) * 10) : 1;
     mouthSvg = g(mouthSvg + (EM.teeth && ['mid', 'open', 'wide'].includes(m) ? path(`M ${-7 * EM.sx} ${my - 1.5} Q 0 ${my - 3} ${7 * EM.sx} ${my - 1.5} L ${6 * EM.sx} ${my + 1.2} Q 0 ${my + 0.6} ${-6 * EM.sx} ${my + 1.2} Z`, '#fffaf4', { stroke: 'none' }) : ''), `translate(0 ${r(my + (EM.dy ?? 0))}) scale(${EM.sx} ${(EM.sy * wob).toFixed(3)}) translate(0 ${r(-my)})`);
   }
   s += mx ? g(mouthSvg, `translate(${r(mx)} 0)`) : mouthSvg;
@@ -281,8 +296,9 @@ const SPEECH_SHAPES = new Set(['mid', 'open', 'o', 'u', 'wide', 'fv', 'dent']);
 // how a feeling reshapes a speaking mouth: sx/sy width and height, dy down-shift, teeth = clenched teeth show, tremble = shaking
 const EMO_MOUTH = {
   angry: { sx: 1.12, sy: 0.8, teeth: true }, annoyed: { sx: 1.06, sy: 0.85, teeth: true }, determined: { sx: 1.04, sy: 0.88 },
-  sad: { sx: 0.9, sy: 0.82, dy: 1.5 }, crying: { sx: 0.95, sy: 1.12, dy: 1.5, tremble: 0.1 }, worried: { sx: 0.92, sy: 0.9, dy: 0.8, tremble: 0.04 },
-  surprised: { sx: 0.86, sy: 1.2 }, shocked: { sx: 0.84, sy: 1.28 }, scared: { sx: 0.95, sy: 1.12, tremble: 0.08 },
+  sad: { sx: 0.9, sy: 0.78, dy: 1.4 }, crying: { sx: 0.92, sy: 0.92, dy: 1.5, tremble: 0.035 }, worried: { sx: 0.92, sy: 0.86, dy: 0.8, tremble: 0.025 },
+  surprised: { sx: 0.86, sy: 1.16 }, shocked: { sx: 0.84, sy: 1.22 }, scared: { sx: 0.94, sy: 1.04, tremble: 0.04 },
+  possessed: { sx: 1.16, sy: 0.92, dy: 1.0 },
   happy: { sx: 1.12, sy: 0.95 }, laughing: { sx: 1.15, sy: 1.08 }, excited: { sx: 1.12, sy: 1.1 }, shy: { sx: 0.88, sy: 0.82 }, smug: { sx: 1.06, sy: 0.85 }, sleepy: { sx: 0.9, sy: 0.8 },
 };
 
@@ -839,7 +855,24 @@ function characterSvg(o) {
   if (o.prop === 'phone') props += g(rect(-6, -11, 12, 22, '#222', { rx: 2, sw: 2 }), `translate(${o.poseR === 'phone' ? aR.hand[0] : aL.hand[0]} ${o.poseR === 'phone' ? aR.hand[1] : aL.hand[1]})`);
   if (o.prop === 'stick') props += line(aR.hand[0] + 2, aR.hand[1] - 30, aR.hand[0] + 6, -4, { stroke: '#7a5232', sw: 5 });
 
-  if (o.propSvg) { const A1 = o.propHand === 'L' ? aL : aR, hp = o.propHand === 'C' ? hc : A1.hand; props += g(o.propSvg, `translate(${hp[0]} ${hp[1]})`); if (o.propHand !== 'C' && !o.noGrip) props += gripOver(A1.hand, o.propHand === 'L' ? -1 : 1, o.skin, A1.ang); }
+  if (o.propSvg) {
+    if (o.propLock?.twoHand && o.propLock.g2 && o.propHand === 'C') {
+      // Exact Two-Hand IK Prop Lock: align prop origin & rotation directly to the solved hand-to-hand vector
+      const p1 = aL.hand, p2 = aR.hand, lk = o.propLock;
+      const gMidX = (lk.g1[0] + lk.g2[0]) / 2, gMidY = (lk.g1[1] + lk.g2[1]) / 2;
+      const handAng = Math.atan2(p2[1] - p1[1], p2[0] - p1[0]);
+      const rot = (o.propAngle !== undefined && lk.mode !== 'shaft') ? (o.propAngle * Math.PI / 180) : (handAng - lk.axis);
+      const cs = Math.cos(rot), sn = Math.sin(rot);
+      const ox = hc[0] - (gMidX * cs - gMidY * sn), oy = hc[1] - (gMidX * sn + gMidY * cs);
+      props += g(o.propSvg, `translate(${r(ox)} ${r(oy)}) rotate(${r(rot * 180 / Math.PI)})`);
+      if (!o.noGrip) props += gripOver(aL.hand, -1, o.skin, aL.ang) + gripOver(aR.hand, 1, o.skin, aR.ang);
+    } else {
+      const A1 = o.propHand === 'L' ? aL : aR, hp = o.propHand === 'C' ? hc : A1.hand;
+      const pRot = o.propAngle ? ` rotate(${r(o.propAngle)})` : '';
+      props += g(o.propSvg, `translate(${r(hp[0])} ${r(hp[1])})${pRot}`);
+      if (o.propHand !== 'C' && !o.noGrip) props += gripOver(A1.hand, o.propHand === 'L' ? -1 : 1, o.skin, A1.ang);
+    }
+  }
   if (o.headProp) props += g(o.headProp, `translate(${o.headDx ?? 0} ${headY + (o.headDy ?? 0) - R * 1.02})`);
   const shadowRx = (isWalk ? 46 - Math.abs(Math.sin(o.walk)) * 5 : 46) * (o.shSc ?? 1);
   const shdCol = o.shCol ?? `rgba(43,33,27,${(o.shOp ?? 0.19).toFixed(2)})`;
@@ -1019,9 +1052,26 @@ function characterSideSvg(o, dir) {
   }
   if (o.prop === 'bag') up += held(rect(-30, -8, 60, 46, '#3e5f8f', { rx: 4, sw: 2.8 }) + path('M -10 -8 L -10 -16 L 10 -16 L 10 -8', 'none', { sw: 2.6 }), aN.hand);
   const two = o.propHand === 'C';
-  if (o.propSvg && two) up += held(o.propSvg, C2);
+  if (o.propSvg && two) {
+    if (o.propLock?.twoHand && o.propLock.g2) {
+      // Exact Two-Hand IK Prop Lock (side view): align prop directly to solved far/near hand vector in torso space
+      const p1 = aF.hand, p2 = aN.hand, lk = o.propLock;
+      const gMidX = (lk.g1[0] + lk.g2[0]) / 2, gMidY = (lk.g1[1] + lk.g2[1]) / 2;
+      const handAng = Math.atan2(p2[1] - p1[1], p2[0] - p1[0]);
+      const rot = (o.propAngle !== undefined && lk.mode !== 'shaft') ? (o.propAngle * Math.PI / 180 - rig.torso * sd * Math.PI / 180) : (handAng - lk.axis);
+      const cs = Math.cos(rot), sn = Math.sin(rot);
+      const ox = C2[0] - (gMidX * cs - gMidY * sn), oy = C2[1] - (gMidX * sn + gMidY * cs);
+      up += g(o.propSvg, `translate(${r(ox)} ${r(oy)}) rotate(${r(rot * 180 / Math.PI)})`);
+      if (!o.noGrip) up += gripOver(aF.hand, sd, o.skin, aF.ang);
+    } else up += held(o.propSvg, C2);
+  }
   up += aN.svg;
-  if (o.propSvg && !two) { const far = o.handToN && o.propHand !== 'N' && !o.handToF && ['L', 'R'].includes(o.propHand) && (o.propHand === 'R') !== (sd > 0), q = far ? aF : aN; up += held(o.propSvg, q.hand) + (far || o.noGrip ? '' : gripOver(q.hand, sd, o.skin, q.ang)); }
+  if (o.propSvg && two && o.propLock?.twoHand && !o.noGrip) up += gripOver(aN.hand, sd, o.skin, aN.ang);
+  if (o.propSvg && !two) {
+    const far = o.handToN && o.propHand !== 'N' && !o.handToF && ['L', 'R'].includes(o.propHand) && (o.propHand === 'R') !== (sd > 0), q = far ? aF : aN;
+    const pRot = o.propAngle ? ` rotate(${r(o.propAngle)})` : '';
+    up += g(o.propSvg, `translate(${r(q.hand[0])} ${r(q.hand[1])}) rotate(${r(-rig.torso * sd)})${pRot}`) + (far || o.noGrip ? '' : gripOver(q.hand, sd, o.skin, q.ang));
+  }
   s += g(up, tf);
   if (rig.y) s = g(s, `translate(0 ${r(rig.y)})`);
   return g(shadow + s, o.tf);

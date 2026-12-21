@@ -1283,6 +1283,48 @@ const PROPS = {
 const HELD_SCALE = {tea_cup: 0.48, porcelain_cup: 0.48, clay_cup: 0.51, green_tea: 0.5, hot_chocolate: 0.51, iced_coffee: 0.53, iced_tea: 0.64, juice_glass: 0.59, milk_biscuit: 0.72, soup_bowl: 0.57, noodles: 0.57, money: 0.64, invoice: 0.68, flower: 0.85, popcorn: 0.72, headphones: 0.55, headset: 0.62, checklist: 0.64, smartphone: 0.43, smartphone_charging: 0.36, smartphone_call: 0.41, smartphone_camera: 0.41, smartphone_map: 0.41, pill_box: 0.41, button_phone: 0.43, sunglasses: 0.45, eyeglasses: 0.39, alarm_clock: 0.63, phone: 0.69, coins: 0.64, fountain_pen: 0.51, blister_pack: 0.6, wristwatch: 0.27, smartwatch: 0.3, inhaler: 0.38, dropper_bottle: 0.42, capsules: 0.39, keys: 0.52, earbuds: 0.5, perfume: 0.39, medicine_bottle: 0.47, highlighter: 0.4, mango: 0.47, glass: 0.64, crystal: 0.5, syrup_bottle: 0.52, wallet: 0.48, chocolate_bar: 0.5, butterfly: 0.52, needle: 0.47, sticky_notes: 0.59, book: 0.7, diary: 0.53, notebook: 0.62, water_bottle: 0.57, ice_cream: 0.49, pizza_slice: 0.7, candle: 0.43, coconut_drink: 0.57, honey_jar: 0.58, letter: 0.62, cleaning_spray: 0.72, water_jug: 0.64, open_book: 0.65, kids_book: 0.67, magic_book: 0.7, book_stack: 0.74, plate: 0.67, tea_pot: 0.55, brass_kettle: 0.61, pot: 0.77, biryani_pot: 0.63, breakfast_tea: 0.57, lantern: 0.65, fruit_basket: 0.91, egg_pan: 0.67, roti_tawa: 0.65, watermelon: 0.86, samosa_plate: 0.67, sweets: 0.7, cake: 0.67, pancakes: 0.74, file: 0.86, tablet_stylus: 0.78, kitchen_knife: 0.78, gift_box: 0.88, trophy: 0.92, magic_lantern: 0.82, globe: 0.81, roti_plate: 0.67, laptop: 0.62, laptop_code: 0.62, laptop_closed: 0.62, kantha_folded: 0.75, kantha: 0.73, mortar_pestle: 0.87, lab_flask: 0.81, potted_plant: 0.68, flower_vase: 0.68, paint_palette: 0.81, spade: 1.15};
 /** a prop at the size it has in someone's hand */
 const held = (name, o = {}) => { const s = PROPS[name](o), k = HELD_SCALE[name]; return k ? g(s, `scale(${k})`) : s; };
+/** Grip anchor metadata in UN-SCALED prop SVG coordinates (multiplied by HELD_SCALE[name] in gripOf).
+ *  g1 = upper/left grip, g2 = lower/right grip, mode = 'shaft' | 'cradle' | 'hang' | 'single' */
+const PROP_GRIP = {
+  // Shaft / long-handled two-hand tools
+  spade:         { twoHand: true, mode: 'shaft', g1: [-4, -34], g2: [-4, -4],  restTilt: -10 },
+  umbrella:      { twoHand: false, mode: 'shaft', g1: [0, 0] },
+  // Wide two-hand cradled objects
+  pot:           { twoHand: true, mode: 'cradle', g1: [-36, -18], g2: [36, -18] },
+  biryani_pot:   { twoHand: true, mode: 'cradle', g1: [-38, -12], g2: [38, -12] },
+  fruit_basket:  { twoHand: true, mode: 'cradle', g1: [-32, -8],  g2: [32, -8] },
+  gift_box:      { twoHand: true, mode: 'cradle', g1: [-28, 0],   g2: [28, 0] },
+  kantha_folded: { twoHand: true, mode: 'cradle', g1: [-30, 0],   g2: [30, 0] },
+  kantha:        { twoHand: true, mode: 'cradle', g1: [-32, 0],   g2: [32, 0] },
+  book_stack:    { twoHand: true, mode: 'cradle', g1: [-24, 0],   g2: [24, 0] },
+  open_book:     { twoHand: true, mode: 'cradle', g1: [-26, 2],   g2: [26, 2] },
+  kids_book:     { twoHand: true, mode: 'cradle', g1: [-24, 2],   g2: [24, 2] },
+  magic_book:    { twoHand: true, mode: 'cradle', g1: [-26, 2],   g2: [26, 2] },
+  laptop:        { twoHand: true, mode: 'cradle', g1: [-30, 8],   g2: [30, 8] },
+  laptop_code:   { twoHand: true, mode: 'cradle', g1: [-30, 8],   g2: [30, 8] },
+  laptop_closed: { twoHand: true, mode: 'cradle', g1: [-28, 0],   g2: [28, 0] },
+  notebook:      { twoHand: true, mode: 'cradle', g1: [-20, 0],   g2: [20, 0] },
+  plate:         { twoHand: true, mode: 'cradle', g1: [-28, 0],   g2: [28, 0] },
+  roti_plate:    { twoHand: true, mode: 'cradle', g1: [-28, 0],   g2: [28, 0] },
+  samosa_plate:  { twoHand: true, mode: 'cradle', g1: [-28, 0],   g2: [28, 0] },
+  watermelon:    { twoHand: true, mode: 'cradle', g1: [-26, 0],   g2: [26, 0] },
+  cake:          { twoHand: true, mode: 'cradle', g1: [-28, 2],   g2: [28, 2] },
+  // Hanging / handle single-hand props
+  bag:           { twoHand: false, mode: 'hang', g1: [0, -28] },
+  shopping_bag:  { twoHand: false, mode: 'hang', g1: [0, -24] },
+  lantern:       { twoHand: false, mode: 'hang', g1: [0, -30] },
+  magic_lantern: { twoHand: false, mode: 'hang', g1: [0, -30] },
+};
+/** Scaled grip descriptor in figure-space coordinates for a held prop */
+function gripOf(name) {
+  const k = HELD_SCALE[name] ?? 1, meta = PROP_GRIP[name];
+  if (!meta) return { name, twoHand: false, mode: 'single', scale: k, g1: [0, 0], g2: null };
+  const g1 = [meta.g1[0] * k, meta.g1[1] * k];
+  const g2 = meta.g2 ? [meta.g2[0] * k, meta.g2[1] * k] : null;
+  const sep = g2 ? Math.hypot(g2[0] - g1[0], g2[1] - g1[1]) : 0;
+  const axis = g2 ? Math.atan2(g2[1] - g1[1], g2[0] - g1[0]) : 0;
+  return { name, twoHand: !!meta.twoHand, mode: meta.mode, scale: k, g1, g2, sep, axis, restTilt: meta.restTilt ?? 0 };
+}
 
 function portrait(L2, o, opts = {}) {
   const head = L2.head({ skin: C.skin, R: 30, ...o, __withHairBack: true }, o.R ?? 30, { ...L2.EXPR[opts.expr ?? 'neutral'] });
@@ -1294,4 +1336,4 @@ function portrait(L2, o, opts = {}) {
   }
   return s;
 }
-module.exports = { PROPS, held, HELD_SCALE, portrait, kanthaPattern, list: Object.keys(PROPS) };
+module.exports = { PROPS, held, HELD_SCALE, PROP_GRIP, gripOf, portrait, kanthaPattern, list: Object.keys(PROPS) };

@@ -9,7 +9,7 @@ module.exports = ({ path, circ, ell, line, rect, g, uid, r, clamp, C }) => {
   // mouth: [how far open 0..1.3, corner x, corner y, lips pushed forward]
   const MOUTH = {
     line: [0, 38, 36, 0], smile: [0, 33, 30.5, 0], frown: [0, 35, 41, 0.5], tight: [0, 36, 36.5, -1], wavy: [0, 35, 38, 0], smirk: [0, 33, 32, 0],
-    mid: [0.34, 38, 35, 0], u: [0.22, 41, 36, 2.5], fv: [0.12, 37, 35.5, 0.5], dent: [0.3, 38, 35, 0], wide: [0.3, 32.5, 34.6, -1], o: [0.5, 43, 37, 3], open: [0.78, 35, 35, 0], laugh: [1.0, 30, 29, -0.5], jaw_drop: [1.25, 38, 38, 0], wavy_open: [0.5, 34, 40, 0], cry: [0.62, 33, 42, 0],
+    mid: [0.34, 38, 35, 0], u: [0.22, 41, 36, 2.5], fv: [0.12, 37, 35.5, 0.5], dent: [0.3, 38, 35, 0], wide: [0.3, 32.5, 34.6, -1], o: [0.5, 43, 37, 3], open: [0.78, 35, 35, 0], laugh: [1.0, 30, 29, -0.5], jaw_drop: [1.05, 38, 38, 0], wavy_open: [0.42, 35, 40, 0], cry: [0.52, 34, 41, 0], possessed_grin: [0.38, 30, 33, -1],
   };
   const mouthOf = (ex) => {
     const b = MOUTH[ex.mouth] ?? MOUTH.line, a = MOUTH[ex.mouthFrom];
@@ -28,6 +28,15 @@ module.exports = ({ path, circ, ell, line, rect, g, uid, r, clamp, C }) => {
     if (ex.eyeStyle === 'happy_arc') return path(`M 23 ${cy + 4} Q 32 ${cy - 10} 41 ${cy + 3}`, 'none', { sw: 3.4 });
     if (ex.eyeStyle === 'calm_arc') return path(`M 23 ${cy - 1} Q 32 ${cy + 8} 41 ${cy - 1}`, 'none', { sw: 3 });
     if (ex.eyeStyle === 'heart') return path(`M 33 ${cy + 8} C 23 ${cy - 1} 25 ${cy - 12} 33 ${cy - 4} C 40 ${cy - 12} 43 ${cy - 1} 33 ${cy + 8} Z`, '#e03a5a', { sw: 2 });
+    if (ex.eyeStyle === 'white_rolled') {
+      const shp = `M ${X(40.5)} ${Y(-8)} Q ${X(43.8)} ${Y(1)} ${X(39)} ${Y(8.6)} Q ${X(28)} ${Y(9.2)} ${X(22)} ${Y(1.5)} Q ${X(29)} ${Y(-8.8)} ${X(40.5)} ${Y(-8)} Z`;
+      const wp = uid('pwe');
+      return ell(33, cy + 3, 12 * es, 10 * es, '#2d262b', { stroke: 'none', op: 0.32 }) +
+        `<clipPath id="${wp}"><path d="${shp}"/></clipPath>` +
+        path(shp, '#eef3f0', { stroke: 'none' }) +
+        g(ell(34, cy - 6.5 * es, 3.2 * es, 3.6 * es, '#b9c4c0', { stroke: 'none', op: 0.5 }), null, { clip: `url(#${wp})` }) +
+        path(shp, 'none', { sw: 2.3 });
+    }
     const lid = Math.max(0, ex.lid * (o.lidMul ?? 1) + (o.lidAdd ?? 0));
     const lash = o.lashes && o.gender !== 'male' && !['child', 'baby', 'toddler'].includes(o.age);
     if (lid >= 0.9) return path(`M 23 ${cy + 2} Q 33 ${cy + 8.5} 41 ${cy + 3}`, 'none', { sw: 2.8 }) + (lash ? path(`M 40 ${cy + 4} l 5 2.5 M 36 ${cy + 6} l 4 4`, 'none', { sw: 2 }) : '');
@@ -139,7 +148,8 @@ module.exports = ({ path, circ, ell, line, rect, g, uid, r, clamp, C }) => {
     const lip = woman && !kid && o.lips ? o.lips : C.ink, ux = 46.6 + out * 0.6, lx = 45.4 + out * 0.6 - op * 1.5;
     if (op > 0.06) {
       const d = `M ${r(cx)} ${r(cy + j * 0.25)} Q ${r((cx + ux) / 2)} ${r(34.4)} ${r(ux)} 35.4 L ${r(lx)} ${r(36.4 + j)} Q ${r((cx + lx) / 2)} ${r(cy + 2 + j * 1.15)} ${r(cx)} ${r(cy + j * 0.25)} Z`, m = uid('pm');
-      s += path(d, C.mouth, { sw: 2.2 }) + `<clipPath id="${m}"><path d="${d}"/></clipPath>` + g((op > 0.6 ? rect(cx, 32, 20, 5.4, '#fffaf4', { stroke: 'none' }) : '') + ell(lx - 5, 39 + j, 7, 3.4, C.tongue, { stroke: 'none' }), null, { clip: `url(#${m})` });
+      const darkM = ['wavy_open', 'cry', 'jaw_drop', 'possessed_grin'].includes(ex.mouth);
+      s += path(d, darkM ? '#241416' : C.mouth, { sw: 2.2 }) + `<clipPath id="${m}"><path d="${d}"/></clipPath>` + g((op > 0.35 ? rect(cx, 32, 20, 5.0, '#f2efe6', { stroke: 'none' }) : '') + (darkM ? '' : ell(lx - 5, 39 + j, 7, 3.4, C.tongue, { stroke: 'none' })), null, { clip: `url(#${m})` });
     } else s += path(`M ${r(ux + 0.6)} 35.6 Q ${r((cx + ux) / 2)} ${r(35.6 + (36 - cy) * 0.75)} ${r(cx)} ${r(cy)}`, 'none', { sw: 2.6, stroke: lip });
     if (woman && !kid && o.lips && !o.beard) s += path(`M 47.6 29 Q ${r(51.4 + out)} 30.8 ${r(50 + out)} 33.8 L ${r(ux)} 35 Q 45.6 32 47.6 29 Z M ${r(lx)} ${r(36.8 + j)} Q ${r(50 + out - op * 2)} ${r(38 + j)} ${r(47.4 + out * 0.5 - op * 2)} ${r(41.2 + j)} Q ${r(45 - op * 2)} ${r(40 + j)} ${r(lx)} ${r(36.8 + j)} Z`, o.lips, { stroke: 'none', op: 0.85 });
     s += mustache(o);

@@ -1,4 +1,5 @@
 // =====================================================================================
+const { resolveProfile } = require('./body_profile');
 //  CHARACTER DESIGNER — turns a plain-language design spec (written by the AI from the script)
 //  into a lib.character() parameter object, so ANY cast can be built: elders, women, girls,
 //  boys, babies, villagers, office people, doctors, police, imams… plus animals.
@@ -171,7 +172,10 @@ function design(spec) {
   o.__scale = (spec.scale ?? 1) * A.sc * (o.heightJit ?? 1);
   o.__desc = spec.description ?? `${spec.name ?? spec.id}: ${age} ${spec.gender ?? ''} ${ot}`;
   o.__name = spec.name ?? spec.id; o.__id = spec.id; o.__female = female; o.__age = age;
-  if (spec.gait) o.gait = spec.gait;                // how this person walks: normal old child tired angry happy limp sneak
+  o.bodyProfile = resolveProfile(spec);
+  o.profileId = o.bodyProfile.id;
+  if (spec.gait) o.gait = spec.gait;                // explicit gait overrides body profile default
+  else if (o.bodyProfile.gait && o.bodyProfile.gait !== 'normal') o.gait = o.bodyProfile.gait;
   if (spec.silhouette) o.__silhouette = true;
   if (spec.params) Object.assign(o, spec.params);   // raw lib params win (fine-tuning)
   return o;

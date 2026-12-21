@@ -8,9 +8,9 @@ const fs = require('fs'), path = require('path'), { spawnSync } = require('child
 const EMO = () => require('./actions').EXPRS;
 const TIME_NAMES = ['morning', 'day', 'golden', 'dusk', 'night', 'evening', 'sunset', 'afternoon', 'noon', 'dawn', 'midnight'];
 const KNOWN = {
-  top: 'title bubbles titleCard endCard endMusic endStinger characters locations voice narrator scenes fix gaps gestures cuts library intro recap toon grade lighting reactions tail autoSound skipLines levels physics description soundNotes notes vertical aspect episode language plan',
-  scene: 'location time weather toon cast mood music memory transition ambience acoustics grade lighting particles dof physics tint title name beats note notes',
-  beat: 'by say lines vo emotion face facing fx shot on ots move ease dof particles style bubbleStyle gesture do insert sfx dur pause transition split splitLoc grade lighting physics jcut lcut lowerThird angle toon talk vignette reactions shake note notes',
+  top: 'title bubbles titleCard endCard endMusic endStinger characters locations voice narrator scenes fix gaps gestures cuts library intro recap toon grade lighting reactions tail autoSound skipLines levels physics description soundNotes notes vertical aspect episode language plan autoSplit validateActions',
+  scene: 'location time weather toon cast mood music memory transition ambience acoustics grade lighting particles dof physics tint title name beats note notes autoSplit envState',
+  beat: 'by say lines vo emotion face facing fx shot on ots move ease dof particles style bubbleStyle gesture do insert sfx dur pause transition split splitLoc grade lighting physics jcut lcut lowerThird angle toon talk vignette reactions shake note notes autoSplit possessed envState silenceDrop voiceFx autoSound',
   voice: 'audio transcript srt',
 };
 const LIST = {
@@ -123,6 +123,7 @@ function check(cfg) {
   fromEngine.forEach(W);
   if (!P) return done();
   try { for (const m of require('./qa').qa(P)) W(m); } catch (e) { H('automatic QA could not run: ' + e.message); }
+  try { require('./action_validator').validateActions(P, SP, { E, W, H }); } catch (e) { H('action validator could not run: ' + e.message); }
   if (SP.plan) try { require('./visualplan').planCheck(SP, base, E, W, H); } catch (e) { W('plan check failed: ' + e.message); }
 
   const ST = P.story, S = P.SENTS, stats = { length: +P.TOTAL.toFixed(1), scenes: (SP.scenes ?? []).length, beats: P.beats.length };

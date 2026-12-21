@@ -14,7 +14,8 @@ const { L, S, K, C, g, rect, text, line, ell, circ, kf, clamp, sm, eio, eout, ba
 const E = require('./envs');
 const { animal } = require('./animals');
 const { loadStory } = require('./story');
-const { PROPS, held, portrait } = require('./props');
+const { PROPS, held, gripOf, portrait } = require('./props');
+const { PROFILES: BODY_PROFILES } = require('./body_profile');
 const { DYN } = require('./anim_props');
 const TOPICS = require('./topics');
 const LT = require('./lighting');
@@ -158,15 +159,23 @@ function build(cfg) {
     return null;
   };
   const parseCast = (sc, k) => {
-    const st = {};
+    const st = {}, zs = k.anchors?.().zones ?? [];
     (sc.cast || []).forEach((c, i) => {
       const toks = c.split('@'), id = toks[0];
       if (!chars[id]) err(`scene ${sc.location}: unknown cast "${id}"`);
-      let p, dl = {};
-      for (const tk of toks.slice(1)) { const d = depthOf(tk); if (d) dl = d; else p = tk; }
+      let p, dl = {}, zone = null, elev = 0;
+      for (const tk of toks.slice(1)) {
+        const d = depthOf(tk);
+        if (d) { dl = d; continue; }
+        const zName = tk.startsWith('zone:') ? tk.slice(5) : tk;
+        const zMatch = zs.find(z => z.id === zName);
+        if (zMatch) { zone = zMatch.id; elev = zMatch.elev; if (zMatch.yOff !== undefined && dl.yOff === undefined) dl = { ...dl, yOff: zMatch.yOff }; continue; }
+        if (tk.startsWith('zone:')) console.warn(`screenplay warning: scene ${sc.location}: unknown zone "${zName}" on cast "${id}"`);
+        p = tk;
+      }
       const { depth = 1, zScale = 1, yOff = 0 } = dl;
       const pos = p === undefined ? undefined : isNaN(+p) ? p : +p;
-      st[id] = { x: pos === 'off' ? -400 : posX(k, pos, i), vis: pos !== 'off', post: 'stand', sit: false, floor: false, lie: false, fdir: null, vset: null, elev: 0, bed: null, headProp: null, prop: null, look: null, ride: null, on: null, kid: null, seatOn: null, back: null, layer: { depth, zScale, yOff }, depth, zScale, yOff, home: posX(k, pos === 'off' ? undefined : pos, i) };
+      st[id] = { x: pos === 'off' ? -400 : posX(k, pos, i), vis: pos !== 'off', post: 'stand', sit: false, floor: false, lie: false, fdir: null, vset: null, elev, zone, bed: null, headProp: null, prop: null, look: null, ride: null, on: null, kid: null, seatOn: null, back: null, layer: { depth, zScale, yOff }, depth, zScale, yOff, home: posX(k, pos === 'off' ? undefined : pos, i) };
     });
     return st;
   };
@@ -308,11 +317,75 @@ function build(cfg) {
     b.zK = b.camStart.z / frame(b, st, b.shot, b.on).z;
     b.prevBeat = prev;
     if (b.move === 'cam_shake') b.shake = true;
+    // Auto sub-beat split: turn multi-action beats (e.g. snatch -> descend) into crisp cinematic camera cuts
+    b.subCuts = buildSubCuts(b, D(b), st);
     prev = b;
   });
+  function buildSubCuts(b, d, st0) {
+    if (b.insert || Array.isArray(b.split) || b.autoSplit === false || b.sc.autoSplit === false || SPraw.autoSplit === false) return null;
+    if (d < 2.6 || /^(drone_pan|pan|follow)/.test(String(b.move ?? ''))) return null;
+    const TWO_ACTS = new Set(['snatch', 'give', 'hug', 'slap', 'shove', 'grab_shoulder', 'fight', 'console']);
+    const WIDE_ACTS = new Set(['descend', 'climb_out', 'step_up', 'ascend', 'fall', 'faint', 'lie_down', 'open_door']);
+    const MED_ACTS = new Set(['pick', 'put']);
+    const evs = [];
+    for (const [id, segs] of Object.entries(b.tl ?? {})) {
+      for (const sg of segs ?? []) {
+        const act = sg.act;
+        if (!act || sg.kind === 'set') continue;
+        // Skip passive mirror partners when active partner already represents the same exchange
+        if (act === 'take' || act === 'snatched' || act === 'shaken' || act === 'shoved') continue;
+        let shot = null, on = id;
+        if (TWO_ACTS.has(act)) { shot = 'two'; on = sg.other ? [id, sg.other] : id; }
+        else if (WIDE_ACTS.has(act)) { shot = 'wide'; on = id; }
+        else if (MED_ACTS.has(act)) { shot = 'medium'; on = id; }
+        if (shot) evs.push({ t0: sg.t0, t1: sg.t1, act, shot, on });
+      }
+    }
+    if (evs.length < 2) return null;
+    evs.sort((a, c) => a.t0 - c.t0);
+    // Merge overlapping/same-action events into distinct chronological action phases
+    const phases = [];
+    for (const e of evs) {
+      const last = phases[phases.length - 1];
+      if (!last) { phases.push({ ...e }); continue; }
+      const overlap = Math.min(last.t1, e.t1) - Math.max(last.t0, e.t0);
+      const minLen = Math.max(0.01, Math.min(last.t1 - last.t0, e.t1 - e.t0));
+      if (overlap / minLen > 0.35 || (e.act === last.act && e.t0 - last.t1 < 0.6)) {
+        last.t1 = Math.max(last.t1, e.t1);
+      } else phases.push({ ...e });
+    }
+    if (phases.length < 2) return null;
+    // Cap at 3 crisp sub-cuts and ensure every sub-cut lasts >= 1.15s so cuts never flicker
+    const kept = phases.slice(0, 3);
+    const cuts = [];
+    for (let i = 0; i < kept.length; i++) {
+      const t0 = i === 0 ? 0 : (kept[i - 1].t1 + kept[i].t0) / 2;
+      const t1 = i === kept.length - 1 ? d : (kept[i].t1 + kept[i + 1].t0) / 2;
+      if (t1 - t0 < 1.15) return null;
+      const midSt = stateAt(b, clamp((t0 + t1) / 2, 0, d - 0.001));
+      const f0 = frame(b, midSt, kept[i].shot, kept[i].on);
+      cuts.push({ t0: +t0.toFixed(3), t1: +t1.toFixed(3), act: kept[i].act, shot: kept[i].shot, on: kept[i].on, camStart: f0, camEnd: { ...f0, z: Math.min(f0.z * 1.045, f0.z + 0.08) } });
+    }
+    // Skip if every sub-cut would resolve to the exact same shot & actor set
+    const sigs = new Set(cuts.map(c => c.shot + '|' + [].concat(c.on).sort().join(',')));
+    return sigs.size >= 2 ? cuts : null;
+  }
   const camAt = (b, lt, st) => {
     const d = D(b);
     const camEase = b.ease ? F.easeBy(b.ease) : eio;
+    // Active auto sub-beat camera cut (clean hard cut between distinct action phases)
+    const sub = b.subCuts?.find(q => lt >= q.t0 && lt < q.t1) ?? (b.subCuts ? b.subCuts[b.subCuts.length - 1] : null);
+    if (sub) {
+      const sd = Math.max(0.1, sub.t1 - sub.t0), su = camEase(clamp((lt - sub.t0) / sd));
+      const f = frame(b, st, sub.shot, sub.on);
+      let c = { x: f.x, y: f.y, z: f.z * (1 + 0.045 * su) };
+      const k = b.kit, hw = OUT_W / 2, hh = OUT_H / 2;
+      c.z = Math.max(1, c.z);
+      c.x = clamp(c.x, hw / c.z, Math.max(hw / c.z, k.bw - hw / c.z));
+      if (!VERT || c.z >= OUT_H / H) c.y = clamp(c.y, hh / c.z, H - hh / c.z);
+      if (b.shake && lt < 0.55) c.z *= 1 + Math.sin((lt / 0.55) * Math.PI) * 0.055 * Math.exp(-2.2 * lt);
+      return c;
+    }
     let target = b.camStart;
     const follow = Object.keys(st).filter(i => (b.tl[i] ?? []).length && ([].concat(b.on ?? []).includes(i) || !b.on));
     if ((follow.length && !String(b.move).startsWith('drone_pan')) || b.move === 'follow') {
@@ -359,9 +432,9 @@ function build(cfg) {
   const hash = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
   /** hands of someone speaking: one soft stroke every ~1.5 s, its shape chosen by the emotion */
   const TALK = {
-    neutral: [[[8, 4], [22, 58]], [[16, 42], [22, 58]]], happy: [[[26, 66], [26, 66]], [[8, 4], [34, 84]]], excited: [[[40, 110], [40, 110]], [[26, 70], [26, 70]]],
-    angry: [[[8, 4], [58, 96]], [[30, -50], [30, -50]]], sad: [[[8, 4], [26, -112]], [[12, 14], [14, 22]]], crying: [[[8, 4], [26, -118]]], worried: [[[18, -62], [18, -62]], [[8, 4], [24, -100]]],
-    surprised: [[[30, 84], [30, 84]]], confused: [[[30, 72], [30, 72]], [[8, 4], [18, -148]]], determined: [[[8, 4], [30, -60]], [[8, 4], [50, 84]]], love: [[[22, -100], [22, -100]]], shy: [[[16, -58], [16, -58]]],
+    neutral: [[[8, 4], [14, 24]], [[10, 18], [14, 26]]], happy: [[[14, 28], [14, 28]], [[8, 4], [18, 36]]], excited: [[[20, 42], [20, 42]], [[14, 30], [14, 30]]],
+    angry: [[[8, 4], [24, 44]], [[18, -28], [18, -28]]], sad: [[[8, 4], [14, -36]], [[10, 10], [12, 16]]], crying: [[[8, 4], [16, -42]]], worried: [[[12, -26], [12, -26]], [[8, 4], [14, -34]]],
+    surprised: [[[18, 36], [18, 36]]], confused: [[[16, 32], [16, 32]], [[8, 4], [14, -44]]], determined: [[[8, 4], [18, -32]], [[8, 4], [22, 38]]], love: [[[14, -36], [14, -36]]], shy: [[[12, -28], [12, -28]]],
   };
   TALK.laughing = TALK.happy; TALK.shocked = TALK.surprised; TALK.scared = TALK.worried; TALK.annoyed = TALK.angry; TALK.relieved = TALK.happy; TALK.talking = TALK.neutral; TALK.smug = TALK.determined; TALK.sick = TALK.sad;
   // -------- expressions in time: what the face shows at any moment, and what it is changing from
@@ -388,16 +461,17 @@ function build(cfg) {
   /** how an expression carries head and body */
   function moodOf(expr, c, lt, look) {
     const m = { lookY: 0, lidAdd: 0, headTilt: 0, headDx: 0, headDy: 0, lean: 0, sq: 0 };
-    if (expr === 'sad' || expr === 'crying') { m.lookY = 0.5; m.lidAdd = 0.15; m.headDy = 2; }
-    if (expr === 'shy') { m.headTilt = -5; m.lookY = 0.35; }
-    if (expr === 'smug') m.headTilt = 4;
-    if (expr === 'worried' || expr === 'confused') m.headTilt = (look || 1) * 2.5;
-    if (expr === 'laughing') { m.headDy = -Math.abs(Math.sin(c.T * 11)) * 1.0; m.sq = Math.sin(c.T * 11) * 0.008; }
-    if (expr === 'crying') { m.headDx = Math.sin(c.T * 20) * 1.0; m.headDy = Math.abs(Math.sin(c.T * 9)) * 1.5; }
-    if (expr === 'sleepy') { m.headTilt = Math.sin(c.T * 1.6) * 5; m.headDy = Math.max(0, Math.sin(c.T * 1.6)) * 3.5; }
-    if (expr === 'angry') m.lean = (look || 1) * 3.5;
-    if (expr === 'excited') { m.headDy = -Math.abs(Math.sin(c.T * 7)) * 1.2; m.sq = Math.sin(c.T * 9) * 0.008; }
-    if (expr === 'shocked' || expr === 'scared') { m.headDx = -3 * (look || 1); m.headDy = -1.8; m.lean = -2.5 * (look || 1); }
+    if (expr === 'sad' || expr === 'crying') { m.lookY = 0.52; m.lidAdd = 0.16; m.headDy = 2.4; }
+    if (expr === 'shy') { m.headTilt = -4.2; m.lookY = 0.35; }
+    if (expr === 'smug') m.headTilt = 3.5;
+    if (expr === 'worried' || expr === 'confused') m.headTilt = (look || 1) * 2.2;
+    if (expr === 'laughing') { m.headDy = -Math.abs(Math.sin(c.T * 8)) * 0.8; m.sq = Math.sin(c.T * 8) * 0.004; }
+    if (expr === 'crying') { m.headDx = Math.sin(c.T * 2.0) * 0.45; m.headTilt = Math.sin(c.T * 1.1) * 0.9; m.headDy = 2.6 + Math.sin(c.T * 1.6) * 0.5; }
+    if (expr === 'sleepy') { m.headTilt = Math.sin(c.T * 1.1) * 3.5; m.headDy = Math.max(0, Math.sin(c.T * 1.1)) * 2.2; }
+    if (expr === 'angry') m.lean = (look || 1) * 3.0;
+    if (expr === 'excited') { m.headDy = -Math.abs(Math.sin(c.T * 5.2)) * 0.85; m.sq = Math.sin(c.T * 6.0) * 0.004; }
+    if (expr === 'shocked' || expr === 'scared') { m.headDx = -2.2 * (look || 1); m.headDy = -1.2; m.lean = -1.8 * (look || 1); }
+    if (expr === 'possessed') { m.headTilt = (look || 1) * 6; m.lookY = -0.35; }
     return m;
   }
   const nums = (p, q, w) => p + (q - p) * w;
@@ -522,26 +596,138 @@ function build(cfg) {
     const spk = spkOf(id, b), st0 = strokeAt(spk, c.T, a0 - 0.1, a1); if (!st0) return;       // the hands move on the stressed words, and rest between them
     const calmer = ['sad', 'crying', 'shy'].includes(expr) ? 0.7 : ['angry', 'excited'].includes(expr) ? 1.15 : 1;
     const n = Math.round(st0.x.te * 10), set = TALK[expr] ?? TALK.neutral, h = hash(b.si * 31 + b.bi * 7 + n * 3 + id.length), [p, q] = set[Math.floor(h * set.length)], flip = hash(h * 91 + n) > 0.5;
-    const w = clamp(st0.e * calmer, 0, 1.15);
+    const prof = chars[id]?.bodyProfile ?? BODY_PROFILES.default;
+    const isPoss = !!(b.possessed && [].concat(b.possessed).includes(id));
+    const effProf = isPoss ? BODY_PROFILES.possessed : prof;
+    const isCalmMood = ['sad', 'crying', 'cry', 'sick', 'shy', 'sleepy'].includes(expr) || ['low', 'still'].includes(b.talk) || ['sad', 'memory', 'sparse'].includes(b.sc.mood);
+    const w = clamp(st0.e * calmer * (effProf.gestureScale ?? 1) * (isCalmMood ? 0.42 : 1), 0, isCalmMood ? 0.36 : 0.85);
     const go = (z) => [8 + (z[0] - 8) * w, 4 + (z[1] - 4) * w];
     if (ov.poseL === undefined) ov.poseL = go(flip ? q : p);
     if (ov.poseR === undefined) ov.poseR = go(flip ? p : q);
-    const shape = (z) => Math.abs(z[1]) < 40 || w < 0.45 ? undefined : ['angry', 'determined', 'annoyed'].includes(expr) ? (z[1] > 0 ? 'pointing' : 'fist') : (v => v < 0.2 ? 'pinch' : v < 0.34 ? 'count1' : 'open_palm')(hash(h * 53 + id.length));   // explaining: mostly an open palm, sometimes a pinch or one finger
+    const shape = (z) => Math.abs(z[1]) < 24 || w < 0.45 ? undefined : ['angry', 'determined', 'annoyed'].includes(expr) ? (z[1] > 0 ? 'pointing' : 'fist') : (v => v < 0.2 ? 'pinch' : v < 0.34 ? 'count1' : 'open_palm')(hash(h * 53 + id.length));   // explaining: mostly an open palm, sometimes a pinch or one finger
     ov.handL = ov.handL ?? shape(flip ? q : p); ov.handR = ov.handR ?? shape(flip ? p : q);
   }
+  /** Single source of truth for world-space prop transfer (give/take and snatch/snatched).
+   *  Returns exact prop world center (px, py), scale, rotation, and locked world grip points for giver & receiver. */
+  function transferGeom(k, idG, sG, idR, sR, u1, isSnatch, propName, T) {
+    const uG = unitOf(k, idG, sG), uR = unitOf(k, idR, sR);
+    const gG = groundY(k, sG), gR = groundY(k, sR);
+    const sh = (z, uu, gg) => gg - (171 - (M.RIG[M.POST[z.post]]?.drop ?? 0)) * uu * 0.72;
+    const meetX = (sG.x * uR + sR.x * uG) / (uG + uR);
+    const meetY = (sh(sG, uG, gG) + sh(sR, uR, gR)) / 2;
+    const dir = Math.sign(sR.x - sG.x) || 1;
+    const uAvg = (uG + uR) / 2;
+    const lk = gripOf(propName);
+    const carryG = [sG.x + dir * 24 * uG, gG - 114 * uG];
+    const carryR = [sR.x - dir * 24 * uR, gR - 114 * uR];
+    // Phase 1 (0..0.28): moves from holder to handoff/tug point; Phase 2 (0.28..0.62): both hands locked on prop; Phase 3 (0.62..1): carried by receiver
+    let px, py, rotDeg = 0;
+    if (u1 < 0.28) {
+      const p = sm(u1 / 0.28);
+      px = nums(carryG[0], meetX, p); py = nums(carryG[1], meetY, p);
+      rotDeg = (isSnatch ? -6 : 4) * p;
+    } else if (u1 < 0.62) {
+      const p = (u1 - 0.28) / 0.34;
+      const tug = isSnatch ? Math.sin(p * Math.PI * 3) * 4 * uAvg + p * dir * 16 * uAvg : 0;
+      px = meetX + tug; py = meetY;
+      rotDeg = isSnatch ? (-6 + p * 22 * dir + Math.sin(T * 28) * 2.5) : nums(4, -4, p);
+    } else {
+      const p = sm((u1 - 0.62) / 0.38);
+      const startX = isSnatch ? meetX + dir * 16 * uAvg : meetX;
+      px = nums(startX, carryR[0], p); py = nums(meetY, carryR[1], p);
+      rotDeg = isSnatch ? nums(16 * dir, 0, p) : nums(-4, 0, p);
+    }
+    const rad = rotDeg * Math.PI / 180, cs = Math.cos(rad), sn = Math.sin(rad);
+    const gPt = (dx, dy) => [px + (dx * cs - dy * sn) * uAvg, py + (dx * sn + dy * cs) * uAvg];
+    let giverHand, recvHand;
+    if (lk.mode === 'shaft' && lk.g2) {
+      // Shaft prop (spade/kodal): giver holds lower handle, receiver grabs higher handle & pulls away
+      giverHand = gPt(lk.g2[0], lk.g2[1]);
+      recvHand = gPt(lk.g1[0], lk.g1[1]);
+    } else if (lk.twoHand && lk.g2) {
+      giverHand = gPt(lk.g1[0] * 0.5 * dir, lk.g1[1]);
+      recvHand = gPt(lk.g2[0] * 0.5 * dir, lk.g2[1]);
+    } else {
+      giverHand = [px - dir * 5 * uAvg, py];
+      recvHand = [px + dir * 5 * uAvg, py];
+    }
+    return { px, py, u: uAvg, rotDeg, dir, lk, giverHand, recvHand, u1 };
+  }
+  /** Locks BOTH hands of a character onto a prop's exact grip points in figure space (front or side view). */
+  function lockTwoHandProp(ov, propName, s, cx, cy, angleDeg = 0) {
+    const lk = gripOf(propName);
+    if (!lk.twoHand || !lk.g2) return false;
+    const gMidX = (lk.g1[0] + lk.g2[0]) / 2, gMidY = (lk.g1[1] + lk.g2[1]) / 2;
+    const rad = angleDeg * Math.PI / 180, cs = Math.cos(rad), sn = Math.sin(rad);
+    const toFig = (gx, gy) => {
+      const dx = gx - gMidX, dy = gy - gMidY;
+      return [cx + (dx * cs - dy * sn), cy + (dx * sn + dy * cs)];
+    };
+    const p1 = toFig(lk.g1[0], lk.g1[1]);
+    const p2 = toFig(lk.g2[0], lk.g2[1]);
+    if (s.view === 'side') {
+      const sd = s.dir || 1;
+      ov.handToF = [p1[0] * sd, p1[1], 1, -1];
+      ov.handToN = [p2[0] * sd, p2[1], 1, -1];
+    } else {
+      // In front view, bend = +1 bends BOTH elbows OUTWARD from the torso (natural anatomy, zero X-crossing across chest!)
+      ov.handToL = [p1[0], p1[1], 1, 1];
+      ov.handToR = [p2[0], p2[1], 1, 1];
+    }
+    ov.handL = ov.handR = 'grip';
+    ov.propHand = 'C';
+    ov.propLock = lk;
+    ov.propAngle = angleDeg;
+    return true;
+  }
   /** hands that must meet something in the world: another hand, a box, a door handle, a friend's back */
-  function armsToTargets(b, id, st, s, lt, ov) {
+  function armsToTargets(b, id, st, s, lt, ov, T = 0) {
     const k = b.kit, u = unitOf(k, id, s), gy = groundY(k, s), sg = s.seg;
     const at = (wx, wy, w = 1, bend) => [(wx - s.x) / u, (wy - gy) / u, w, bend];
     if (sg?.act === 'give' || sg?.act === 'take') {
-      const o2 = st[sg.other], u2 = unitOf(k, sg.other, o2), sh = (z, uu, gg) => gg - (171 - (M.RIG[M.POST[z.post]]?.drop ?? 0)) * uu * 0.74;
-      const wy = (sh(s, u, gy) + sh(o2, u2, groundY(k, o2))) / 2, wx = (s.x * u2 + o2.x * u) / (u + u2), late = sg.act === 'take' ? 0.1 : 0;
-      const w = sm((s.hold - 0.12 - late) / 0.26) * (1 - sm((s.hold - 0.66) / 0.26));
-      ov.handToN = at(wx - s.dir * 5 * u, wy - 6, w); ov.propHand = 'N';
+      const o2 = st[sg.other];
+      if (o2) {
+        const isGiver = sg.act === 'give', idG = isGiver ? id : sg.other, idR = isGiver ? sg.other : id;
+        const sG = isGiver ? s : o2, sR = isGiver ? o2 : s, u1 = s.hold ?? 0;
+        const tr = transferGeom(k, idG, sG, idR, sR, u1, false, sg.prop?.name ?? 'money', T);
+        const w = isGiver ? sm((u1 - 0.04) / 0.2) * (1 - sm((u1 - 0.64) / 0.24)) : sm((u1 - 0.14) / 0.2) * (1 - sm((u1 - 0.86) / 0.14));
+        const tgt = isGiver ? tr.giverHand : tr.recvHand;
+        ov.handToN = at(tgt[0], tgt[1], w);
+        if (tr.lk.twoHand) ov.handToF = at(tgt[0] - (isGiver ? 1 : -1) * tr.dir * 8 * u, tgt[1] + 10 * u, w * 0.88);
+        ov.propSvg = undefined; ov.propLock = undefined; // world-space transfer renders exactly one shared prop
+        ov.handL = ov.handR = 'grip';
+      }
+    }
+    if (sg?.act === 'snatch' || sg?.act === 'snatched') {
+      const o2 = st[sg.other];
+      if (o2) {
+        const isSnatcher = sg.act === 'snatch', idG = isSnatcher ? sg.other : id, idR = isSnatcher ? id : sg.other;
+        const sG = isSnatcher ? o2 : s, sR = isSnatcher ? s : o2, u1 = s.hold ?? 0;
+        const tr = transferGeom(k, idG, sG, idR, sR, u1, true, sg.prop?.name ?? 'spade', T);
+        if (isSnatcher) {
+          const w = sm((u1 - 0.02) / 0.14) * (1 - sm((u1 - 0.92) / 0.08));
+          ov.handToN = at(tr.recvHand[0], tr.recvHand[1], w);
+          ov.handToF = at(tr.recvHand[0] - tr.dir * 6 * u, tr.recvHand[1] + 10 * u, w * 0.9);
+          ov.lean = (ov.lean ?? 0) + (u1 < 0.56 ? 11 : -5) * w;
+        } else {
+          const w = sm((u1 - 0.02) / 0.16) * (1 - sm((u1 - 0.58) / 0.18));
+          ov.handToN = at(tr.giverHand[0], tr.giverHand[1], w);
+          ov.lean = (ov.lean ?? 0) - (u1 > 0.44 ? 12 : 0) * sm((u1 - 0.44) / 0.18);
+        }
+        ov.propSvg = undefined; ov.propLock = undefined; // world-space transfer renders exactly one shared prop
+        ov.handL = ov.handR = 'grip';
+      }
     }
     if (sg?.act === 'hug') {
       const o2 = st[sg.other], u2 = unitOf(k, sg.other, o2), w = sm(s.ht / 0.5) * sm((s.hT - s.ht) / 0.35), top = (z, uu) => (171 - (M.RIG[M.POST[z.post]]?.drop ?? 0)) * uu, h = Math.min(top(s, u), top(o2, u2)) / 171;
       ov.handToN = at(o2.x + s.dir * 12 * u2, gy - 142 * h, w); ov.handToF = at(o2.x + s.dir * 10 * u2, gy - 118 * h, w); ov.lidAdd = 0.45 * w;
+    }
+    if (sg?.act === 'climb_out') {
+      const u1 = s.hold ?? 0, w = sm((u1 - 0.1) / 0.22) * (1 - sm((u1 - 0.72) / 0.22));
+      const rimY = k.floor - 4;
+      ov.handToN = at(s.x + s.dir * 42 * u, rimY - 12 * u, w);
+      ov.handToF = at(s.x + s.dir * 26 * u, rimY - 6 * u, w * 0.85);
+      ov.handL = ov.handR = 'grip';
     }
     const other = st[sg?.other ?? sg?.support]; if (other && sg) {
       const id2 = sg.other ?? sg.support, u2 = unitOf(k, id2, other), g2 = groundY(k, other), dr = (z) => z.rig?.drop ?? (z.lift || 0), sh2 = g2 - (171 - dr(other)) * u2, t = s.ht ?? 0, T = s.hT ?? 1, u1 = s.hold ?? 0, d = s.dir;
@@ -549,6 +735,20 @@ function build(cfg) {
       if (sg.act === 'slap') { const w = sm(u1 / 0.12) * (1 - sm((u1 - 0.46) / 0.3)), v = sm((u1 - 0.2) / 0.14); ov.handToN = at(s.x + d * nums(-14 * u, Math.min(78 * u, (other.x - s.x) * d - 4 * u2), v), g2 - (228 - dr(other)) * u2 + 10 * u * Math.sin(v * 3.1), w); ov.handL = ov.handR = 'open_palm'; }
       if (sg.act === 'fight') { const w = sm(Math.min(t / 0.4, (T - t) / 0.4)), j = Math.sin(t * 6 + (sg.lead ? 0 : 2)) * 5 * u; ov.handToN = at(other.x - d * 12 * u2 + j, sh2 + (sg.lead ? 4 : 30) * u2, w, sg.lead ? -1 : 1); ov.handToF = at(other.x - d * 8 * u2 - j, sh2 + (sg.lead ? 34 : 8) * u2, w, sg.lead ? 1 : -1); ov.handL = ov.handR = 'grip'; }
       if (sg.act === 'console') { const w = sm(t / 0.5) * sm((T - t) / 0.35); ov.handToN = at(other.x - d * 17 * u2, sh2 - 7 * u2 - Math.max(0, Math.sin(t * 4.2)) * 7 * u * (t % 3 < 1.5 ? 1 : 0), w); if (w > 0.3) ov.handL = ov.handR = 'flat'; ov.headTilt = (ov.headTilt ?? 0) + d * 4 * w; ov.lookY = 0.3 * w; }
+      if (sg.act === 'grab_shoulder') {
+        const w = sm(t / 0.25) * sm((T - t) / 0.25);
+        const shk = sg.shake ? Math.sin(t * 14) * 7 * u2 * w : 0;
+        ov.handToN = at(other.x - d * 14 * u2 + shk, sh2 + 4 * u2, w);
+        ov.handToF = at(other.x + d * 8 * u2 + shk, sh2 + 6 * u2, w * 0.9);
+        ov.handL = ov.handR = 'grip';
+      }
+      if (sg.act === 'shaken') {
+        const w = sm(t / 0.22) * sm((T - t) / 0.22);
+        const shk = Math.sin(t * 14) * 9 * w;
+        ov.headDx = (ov.headDx ?? 0) + shk * 0.5;
+        ov.headTilt = (ov.headTilt ?? 0) + Math.sin(t * 14) * 7 * w;
+        ov.lean = (ov.lean ?? 0) + Math.sin(t * 14) * 6 * w;
+      }
       if (sg.act === 'lift' || sg.act === 'reach') { const w = sm((u1 - 0.12) / 0.2) * (s.kid || sg.to.kid ? 1 : 1 - sm((u1 - 0.7) / 0.2)), hc = g2 - 96 * u2; ov.handToN = at(other.x - d * 2 * u2, hc + 12 * u2, w); ov.handToF = at(other.x + d * 6 * u2, hc - 22 * u2, w); }
       if (sg.support) { const w = sm(Math.min(lt - sg.t0, sg.t1 - lt) / 0.35), ahead = (other.x - s.x) * d > 0, key = ahead ? 'handToN' : 'handToF';
         if (sg.weak) { ov[key] = at(other.x + (ahead ? 1 : -1) * d * 6 * u2, sh2 - 5 * u2, w, ahead ? -1 : 1); ov.headTilt = (ov.headTilt ?? 0) + (ahead ? 1 : -1) * d * 7; ov.headDy = (ov.headDy ?? 0) + 4; } else ov[key] = at(other.x + (ahead ? -1 : 1) * d * 8 * u2, sh2 + 58 * u2, w, ahead ? -1 : 1); }
@@ -659,13 +859,24 @@ function build(cfg) {
     const propOpts = (name, val) => ({ value: val, skin: o.skin, t: c.T, lit: true, rain: wth === 'rain', held: name === 'umbrella' });
     const sg = s.seg, swap = sg?.kind === 'act' && s.hold > 0.52;      // a pick / put / give changes hands half-way
     const inHand = sg?.act === 'pick' || sg?.act === 'take' ? (swap ? sg.prop : s.prop) : (sg?.act === 'put' || sg?.act === 'give') ? (swap ? null : sg.prop) : s.prop;
-    if (inHand && !s.lie && sg?.act !== 'hug' && sg?.act !== 'fall') {
+    const inTransfer = ['give', 'take', 'snatch', 'snatched'].includes(sg?.act);
+    if (inHand && !inTransfer && !s.lie && sg?.act !== 'hug' && sg?.act !== 'fall') {
       if (inHand.name === 'umbrella') {
         ov.poseR = [24, 152]; ov.poseL = 'down'; ov.propHand = 'R';
         ov.propSvg = g((PROPS.umbrella)(propOpts('umbrella', inHand.value)), 'translate(4 -152) scale(1.22)');
       } else {
-        ov.poseL = 'hold'; ov.poseR = 'hold'; ov.propHand = 'C'; ov.handL = 'grip'; ov.handR = 'grip';
-        ov.propSvg = held(PROPS[inHand.name] ? inHand.name : 'money', propOpts(inHand.name, inHand.value));
+        const pName = PROPS[inHand.name] ? inHand.name : 'money';
+        const lk = gripOf(pName);
+        ov.propSvg = held(pName, propOpts(pName, inHand.value));
+        if (lk.twoHand && lk.g2) {
+          const isShaft = lk.mode === 'shaft';
+          const cx0 = isShaft ? (s.view === 'side' ? 20 : 2) : (s.view === 'side' ? 26 : 0);
+          const cy0 = isShaft ? -102 : -106;
+          const ang0 = isShaft ? (s.view === 'side' ? 16 : lk.restTilt) : 0;
+          lockTwoHandProp(ov, pName, s, cx0, cy0, ang0);
+        } else {
+          ov.poseL = 'hold'; ov.poseR = 'hold'; ov.propHand = 'C'; ov.handL = 'grip'; ov.handR = 'grip';
+        }
       }
     }
     if (s.headProp) { const n = s.headProp.name; ov.headProp = g((PROPS[n] ?? PROPS.cardboard_box)(propOpts(n, s.headProp.value)), 'translate(0 -22) scale(0.9)'); if (!inHand) ov.poseR = [158, 176]; }
@@ -691,8 +902,65 @@ function build(cfg) {
       if (x.type === 'pray') { ov.poseL = 'pray'; ov.poseR = 'pray'; ov.handL = ov.handR = 'flat'; ov.lookY = -0.6; }
       if (x.type === 'phone') { ov.poseR = 'phone'; ov.propHand = 'R'; ov.propSvg = held('phone'); }
       if (x.type === 'scroll_phone') { ov.poseL = 'hold'; ov.poseR = [20, -90 + 6 * Math.sin(c.T * 6)]; ov.propHand = 'C'; ov.propSvg = held('smartphone', { lit: true }); ov.lookY = 0.55; }
-      if (x.type === 'read') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'open_book'; ov.poseL = [20, -120]; ov.poseR = [20, -120]; ov.propHand = 'C'; ov.propSvg = held(pr, propOpts(pr)); ov.lookY = 0.35; }
+      if (x.type === 'read') {
+        const pr = x.arg && PROPS[x.arg] ? x.arg : 'open_book';
+        ov.propSvg = held(pr, propOpts(pr));
+        if (!lockTwoHandProp(ov, pr, s, s.view === 'side' ? 26 : 0, -124, 0)) { ov.poseL = [20, -120]; ov.poseR = [20, -120]; ov.propHand = 'C'; }
+        ov.lookY = 0.35;
+      }
       if (x.type === 'cook') { ov.poseR = [55, -20 + 25 * Math.sin(c.T * 5)]; ov.look = toward; }
+      if (x.type === 'lean') {
+        const sd = x.arg === 'right' ? 1 : -1;
+        ov.lean = (ov.lean ?? 0) + sd * 12;
+        ov.headTilt = (ov.headTilt ?? 0) + sd * 5;
+        ov[sd < 0 ? 'poseL' : 'poseR'] = [62, 108];
+        ov[sd < 0 ? 'handL' : 'handR'] = 'open_palm';
+        ov[sd < 0 ? 'poseR' : 'poseL'] = [16, -24];
+      }
+      if (x.type === 'peek') {
+        const sd = x.arg === 'left' ? -1 : 1, sway = Math.sin(c.T * 1.8) * 2;
+        ov.lean = (ov.lean ?? 0) + sd * (14 + sway);
+        ov.headDx = (ov.headDx ?? 0) + sd * 10;
+        ov.headTilt = (ov.headTilt ?? 0) + sd * 7;
+        ov.look = sd * 0.85;
+        ov[sd > 0 ? 'poseR' : 'poseL'] = [48, 92];
+        ov[sd > 0 ? 'handR' : 'handL'] = 'open_palm';
+      }
+      if (x.type === 'kneel_dig') {
+        const p1 = Math.sin(c.T * 7.5), p2 = Math.cos(c.T * 7.5);
+        ov.lean = (ov.lean ?? 0) + 18 + Math.abs(p1) * 6;
+        ov.headDy = (ov.headDy ?? 0) + 10;
+        ov.lookY = 0.85;
+        ov.handL = ov.handR = 'claw';
+        if (s.view === 'side') {
+          const sd = s.dir || 1;
+          ov.handToN = [sd * (34 + p1 * 12), -24 + Math.max(0, p2) * 14, 1, -1];
+          ov.handToF = [sd * (26 - p1 * 12), -26 + Math.max(0, -p2) * 14, 1, -1];
+        } else {
+          ov.handToL = [-16 + p1 * 8, -32 + Math.max(0, p2) * 12, 1, 1];
+          ov.handToR = [16 - p1 * 8, -32 + Math.max(0, -p2) * 12, 1, 1];
+        }
+      }
+      if (x.type === 'dig') {
+        const pr = x.arg && PROPS[x.arg] ? x.arg : 'spade';
+        const ph = ((c.T * 1.15 + hash(id.length * 17 + id.charCodeAt(0))) % 1);
+        const strike = ph < 0.45 ? ph / 0.45 : ph < 0.62 ? 1 - (ph - 0.45) / 0.17 : 0;
+        // Two-Hand IK locked digging swing: both hands stay glued to the wooden spade handle through raise & chop
+        const raise = Math.pow(strike, 1.3);
+        ov.propSvg = ov.propSvg ?? held(pr, propOpts(pr));
+        const sd0 = s.view === 'side' ? 1 : (id.length % 2 === 0 ? 1 : -1);
+        const cxDig = s.view === 'side' ? (28 - raise * 8) : (sd0 * (6 + raise * 8));
+        const cyDig = -96 - raise * 54;
+        const angDig = s.view === 'side' ? (24 - raise * 68) : (sd0 > 0 ? (-16 - raise * 38) : (-16 - raise * 38));
+        if (!lockTwoHandProp(ov, pr, s, cxDig, cyDig, angDig)) {
+          ov.poseR = [28 + raise * 78, -58 + raise * 145];
+          ov.poseL = [22 + raise * 62, -64 + raise * 130];
+          ov.handL = ov.handR = 'grip'; ov.propHand = 'R';
+        }
+        ov.lean = (ov.lean ?? 0) + (1 - raise) * 16 - raise * 6;
+        ov.headDy = (ov.headDy ?? 0) + (1 - raise) * 8;
+        ov.lookY = 0.65;
+      }
       if (x.type === 'sew') { ov.poseL = [10, -75]; ov.poseR = [14, -70 + 14 * Math.sin(c.T * 6)]; ov.lookY = 0.9; ov.propHand = 'R'; ov.propSvg = held('needle'); }
       if (x.type === 'sip') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'tea_cup'; ov.poseR = [18, -148 + 10 * Math.sin(c.T * 3.5)]; ov.propHand = 'R'; ov.propSvg = held(pr, propOpts(pr)); ov.headTilt = -4; }
       if (x.type === 'pour') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'brass_kettle'; ov.poseR = [44, -40 + 14 * Math.sin(c.T * 4)]; ov.propHand = 'R'; ov.propSvg = g(held(pr, propOpts(pr)), 'rotate(-24)'); }
@@ -747,16 +1015,19 @@ function build(cfg) {
       for (const x of mine) { const t0 = x.at ?? x.t0 ?? 0; if (lt >= t0) react(x.kind, lt - t0, ov, dir, c.T); }
       if (!mine.length && !isSp && b.speaker && st[b.speaker]?.vis && SPraw.reactions !== false && b.reactions !== false && !s.seg && !s.ride && !s.carried && !s.sleep && !inHand && !a.some(x => x.id === id && !x.expr) && ['stand', 'sit', 'floor'].includes(s.post) && s.view === 'front') listen(b, id, s, ov, lt, dir);
     }
-    if (inHand && ov.propHand === 'C' && (ov.poseL === 'hold') !== (ov.poseR === 'hold')) ov.propHand = ov.poseL === 'hold' ? 'L' : 'R';   // one hand gestures, the other keeps the thing
-    armsToTargets(b, id, st, s, lt, ov);
+    if (inHand && ov.propHand === 'C' && !ov.propLock && (ov.poseL === 'hold') !== (ov.poseR === 'hold')) ov.propHand = ov.poseL === 'hold' ? 'L' : 'R';   // one hand gestures, the other keeps the thing
+    armsToTargets(b, id, st, s, lt, ov, c.T);
     if (o.prop === 'stick' && !ov.poseR && !s.walking) ov.poseR = [14, 4];
     if (!isSp && b.speaker && st[b.speaker]?.vis && !s.sleep && !s.walking && !['angry', 'shocked', 'sad', 'crying'].includes(expr) && ov.headDy == null) {
       for (const t of stopsOf(spkOf(b.speaker, b))) { const q = c.T - t - 0.1; if (q > 0 && q < 0.6 && t > b.T0) ov.headDy = Math.sin(q * Math.PI / 0.6) * 3.2; }   // "mm": a small nod when the other finishes a phrase
     }
     if (s.view !== 'side' && !s.walking && ov.sqX == null) {
-      const br = Math.sin(c.T * 2.2 + id.length) * 0.008;
+      // Single restrained chest breath only (eliminates double-breathing squash bounce during sad/slow scenes)
+      const calm = ['sad', 'crying', 'cry', 'sick', 'worried', 'scared', 'shy', 'sleepy', 'possessed'].includes(expr) || ['low', 'still', 'calm'].includes(b.talk) || ['sad', 'memory', 'sparse'].includes(b.sc.mood);
+      const amp = calm ? 0.0018 : 0.0035;
+      const br = Math.sin(c.T * (calm ? 1.5 : 2.0) + id.length) * amp;
       ov.sqX = +(1 + br).toFixed(4);
-      ov.sqY = +(1 - br * 0.7).toFixed(4);
+      ov.sqY = +(1 - br * 0.5).toFixed(4);
     }
     const physOn = SPraw.physics !== false && b.physics !== false;
     if (physOn && s.prop?.name) {
@@ -786,13 +1057,13 @@ function build(cfg) {
   // Head movement while talking, by mood. nod = lean on a stressed word, sway = slow idle drift, tilt = head tilt on a stressed word,
   // low = head held down (px), lookY = eyes lowered. Beat "talk": still | low | calm | normal | lively overrides the mood.
   const HEADTALK = {
-    still:  { nod: 0,   sway: 0,   tilt: 0,   low: 0,   lookY: 0 },
-    low:    { nod: 0.3, sway: 0.1, tilt: 0.2, low: 4,   lookY: 0.55 },
-    calm:   { nod: 1.0, sway: 0.25, tilt: 0.5, low: 0,  lookY: 0 },
-    normal: { nod: 1.7, sway: 0.4, tilt: 0.8, low: 0,   lookY: 0 },
-    lively: { nod: 2.8, sway: 0.8, tilt: 1.4, low: -0.5, lookY: 0 },
+    still:  { nod: 0,    sway: 0,    tilt: 0,    low: 0,    lookY: 0 },
+    low:    { nod: 0.12, sway: 0.05, tilt: 0.1,  low: 3.5,  lookY: 0.55 },
+    calm:   { nod: 0.5,  sway: 0.12, tilt: 0.25, low: 0,    lookY: 0 },
+    normal: { nod: 1.2,  sway: 0.28, tilt: 0.55, low: 0,    lookY: 0 },
+    lively: { nod: 2.1,  sway: 0.55, tilt: 1.0,  low: -0.5, lookY: 0 },
   };
-  const HEADTALK_BY_EXPR = { sad: 'low', crying: 'low', ashamed: 'low', guilty: 'low', shy: 'low', worried: 'calm', scared: 'calm', confused: 'calm', sleepy: 'calm', sick: 'low', cry: 'low', relieved: 'calm', love: 'calm', smile: 'normal', talking: 'normal', determined: 'normal', annoyed: 'normal', neutral: 'normal', happy: 'normal', smug: 'normal', angry: 'lively', excited: 'lively', laughing: 'lively', surprised: 'lively', shocked: 'lively' };
+  const HEADTALK_BY_EXPR = { possessed: 'still', sad: 'low', crying: 'low', ashamed: 'low', guilty: 'low', shy: 'low', worried: 'calm', scared: 'calm', confused: 'calm', sleepy: 'calm', sick: 'low', cry: 'low', relieved: 'calm', love: 'calm', smile: 'normal', talking: 'normal', determined: 'normal', annoyed: 'normal', neutral: 'normal', happy: 'normal', smug: 'normal', angry: 'lively', excited: 'lively', laughing: 'lively', surprised: 'lively', shocked: 'lively' };
   P.talkStyle = (expr, over) => HEADTALK[over] || HEADTALK[HEADTALK_BY_EXPR[expr]] || HEADTALK.normal;
   function drawChar(b, id, st, c, lt) {
     const o = chars[id], k = b.kit, s = st[id];
@@ -821,16 +1092,33 @@ function build(cfg) {
       const mouth = isSp && P.mouthOf(spkOf(id, b), c.ta, c.gap); const fl = s.walking ? s.dir : (lookTo && st[lookTo] ? Math.sign(st[lookTo].x - s.x) : (s.x < k.bw / 2 ? 1 : -1));
       return g(animal({ species: o.species, color: o.color, spots: o.spots, t: c.T, seed: id.length, flip: fl || 1, expr: ['happy', 'sad', 'angry', 'surprised', 'sleepy', 'worried', 'scared', 'crying'].includes(expr) ? expr : 'neutral', mouth: !!mouth && mouth !== 'line', walk: s.walking ? s.phase * 2 * Math.PI : undefined }), `translate(${s.x} ${baseFloor + 6}) scale(${sc * 0.8 * ageScale})`);
     }
-    if (b.speaker && !s.sleep) { const sp = spkOf(b.speaker, b); if (blinksAt(sp, c.T, isSp ? 0 : 0.12)) ov.blink = true; }
+    const prof0 = o.bodyProfile ?? BODY_PROFILES.default;
+    const isPoss = !!(b.possessed && [].concat(b.possessed).includes(id));
+    const prof = isPoss ? BODY_PROFILES.possessed : prof0;
+    const tEff = prof.steppedFps > 0 ? Math.floor(c.T * prof.steppedFps) / prof.steppedFps : c.T;
+    ov.calmMotion = ['sad', 'crying', 'cry', 'sick', 'worried', 'scared', 'shy', 'sleepy', 'possessed'].includes(expr) || ['low', 'still', 'calm'].includes(b.talk) || ['sad', 'memory', 'sparse'].includes(b.sc.mood);
+    ov.breathRate = (prof.breathRate ?? 1) * (ov.calmMotion ? 0.72 : 1);
+    ov.breathAmp = (prof.breathAmp ?? 1) * (ov.calmMotion ? 0.42 : 1);
+    if (prof.noBlink || s.uncanny) { ov.blink = false; }
+    else if (b.speaker && !s.sleep) {
+      const sp = spkOf(b.speaker, b);
+      if (blinksAt(sp, c.T, isSp ? 0 : 0.12) && (prof.blinkRate ?? 1) > 0 && hash(Math.floor(c.T * 0.7) + id.length * 13) <= clamp(prof.blinkRate ?? 1, 0, 1)) ov.blink = true;
+    }
+    if (prof.headDroop) ov.headDy = (ov.headDy ?? 0) + prof.headDroop;
+    if (prof.headTiltBias) ov.headTilt = (ov.headTilt ?? 0) + prof.headTiltBias * flipOf(id);
+    if (prof.tremble && (isPoss || ['scared', 'worried', 'crying', 'sick'].includes(expr))) {
+      ov.headDx = (ov.headDx ?? 0) + Math.sin(tEff * 23 + id.length) * prof.tremble * 1.4;
+      ov.headTilt = (ov.headTilt ?? 0) + Math.cos(tEff * 19 + id.length) * prof.tremble * 0.9;
+    }
     if (isSp) {
       ov.spk = spkOf(id, b);
       ov.stress = 1;                                                                  // tells the drawing that the head follows the words, not a shake
       { // runs on between the words too, so the head never jumps
         const sk = strokeAt(ov.spk, c.T, b.T0), pulse = sk ? Math.sin(Math.PI * clamp((c.T - sk.x.te + 0.06) / 0.4)) * sk.x.k : 0;   // a small nod on the word that is leaned on
         const tk = P.talkStyle(expr, b.talk);                                       // how much the head moves while talking depends on the mood (or the beat's "talk")
-        ov.headDy = (ov.headDy ?? 0) + tk.nod * pulse + tk.low;                     // a small lean on the stressed word; sad/ashamed speech keeps the head down
+        ov.headDy = (ov.headDy ?? 0) + tk.nod * pulse * (prof.headNodScale ?? 1) + tk.low;   // scaled by character archetype
         if (tk.lookY) ov.lookY = Math.max(ov.lookY ?? 0, tk.lookY);
-        ov.headTilt = (ov.headTilt ?? 0) + Math.sin(c.T * 1.7 + id.length) * tk.sway + (flipOf(id) * tk.tilt * pulse);
+        ov.headTilt = (ov.headTilt ?? 0) + Math.sin(tEff * 1.7 + id.length) * tk.sway * (prof.headSwayScale ?? 1) + (flipOf(id) * tk.tilt * pulse * (prof.headNodScale ?? 1));
       }
     }
     if (s.sleep && s.lie) ov.exprOverride = { ...ov.exprOverride, lid: 0.95 };
@@ -872,7 +1160,15 @@ function build(cfg) {
       const c0 = [o.lungi, o.skirt, o.pajama, o.bottom === 'shorts' ? o.skin : null, o.top].find(x => typeof x === 'string' && x.startsWith('#')) ?? '#c9352b';
       ov.lapSvg = L.lap({ color: c0, border: o.border, skin: o.skin }) + (sewing ? L.drapedKantha() : '');
     }
-    svg += LT.wrap(sq(P.actor(o, { ...ov, __draw: drawFn, shDx: shV.dx, shSc: shV.sc, shOp: shV.op, noShadow: s.floor || s.sit || s.seat || s.bedK > 0 || !!s.ride || !!s.mounting || s.carried > 0.1 }, c, 0, 0, sc * ageScale / (o.__scale ?? 1), (id.length * 7) % 11), cx, y), lit, cx, 9 * sc * ageScale, L.uid);
+    const activeZ = (k.anchors?.().zones ?? []).find(z => z.id === s.zone || ((s.elev ?? 0) < -12 && z.elev < 0 && s.x >= z.x - 24 && s.x <= z.x2 + 24));
+    const pitClip = activeZ && activeZ.clipBottom && (s.elev ?? 0) < -8;
+    const actorSvg = LT.wrap(sq(P.actor(o, { ...ov, __draw: drawFn, shDx: shV.dx, shSc: shV.sc, shOp: shV.op, noShadow: s.floor || s.sit || s.seat || s.bedK > 0 || !!s.ride || !!s.mounting || s.carried > 0.1 || !!activeZ?.occlude }, c, 0, 0, sc * ageScale / (o.__scale ?? 1), (id.length * 7) % 11), cx, y), lit, cx, 9 * sc * ageScale, L.uid);
+    if (pitClip) {
+      const cpId = L.uid('zclip'), clipTop = -400, clipBot = (activeZ.rimY ?? (k.floor - 90)) + 52;
+      svg += `<clipPath id="${cpId}"><rect x="${Math.round(activeZ.x - 160)}" y="${clipTop}" width="${Math.round((activeZ.x2 - activeZ.x) + 320)}" height="${Math.round(clipBot - clipTop)}"/></clipPath>` + g(actorSvg, null, { clip: `url(#${cpId})` });
+    } else {
+      svg += actorSvg;
+    }
     return svg;
   }
   function bubbleScreen(b, st, cm, c) {
@@ -970,7 +1266,14 @@ function build(cfg) {
     const physOn = SPraw.physics !== false && b.physics !== false;
     const bk = brakeAt(b, lt);
     const veh = physOn ? PH.vehicleState({ T: c.T, lt, departAt: b.busDepart ?? null, brakeAt: b.brake?.at ?? null }) : null;
-    const bgSvg = k.draw({ ...c, lt, cx: cm.x, cz: cm.z, particles: b.particles ?? b.sc.particles, brake: bk, busDepart: b.busDepart, vehicle: veh, pcOff: (b.stageFx ?? []).includes('lamp_off') });
+    // Merged interactive environment state: location spec -> scene.envState -> beat.envState -> stageFx triggers
+    const sfxList = b.stageFx ?? [];
+    const envState = { ...(b.sc.envState ?? {}), ...(b.envState ?? {}) };
+    if (sfxList.includes('lamp_off')) { envState.lantern = false; envState.pcOff = true; }
+    if (sfxList.includes('lamp_on')) { envState.lantern = true; envState.pcOff = false; }
+    if (sfxList.includes('door_open')) envState.doorOpen = true;
+    if (sfxList.includes('day_to_night')) envState.darkness = Math.max(envState.darkness ?? 0, 0.58 * sm(lt / Math.max(1, D(b))));
+    const bgSvg = k.draw({ ...c, lt, cx: cm.x, cz: cm.z, envState, particles: b.particles ?? b.sc.particles, brake: bk, busDepart: b.busDepart, vehicle: veh, pcOff: !!envState.pcOff });
     scene += dofId ? g(bgSvg, null, { filter: `url(#${dofId})` }) : bgSvg;
     if (dofId) { // subtle atmospheric veil separates foreground actors from blurred background
       const tmD = b.sc.time ?? locs[b.sc.location].time ?? 'day';
@@ -994,16 +1297,57 @@ function build(cfg) {
     const doStr = [].concat(b.do ?? []).join(' ');
     const intimate = /\b(hug|give|fight|console|support|hold_child|walk_hand|walk_with):/.test(doStr);
     const pushMap = (physOn && !intimate && !b.busDepart) ? PH.resolveCrowdPush(order.filter(id => st[id]?.vis && !chars[id].__animal && !st[id].sit && !st[id].floor).map(id => ({ id, x: st[id].x, yOff: st[id].yOff, sc: k.sc * (st[id].zScale ?? 1), elbow: doStr.includes(`akimbo:${id}`) }))) : {};
-    const cPush = { ...c, pushMap };
-    for (const id of order) if ((id !== otsId || id === b.speaker) && !drawn.has(id)) {
-      const v = carts.find(w => w.on.includes(id));
-      if (!v) { scene += drawChar(b, id, st, cPush, lt); continue; }
-      scene += cart(v.it, 'back'); for (const r of v.on) { scene += drawChar(b, r, st, cPush, lt); drawn.add(r); } scene += cart(v.it, 'front');
+    const cPush = { ...c, pushMap, envState };
+    const envZones = k.anchors?.().zones ?? [];
+    const inOccludedPit = (id) => {
+      const s = st[id]; if (!s) return false;
+      if ((s.elev ?? 0) < -8) return true;
+      return envZones.some(z => z.occlude && z.elev < 0 && (s.zone === z.id || ((envState.inPit ?? k.spec?.inPit) && s.x >= z.x - 40 && s.x <= z.x2 + 40)));
+    };
+    // 3-layer vertical compositing: pit actors -> pit front bank -> upper/normal actors
+    const pitIds = order.filter(id => inOccludedPit(id));
+    const upperIds = order.filter(id => !inOccludedPit(id));
+    const drawActors = (ids) => {
+      for (const id of ids) if ((id !== otsId || id === b.speaker) && !drawn.has(id)) {
+        const v = carts.find(w => w.on.includes(id));
+        if (!v) { scene += drawChar(b, id, st, cPush, lt); continue; }
+        scene += cart(v.it, 'back'); for (const r of v.on) { scene += drawChar(b, r, st, cPush, lt); drawn.add(r); } scene += cart(v.it, 'front');
+      }
+    };
+    drawActors(pitIds);
+    if (k.pitFg) {
+      scene += k.pitFg({ ...c, lt, cx: cm.x, cz: cm.z, st, beat: b, envState, brake: bk, busDepart: b.busDepart, vehicle: veh });
+    } else {
+      for (const z of envZones) {
+        if (!z.occlude || z.elev >= 0) continue;
+        const busy = Object.values(st).some(s => s?.vis && (s.zone === z.id || ((s.elev ?? 0) < -10 && s.x >= z.x - 24 && s.x <= z.x2 + 24)));
+        if (!busy) continue;
+        const ry = z.rimY ?? Math.round(k.floor - 105), wc = z.wallColor ?? '#554131', lc = z.lipColor ?? '#382a1e', pad = 64, mx = (z.x + z.x2) / 2;
+        scene += F.path(`M ${z.x - pad - 40} ${H + 20} Q ${z.x - 10} ${ry + 18} ${z.x + 12} ${ry} Q ${mx} ${ry + 38} ${z.x2 - 12} ${ry} Q ${z.x2 + 10} ${ry + 18} ${z.x2 + pad + 40} ${H + 20} Z`, wc, { stroke: 'none' });
+        scene += F.path(`M ${z.x + 8} ${ry + 2} Q ${mx} ${ry + 42} ${z.x2 - 8} ${ry + 2}`, 'none', { stroke: lc, sw: 3, op: 0.72 });
+      }
+    }
+    drawActors(upperIds);
+    // World-space transferred props (give/take & snatch/snatched): exactly ONE prop rendered across both hands with zero pop
+    for (const id of order) {
+      const s = st[id], sg = s?.seg;
+      if (!sg || !s.vis || (sg.act !== 'give' && sg.act !== 'snatch')) continue;
+      const oId = sg.other, oS = st[oId]; if (!oS?.vis || !sg.prop) continue;
+      const isSnatch = sg.act === 'snatch';
+      const idG = isSnatch ? oId : id, sG = isSnatch ? oS : s;
+      const idR = isSnatch ? id : oId, sR = isSnatch ? s : oS;
+      const tr = transferGeom(k, idG, sG, idR, sR, s.hold ?? 0, isSnatch, sg.prop.name, c.T);
+      const pName = PROPS[sg.prop.name] ? sg.prop.name : 'money';
+      const pArt = held(pName, { value: sg.prop.value, skin: chars[idR]?.skin, t: c.T, lit: true });
+      scene += g(pArt, `translate(${tr.px.toFixed(1)} ${tr.py.toFixed(1)}) rotate(${tr.rotDeg.toFixed(1)}) scale(${tr.u.toFixed(3)})`);
     }
     for (const it of here) if (!it.kind && (it.zScale ?? 1) >= 1) scene += drawItem(it, k, c.T);
     if (k.fg) {
-      const fgSvg = k.fg({ ...c, lt, cx: cm.x, cz: cm.z, st, beat: b, brake: bk, busDepart: b.busDepart, vehicle: veh });
+      const fgSvg = k.fg({ ...c, lt, cx: cm.x, cz: cm.z, st, beat: b, envState, brake: bk, busDepart: b.busDepart, vehicle: veh });
       scene += (dofId === 'dof2' && !k.indoor && fgSvg) ? g(fgSvg, null, { filter: 'url(#fgSoft)' }) : fgSvg;
+    }
+    if ((envState.darkness ?? 0) > 0.01) {
+      scene += rect(-400, -200, k.bw + 800, H + 400, '#070b12', { stroke: 'none', op: +clamp(envState.darkness, 0, 0.92).toFixed(3) });
     }
     if (otsId && otsId !== b.speaker && st[otsId]?.vis && !chars[otsId].__animal) {
       // a big back of the head and shoulder at the edge of the picture, about twice the size of the person we look at
@@ -1162,6 +1506,8 @@ function build(cfg) {
   const WIND_ENVS = ['desert', 'desert_dunes', 'snow_cabin', 'mountain_road'];
   const HALL_TYPES = new Set(['mosque', 'hospital', 'airport_terminal', 'train_platform', 'classroom', 'exam_hall', 'office_lobby', 'public_library', 'auditorium', 'courtroom']);
   P.audio.acoustics = [];
+  P.audio.silenceDrops = [];
+  P.audio.voiceFx = [];
   const CALL = {
     cow: 'moo', buffalo: 'moo', ox: 'moo', calf: 'moo',
     goat: 'bleat', sheep: 'bleat', lamb: 'bleat', deer: 'bleat', stag: 'bleat', fawn: 'bleat', antelope: 'bleat', giraffe: 'bleat', camel: 'bray',
@@ -1235,7 +1581,50 @@ function build(cfg) {
     const spX = b.speaker && sfxSt[b.speaker] ? sfxSt[b.speaker].x : (b.kit.bw / 2);
     const pan = Math.max(-0.7, Math.min(0.7, (spX - b.kit.bw / 2) / (b.kit.bw * 0.45)));
     if (AUTO) for (const e of b.toonFx ?? []) { const nm = { impact: 'bonk', stars: 'twinkle', speedlines: 'zip' }[e.kind]; if (nm) P.sfx(nm, b.T0 + e.at, b.T0 + e.at + 0.6, { vol: 1, pan: +pan.toFixed(2) }); }   // cartoon effects make their own sound (a file in sounds/ with the same name replaces it)
-    for (const n of [...(AUTO ? (b.autoSfx || []) : []), ...[].concat(b.sfx ?? [])]) { const [nm, at] = n.split('@'); P.sfx(nm, b.T0 + (at ? +at : D(b) * 0.45), b.T0 + D(b), { vol: 1, pan: +pan.toFixed(2) }); }
+    // Dynamic action-synced SFX (avoids duplicating names already manually placed in b.sfx)
+    const manualSfx = new Set([].concat(b.sfx ?? []).map(x => String(x).split('@')[0]));
+    if (b.autoSound !== false && SPraw.autoSound !== false) {
+      const addSync = (nm, dt, vol = 0.85) => { if (!manualSfx.has(nm) && dt >= 0 && dt < D(b)) P.sfx(nm, b.T0 + dt, b.T0 + Math.min(D(b), dt + 0.6), { vol, pan: +pan.toFixed(2) }); };
+      for (const segs of Object.values(b.tl ?? {})) for (const sg of segs ?? []) {
+        const sd = Math.max(0.1, (sg.t1 ?? 0) - (sg.t0 ?? 0));
+        if (sg.act === 'snatch') addSync('thud', sg.t0 + sd * 0.42, 0.9);
+        if (sg.act === 'faint' || sg.act === 'fall') addSync('thud_heavy', sg.t0 + sd * 0.78, 0.95);
+        if (sg.act === 'descend') addSync('step_hit', sg.t0 + sd * 0.76, 0.65);
+        if (sg.act === 'climb_out') addSync('step_hit', sg.t0 + sd * 0.65, 0.6);
+        if (sg.act === 'door') addSync('door_creak', sg.t0 + sd * 0.25, 0.75);
+        if (sg.act === 'grab_shoulder') addSync('thud', sg.t0 + sd * 0.28, 0.55);
+      }
+      for (const x of b.anim ?? []) {
+        if (x.type === 'dig' || x.type === 'kneel_dig') {
+          const every = x.type === 'dig' ? 0.87 : 0.75;
+          for (let dt = 0.42; dt < D(b) - 0.1; dt += every) addSync('dig', dt, x.type === 'dig' ? 0.8 : 0.45);
+        }
+      }
+      if ((b.stageFx ?? []).includes('lamp_off')) addSync('whoosh', 0.1, 0.7);
+    }
+    // Pre-scare silence drop: mutes music + ambience right before horror stingers or explicit silenceDrop
+    if (b.silenceDrop) {
+      const sdLen = typeof b.silenceDrop === 'number' ? b.silenceDrop : 1.4;
+      P.audio.silenceDrops.push({ t0: b.T0, t1: Math.min(b.T1, b.T0 + sdLen) });
+    }
+    // Possessed / whisper / echo voice post-FX cues
+    const hasPossSpk = b.speaker && ((b.possessed && [].concat(b.possessed).includes(b.speaker)) || chars[b.speaker]?.bodyProfile?.id === 'possessed' || b.emotion === 'possessed');
+    if (b.voiceFx || hasPossSpk) {
+      P.audio.voiceFx.push({ t0: b.T0, t1: b.T1, fx: b.voiceFx ?? 'possessed' });
+    }
+    for (const n of [...(AUTO ? (b.autoSfx || []) : []), ...[].concat(b.sfx ?? [])]) {
+      const [nm, at] = n.split('@');
+      if (nm === 'silence_drop') {
+        const dAt = at ? +at : 0;
+        P.audio.silenceDrops.push({ t0: Math.max(0, b.T0 + dAt - 1.3), t1: b.T0 + dAt });
+        continue;
+      }
+      if (AUTO && nm === 'stinger' && (b.sc.mood ?? b.sc.music) === 'tense') {
+        const tHit = b.T0 + (at ? +at : D(b) * 0.45);
+        if (tHit - b.T0 > 0.6) P.audio.silenceDrops.push({ t0: Math.max(b.T0, tHit - 1.2), t1: tHit - 0.04 });
+      }
+      P.sfx(nm, b.T0 + (at ? +at : D(b) * 0.45), b.T0 + D(b), { vol: 1, pan: +pan.toFixed(2) });
+    }
   });
   // every line must be readable: whatever has no bubble (speaker outside the picture, on the phone, voice-over, over an insert) becomes a subtitle
   const beatOfSent = {}; beats.forEach(b => { const [a, z] = voice ? (b.sent ?? [1, 0]) : b.sentIdx === undefined ? [1, 0] : [b.sentIdx, b.sentIdx]; for (let i = a; i <= z; i++) beatOfSent[i] = b; });
