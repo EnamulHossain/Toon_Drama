@@ -130,6 +130,10 @@ Use as `{ "id": "baba", "preset": "BABA", "name": "আব্বা", "speaker": 
 | `BABY_6M` | 6-month-old baby, bald head (no hair), chubby cheeks, big round eyes, bare skin wearing only white Pampers diaper (render at scale x0.45) |
 | `BABY_1Y` | 1-year-old baby, chubby cheeks, bob hair, big round eyes, peach-yellow baby frock/tunic (render at scale x0.54) |
 | `BABY_2Y` | 2-year-old toddler, chubby cheeks, curly hair, round eyes, skyblue t-shirt + denim shorts (render at scale x0.62) |
+| `MOKBUL` | Mokbul Mia (kamla sardar / lead laborer) 50+, sun-baked coppery skin, lean muscular build, old faded red-white gamchha tied on head, dirty ganji, knotted earth-brown lungi (#7D5A44/#8E3B3B), stubble, worried pale stare, holds spade (kodal) |
+| `HAKIM_CHACHA` | Abdul Hakim Chacha (puthi scholar) 72-75, warm aged ivory skin, long white beard, white tupi, old round-framed glasses, loose warm-ivory panjabi (#E5DEC9), dark-wood shawl (#3B2F2F), grave wise anxious face |
+| `BHAIRAB` | Tantrik Bhairabnath (flashback very plump round-bellied occultist), heavy healthy build, wild messy hair, blood tilak on forehead, brown rudraksha neck mala, white cowrie wrist bracelets, coal-red eyes (#FF1E1E), pitch-black cloth (#08080A) |
+| `BHAIRAB_SHADOW` | Tantrik Bhairabnath (present 9-ft dark smoke shadow entity), towering pitch-black silhouette (#08080A), ash-smoke edges (#2B2D30), blazing coal-red ember eyes (#FF1E1E), wide sinister jaw |
 <!-- /AUTO:presets -->
 
 ---

@@ -1228,9 +1228,9 @@ const PROPS = {
       circ(20, 2, 5, '#ff3b30', { sw: 1.4 }) +
       // Cobweb in top-left corner
       path('M -46 -66 Q -24 -52 -14 -66 M -46 -66 Q -32 -40 -46 -32 M -46 -66 L -22 -42', 'none', { stroke: '#a8a296', sw: 1.4, op: 0.75 }) +
-      // Black smoke puffs & sparks coming out of vents!
-      circ(54 + smk * 0.6, -24 - smk, 12, '#3a3d42', { stroke: 'none', op: 0.65 }) +
-      circ(-56 - smk * 0.5, -10 - smk * 0.8, 10, '#2b2d30', { stroke: 'none', op: 0.55 }) +
+      // Black smoke wisps & sparks coming out of vents!
+      L.smokePlume(52, -14, t, { count: 3, height: 48, size: 11, spread: 8, drift: 18, speed: 0.65, col: '#3a3d42', op: 0.55 }) +
+      L.smokePlume(-52, -8, t + 0.5, { count: 3, height: 44, size: 10, spread: 8, drift: -16, speed: 0.65, col: '#2b2d30', op: 0.50 }) +
       path('M 48 8 L 64 -2 L 56 12 Z', '#ff9f1c', { stroke: 'none' }) +
       path('M -50 18 L -66 10 L -56 26 Z', '#ffbf69', { stroke: 'none' }),
       `translate(${shk.toFixed(1)} 0)`

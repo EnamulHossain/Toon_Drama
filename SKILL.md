@@ -10,7 +10,7 @@ characters never drift. Works with any coding agent (Claude Code, OpenCode, Gemi
 `<SKILL>` = this folder. Reference pictures: see `assets/README.md` (what each picture shows and when to look at it). Rebuild them all from the engine with `node engine/tools/assets.js`.
 
 ## 0. Output
-1920×1080 (16:9 YouTube) or 1080×1920 (9:16 Shorts/Reels with `--vertical` / `--aspect 9:16`) / 30 fps MP4. Flat 2D characters, Bangladeshi locations (courtyard, room, kitchen, market, tea stall,
+1920×1080 (16:9 YouTube) or 1080×1920 (9:16 Shorts/Reels with `--vertical` / `--aspect 9:16`) / 24 fps MP4. Flat 2D characters (with 2-tone cel-shading, directional rim light, variable stroke weights & secondary cloth/hair sway), Bangladeshi locations (courtyard, room, kitchen, market, tea stall,
 river ghat, pond, school, classroom, mosque, office, hospital, city street, road, field, bamboo grove, desert,
 alley…), time of day, rain/fog, animals, lip-sync & blinking, expressions, walking/sitting/giving/hugging/sewing…,
 speech bubbles (dialogue) + subtitles (narration), cinematic cuts (wide → two-shot → singles → close-up),
@@ -64,8 +64,8 @@ Check: bubble over the right speaker, nobody cut off or overlapping, actions rea
 
 **Step 6 — Render & QA**
 ```bash
-node <SKILL>/engine/make.js --play screenplay.json --out output --preview --qa --thumb  # + --profile broadcast (25 fps, -23 LUFS, true peak -1 dB, plus a ProRes 422 HQ .mov; default youtube = 30 fps)
-#   # + --vertical (9:16), --fast / --fps 24, --no-cache, --voice v.mp3 --json v.json (or --srt v.srt)
+node <SKILL>/engine/make.js --play screenplay.json --out output --preview --qa --thumb  # + --profile broadcast (25 fps, -23 LUFS, true peak -1 dB, plus a ProRes 422 HQ .mov; default youtube = 24 fps)
+#   # + --vertical (9:16), --fast / --fps 30, --no-cache, --voice v.mp3 --json v.json (or --srt v.srt)
 ```
 Auto-outputs alongside `<name>.mp4`: `<name>.srt`, `<name>.vtt`, `<name>_chapters.txt`, `<out>/review.html` (plus `<name>_thumb.jpg` with `--thumb`). Unchanged shots reuse `<out>/cache/shots/*.mp4` automatically. Inspect `<name>_qa.jpg` before delivering.
 
@@ -93,7 +93,8 @@ Other modes: `--auto --story story.json --voice --json` (fast, keyword-based, lo
 ```
 SKILL.md · README.md (Bangla) · AGENTS.md / GEMINI.md · setup.sh
 engine/make.js        --start | --check | --design | --play | --auto | --storyboard | --editor  [--stills] [--preview] [--qa] [--thumb] [--fast] [--fps N] [--no-cache] [--vertical|--aspect 9:16] [--audio-only] [--voice --json|--srt] [--sounds dir]
-engine/lighting.js    light on the people: time-of-day colour, shaded side, lit edge, lamps near them (scene/beat `lighting`: false = off)
+engine/lighting.js    light on the people: 2-tone cel-shading, rim light, contrast-safe gradeFX/darkFX, directional volumetric cones (window/torch), groundFogBand (scene/beat `lighting`: false = off)
+engine/thumb.js       screen-space thumbnail scorer for --thumb (emotion, lighting contrast, framing bbox, clarity penalties)
 engine/qa.js          automatic QA in --check: same shot repeated, 180-degree swap, face covered. Test: node examples/qa_test.js
 engine/toonfx.js      cartoon effects: dust, speed lines, stars, impact burst + flash, pop-up words (do: dust/speedlines/stars/impact/pop, "toon": true)
 engine/depth.js       surface texture + a foreground layer that moves faster than the set (parallax) for every location
@@ -104,7 +105,7 @@ engine/start.js · check.js  voice -> draft screenplay · mistakes before render
 engine/play.js        screenplay director (staging, actions, camera grammar, bubbles, inserts, sound cues)
 engine/actions.js     `do` list -> timeline per character     engine/motion.js  poses, walking styles, joint solving
 engine/designer.js    character spec -> drawing     engine/envs.js  locations (181)  engine/animals.js  animals (114 + motion/calls)
-engine/props.js       props (138) + portraits      engine/story.js  bible loader   engine/auto.js     keyword auto-director
+engine/props.js       props (152, incl. hand-locked flashlight/torch) + portraits      engine/story.js  bible loader   engine/auto.js     keyword auto-director
 engine/catalog.js     list of all actions with Bangla names and demo scenes (editor picker + actions/ pictures): add new actions here too
 engine/profile.js · vehicles.js · motion.js · actions.js   side-view heads · cycle, rickshaw, boat · movement · the `do` language
 engine/framework.js · lib.js · scenes.js · render.js · audio.py · cast_presets.js · tools/{inspect,design,sheet,editor,picker,refdocs}.js + analyze_voice.py

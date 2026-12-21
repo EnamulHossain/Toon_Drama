@@ -79,11 +79,23 @@ assert(!svgShut.includes('#0c0908'), 'closed door must not show dark interior cu
 assert(svgOpen.includes('#0c0908'), 'door_open must show dark interior cutout');
 assert(svgOpen.includes('#070b12'), 'day_to_night must apply darkness overlay');
 
-// 4. Zero NaN/undefined sweep across all beats
+// 4. Realistic trees (L.tree + scenes using P.tree / banyan / jhau / forest) & smokePlume
+const L = require('../engine/lib');
+const E = require('../engine/envs');
+for (const variant of ['broad', 'banyan', 'jhau', 'forest']) {
+  const tSvg = L.tree(400, 800, 1.2, { variant, seed: 12 });
+  assert(tSvg.includes('<path') && !tSvg.includes('NaN') && !tSvg.includes('undefined'), `L.tree(${variant}) must render clean paths`);
+}
+for (const tp of ['tea_stall', 'banyan_square', 'tree_avenue_breeze', 'banyan_tree_field', 'deep_forest', 'mud_stove_veranda']) {
+  const envSvg = E.kit({ type: tp, time: 'day' }).draw({ T: 1.0, t: 1.0 });
+  assert(envSvg && !envSvg.includes('NaN') && !envSvg.includes('undefined'), `location ${tp} must render cleanly`);
+}
+
+// 5. Zero NaN/undefined sweep across all beats
 for (const b of P.beats) {
   const svg = P.frame((b.T0 + b.T1) / 2);
   assert(svg && !svg.includes('NaN') && !svg.includes('undefined'), `invalid SVG at scene ${b.si} beat ${b.bi}`);
 }
 
 fs.rmSync(tmpDir, { recursive: true, force: true });
-console.log('env_state_test PASSED: lid, lantern/lamp_off, fog levels, doorOpen, day_to_night & NaN sweeps OK');
+console.log('env_state_test PASSED: lid, lantern/lamp_off, fog levels, doorOpen, day_to_night, realistic trees & NaN sweeps OK');

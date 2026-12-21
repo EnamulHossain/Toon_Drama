@@ -112,9 +112,10 @@ Use warm gold flash transitions + `memory` music bed:
 *(Automatically splits 16:9 side-by-side or 9:16 top-and-bottom, dims the quiet caller, and anchors the speech bubble over the speaking caller.)*
 
 ### A11. Atmospheric Particles, Color Grades & Dynamic Props (`--editor`)
-- **Weather/Atmosphere:** Override scene/beat `particles` (`["snow"]`, `["steam"]`, `["fireflies", "dust"]`, or `false`).
+- **Weather/Atmosphere & Contrast-Safe Grading:** Override scene/beat `particles` (`["snow"]`, `["steam"]`, `["fireflies", "dust"]`, or `false`). Use `grade: "cool_thriller"` for foggy night mysteries (split-tone multiply shadows + screen highlights keep faces clear while `groundFogBand` stays below knee level), and `"golden_drama"` for warm dramatic payoffs. Use `hold:id:flashlight` / `hold:id:torch` for hand-locked directional beams; let hurricane lanterns glow naturally with radial `softGlow`.
+- **Auto Cinematography & Thumbnails:** Physical confrontations (`snatch`, `grab_shoulder`, `give`) auto-cut to 1.45× `hands_prop` punch-ins; `descend`/`fall`/`faint` use high-angle cuts and `climb_out`/`step_up`/`ascend` use low-angle cuts; 2+ consecutive empty/VO descriptive beats automatically cycle `wide_establish → detail_pan → close_corner → reverse_wide` (opt out with `cinematography: false`). Pass `--thumb` to auto-select the highest-scoring thumbnail via `engine/thumb.js`.
 - **Animated Stage Props (`42` built-in):** Add `"do": ["prop:ecg_monitor", "prop:iv_drip"]` (hospital), `"prop:pot_boil"` (kitchen), `"prop:kite_fly"` / `"prop:rainbow_arc"` (outdoors), `"prop:lightning_flash"` (storm), or `"hold:id:umbrella"` in `weather: "rain"`.
-- **Interactive Tuning:** Run `node <SKILL>/engine/make.js --editor --play screenplay.json --out output` to drag character positions on canvas, scrub the audio waveform, tweak `grade`/`shot`/`emotion`, and re-render only edited shots via the shot-level cache.
+- **Interactive Tuning:** Run `node <SKILL>/engine/make.js --editor --play screenplay.json --out output` to drag character positions on canvas, scrub the audio waveform, tweak `grade`/`shot`/`emotion`, and re-render only edited shots via the shot-level cache (default **24 fps**).
 
 ---
 

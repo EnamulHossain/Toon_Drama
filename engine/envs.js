@@ -14,7 +14,7 @@ const DP = require('./depth');
 const PH = require('./physics');
 const { DYN, DYN_NAMES } = require('./anim_props');
 const { animal, SPECIES: ALL_SPECIES } = require('./animals');
-const { C, g, rect, text, line, path, ell, circ, shade, uid, softGlow, softFog, lightCone } = L;
+const { C, g, rect, text, line, path, ell, circ, shade, uid, softGlow, softFog, smokePlume, lightCone } = L;
 const W = 1920, H = 1080;
 let _drawCtx = null;
 const ctxNow = (c) => c ?? _drawCtx ?? { T: 0 };
@@ -90,11 +90,19 @@ const sky = (time, w = W, h = 700, c = null) => {
   let mid = '';
   if (h >= 420 && !/city|urban|metro|skyscraper|mall|airport|office|bridge|flyover|highway|station|hospital|market|bazar|shop|stall/.test(ctx.type ?? '')) {
     const tc = tm === 'night' ? '#101a22' : tm === 'golden' ? '#6b5a3a' : tm === 'dusk' ? '#3a3f58' : '#5f7d4e';
-    let tl = '';
-    for (let x = -360, i = 0; x <= w + 460; x += 78 + (i % 3) * 22, i++) { const th = 42 + ((i * 37) % 5) * 13; tl += ell(x, h - th * 0.55, 46 + (i % 4) * 8, th, tc, { stroke: 'none', op: tm === 'night' ? 0.8 : 0.6 }); }
-    tl += `<rect x="-400" y="${h - 14}" width="${w + 900}" height="26" fill="${tc}" opacity="${tm === 'night' ? 0.8 : 0.6}"/>`;
+    let tl = `M -380 ${h + 12} L -380 ${h - 34}`;
+    for (let x = -380, i = 0; x <= w + 460; i++) {
+      const step = 46 + (i % 3) * 18;
+      const nx = x + step;
+      const crown = h - 38 - ((i * 37) % 5) * 13;
+      const dip = h - 22 - ((i % 3) * 7);
+      tl += ` Q ${(x + step * 0.45).toFixed(0)} ${(crown - 16).toFixed(0)} ${nx.toFixed(0)} ${dip.toFixed(0)}`;
+      x = nx;
+    }
+    tl += ` L ${w + 480} ${h + 12} Z`;
     const px2 = (ctx.cx != null) ? Math.max(-420, Math.min(420, (ctx.cx - w / 2) * (w > W ? 0.4 : 0.26))) : 0;
-    mid = px2 ? g(tl, `translate(${px2.toFixed(1)} 0)`) : tl;
+    mid = `<path d="${tl}" fill="${tc}" opacity="${tm === 'night' ? 0.82 : 0.62}"/>`;
+    if (px2) mid = g(mid, `translate(${px2.toFixed(1)} 0)`);
   }
   return out + (px ? g(far, `translate(${px.toFixed(1)} 0)`) : far) + mid;
 };
@@ -115,9 +123,9 @@ const P = {
   tube_well: (x, y, s = 1) => g(shadowEll(0, 10, 56, 11) + rect(-10, -150, 20, 150, '#4a6b4a', { sw: 2.6 }) + path('M 6 -130 L 70 -150 L 74 -140 L 10 -118 Z', '#4a6b4a', { sw: 2.4 }) + path('M -10 -110 L -40 -100 L -40 -88 L -10 -96 Z', '#4a6b4a', { sw: 2.2 }) + rect(-40, 0, 80, 14, '#9a9a90', { sw: 2.4 }), `translate(${x} ${y}) scale(${s})`),
   clothesline: (x, y, s = 1) => g(shadowEll(0, 2, 190, 10, 0.12) + line(-200, -170, -200, 0, { stroke: '#7a5a3a', sw: 5 }) + line(200, -170, 200, 0, { stroke: '#7a5a3a', sw: 5 }) + path('M -200 -160 Q 0 -130 200 -160', 'none', { sw: 2 }) + path('M -120 -148 L -60 -143 L -64 -70 L -116 -74 Z', '#c9352b', { sw: 2 }) + path('M -30 -140 L 40 -140 L 38 -60 L -28 -60 Z', '#3f6a9e', { sw: 2 }) + path('M 70 -144 L 130 -150 L 132 -96 L 72 -92 Z', '#e9c24c', { sw: 2 }), `translate(${x} ${y}) scale(${s})`),
   haystack: (x, y, s = 1) => g(shadowEll(0, 6, 120, 16) + L.haystack(0, 0, 220, 250), `translate(${x} ${y}) scale(${s})`),
-  tree: (x, y, s = 1, c = '#5f8a3e') => {
+  tree: (x, y, s = 1, c = '#4d8236', opts = {}) => {
     const sw = Math.sin((ctxNow().T ?? 0) * 1.6 + x * 0.01) * 1.4;
-    return g(shadowEll(0, 6, 118, 16, 0.18) + rect(-14, -220, 28, 220, '#7b5a3a', { sw: 2.6 }) + g(circ(0, -260, 110, c, { sw: 3 }) + circ(-80, -210, 70, c, { sw: 3 }) + circ(80, -210, 74, c, { sw: 3 }) + ell(6, -182, 92, 34, shade(c, -0.15), { stroke: 'none', op: 0.38 }) + circ(-30, -300, 60, shade(c, 0.14), { stroke: 'none', op: 0.65 }), `rotate(${sw.toFixed(2)} 0 -160)`), `translate(${x} ${y}) scale(${s})`);
+    return L.tree(x, y, s, { color: c, sway: sw, seed: x, ...opts });
   },
   banana: (x, y, s = 1) => L.banana(x, y, 300 * s, s, 1),
   coconut: (x, y, s = 1) => L.coconut(x, y, 340 * s, s, 10),
@@ -213,13 +221,10 @@ function drawParticles(spec, c, w) {
       s += `<ellipse cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" rx="6" ry="3.5" fill="${i % 2 ? '#f48fa8' : '#ffa65c'}" opacity="0.78" transform="rotate(${((T * 50 + i * 33) % 360).toFixed(0)} ${px.toFixed(1)} ${py.toFixed(1)})"/>`;
     }
   }
-  if (list.includes('smoke')) {
-    for (let i = 0; i < 6; i++) {
-      const ph = (T * 0.35 + i * 0.17) % 1;
-      const sx = w * 0.45 + Math.sin(T * 1.3 + i) * 26 + ph * 45;
-      const sy = 620 - ph * 340;
-      s += `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${(14 + ph * 28).toFixed(1)}" fill="#e6e4de" opacity="${(0.28 * (1 - ph)).toFixed(2)}"/>`;
-    }
+  if (list.includes('smoke') && (tp !== 'brick_kiln_rural' || Array.isArray(c?.smokePos))) {
+    const SMOKE_ANCHORS = { mud_stove_veranda: [[700, 535]] };
+    const anchors = Array.isArray(c?.smokePos) && c.smokePos.length ? c.smokePos : (SMOKE_ANCHORS[tp] ?? [[w * 0.45, 620]]);
+    for (const [ax, ay] of anchors) s += smokePlume(ax, ay, T, { count: 6, height: 280, size: 26, spread: 24, drift: 42, col: '#dcd8cf', op: 0.46 });
   }
   if (list.includes('embers')) {
     for (let i = 0; i < 10; i++) {
@@ -1463,8 +1468,12 @@ B.kashful_riverbank = outScene(3840, 990, 1.48, [1900, 2240, 1560, 2580], (sp) =
 });
 
 B.deep_forest = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
+  const nt = isNight(sp), T = c?.T ?? 0;
   let s = sky(sp.time, 3840, 680) + ground(680, '#3e5c2c', '#2e4620', 3840);
-  let trunks = ''; for (let x = 160; x < 3700; x += 380) trunks += rect(x, 40, 68, 660, '#4a3220', { sw: 3 }) + circ(x + 34, 160, 180, '#2e5828', { sw: 3 });
+  let trunks = '';
+  for (let x = 160, i = 0; x < 3700; x += 380, i++) {
+    trunks += L.tree(x, 700, 1.45 + (i % 3) * 0.16, { variant: 'forest', color: nt ? '#1b3320' : ['#2e5828', '#386830', '#264a22'][i % 3], sway: Math.sin(T * 1.1 + i) * 1.2, seed: x });
+  }
   return s + midParallax(trunks, { bw: 3840 }, c, 0.18);
 });
 
@@ -1619,9 +1628,7 @@ B.banyan_square = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) =>
   const nt = isNight(sp);
   let s = sky(sp.time, 3840, 680) + ground(680, '#b89d72', '#9e845c', 3840);
   // giant ancient banyan tree at center with hanging aerial roots + brick/cement chatal platform
-  s += rect(1780, 320, 280, 390, '#6a482c', { sw: 3.2 });
-  for (const ax of [1620, 1700, 2120, 2220]) s += path(`M ${ax} 360 Q ${ax + 8} 540 ${ax - 4} 700`, 'none', { stroke: '#7a5638', sw: 10 });
-  for (const [cx, cy, cr] of [[1920, 190, 260], [1620, 260, 175], [2220, 260, 175], [1400, 320, 120], [2440, 320, 120]]) s += circ(cx, cy, cr, '#487a34', { sw: 3 });
+  s += L.tree(1920, 680, 1.85, { variant: 'banyan', color: nt ? '#1f3b22' : '#437632', trunkColor: nt ? '#38261a' : '#65442b', sway: Math.sin((c?.T ?? 0) * 1.1) * 0.9, seed: 77, shadow: false });
   // brick circular pedestal around trunk (বটতলার বেদি)
   s += rect(1480, 650, 880, 82, '#c06a4a', { sw: 3, rx: 6 }) + rect(1465, 638, 910, 22, '#d8c8b0', { sw: 2.6, rx: 4 });
   if (nt) s += softGlow(1920, 440, 210, '#ffe082', 0.48, { mid: '#ff9d3b' }) + rect(1908, 390, 24, 34, '#ffda6a', { sw: 2, rx: 4 });
@@ -1833,9 +1840,9 @@ B.weaver_loom = inScene(W, 1000, 1.55, [760, 1160, 480, 1460], (sp, c) => {
 B.brick_kiln_rural = outScene(3840, 995, 1.48, [1900, 2240, 1560, 2580], (sp, c) => {
   const T = c?.T ?? 0;
   let s = sky(sp.time, 3840, 680) + ground(680, '#b5946e', '#9c7c56', 3840);
-  // tall brick kiln chimney with rising smoke puffs
+  // tall brick kiln chimney with curling smoke plume
   s += path('M 1840 680 L 1885 170 L 1955 170 L 2000 680 Z', '#9e442c', { sw: 3 });
-  for (let k = 0; k < 5; k++) s += circ(1920 + k * 42 + Math.sin(T * 1.5 + k) * 18, 130 - k * 28, 28 + k * 10, '#c8c4be', { stroke: 'none', op: 0.45 });
+  s += smokePlume(1920, 165, T, { count: 8, height: 230, size: 38, spread: 26, drift: 120, speed: 0.28, col: '#78736c', op: 0.72 });
   // neatly stacked red/raw brick piles
   for (const bx of [540, 1200, 2480, 3160]) {
     s += rect(bx, 540, 340, 140, '#b85038', { sw: 2.8 });
@@ -2420,9 +2427,8 @@ Object.assign(B, {
         let s = sky(spec.time ?? 'day', W, fl, c) + lg('tav', ng ? '#262830' : '#aeb7bc', ng ? '#1a1c22' : '#859096');
         s += `<rect y="${fl}" width="${W}" height="${H - fl}" fill="url(#tav)"/>`;
         for (const [tx, scale] of [[180, 1.1], [480, 0.85], [1440, 0.85], [1740, 1.1]]) {
-          const sway = Math.sin(t * 2.1 + tx * 0.01) * 8;
-          s += rect(tx - 18 * scale, fl - 380 * scale, 36 * scale, 380 * scale, '#6e472b', { sw: 2 });
-          s += circ(tx + sway, fl - 420 * scale, 120 * scale, ng ? '#1e4028' : '#4a8c4a', { sw: 2.2 });
+          const sway = Math.sin(t * 2.1 + tx * 0.01) * 2.2;
+          s += L.tree(tx, fl, scale * 1.38, { variant: 'broad', color: ng ? '#1e4028' : '#4a8c4a', sway, seed: tx });
         }
         return s;
       },
@@ -2437,9 +2443,8 @@ Object.assign(B, {
         const t = (c?.T ?? c?.t ?? 0), ng = spec.time === 'night';
         let s = sky(spec.time ?? 'day', W, fl, c) + lg('btf', ng ? '#1b3320' : '#73b35e', ng ? '#122416' : '#518a3f');
         s += `<rect y="${fl}" width="${W}" height="${H - fl}" fill="url(#btf)"/>`;
-        const sway = Math.sin(t * 1.9) * 10;
-        s += path(`M 880 ${fl} Q 910 640 840 460 L 1080 460 Q 1010 640 1040 ${fl} Z`, '#6b4423', { sw: 2.2 });
-        for (const [dx, dy, r0] of [[-180, -40, 150], [0, -110, 190], [190, -35, 155]]) s += circ(960 + dx + sway, 440 + dy, r0, ng ? '#1c3d24' : '#3d8242', { sw: 2.2 });
+        const sway = Math.sin(t * 1.9) * 1.6;
+        s += L.tree(960, fl, 1.95, { variant: 'banyan', color: ng ? '#1c3d24' : '#3d8242', trunkColor: '#6b4423', sway, seed: 91 });
         return s;
       },
     };
@@ -3629,8 +3634,8 @@ Object.assign(B, {
           s += path(`M ${ax} ${my} L ${ax} ${my - 230} Q ${ax + 65} ${my - 295} ${ax + 130} ${my - 230} L ${ax + 130} ${my} Z`, darkArch, { sw: 2.4 });
           s += rect(ax + 15, my - 365, 100, 65, darkArch, { sw: 2 });
         }
-        // Overgrown banyan roots creeping down mansion wall
-        s += ell(mx + 220, my - 440, 260, 95, nt ? '#18261c' : '#2f4830', { sw: 2.2 });
+        // Overgrown banyan foliage & roots creeping down mansion wall (natural scalloped clusters)
+        s += L.tree(mx + 220, my - 350, 1.15, { variant: 'banyan', color: nt ? '#18261c' : '#2f4830', shadow: false, aerial: false, seed: 44 });
         for (let i = 0; i < 8; i++) {
           const rx = mx + 90 + i * 52, sw = Math.sin(T * 1.2 + i) * 5;
           s += path(`M ${rx} ${my - 410} Q ${rx + sw} ${my - 230} ${rx + sw * 0.5} ${my - 40}`, 'none', { stroke: nt ? '#2b241d' : '#4a3d31', sw: 3, op: 0.85 });
@@ -3707,7 +3712,7 @@ Object.assign(B, {
         s += ground(740, nt ? '#222a20' : '#526b3c', nt ? '#192017' : '#40562e', bw);
         s += path('M -20 900 Q 1200 820 2400 870 T 3880 840 L 3880 1090 L -20 1090 Z', nt ? '#2c2620' : '#968060', { sw: 2.2 });
         // Center shade trees
-        for (const tx of [1460, 1840, 2220]) s += rect(tx - 16, 460, 32, 300, nt ? '#261e17' : '#4d3a2c', { sw: 2 }) + ell(tx, 410, 145, 78, nt ? '#19291d' : '#355436', { sw: 2 });
+        for (const tx of [1460, 1840, 2220]) s += L.tree(tx, 760, 1.25, { variant: 'broad', color: nt ? '#19291d' : '#355436', trunkColor: nt ? '#261e17' : '#4d3a2c', sway: Math.sin(T * 1.3 + tx * 0.01) * 1.3, seed: tx });
         // Right: Old wooden colonial dak-bungalow
         const hx = 2660, hy = 760;
         s += rect(hx - 40, hy - 35, 960, 42, nt ? '#332922' : '#7a624c', { sw: 2.4 });
@@ -3984,9 +3989,8 @@ Object.assign(B, {
         // Center: Coastal embankment & swaying jhau trees
         s += path('M 1420 1090 L 1760 710 L 3880 710 L 3880 1090 Z', '#8c7a5c', { sw: 2.6 });
         for (const tx of [1860, 2120, 2380]) {
-          const sw = Math.sin(T * 2.8 + tx) * 14;
-          s += path(`M ${tx} 720 Q ${tx + sw * 0.5} 550 ${tx + sw} 400`, 'none', { stroke: '#4d3a2c', sw: 9 });
-          s += ell(tx + sw, 420, 65, 95, '#2b4a2e', { sw: 2 });
+          const sw = Math.sin(T * 2.8 + tx) * 3.2;
+          s += L.tree(tx, 720, 1.12, { variant: 'jhau', color: '#2b4a2e', trunkColor: '#4d3a2c', sway: sw, seed: tx });
         }
         // Right: Concrete cyclone shelter & coastal fishing huts
         s += rect(2780, 410, 480, 300, '#c8ccd0', { sw: 2.8 });
@@ -4336,15 +4340,10 @@ function decorate(spec, c) {
   return k;
 }
 const E_INDOOR = new Set();
-// Living sky and air for every outdoor location: slow drifting clouds and a few leaves that fall and sway. Moves with the timeline T.
+// Living air for outdoor locations: gentle falling leaves (clouds stay strictly in sky() behind buildings).
 function ambientOutdoor(spec, c, bw, noClouds = false) {
   const T = c?.T ?? c?.t ?? 0, night = spec.time === 'night' || spec.time === 'dusk';
-  const cloudCol = night ? '#5b6378' : '#ffffff', op = night ? 0.22 : 0.7;
   let s = '';
-  if (!noClouds) for (let i = 0; i < 4; i++) {
-    const span = bw + 500, x = ((i * 497 + T * (14 + i * 3)) % span) - 250, y = 110 + (i * 53) % 110, k = 0.7 + (i % 2) * 0.35;
-    s += g(ell(0, 0, 62 * k, 20 * k, cloudCol, { stroke: 'none', op }) + ell(-38 * k, 6 * k, 34 * k, 16 * k, cloudCol, { stroke: 'none', op }) + ell(40 * k, 8 * k, 40 * k, 17 * k, cloudCol, { stroke: 'none', op }), `translate(${x.toFixed(1)} ${y})`);
-  }
   for (let i = 0; i < 6; i++) {
     const fall = ((T * 40 + i * 170) % 620), x = 200 + ((i * 331 + Math.sin(T * 1.3 + i) * 40) % (bw - 400)), y = 260 + fall;
     s += g(ell(0, 0, 6, 3, i % 2 ? '#7fae4e' : '#c98a3c', { stroke: 'none', op: night ? 0.35 : 0.8 }), `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(Math.sin(T * 2 + i) * 40).toFixed(1)})`);

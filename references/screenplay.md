@@ -36,7 +36,7 @@ A key starting with `_` is a note and is ignored.
 ```
 
 <!-- AUTO:counts -->
-195 location types · 139 props · 42 moving stage props · 114 animal species · 60 ready characters · 21 outfits
+214 location types · 152 props · 42 moving stage props · 114 animal species · 60 ready characters · 21 outfits
 <!-- /AUTO:counts -->
 
 ## Scene fields
@@ -55,7 +55,8 @@ A key starting with `_` is a note and is ignored.
 | `transition: "zoom"` | (scene or beat) a cross-zoom: the old picture zooms in while the new one settles out of a zoom, 0.6 s. Alias `match`. Works as a match cut when both shots have a person in the same place. |
 | `angle` | (beat) `low`: the camera looks up (the person towers, sits lower in the frame, a little taller); `high`: it looks down (the person is smaller, higher in the frame). Needs a zoomed shot (`medium`, `close`, `extreme`, `ots`) to move the picture; the person's stretch works in every shot. |
 | cartoon effects | `do` verbs: `dust:a[:at]` (a puff at the feet) · `speedlines:a[:at[:dur]]` (lines behind a fast person) · `stars:a[:at]` (stars circling the head) · `impact:a[:at]` (a burst + a one-frame white flash) · `pop:a:ঠাস![:at]` (a word jumps out). `at`: 0..1 = part of the beat, more = seconds into it. With `"autoSound": true` the explicit effects make sound too: `impact` = `bonk`, `stars` = `twinkle`, `speedlines` = `zip` (synthesised; a file with the same name in `sounds/` replaces it). Also usable in `sfx`: `bonk thud zip twinkle boing`. Combined verbs: `bonk:a,b[:text]` (a knocks b down: impact, stars, dust; a word only if you give one) · `crash:a>x[:text]` (runs, hits, falls) · `slip:a[:side[:text]]` · `chase:a,b>x` (b runs off, a runs after) · `zip_out:a[:text]` (dashes off the screen with dust and lines). `at` can also be `~-0.5` = seconds from the end of that person's last action. `"toon": true` (screenplay or scene) also makes running produce speed lines and dust by itself (`engine/toonfx.js`). |
-| `lighting` | (beat or scene, `false` to switch off) the light on the people: the scene's time of day colours them, a shaded side away from the key light, a lit edge, and warm light from lamps near them (`engine/lighting.js`). Default on. |
+| `lighting` | (beat or scene, `false` to switch off) crisp vector 2-tone cel-shading, directional rim light, variable stroke weights (`SW`), secondary cloth/hair sway, contrast-safe `gradeFX`/`darkFX` split-tone grading, volumetric window/torch cones, and ground-band fog (`engine/lighting.js`). Omni-directional hurricane lanterns keep soft radial `softGlow` (no downward spotlight cone). Default on. |
+| `cinematography` | (top level, scene, or beat; `false` to switch off) automatic director rules in `engine/play.js`: `snatch`/`grab_shoulder`/`give` punch in (`hands_prop`, 1.45×), `slap`/`shove`/`fight` clash punch (1.28× + impact shake), `descend`/`fall`/`faint` high-angle, `climb_out`/`step_up`/`ascend` low-angle, and 2+ consecutive empty/VO descriptive beats cycle `wide_establish → detail_pan → close_corner → reverse_wide`. `--thumb` uses `engine/thumb.js` to pick the highest-scoring frame (emotion + lighting contrast + framing bbox + clarity). Default on. |
 | `physics` | (top level, scene, or beat; `false` to switch off) deterministic 2D physics (`engine/physics.js`): anticipation dip before moves, momentum/settle follow-through, gravity/bounce on `drop`, parabolic arc on `throw`, weight-based posture tilt for heavy props, spring-damper secondary lag (hair/tie/orna/straps), vehicle coupling (wheel RPM, nose-dive, wind drag), and soft solid-body crowd collision push. Default on. |
 | `grade` | scene or global color grade LUT preset: `vintage_sepia` · `cool_thriller` · `golden_drama` · `noir_mono` · `vibrant_morning` |
 | `mood` / `music` | music bed: `theme sad memory sparse swell light happy tense none` (continuous for the whole scene) |
@@ -98,12 +99,12 @@ A key starting with `_` is a note and is ignored.
 Every word the engine knows (from the code):
 
 <!-- AUTO:verbs -->
-- **Movement, posture and two people:** `enter` `enter_left` `enter_right` `exit` `exit_left` `exit_right` `walk` `run` `run_left` `run_right` `pace` `come` `away` `backstep` `walk_with` `walk_hand` `climb` `push` `pull` `jump` `fall` `pick` `put` `give` `throw` `hug` `open_door` `face` `headload` `unload` `hold` `carry` `drop` `look` `turn` `prop` `then` `wait` `ride` `get_off` `hold_child` `put_down` `shove` `slap` `fight` `console` `support` `close_door` `sit` `sit_down` `floor` `stand` `stand_up` `lie` `sleep` `wake` `sit_up` `kneel` `kneel_one` `kneel_sit` `squat` `sajda` `ruku`
-- **Gestures and small acting:** `point` `pointing` `wave` `pray` `phone` `scroll_phone` `read` `cook` `sew` `sip` `pour` `stir` `laptop` `write` `present` `think` `rub_eyes` `stretch` `check_watch` `take_medicine` `nod` `shake` `shake_head` `bow` `shame` `wipe` `eat` `fx` `hand` `clap` `raise_hand` `raise_hands` `akimbo` `shrug` `salam` `count` `fist` `thumbs_up` `gasp` `sigh` `dance` `react`
+- **Movement, posture and two people:** `enter` `enter_left` `enter_right` `exit` `exit_left` `exit_right` `walk` `run` `run_left` `run_right` `stagger` `pace` `come` `away` `backstep` `walk_with` `walk_hand` `climb` `descend` `ascend` `climb_out` `step_up` `push` `pull` `jump` `fall` `faint` `lie_down` `kneel_dig` `grab_shoulder` `pick` `put` `give` `snatch` `throw` `hug` `open_door` `face` `headload` `unload` `hold` `carry` `drop` `look` `turn` `prop` `then` `wait` `ride` `get_off` `hold_child` `put_down` `shove` `slap` `fight` `console` `support` `close_door` `sit` `sit_down` `floor` `stand` `stand_up` `lie` `sleep` `wake` `sit_up` `kneel` `kneel_one` `kneel_sit` `squat` `sajda` `ruku`
+- **Gestures and small acting:** `point` `pointing` `wave` `pray` `phone` `scroll_phone` `read` `cook` `dig` `lean` `peek` `hold_railing` `sew` `sip` `pour` `stir` `laptop` `gaming` `write` `present` `think` `rub_eyes` `stretch` `check_watch` `take_medicine` `nod` `shake` `shake_head` `bow` `shame` `wipe` `eat` `fx` `hand` `clap` `raise_hand` `raise_hands` `akimbo` `shrug` `salam` `count` `fist` `thumbs_up` `gasp` `sigh` `dance` `react`
 - **Reactions (`react:a:<name>`):** `startle` `flinch` `eyes_down` `look_away` `lean_in` `gasp` `sigh` `freeze` `recoil`
-- **Expressions:** `neutral` `happy` `sad` `angry` `talking` `surprised` `crying` `smug` `worried` `sleepy` `scared` `laughing` `shy` `confused` `sick` `love` `shocked` `determined` `relieved` `annoyed` `excited` `cry` `smile`
+- **Expressions:** `neutral` `happy` `sad` `angry` `talking` `surprised` `crying` `smug` `worried` `sleepy` `scared` `laughing` `shy` `confused` `sick` `love` `shocked` `determined` `relieved` `annoyed` `excited` `cry` `smile` `possessed`
 - **Camera and light:** `cam_zoom_in` `cam_zoom_out` `cam_pan_left` `cam_pan_right` `cam_shake` `lamp_on` `lamp_off` `day_to_night` `steam_rise` `screen_glow` `page_flip` `door_open` `curtain_sway` `brake` `bus_depart`
-- **Walking styles:** `normal` `old` `child` `tired` `angry` `happy` `limp` `sneak`
+- **Walking styles:** `normal` `old` `child` `tired` `angry` `happy` `limp` `stagger` `sneak`
 - **Vehicles:** `cycle` `rickshaw` `boat`
 <!-- /AUTO:verbs -->
 
@@ -134,10 +135,12 @@ Pictures of every pose, face, hand shape and walking style: `assets/motion_refer
 | `sit:a` (`sit_down`) / `floor:a` / `squat:a` / `stand:a` (`stand_up`) | stool · cross-legged on a mat · on the heels · stand up |
 | `sit:a:sofa` (`chair` `bench` `bed` `seat` `stool`) | walks to that seat of the location and sits on it. Plain `sit:a` uses a seat that is close by, otherwise a stool; `stool` forces the stool |
 | `kneel:a` / `kneel_one:a` / `kneel_sit:a` / `ruku:a` / `sajda:a` | on both knees · one knee · sitting on folded legs · prayer positions. Direction: `kneel_one:a>b`, `sajda:a>left` |
-| `lie:a[:floor]` / `sleep:a[:floor]` / `wake:a` (`sit_up`) | lies down (walks to the bed if the room has one, otherwise on the ground) · asleep · sits up |
+| `lie:a[:floor]` / `lie_down:a[:floor]` / `sleep:a[:floor]` / `wake:a` (`sit_up`) | lies down (locks onto a `bed` anchor if the room has one, otherwise on the ground) · asleep · sits up |
+| `dig:a` / `kneel_dig:a` / `stagger:a` / `possessed:a` / `gaming:a` | spade digging (standing or kneeling) · staggering · horror/possessed 12 fps stepped tilt · playing/gaming pose |
 | `jump:a[>x]` / `fall:a[:left]` | jumps (to x) · falls backwards and stays down; what was in the hand drops. `stand:a` gets up |
 | `face:a>left` (`right` `back` `front` `b`) | turns the whole body and stays so |
-| `hold:a:prop[:value]` / `drop:a` | hold any prop from `PROPS` (`umbrella` automatically lifts overhead with rain-splash tilt in rain) |
+| `hold:a:prop[:value]` / `drop:a` | hold any prop from `PROPS` (`umbrella` lifts overhead in rain; `flashlight`/`torch` aims forward with a hand-locked volumetric beam radiating directly from the lens, mirrored cleanly when facing left) |
+| `lean:a[:left\|right]` / `peek:a` / `hold_railing:a` | spatially locked to real `pillars`, `doors`, `windows`, and `ledges` from `k.anchors()` via 2-bone IK (`lie:a` / `sleep:a` also lock to `beds` anchors) |
 | `pick:a:prop` / `put:a[>x]` | bends down and picks a thing up from the ground / puts down what is in the hands; it stays there for the rest of the scene |
 | `headload:a:prop` / `unload:a` | carries something on the head, one hand up |
 | `push:a>900[:prop]` / `pull:a>500[:prop]` | pushes / drags a big object (default `cardboard_box`); it stays where it was left |
@@ -177,7 +180,7 @@ Props (`engine/props.js` — usable in `hold`, `give`, and `insert: { type: "obj
 - **Books & Study:** `open_book book_stack notebook fountain_pen highlighter diary kids_book desk_calendar sticky_notes invoice checklist globe microscope lab_flask`
 - **Health & Medicine:** `medicine_bottle capsules pill_box dropper_bottle syrup_bottle first_aid_kit inhaler blister_pack`
 - **Food & Kitchen:** `mango pizza_slice milk_biscuit roti_tawa biryani_pot ice_cream honey_jar egg_pan soup_bowl cake watermelon noodles pancakes juice_glass samosa_plate fruit_basket chocolate_bar popcorn mortar_pestle coconut_drink hot_chocolate kitchen_knife spice_jars water_jug`
-- **Everyday, Travel & Business:** `keys eyeglasses sunglasses wristwatch candle water_bottle backpack spice_pot flower_vase wallet sneakers perfume suitcase traffic_light street_sign boat_oar motorcycle airplane train_window cardboard_box shopping_bag gift_box potted_plant coins cleaning_spray paint_palette guitar watering_can alarm_clock trophy toy_blocks`
+- **Everyday, Travel & Business:** `keys eyeglasses sunglasses wristwatch candle water_bottle backpack spice_pot flower_vase wallet sneakers perfume suitcase traffic_light street_sign boat_oar motorcycle airplane train_window cardboard_box shopping_bag gift_box potted_plant coins cleaning_spray paint_palette guitar watering_can alarm_clock trophy toy_blocks flashlight torch`
 - **Nature & Sci-Fi Inserts:** `sunrise_card rain_window dew_leaf night_sky butterfly water_lily planet prism crystal robot_hand magic_lantern hologram magic_book`
 
 ## Voice-over: how to work

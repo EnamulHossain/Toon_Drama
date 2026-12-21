@@ -1382,6 +1382,138 @@ function fencePen(x, y, w, h) {
   for (const yy of [y - h + 10, y - h * 0.45, y - 8]) s += line(x - 4, yy, x + w + 4, yy, { stroke: '#a7834f', sw: 3 });
   return g(s, null, { op: 0.9 });
 }
+/**
+ * Natural 2D vector tree with root-flared organic trunk, exposed forked branches,
+ * separate scalloped leaf-cluster boughs (leaving sky gaps so branches read cleanly),
+ * outer leaf sprigs, and 3-tone foliage shading.
+ * opts: { variant: 'broad'|'banyan'|'jhau'|'forest', color, trunkColor, sway, seed, height, aerial, shadow }
+ */
+function tree(x, y, sc = 1, opts = {}) {
+  const variant = opts.variant ?? 'broad';
+  const c = opts.color ?? (variant === 'jhau' ? '#2e5434' : variant === 'banyan' ? '#3d7232' : '#4d8236');
+  const tc = opts.trunkColor ?? (variant === 'banyan' ? '#5c3d28' : '#6a472c');
+  const sway = opts.sway ?? 0;
+  const seed = Math.abs(Math.round((opts.seed ?? x * 0.37) * 13)) + 1;
+  const deep = shade(c, -0.26), midD = shade(c, -0.10), hi = shade(c, 0.18), barkD = shade(tc, -0.26), barkH = shade(tc, 0.14);
+  const sh = opts.shadow !== false ? `<ellipse cx="0" cy="6" rx="${variant === 'banyan' ? 165 : variant === 'jhau' ? 68 : 110}" ry="${variant === 'banyan' ? 20 : 14}" fill="#1a120c" opacity="0.18"/>` : '';
+
+  // Scalloped leafy bough (tight alternating leaf lobes + inner texture strokes — never a smooth pillow)
+  const bough = (cx, cy, rx, ry, col, sd, withEdge = true, flatBot = false) => {
+    const n = 20, pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const lobe = i % 2 === 0 ? 1.07 : 0.85;
+      const j = lobe * (0.90 + Math.sin(i * 2.7 + sd * 1.9) * 0.11);
+      const yy = Math.sin(a) * ry * j * (flatBot && Math.sin(a) > 0.2 ? 0.58 : 1);
+      pts.push([cx + Math.cos(a) * rx * j, cy + yy]);
+    }
+    let d = `M ${((pts[0][0] + pts[n - 1][0]) / 2).toFixed(1)} ${((pts[0][1] + pts[n - 1][1]) / 2).toFixed(1)}`;
+    for (let i = 0; i < n; i++) {
+      const p = pts[i], q = pts[(i + 1) % n];
+      d += ` Q ${p[0].toFixed(1)} ${p[1].toFixed(1)} ${((p[0] + q[0]) / 2).toFixed(1)} ${((p[1] + q[1]) / 2).toFixed(1)}`;
+    }
+    let out = path(d + ' Z', col, { stroke: withEdge ? '#231a13' : 'none', sw: withEdge ? 2.2 : 0 });
+    if (withEdge) {
+      out += path(`M ${(cx - rx * 0.48).toFixed(1)} ${(cy + ry * 0.12).toFixed(1)} Q ${cx.toFixed(1)} ${(cy + ry * 0.36).toFixed(1)} ${(cx + rx * 0.44).toFixed(1)} ${(cy + ry * 0.08).toFixed(1)}`, 'none', { stroke: deep, sw: 1.7, op: 0.42 });
+      out += path(`M ${(cx - rx * 0.25).toFixed(1)} ${(cy - ry * 0.18).toFixed(1)} Q ${(cx + rx * 0.04).toFixed(1)} ${(cy - ry * 0.34).toFixed(1)} ${(cx + rx * 0.32).toFixed(1)} ${(cy - ry * 0.12).toFixed(1)}`, 'none', { stroke: hi, sw: 1.6, op: 0.32 });
+    }
+    return out;
+  };
+
+  if (variant === 'jhau') {
+    const h = opts.height ?? 310;
+    const trunk = path(`M -11 0 Q -5 ${-h * 0.45} -2 ${-h + 24} L 4 ${-h + 24} Q 7 ${-h * 0.45} 12 0 Z`, tc, { sw: 2.2 }) +
+      path(`M -4 -8 Q -1 ${-h * 0.45} 0 ${-h + 36}`, 'none', { stroke: barkH, sw: 1.5, op: 0.45 });
+    let tiers = '';
+    const nT = 7;
+    for (let i = 0; i < nT; i++) {
+      const f = i / (nT - 1);
+      const ty = -h * (0.34 + f * 0.64);
+      const w = (1 - f * 0.72) * 58 + 14;
+      const th = 42 - f * 14;
+      let d = `M 0 ${(ty - th * 0.7).toFixed(1)}`;
+      for (let k = 1; k <= 4; k++) {
+        const u = k / 4;
+        d += ` Q ${(w * u * 0.55).toFixed(1)} ${(ty - th * 0.4 + u * th * 0.9).toFixed(1)} ${(w * u).toFixed(1)} ${(ty + u * th * 0.52).toFixed(1)}`;
+        d += ` L ${(w * u * 0.74).toFixed(1)} ${(ty + u * th * 0.36).toFixed(1)}`;
+      }
+      d += ` Q 0 ${(ty + th * 0.65).toFixed(1)} ${(-w * 0.74).toFixed(1)} ${(ty + th * 0.36).toFixed(1)}`;
+      for (let k = 4; k >= 1; k--) {
+        const u = k / 4;
+        d += ` L ${(-w * u).toFixed(1)} ${(ty + u * th * 0.52).toFixed(1)} Q ${(-w * u * 0.55).toFixed(1)} ${(ty - th * 0.4 + u * th * 0.9).toFixed(1)} ${(-w * (u - 0.16) * 0.6).toFixed(1)} ${(ty - th * 0.25 + (u - 0.2) * th * 0.4).toFixed(1)}`;
+      }
+      const col = i % 2 ? c : (i === nT - 1 ? hi : midD);
+      tiers += path(d + ' Z', col, { stroke: '#1f2b1d', sw: 1.8 });
+    }
+    return g(sh + g(trunk + tiers, sway ? `rotate(${sway.toFixed(2)} 0 0)` : null), `translate(${x} ${y}) scale(${sc})`);
+  }
+
+  if (variant === 'banyan') {
+    const lean = ((seed % 5) - 2) * 3;
+    const back = bough(-108, -220, 88, 52, deep, seed + 1, false, true) +
+      bough(112, -218, 92, 52, deep, seed + 2, false, true) +
+      bough(2, -278, 108, 60, deep, seed + 3, false, true);
+    const trunk = path(
+      `M -52 0 Q -32 -28 -28 -95 Q -26 -148 ${-36 + lean} -184 L -128 -226 L -116 -238 L -28 -206 ` +
+      `L -6 -252 L 10 -250 L 32 -206 L 122 -236 L 132 -224 L ${38 + lean} -184 Q 30 -145 32 -95 Q 36 -28 54 0 Z`,
+      tc, { sw: 2.8 }
+    ) +
+      path(`M -16 -6 Q -14 -92 -18 -182 M 12 -4 Q 14 -88 18 -178`, 'none', { stroke: barkD, sw: 2, op: 0.55 }) +
+      path(`M -28 -10 Q -20 -82 -22 -165`, 'none', { stroke: barkH, sw: 2.2, op: 0.35 });
+    let aerial = '';
+    const roots = opts.aerial !== false ? [[-116, -210, 182], [-88, -196, 198], [-62, -184, 152], [68, -185, 160], [96, -198, 198], [122, -212, 178]] : [];
+    for (let i = 0; i < roots.length; i++) {
+      const [rx, ry, rl] = roots[i];
+      const swx = Math.sin((seed + i) * 1.7 + sway * 0.25) * 9 + (i % 2 ? 5 : -5);
+      aerial += path(`M ${rx} ${ry} C ${rx + swx} ${ry + rl * 0.34} ${rx - swx * 0.9} ${ry + rl * 0.68} ${rx + swx * 0.35} ${ry + rl}`, 'none', { stroke: barkD, sw: 2.8 + (i % 2) * 1.4, op: 0.86 });
+    }
+    const front = g(
+      bough(-134, -242, 74, 42, midD, seed + 4, true, true) +
+      bough(138, -240, 76, 42, midD, seed + 5, true, true) +
+      bough(-64, -276, 84, 48, c, seed + 6, true, true) +
+      bough(68, -274, 86, 48, c, seed + 7, true, true) +
+      bough(0, -314, 92, 50, c, seed + 8, true, true) +
+      bough(-28, -326, 56, 28, hi, seed + 9, false, false),
+      sway ? `rotate(${sway.toFixed(2)} 0 -170)` : null
+    );
+    return g(sh + g(back, sway ? `rotate(${sway.toFixed(2)} 0 -170)` : null) + trunk + aerial + front, `translate(${x} ${y}) scale(${sc})`);
+  }
+
+  // 'broad' & 'forest': curved organic trunk with clean un-crossed V-forked limbs & separated asymmetric leaf-cluster boughs
+  const h = opts.height ?? (variant === 'forest' ? 350 : 285);
+  const k = h / 285;
+  const flip = seed % 2 === 0 ? 1 : -1;
+  const tx = ((seed % 5) - 2) * 1.4;
+  const back = g(
+    bough(-54, -194 * k, 58, 42, deep, seed + 1, false) +
+    bough(58, -186 * k, 60, 42, deep, seed + 2, false) +
+    bough(4, -248 * k, 64, 44, deep, seed + 3, false),
+    sway ? `rotate(${(sway * 0.8 * flip).toFixed(2)} 0 ${(-150 * k).toFixed(1)})` : null
+  );
+  const trunk = path(
+    `M ${(-24 * k).toFixed(1)} 0 Q ${(-14 * k).toFixed(1)} ${(-32 * k).toFixed(1)} ${((-13 + tx) * k).toFixed(1)} ${(-118 * k).toFixed(1)} ` +
+    `L ${(-58 * k).toFixed(1)} ${(-178 * k).toFixed(1)} L ${(-46 * k).toFixed(1)} ${(-186 * k).toFixed(1)} ` +
+    `L ${((-8 + tx) * k).toFixed(1)} ${(-138 * k).toFixed(1)} L ${((6 + tx * 0.5) * k).toFixed(1)} ${(-216 * k).toFixed(1)} ` +
+    `L ${((19 + tx * 0.5) * k).toFixed(1)} ${(-212 * k).toFixed(1)} L ${((8 + tx) * k).toFixed(1)} ${(-140 * k).toFixed(1)} ` +
+    `L ${(60 * k).toFixed(1)} ${(-174 * k).toFixed(1)} L ${(68 * k).toFixed(1)} ${(-164 * k).toFixed(1)} ` +
+    `L ${((14 + tx) * k).toFixed(1)} ${(-118 * k).toFixed(1)} Q ${(15 * k).toFixed(1)} ${(-32 * k).toFixed(1)} ${(26 * k).toFixed(1)} 0 Z`,
+    tc, { sw: 2.5 }
+  ) +
+    path(`M ${(-17 * k).toFixed(1)} ${(-6 * k).toFixed(1)} Q ${(-9 * k).toFixed(1)} ${(-68 * k).toFixed(1)} ${((-7 + tx) * k).toFixed(1)} ${(-122 * k).toFixed(1)}`, 'none', { stroke: barkH, sw: 2, op: 0.42 }) +
+    path(`M ${(6 * k).toFixed(1)} ${(-4 * k).toFixed(1)} Q ${(6 * k).toFixed(1)} ${(-64 * k).toFixed(1)} ${((5 + tx) * k).toFixed(1)} ${(-116 * k).toFixed(1)}`, 'none', { stroke: barkD, sw: 1.8, op: 0.55 });
+  const front = g(
+    bough(-72, -196 * k, 52, 36, midD, seed + 4, true) +
+    bough(74, -186 * k, 54, 38, midD, seed + 5, true) +
+    bough(-32, -226 * k, 56, 40, c, seed + 6, true) +
+    bough(36, -220 * k, 54, 38, c, seed + 7, true) +
+    bough(2, -264 * k, 58, 38, c, seed + 8, true) +
+    bough(-24, -276 * k, 38, 22, hi, seed + 9, false) +
+    bough(-84, -206 * k, 28, 18, hi, seed + 10, false),
+    sway ? `rotate(${(sway * flip).toFixed(2)} 0 ${(-155 * k).toFixed(1)})` : null
+  );
+  const body = flip < 0 ? g(back + trunk + front, 'scale(-1 1)') : (back + trunk + front);
+  return g(sh + body, `translate(${x} ${y}) scale(${sc})`);
+}
 function lantern(x, y, sc = 1, lit = true) {
   let s = '';
   if (lit) s += `<circle cx="${x}" cy="${y - 30 * sc}" r="${140 * sc}" fill="url(#glow)"/>`;
@@ -1594,6 +1726,41 @@ function softFog(cx, cy, rx, ry, color = '#dce6ea', op = 0.34) {
     `</radialGradient></defs>` +
     `<ellipse cx="${(+cx).toFixed(1)}" cy="${(+cy).toFixed(1)}" rx="${(+rx).toFixed(1)}" ry="${(+ry).toFixed(1)}" fill="url(#${id})" style="pointer-events:none"/>`;
 }
+/**
+ * Organic rising smoke plume: feathered stretched mist puffs + curling S-wave wisps (never round bubbles).
+ */
+function smokePlume(x, y, T = 0, opts = {}) {
+  const count = opts.count ?? 6;
+  const height = opts.height ?? 280;
+  const size = opts.size ?? 24;
+  const spread = opts.spread ?? 28;
+  const drift = opts.drift ?? 44;
+  const speed = opts.speed ?? 0.32;
+  const col = opts.col ?? '#dad7d0';
+  const opMax = opts.op ?? 0.32;
+  let s = '';
+  for (let i = 0; i < count; i++) {
+    const ph = ((T * speed + i / count) % 1);
+    const curl = Math.sin(T * 1.4 + i * 1.85 + ph * 4.2) * (spread * (0.45 + ph * 0.9));
+    const sx = x + curl + ph * drift;
+    const sy = y - ph * height;
+    const env = Math.sin(Math.PI * Math.min(1, Math.max(0, ph)));
+    const rx = size * (0.85 + ph * 1.55);
+    const ry = size * (0.42 + ph * 0.72);
+    const op = opMax * env;
+    if (op > 0.015) {
+      s += softFog(sx, sy, rx, ry, col, op);
+      // Thin curling ribbon along the rising smoke column
+      const wx = sx - curl * 0.18;
+      const wy = sy + ry * 0.4;
+      const wl = size * (1.2 + ph * 1.1);
+      const sw = Math.max(1.2, size * 0.16 * (1 - ph * 0.55));
+      const c1 = Math.sin(T * 1.9 + i * 2.1) * (size * 0.55);
+      s += `<path d="M ${wx.toFixed(1)} ${wy.toFixed(1)} Q ${(wx + c1).toFixed(1)} ${(wy - wl * 0.5).toFixed(1)} ${(wx - c1 * 0.6).toFixed(1)} ${(wy - wl).toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw.toFixed(1)}" stroke-linecap="round" opacity="${(op * 0.44).toFixed(3)}" style="pointer-events:none"/>`;
+    }
+  }
+  return s;
+}
 /** Smooth downward light cone for lamps, street lights, and bulbs. */
 function lightCone(x, y, topW, botW, h, color = '#ffe494', op = 0.24) {
   const id = uid('lc'), a0 = +Math.max(0, Math.min(1, op)).toFixed(3);
@@ -1605,6 +1772,6 @@ function lightCone(x, y, topW, botW, h, color = '#ffe494', op = 0.24) {
     `<path d="M ${x - topW / 2} ${y} L ${x + topW / 2} ${y} L ${x + botW / 2} ${y + h} L ${x - botW / 2} ${y + h} Z" fill="url(#${id})" style="mix-blend-mode:screen;pointer-events:none"/>`;
 }
 
-module.exports = { withLW, ANCHOR, hull, lap, drapedKantha, limbPublic: (...a) => limb(...a), C, E, EXPR, POSES, SW, uid, resetUid: () => { UID = 0; }, el, path, circ, ell, rect, line, g, text, softGlow, softFog, lightCone, character, characterBack, characterSide, head, shade, mixHex, celShape, resolveLight, motionWave, groundShadowSvg,
+module.exports = { withLW, ANCHOR, hull, lap, drapedKantha, limbPublic: (...a) => limb(...a), C, E, EXPR, POSES, SW, uid, resetUid: () => { UID = 0; }, el, path, circ, ell, rect, line, g, text, softGlow, softFog, smokePlume, lightCone, tree, character, characterBack, characterSide, head, shade, mixHex, celShape, resolveLight, motionWave, groundShadowSvg,
   sceneVillage, sceneInteriorNight, sceneDesert, sceneCargo, sceneField, sceneMember, sceneHospital, bubble, defsCommon, postFX,
   coconut, banana, haystack, goat, lantern, mudHouse, tinHouse, barWindow, W, H };

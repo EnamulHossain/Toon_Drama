@@ -16,7 +16,7 @@ function locations() {
   return E.TYPES.map(t => {
     const k = E.kit({ id: t, type: t, time: 'day' }), a = k.anchors();
     const seats = [...new Set(a.seats.map(s => s.type))];
-    return { t, w: k.bw, indoor: !!k.indoor, door: a.doors.length > 0, seats, lie: !!A.BEDS[t], extras: draw(t, ['cow']) !== draw(t, []) };
+    return { t, w: k.bw, indoor: !!k.indoor, door: a.doors.length > 0, seats, lie: !!(A.BEDS[t] || a.beds?.length), pillars: (a.pillars?.length ?? 0) > 0, windows: (a.windows?.length ?? 0) > 0, ledges: (a.ledges?.length ?? 0) > 0, extras: draw(t, ['cow']) !== draw(t, []) };
   });
 }
 
@@ -29,7 +29,10 @@ function sections() {
       counts,
       anchors: () => [
         `**Doors** (\`enter:a:door>x\`, \`exit:a:door\`, \`open_door:a\`): ${code(locs.filter(x => x.door).map(x => x.t))}`,
-        `**Bed to lie on** (\`lie:a\`, \`sleep:a\` walk to it): ${code(locs.filter(x => x.lie).map(x => x.t))}`,
+        `**Bed to lie on** (\`lie:a\`, \`lie_down:a\`, \`sleep:a\` lock to it): ${code(locs.filter(x => x.lie).map(x => x.t))}`,
+        `**Pillars** (\`lean:a\`, \`peek:a\` IK-lock): ${code(locs.filter(x => x.pillars).map(x => x.t))}`,
+        `**Windows** (\`peek:a\`, \`lean:a\` IK-lock): ${code(locs.filter(x => x.windows).map(x => x.t))}`,
+        `**Ledges / Railings** (\`hold_railing:a\` IK-lock): ${code(locs.filter(x => x.ledges).map(x => x.t))}`,
         ...['chair', 'sofa', 'bench', 'bed'].map(s => `**\`sit:a:${s}\`**: ${code(withSeat(s))}`),
         `**\`extras\` are drawn only here** (animals and outdoor objects; elsewhere they are silently not seen): ${code(locs.filter(x => x.extras).map(x => x.t))}`,
       ].join('\n\n'),
@@ -57,7 +60,7 @@ function run(check) {
   for (const [file, parts] of Object.entries(sections())) {
     const p = path.join(REF, file); let t = fs.readFileSync(p, 'utf8'); const before = t;
     for (const [name, make] of Object.entries(parts)) {
-      const re = new RegExp(`(<!-- AUTO:${name} -->\\n)[\\s\\S]*?(<!-- /AUTO:${name} -->)`);
+      const re = new RegExp(`(<!-- AUTO:${name} -->\\r?\\n)[\\s\\S]*?(<!-- /AUTO:${name} -->)`);
       if (!re.test(t)) { stale.push(`${file}: the mark AUTO:${name} is missing`); continue; }
       t = t.replace(re, (_, a, b) => a + make() + '\n' + b);
     }

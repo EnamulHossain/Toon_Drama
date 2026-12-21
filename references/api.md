@@ -77,7 +77,8 @@ const { L, S, K, C, g, rect, text, line, ell, circ, path, character, kf, cam, sm
 - `kf(t, [[t0, v0], [t1, v1], …], ease=eio)` — keyframes; values are numbers or objects `{x, y, z}`. Clamps outside the range.
 - `cam(svg, {x, y, z}, shake=0, T=0, sceneW=1920, sceneH=1080, outW=W, outH=H)` — centres scene point (x, y) at zoom z, clamped so the frame never leaves the scene. Shake = pixels of jitter (shock moments).
 - Easing: `sm` (smoothstep), `eio` (ease in-out cubic), `eout`, `ein`, `lin`, `back` (overshoot, for pops), `pop(t, t0, dur)`, **`cubicBezier(x1, y1, x2, y2)`**, and **`easeBy(spec)`** (supports preset names `sm`, `eio`, `eout`, `ein`, `lin`, `back`, `snappish`, `gentle`, `dramatic`, `overshoot` or 4-number `[x1, y1, x2, y2]` array).
-- Overlays (screen space, add after `cam(...)`): `memoryFX(k, w, h)` warm dreamy edges, `darkFX(k, w, h)` cool dim, `tintFX(color, k, w, h)`, **`gradeFX(preset, w, h)`** (`vintage_sepia`, `cool_thriller`, `golden_drama`, `noir_mono`, `vibrant_morning`), `S.nightTint(strength, lampX, lampY)` (inside the scene, before `cam`).
+- Overlays (screen space, add after `cam(...)`): `memoryFX(k, w, h)` warm dreamy edges + subtle screen lift, `darkFX(k, w, h, opts)` radial multiply vignette keeping the center readable, `tintFX(color, k, w, h)`, **`gradeFX(preset, w, h, opts)`** (`vintage_sepia`, `cool_thriller`, `golden_drama`, `noir_mono`, `vibrant_morning`, `cool`, `tense`, `warm`, `memory` — split-tone radial multiply + screen highlights preserving warm key-lights), `S.nightTint(strength, lampX, lampY)` (inside the scene, before `cam`).
+- `engine/lighting.js` (`LT.*`) helpers: `LT.charLight(L, x)` (2-tone cel/rim descriptor for `lib.js`), `LT.gradeFX(preset, w, h, opts)`, `LT.darkFX(k, w, h, opts)`, `LT.volumetricCone(x, y, opts)` (directional `window` rays & handheld `torch` beams only — hurricane lanterns use radial `softGlow`), `LT.groundFogBand(w, h, T, opts)` (clipped strictly below `topY` so faces never turn grey).
 - `silhouette(svg, rim=true)` — black figure with warm rim light. `panel(sceneSvg, {x,y,z}, x0, pw=960, y0=0, ph=1080)` — split-screen region (supports `0|960` side-by-side or vertical halves).
 - `card(lt, title, sub, outW=W, outH=H)` and `subtitleBox(t, a, outW, outH)` — title/end cards and auto-wrapped (`wrap(t, max)`) 2-line captions.
 
@@ -127,7 +128,7 @@ Acting (change per shot)
 | `walk` | walk/run stride phase (radians) — animate walk with `ctx.T * 7.2` or run with `ctx.T * 13.5` |
 | `prop` | `passport bag cloth baby phone stick` (plus `PROPS` in `props.js` incl. `umbrella` held overhead in rain) |
 | `propSvg`, `propHand` | any SVG drawn at the hand: `'R'`, `'L'`, `'C'` (between hands). Use `PROPS` from `props.js` or `S.fileFolder`, `S.phoneSmall`, `S.taka`… |
-| `noShadow`, `noBlink`, `noSilhouette` | |
+| `noShadow`, `noBlink`, `noSilhouette`, `noCel`, `noRim`, `light`, `wind` | `light` (from `LT.charLight`) drives crisp vector 2-tone cel-shading & rim light; `wind` drives secondary cloth/hair wave (`motionWave`) |
 
 Other drawing: `L.characterBack(o)` (back turnaround, supports `walk`, `poseL`, `poseR`, `lean`), `L.head(o, R, L.EXPR.sad)` (head only), `L.resetUid()` (resets internal gradient/clipPath IDs per frame for deterministic shot caching), lying down = `g(character(o), 'translate(x y) rotate(-90) scale(s)')`.
 
@@ -148,7 +149,7 @@ Other drawing: `L.characterBack(o)` (back turnaround, supports `walk`, `poseL`, 
 
 Props: `S.wallClock(x,y,r,h,m)`, `S.chouki(x,y,w)`, `S.door(...)`, `S.taka(x,y,scale,'১০০','#8ea6c9')`
 (20 taka `#e0a85c`), `S.fileFolder(x,y,s)`, `S.phoneSmall(x,y,s,lit,rot)`, `S.bike(x,y,s,color)`,
-`S.lantern(x,y,s,lit)`, `L.goat(x,y,s,color,flip)`, `L.coconut(...)`, `L.banana(...)`, `L.haystack(...)`,
+`S.lantern(x,y,s,lit)`, `L.goat(x,y,s,color,flip)`, `L.coconut(...)`, `L.banana(...)`, `L.haystack(...)`, `L.tree(x, y, s, { variant: 'broad'|'banyan'|'jhau'|'forest', color, trunkColor, sway, seed, height, aerial, shadow })` (root-flared trunk + exposed forked branches + scalloped multi-tone leaf boughs), `L.smokePlume(x, y, T, opts)` (wispy curling smoke),
 `L.mudHouse(cx, groundY, s, {tin, thatch, wall, door})`, `L.tinHouse(cx, groundY, s, sign)`.
 
 Low-level SVG helpers: `g(inner, transform, {op, clip, mask, filter})`, `rect(x,y,w,h,fill,{rx,sw,stroke,op})`,
@@ -167,7 +168,7 @@ k.draw(c)                // full scene SVG incl. time/weather overlay + particle
 k.fg(c)                  // optional foreground layer (desks in office/cabin/clinic + soft blurred corner foliage)
 k.floor, k.sc, k.slots   // actor feet y, actor scale, good x positions;  k.bw = scene width (3840 for road/city)
 k.reflect                // { op, water } on water/rain/glossy indoor floors (clipped strictly below feet)
-k.anchors()              // { doors:[{x,y,w,h}], seats:[{type,x,y,h}] } used by enter:a:door and sit:a:sofa
+k.anchors()              // { doors, seats, zones, pillars, beds, windows, ledges } — used by enter/sit/lie_down/lean/peek/hold_railing (2-bone IK hand lock)
 E.midParallax(svg, k, c, depth=0.22)  // parallax shift helper for mid-ground depth layers
 E.shadowVec(time)        // { dx, sc, op } directional contact shadow vector by time of day
 E.DYN_PROPS              // the dynamic animated scene props from anim_props.js (attached on E.props & stageFx)

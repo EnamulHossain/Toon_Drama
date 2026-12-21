@@ -1,7 +1,7 @@
 # Environment design (`engine/envs.js`)
 
 <!-- AUTO:counts -->
-195 location types · 139 props · 42 moving stage props · 114 animal species · 60 ready characters · 21 outfits
+214 location types · 152 props · 42 moving stage props · 114 animal species · 60 ready characters · 21 outfits
 <!-- /AUTO:counts -->
 
 **Choosing a place:** pick the type from the story (lists below), then look in [§9](#9-what-each-location-offers) whether it has the door or seat your acting needs.
@@ -35,9 +35,11 @@ Additional optional spec knobs supported by classic rooms (`room`, `north_room`)
 ## 2. Built-in realism, lighting & depth features
 All location types in `engine/envs.js` automatically render multi-layer flat-2D depth while keeping the `#2b211b` outline aesthetic:
 - **Atmospheric Sky & Parallax:** Wide (`3840px`) outdoor scenes apply camera-linked horizon parallax (`0.22×`), sun/moon radial glow, drifting clouds (`morning`/`day`/`golden`/`dusk`), flying birds (`morning`/`golden`), twinkling stars (`night`), hazy horizon ridge, and **`midParallax`** mid-ground depth layers (`village_home`, `river`, `pond`, `city_street` skylines).
-- **Grounded Shadows, Water/Floor Reflections & Rim Light:** Furniture (`sofa`, `bed`, `table`, `chair`, `plantPot`, `shelf`, `floorLamp`), outdoor props (`tree`, `bench`, `rickshaw`, `bicycle`, `car`, `tube_well`, `haystack`), and actors cast time-shifted ground contact shadows (`shadowVec`). Water scenes (`river`, `pond`, `ferry_ghat`, `fish_farming_ghat`, `gher_embankment`, `lakeside_walkway`, `sea_beach`), rain scenes, and glossy indoor floors (`modern_living_room`, `office_lobby`, `modern_cafe`, `fine_dining`, `modern_pharmacy`, `airport_terminal`) render softly clipped `<clipPath>` character reflections below their feet, paired with directional character rim lighting.
-- **Window Light, Particles & Animated Props:** `winBox` windows render soft sunbeams with floating dust motes and gently swaying curtains. Built-in `particles` (`dust`, `leaves`, `petals`, `smoke`, `embers`, `fireflies`, **`snow`**, **`steam`**, or `particles: [...]` / `false`) animate smoothly. Built-in scenes also animate rotating `ceiling_fan`s, swaying `tea_stall` bulbs, passing `car`/`rickshaw` wheels, bubbling `pot_boil`, `tap_drip`, `floating_lotus`, `butterfly_orbit`, `flag_wave`, `traffic_signal`, `street_lamp_moths`, `wall_clock_tick`, and `monitor_code` — plus **42** summonable dynamic props in `engine/anim_props.js`.
-- **Camera Depth, Color Grading & Room Acoustics:** `close`, `extreme`, and `ots` shots apply DoF background/foreground blur (`dof: "off" | "soft" | "strong"`). Scenes support 5 color `grade` presets (`vintage_sepia`, `cool_thriller`, `golden_drama`, `noir_mono`, `vibrant_morning`) and automatic `acoustics` room reverb/EQ (`indoor`, `hall`, `street`, `outdoor`).
+- **Grounded Shadows, Water/Floor Reflections & Rim Light:** Furniture (`sofa`, `bed`, `table`, `chair`, `plantPot`, `shelf`, `floorLamp`), outdoor props (`tree`, `bench`, `rickshaw`, `bicycle`, `car`, `tube_well`, `haystack`), and actors cast two-layer ground contact/AO shadows (`shadowVec` + `groundShadowSvg`). Water scenes (`river`, `pond`, `ferry_ghat`, `fish_farming_ghat`, `gher_embankment`, `lakeside_walkway`, `sea_beach`), rain scenes, and glossy indoor floors (`modern_living_room`, `office_lobby`, `modern_cafe`, `fine_dining`, `modern_pharmacy`, `airport_terminal`) render softly clipped `<clipPath>` character reflections below their feet, paired with vector 2-tone cel-shading and directional rim lighting.
+- **Spatial Anchors (`k.anchors()`):** Locations expose `{ doors, seats, zones, pillars, beds, windows, ledges }`, so `lean`, `peek`, `lie_down`, and `hold_railing` lock directly onto real pillars, beds, windows, and balcony/rooftop railings via 2-bone IK.
+- **Window Light, Ground-Band Fog, Particles & Animated Props:** `winBox` windows emit clipped screen-blended volumetric rays (`LT.volumetricCone`) with floating dust motes (warm sunbeam by day/golden, cool `#a8d0ff` moonlight ray by night). Fog uses `LT.groundFogBand` clipped strictly below knee/ground level so faces never turn grey. Hurricane lanterns and hanging scene lamps use natural radial `softGlow` (no downward spotlight cone). Built-in `particles` (`dust`, `leaves`, `petals`, `smoke`, `embers`, `fireflies`, **`snow`**, **`steam`**, or `particles: [...]` / `false`) animate smoothly. Built-in scenes also animate rotating `ceiling_fan`s, swaying `tea_stall` bulbs, passing `car`/`rickshaw` wheels, bubbling `pot_boil`, `tap_drip`, `floating_lotus`, `butterfly_orbit`, `flag_wave`, `traffic_signal`, `street_lamp_moths`, `wall_clock_tick`, and `monitor_code` — plus **42** summonable dynamic props in `engine/anim_props.js`.
+- **Organic Trees, Smoke & Clouds:** All trees use `L.tree(x, y, s, { variant: 'broad' | 'banyan' | 'jhau' | 'forest', color, sway, seed })` (`P.tree(...)` wraps it) — root-flared curved trunks, exposed forked limbs, and multi-tone scalloped leaf-cluster boughs (no lollipop circles). Clouds stay strictly in `sky()` behind buildings and trees, and chimneys/hearths emit feathered `L.smokePlume` wisps (no hard-edged bubbles).
+- **Camera Depth, Contrast-Safe Color Grading & Room Acoustics:** `close`, `extreme`, and `ots` shots apply DoF background/foreground blur (`dof: "off" | "soft" | "strong"`). Color `grade` presets (`vintage_sepia`, `cool_thriller`, `golden_drama`, `noir_mono`, `vibrant_morning`) use split-tone radial multiply + screen highlights (`LT.gradeFX`) so edge shadows stay deep without washing out faces or warm key-lights. Automatic `acoustics` room reverb/EQ (`indoor`, `hall`, `street`, `outdoor`).
 
 ---
 
@@ -217,19 +219,25 @@ All location types in `engine/envs.js` automatically render multi-layer flat-2D 
 ## 9. What each location offers
 
 <!-- AUTO:anchors -->
-**Doors** (`enter:a:door>x`, `exit:a:door`, `open_door:a`): `village_home` `tin_house` `courtyard` `room` `north_room` `corridor` `hospital` `school` `dining_room` `home_hallway` `village_yard` `garden_villa` `atm_booth` `hospital_corridor` `police_station` `narrow_alley` `veranda_90s` `tulsi_courtyard` `courtyard_bloom` `pond_ghat_home`
+**Doors** (`enter:a:door>x`, `exit:a:door`, `open_door:a`): `village_home` `tin_house` `courtyard` `room` `north_room` `corridor` `hospital` `school` `dining_room` `home_hallway` `village_yard` `garden_villa` `atm_booth` `hospital_corridor` `police_station` `narrow_alley` `veranda_90s` `tulsi_courtyard` `courtyard_bloom` `pond_ghat_home` `dawn_banyan_mud_house` `haunted_tea_estate_bungalow`
 
-**Bed to lie on** (`lie:a`, `sleep:a` walk to it): `room` `minimal_bedroom` `guest_room` `hospital_ward` `bedroom_village` `bedroom_city` `bedroom_90s`
+**Bed to lie on** (`lie:a`, `lie_down:a`, `sleep:a` lock to it): `room` `minimal_bedroom` `guest_room` `hospital_ward` `bedroom_village` `bedroom_city` `bedroom_90s` `old_partition_room_mirror`
 
-**`sit:a:chair`**: `minimal_bedroom` `dining_room` `balcony` `study_room` `kids_playroom` `modern_cafe` `fine_dining` `ice_cream_parlor` `food_court` `rooftop_restaurant` `local_hotel` `sidewalk_cafe` `conference_room` `boss_cabin` `coworking_space` `salon` `doctor_chamber` `bus_interior` `winter_pitha_hearth`
+**Pillars** (`lean:a`, `peek:a` IK-lock): `veranda_90s` `village_veranda_cozy` `bamboo_banyan_veranda` `old_partition_room_mirror` `dawn_banyan_mud_house` `haunted_tea_estate_bungalow`
+
+**Windows** (`peek:a`, `lean:a` IK-lock): `village_home` `tin_house` `modern_living_room` `minimal_bedroom` `modern_kitchen` `dining_room` `study_room` `bathroom` `guest_room` `village_yard` `staircase` `modern_cafe` `fine_dining` `sidewalk_cafe` `open_office` `boss_cabin` `coworking_space` `doctor_chamber` `hospital_ward` `public_library` `modern_classroom` `train_cabin` `bus_interior` `airport_terminal` `old_town_street` `car_interior` `veranda_90s` `village_tv_adda` `weaver_loom` `mahajan_gaddi` `courtyard_bloom` `pond_ghat_home` `dawn_banyan_mud_house` `haunted_tea_estate_bungalow` `pc_hospital_icu`
+
+**Ledges / Railings** (`hold_railing:a` IK-lock): `balcony` `rooftop_terrace`
+
+**`sit:a:chair`**: `minimal_bedroom` `dining_room` `balcony` `study_room` `kids_playroom` `modern_cafe` `fine_dining` `ice_cream_parlor` `food_court` `rooftop_restaurant` `local_hotel` `sidewalk_cafe` `conference_room` `boss_cabin` `coworking_space` `salon` `doctor_chamber` `bus_interior` `winter_pitha_hearth` `personal_gaming_room` `personal_gaming_room_side`
 
 **`sit:a:sofa`**: `modern_living_room` `guest_room` `fast_food` `office_lobby` `train_cabin` `living_city` `living_90s`
 
 **`sit:a:bench`**: `corridor` `tea_stall` `rooftop_terrace` `roadside_tea_stall` `hospital_corridor` `art_gallery` `train_platform` `bus_stop` `city_park` `banyan_square` `rice_mill_husking` `country_fair_bioscope`
 
-**`sit:a:bed`**: `room` `minimal_bedroom` `guest_room` `hospital_ward` `mahajan_gaddi` `bedroom_village` `bedroom_city` `bedroom_90s`
+**`sit:a:bed`**: `room` `minimal_bedroom` `guest_room` `hospital_ward` `mahajan_gaddi` `bedroom_village` `bedroom_city` `bedroom_90s` `old_partition_room_mirror`
 
-**`extras` are drawn only here** (animals and outdoor objects; elsewhere they are silently not seen): `village_home` `tin_house` `courtyard` `room` `kitchen` `field` `road` `market` `tea_stall` `river` `pond` `mosque` `school` `bamboo_grove` `village_yard` `bamboo_bridge` `banyan_square` `ferry_ghat` `rice_mill_husking` `cattle_shed` `rail_crossing_village` `mela_fair_90s` `union_office_90s` `mango_orchard` `khejur_ras_dawn` `potter_yard` `blacksmith_forge` `brick_kiln_rural` `country_fair_bioscope` `jatra_pandal` `palm_tree_path` `tulsi_courtyard` `tubewell_bathing` `paddy_harvest_field` `cycle_repair_stall` `primary_school_field` `jute_drying_yard` `village_graveyard_edge` `open_field_football` `eid_gah_field` `mud_stove_veranda` `mustard_field` `launch_pontoon_rural` `village_mela_day` `metho_path` `fish_farming_ghat` `gher_embankment` `kids_play_afternoon` `courtyard_bloom` `golden_paddy_path` `dhaka_bus_traffic_outside`
+**`extras` are drawn only here** (animals and outdoor objects; elsewhere they are silently not seen): `village_home` `tin_house` `courtyard` `room` `kitchen` `field` `road` `market` `tea_stall` `river` `pond` `mosque` `school` `bamboo_grove` `village_yard` `bamboo_bridge` `banyan_square` `ferry_ghat` `rice_mill_husking` `cattle_shed` `rail_crossing_village` `mela_fair_90s` `union_office_90s` `mango_orchard` `khejur_ras_dawn` `potter_yard` `blacksmith_forge` `brick_kiln_rural` `country_fair_bioscope` `jatra_pandal` `palm_tree_path` `tulsi_courtyard` `tubewell_bathing` `paddy_harvest_field` `cycle_repair_stall` `primary_school_field` `jute_drying_yard` `village_graveyard_edge` `open_field_football` `eid_gah_field` `mud_stove_veranda` `mustard_field` `launch_pontoon_rural` `village_mela_day` `metho_path` `fish_farming_ghat` `gher_embankment` `kids_play_afternoon` `courtyard_bloom` `golden_paddy_path` `dhaka_bus_traffic_outside` `bamboo_banyan_veranda` `mossy_graveyard_fog` `dawn_banyan_mud_house` `abandoned_zamindar_palace_pan` `midnight_river_fog_ghat` `haunted_tea_estate_bungalow` `sunset_kashful_char_pan` `winter_date_palm_fog_pan` `monsoon_flooded_village_pan` `village_rail_crossing_90s` `old_dhaka_alley_pan` `dhaka_flyover_rain_night` `garment_shift_evening_pan` `hill_tracts_cloud_valley_pan` `coastal_cyclone_shore_pan` `personal_gaming_room` `personal_gaming_room_side` `pc_hospital_icu` `pc_service_center`
 <!-- /AUTO:anchors -->
 
 Plain `sit:a` uses a seat that is close by, otherwise a stool; `floor:a` sits on a mat anywhere. Where there is no door, `enter:a:door` comes from the side and `open_door:a` puts a door beside the person.
@@ -432,13 +440,13 @@ Plain `sit:a` uses a seat that is close by, otherwise a stool; `floor:a` sits on
 | `bamboo_banyan_veranda` | 1920 | out |  |  | yes |
 | `mossy_graveyard_fog` | 1920 | out |  |  | yes |
 | `ruined_mud_pit` | 1920 | out |  |  |  |
-| `old_partition_room_mirror` | 1920 | in |  |  |  |
+| `old_partition_room_mirror` | 1920 | in |  | bed |  |
 | `old_archive_study` | 1920 | in |  |  |  |
 | `ritual_mud_chamber` | 1920 | in |  |  |  |
-| `dawn_banyan_mud_house` | 3840 | out |  |  | yes |
+| `dawn_banyan_mud_house` | 3840 | out | yes |  | yes |
 | `abandoned_zamindar_palace_pan` | 3840 | out |  |  | yes |
 | `midnight_river_fog_ghat` | 3840 | out |  |  | yes |
-| `haunted_tea_estate_bungalow` | 3840 | out |  |  | yes |
+| `haunted_tea_estate_bungalow` | 3840 | out | yes |  | yes |
 | `sunset_kashful_char_pan` | 3840 | out |  |  | yes |
 | `winter_date_palm_fog_pan` | 3840 | out |  |  | yes |
 | `monsoon_flooded_village_pan` | 3840 | out |  |  | yes |
@@ -448,10 +456,12 @@ Plain `sit:a` uses a seat that is close by, otherwise a stool; `floor:a` sits on
 | `garment_shift_evening_pan` | 3840 | out |  |  | yes |
 | `hill_tracts_cloud_valley_pan` | 3840 | out |  |  | yes |
 | `coastal_cyclone_shore_pan` | 3840 | out |  |  | yes |
-| `personal_gaming_room` | 1920 | in |  | yes |  |
-| `personal_gaming_room_side` | 1920 | in |  | yes |  |
-| `pc_hospital_icu` | 1920 | in |  |  |  |
-| `pc_service_center` | 1920 | in |  |  |  |
+| `personal_gaming_room` | 1920 | in |  | chair | yes |
+| `personal_gaming_room_side` | 1920 | in |  | chair | yes |
+| `pc_hospital_icu` | 1920 | in |  |  | yes |
+| `pc_service_center` | 1920 | in |  |  | yes |
+| `image` | 1920 | out |  |  |  |
+| `custom` | 1920 | out |  |  |  |
 <!-- /AUTO:table -->
 
 ## Horror / Mystery / Vintage Locations (Visual Guide)

@@ -9,7 +9,7 @@ const { locations } = require('./refdocs'), play = require('../play');
 const { chromium } = require('playwright');
 function launch() { // same browser lookup as render.js
   let exe = process.env.CHROMIUM_PATH;
-  if (!exe && !fs.existsSync(chromium.executablePath())) exe = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/snap/bin/chromium'].find(p => fs.existsSync(p));
+  if (!exe && !fs.existsSync(chromium.executablePath())) exe = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/snap/bin/chromium', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find(p => fs.existsSync(p));
   return chromium.launch(exe ? { executablePath: exe, args: ['--no-sandbox'] } : {});
 }
 const ENGINE = path.resolve(__dirname, '..'), ROOT = path.dirname(ENGINE), A = path.join(ROOT, 'assets');
@@ -206,7 +206,14 @@ const JOBS = {
   },
 
   async frames() {
-    const grab = (names) => names.map(p => ({ file: stills(readJson(p), path.join(ROOT, path.dirname(p)), middle(2))[0], label: path.basename(path.dirname(p)) === 'templates' ? path.basename(p, '.template.json') : path.basename(path.dirname(p)) }));
+    const grab = (names) => names.map(p => {
+      const sp = readJson(p), base = path.join(ROOT, path.dirname(p));
+      if (sp.voice && !fs.existsSync(path.resolve(base, sp.voice.audio ?? ''))) {
+        delete sp.voice;
+        for (const s of sp.scenes) for (const b of s.beats) if (b.lines) { b.say = b.say || 'এখানে সংলাপ বসবে'; delete b.lines; }
+      }
+      return { file: stills(sp, base, middle(2))[0], label: path.basename(path.dirname(p)) === 'templates' ? path.basename(p, '.template.json') : path.basename(path.dirname(p)) };
+    });
     await frameGrid('style_frames.jpg', 'স্টাইল: তৈরি ভিডিওর ফ্রেম', grab(['examples/salma/screenplay.json', 'examples/voice_episode/screenplay.json', 'examples/acting_test/screenplay.json', 'examples/motion_test/screenplay.json']), 'examples/');
     await frameGrid('style_frames_extended.jpg', 'স্টাইল: শহর ও গ্রাম', grab(['assets/templates/modern_cafe_drama.template.json', 'assets/templates/office_thriller.template.json', 'assets/templates/health_family.template.json', 'assets/templates/screenplay.template.json']), 'assets/templates/');
   },
