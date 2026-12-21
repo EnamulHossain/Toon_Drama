@@ -110,6 +110,8 @@ const JOBS = {
       old_archive_study: 'old_archive_study',
       old_dhaka_alley_pan: 'old_dhaka_alley_pan',
       old_partition_room_mirror: 'old_partition_room_mirror',
+      pc_hospital_icu: 'pc_hospital_icu',
+      pc_service_center: 'pc_service_center',
       personal_gaming_room: 'personal_gaming_room',
       personal_gaming_room_side: 'personal_gaming_room_side',
       pharmacy: 'modern_pharmacy',

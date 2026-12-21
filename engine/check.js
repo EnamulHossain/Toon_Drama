@@ -8,9 +8,9 @@ const fs = require('fs'), path = require('path'), { spawnSync } = require('child
 const EMO = () => require('./actions').EXPRS;
 const TIME_NAMES = ['morning', 'day', 'golden', 'dusk', 'night', 'evening', 'sunset', 'afternoon', 'noon', 'dawn', 'midnight'];
 const KNOWN = {
-  top: 'title titleCard endCard endMusic endStinger characters locations voice narrator scenes fix gaps gestures cuts library intro recap toon grade lighting reactions tail autoSound skipLines levels physics description soundNotes notes vertical aspect episode language',
+  top: 'title bubbles titleCard endCard endMusic endStinger characters locations voice narrator scenes fix gaps gestures cuts library intro recap toon grade lighting reactions tail autoSound skipLines levels physics description soundNotes notes vertical aspect episode language plan',
   scene: 'location time weather toon cast mood music memory transition ambience acoustics grade lighting particles dof physics tint title name beats note notes',
-  beat: 'by say lines vo emotion face facing fx shot on ots move ease dof particles style bubbleStyle gesture do insert sfx dur pause transition split splitLoc grade lighting physics jcut lcut lowerThird angle toon vignette reactions shake note notes',
+  beat: 'by say lines vo emotion face facing fx shot on ots move ease dof particles style bubbleStyle gesture do insert sfx dur pause transition split splitLoc grade lighting physics jcut lcut lowerThird angle toon talk vignette reactions shake note notes',
   voice: 'audio transcript srt',
 };
 const LIST = {
@@ -25,10 +25,19 @@ const LIST = {
 const distance = (a, b) => { let p = Array.from({ length: b.length + 1 }, (_, j) => j); for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; } return p[b.length]; };
 const near = (w, list) => { const l = list.map(v => [distance(String(w).toLowerCase(), v.toLowerCase()), v]).sort((a, b) => a[0] - b[0])[0]; return l && l[0] <= Math.max(2, String(w).length * 0.4) ? `, did you mean "${l[1]}"?` : ''; };
 const short = (t, n = 46) => { t = String(t ?? ''); return t.length > n ? t.slice(0, n) + '…' : t; };
-/** sound names audio.py really knows */
-const soundNames = () => {
+/** sound names audio.py really knows (plus files in root sounds/ and screenplay sounds/) */
+const soundNames = (extraDir) => {
   const src = fs.readFileSync(path.join(__dirname, 'audio.py'), 'utf8'), out = new Set();
   for (const m of src.matchAll(/^(?:FX|AMB)\s*=\s*\{([\s\S]*?)\n?\}/gm)) for (const k of m[1].matchAll(/'([a-z_]+)'\s*:/g)) out.add(k[1]);
+  for (const dir of [extraDir, path.join(__dirname, '..', 'sounds'), path.join(__dirname, 'sounds')]) {
+    if (!dir || !fs.existsSync(dir)) continue;
+    for (const fn of fs.readdirSync(dir)) {
+      if (!/\.(wav|mp3|ogg|m4a|flac)$/i.test(fn)) continue;
+      const raw = fn.replace(/\.[^.]+$/, ''), norm = raw.toLowerCase().replace(/[-\s]+/g, '_');
+      out.add(raw); out.add(norm);
+      for (const tok of norm.split('_')) if (tok.length >= 3) out.add(tok);
+    }
+  }
   return [...out];
 };
 
@@ -42,7 +51,7 @@ function check(cfg) {
   try { SP = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { E(`the screenplay cannot be read as JSON: ${e.message}`); return done(); }
   const keysOf = (o, kind, where) => { const ok = KNOWN[kind].split(' '); for (const k of Object.keys(o)) if (!k.startsWith('_') && !k.startsWith('$') && !ok.includes(k)) W(`${where}: unknown field "${k}" is ignored${near(k, ok)}`); };
   const oneOf = (v, kind, where, list = LIST[kind]) => { if (v !== undefined && v !== null && v !== false && !(typeof v !== 'string') && !list.includes(v)) W(`${where}: unknown ${kind} "${v}"${near(v, list) || ` (known: ${list.join(' ')})`}`); };
-  const envs = require('./envs'), { PROPS } = require('./props'), sounds = soundNames();
+  const envs = require('./envs'), { PROPS } = require('./props'), sounds = soundNames(path.join(base, 'sounds'));
 
   // ---------------------------------------------------------------- what is written
   keysOf(SP, 'top', 'top level');
@@ -82,7 +91,7 @@ function check(cfg) {
       const w = `scene ${si} beat ${bi}`;
       flat.push({ b, si, bi, w, sc });
       keysOf(b, 'beat', w); todo(b, w);
-      oneOf(b.emotion, 'emotion', w, EMO()); oneOf(b.transition, 'transition', w); oneOf(b.move, 'move', w); oneOf(b.grade, 'grade', w); oneOf(b.dof, 'dof', w); oneOf(b.angle, 'angle', w);
+      oneOf(b.emotion, 'emotion', w, EMO()); oneOf(b.transition, 'transition', w); oneOf(b.move, 'move', w); oneOf(b.grade, 'grade', w); oneOf(b.dof, 'dof', w); oneOf(b.angle, 'angle', w); oneOf(b.talk, 'talk', w, ['still', 'low', 'calm', 'normal', 'lively']);
       oneOf(b.style ?? b.bubbleStyle, 'style', w); if (typeof b.ease === 'string') oneOf(b.ease, 'ease', w);
       for (const [id, f] of Object.entries(b.face ?? {})) { if (!ids.includes(id)) W(`${w}: "face" names "${id}", who is not a character`); for (const x of String(f).split('>')) oneOf(x.split('@')[0].trim(), 'face', w, EMO()); }
       for (const [id, f] of Object.entries(b.facing ?? {})) { if (!ids.includes(id)) W(`${w}: "facing" names "${id}", who is not a character`); oneOf(f, 'facing', w); }
@@ -114,6 +123,7 @@ function check(cfg) {
   fromEngine.forEach(W);
   if (!P) return done();
   try { for (const m of require('./qa').qa(P)) W(m); } catch (e) { H('automatic QA could not run: ' + e.message); }
+  if (SP.plan) try { require('./visualplan').planCheck(SP, base, E, W, H); } catch (e) { W('plan check failed: ' + e.message); }
 
   const ST = P.story, S = P.SENTS, stats = { length: +P.TOTAL.toFixed(1), scenes: (SP.scenes ?? []).length, beats: P.beats.length };
   const name = (id) => id ?? 'nobody', spots = new Set();

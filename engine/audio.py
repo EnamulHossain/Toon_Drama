@@ -59,11 +59,26 @@ def load_audio(p):
     _AUDIO_CACHE[p] = x
     return x
 SOUNDS = cue.get('soundsDir')
+ROOT_SOUNDS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'sounds')
 ENGINE_SOUNDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sounds')
 _EXTS = ('.wav', '.mp3', '.ogg', '.m4a', '.flac')
+_SOUND_ALIASES = {
+    'steps': ['footstep', 'footsteps'],
+    'footstep': ['footsteps', 'steps'],
+    'whoosh': ['woosh'],
+    'traffic': ['traffic_jam', 'noisy_city_traffic'],
+    'music_horror': ['horror', 'horror_background_atmosphere', 'paranormal_horror', 'scary_foley'],
+    'music_tense': ['thriller', 'dangerous', 'true_evil', 'horror'],
+    'music_comedy': ['comedy_sneaky', 'cheesy_chirp'],
+    'music_action': ['aggressive', 'community_running', 'luminewave'],
+}
+def _norm_sound(s):
+    return s.lower().replace('-', '_').replace(' ', '_')
 def _find_sound_candidates(base_dir, name):
     if not base_dir or not os.path.isdir(base_dir): return []
     cands = []
+    nm = _norm_sound(name)
+    files = sorted(f for f in os.listdir(base_dir) if f.lower().endswith(_EXTS))
     for ext in _EXTS:
         p = os.path.join(base_dir, name + ext)
         if os.path.exists(p): cands.append(p)
@@ -71,16 +86,31 @@ def _find_sound_candidates(base_dir, name):
     if os.path.isdir(sub):
         for fn in sorted(os.listdir(sub)):
             if fn.lower().endswith(_EXTS): cands.append(os.path.join(sub, fn))
-    for fn in sorted(os.listdir(base_dir)):
-        if fn.startswith(name + '_') and fn.lower().endswith(_EXTS):
-            cands.append(os.path.join(base_dir, fn))
+    # Normalized exact match (e.g. footstep_on_wood_foley -> footstep-on-wood-foley.mp3)
+    for fn in files:
+        stem = _norm_sound(os.path.splitext(fn)[0])
+        if stem == nm:
+            p = os.path.join(base_dir, fn)
+            if p not in cands: cands.append(p)
+    # Prefix / token / alias match (e.g. footstep -> footstep-on-wood-foley.mp3, horror -> horror*.mp3)
+    terms = [nm] + _SOUND_ALIASES.get(nm, [])
+    for term in terms:
+        for fn in files:
+            stem = _norm_sound(os.path.splitext(fn)[0])
+            tokens = stem.split('_')
+            if stem.startswith(term + '_') or term in tokens or (len(term) >= 4 and term in stem):
+                p = os.path.join(base_dir, fn)
+                if p not in cands: cands.append(p)
     return cands
 def real(name, vary=False):
-    for d in (SOUNDS, ENGINE_SOUNDS):
-        cands = _find_sound_candidates(d, name)
-        if cands:
-            pick = cands[int(rng.integers(0, len(cands)))] if (vary and len(cands) > 1) else cands[0]
-            return load_audio(pick)
+    seen_dirs = []
+    for d in (SOUNDS, ROOT_SOUNDS, ENGINE_SOUNDS):
+        if d and d not in seen_dirs:
+            seen_dirs.append(d)
+            cands = _find_sound_candidates(d, name)
+            if cands:
+                pick = cands[int(rng.integers(0, len(cands)))] if (vary and len(cands) > 1) else cands[0]
+                return load_audio(pick)
     return None
 def loop_crossfade(r, n, fade_s=0.35):
     if len(r) == 0: return np.zeros(n)

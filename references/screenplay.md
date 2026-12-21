@@ -82,6 +82,7 @@ A key starting with `_` is a note and is ignored.
 | `ots` | optional listener id for over-the-shoulder foreground framing when `shot: "ots"` |
 | `style` | bubble shape override (`normal`, `thought`, `angry`, `phone`, `whisper`) — auto-picked from emotion/action if omitted |
 | `gesture` | `false` = no automatic hand gestures while this line is spoken (`"gestures": false` at the top level switches them off for the film) |
+| `talk` | how much the head moves while this line is spoken: `still` (none), `low` (head down, eyes lowered: sad/ashamed/guilty), `calm`, `normal`, `lively` (angry/excited/laughing). Default follows the `emotion`: sad/crying/shy → head down and almost still; worried/scared/relieved/love → calm; angry/excited/laughing/surprised → lively; everything else normal. A small nod lands only on stressed words, never a constant bob |
 | `on` | focus character id, or list for `two`/`full` |
 | `move` | `push` (default slow push-in) · `pull` · `still` · `pan` · `follow` · `cam_zoom_in` · `cam_zoom_out` · `cam_pan_left` · `cam_pan_right` · `cam_shake` |
 | `do` | list of actions (below) — animated during the beat |

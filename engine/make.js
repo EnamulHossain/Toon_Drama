@@ -36,6 +36,13 @@ const run = (cmd, args, opts = {}) => new Promise((res, rej) => { const p = spaw
   const fps = Math.max(10, Math.min(60, +arg('fps', prof.fps ?? (fast ? 24 : 30))));
   // --json + --srt together: word times and speakers from the JSON, spelling from the SRT
   const trArg = arg('json') || arg('srt'), srtArg = arg('json') && arg('srt') ? path.resolve(String(arg('srt'))) : null;
+  if (arg('plan')) { // visual.md -> visual_plan.json
+    const vf = typeof arg('plan') === 'string' ? path.resolve(arg('plan')) : null;
+    const outDir = arg('out') ? path.resolve(arg('out')) : null;
+    try { const { plan } = require('./visualplan'); const r = plan({ file: vf, out: outDir }); console.log('visual_plan.json ->', r.dest); }
+    catch (e) { console.error('plan: ' + e.message); process.exit(1); }
+    return;
+  }
   if (arg('start')) { // voice + JSON / SRT -> a draft screenplay with every line in its place
     const f = (k) => typeof arg(k) === 'string' ? path.resolve(arg(k)) : undefined;
     try { require('./start').start({ dir: f('start'), voice: f('voice'), json: f('json'), srt: f('srt'), guide: f('guide'), out: f('out'), title: typeof arg('title') === 'string' ? arg('title') : undefined, vertical }); }
@@ -63,11 +70,24 @@ const run = (cmd, args, opts = {}) => new Promise((res, rej) => { const p = spaw
   }
   if (arg('play') && !arg('editor') && !arg('design')) { // a film takes long to render: look for mistakes first
     const { check, report } = require('./check');
-    const r = check({ screenplay: path.resolve(arg('play')), vertical, voice: arg('voice') ? path.resolve(arg('voice')) : null, transcript: trArg ? path.resolve(trArg) : null, srt: srtArg });
+    const sp = path.resolve(arg('play')), { needsReview, approved } = require('./visualplan');
+    const r = check({ screenplay: sp, vertical, voice: arg('voice') ? path.resolve(arg('voice')) : null, transcript: trArg ? path.resolve(trArg) : null, srt: srtArg });
     if (r.errors.length || r.warnings.length) report(r, { quiet: true, max: 12 });
     if (r.errors.length && !arg('stills') && !arg('audio-only') && !arg('force')) { console.error('not rendered. Fix the errors above, or add --force to render anyway'); process.exit(1); }
+    if (needsReview(sp) && !approved(sp, out) && !arg('stills') && !arg('force')) { console.error('the screenplay has a visual plan: run  node make.js --review --play screenplay.json --out dir --stills  then  node make.js --approve --play screenplay.json --out dir  before rendering'); process.exit(1); }
   }
-  if (arg('design')) { // character + environment design sheets from the story bible
+    if (arg('review') || arg('approve')) {
+    const sp = path.resolve(arg('play') ?? arg('storyboard'));
+    const { reviewFiles, approve, approved } = require('./visualplan');
+    const P = require(path.resolve(sb));
+    const stillsDir = path.join(out, 'stills');
+    if (!fs.existsSync(stillsDir)) { console.error('no stills/ folder: run with --stills first'); process.exit(1); }
+    if (arg('review')) { const r = reviewFiles(P, sp, out, stillsDir, 'ffmpeg'); console.log('review ->', r.html); }
+    if (arg('approve')) { const h = approve(sp, out); console.log('approved. hash:', h); }
+    return;
+  }
+
+if (arg('design')) { // character + environment design sheets from the story bible
     await run('node', [path.join(ENGINE, 'tools/design.js'), path.resolve(arg('story') === true || !arg('story') ? arg('play') : arg('story')), path.join(out, 'design')]);
     return;
   }
@@ -156,7 +176,7 @@ const run = (cmd, args, opts = {}) => new Promise((res, rej) => { const p = spaw
   }
   // 2) audio cues (in parallel with video)
   const cues = { total, sr: 44100, voice: P.voice, voicePlacement: [], moods: P.audio.moods, sfx: P.audio.sfx, acoustics: P.audio.acoustics || [], ...(P.audio.levels ? { levels: P.audio.levels } : {}),
-    noWhoosh: !!P.audio.noWhoosh, endStinger: P.audio.endStinger !== false, soundsDir: arg('sounds') ? path.resolve(arg('sounds')) : (arg('play') && fs.existsSync(path.join(path.dirname(path.resolve(String(arg('play')))), 'sounds')) ? path.join(path.dirname(path.resolve(String(arg('play')))), 'sounds') : fs.existsSync(path.join(path.dirname(sb), 'sounds')) ? path.join(path.dirname(sb), 'sounds') : null), transitions: P.SH.filter(s => s.tin && ['dip', 'white', 'wipe'].includes(s.tin.type)).map(s => s.s), card: P.A(P.AUDIO_END) + P.TAIL };
+    noWhoosh: !!P.audio.noWhoosh, endStinger: P.audio.endStinger !== false, soundsDir: arg('sounds') ? path.resolve(arg('sounds')) : (arg('play') && fs.existsSync(path.join(path.dirname(path.resolve(String(arg('play')))), 'sounds')) ? path.join(path.dirname(path.resolve(String(arg('play')))), 'sounds') : fs.existsSync(path.join(path.dirname(sb), 'sounds')) ? path.join(path.dirname(sb), 'sounds') : fs.existsSync(path.join(__dirname, '..', 'sounds')) ? path.join(__dirname, '..', 'sounds') : null), transitions: P.SH.filter(s => s.tin && ['dip', 'white', 'wipe'].includes(s.tin.type)).map(s => s.s), card: P.A(P.AUDIO_END) + P.TAIL };
   const cuts = [0, ...P.GAPS.map(g => g[0]).filter(x => x > 0), P.AUDIO_END];
   for (let i = 0; i < cuts.length - 1; i++) cues.voicePlacement.push([cuts[i], cuts[i + 1], P.A(cuts[i])]);
   fs.writeFileSync(path.join(build, 'cues.json'), JSON.stringify(cues, null, 1));

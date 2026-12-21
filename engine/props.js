@@ -329,9 +329,10 @@ const PROPS = {
     const t = o.t ?? 0, p = Math.sin(t * 6.28);
     return g(
       rect(-52, -42, 104, 62, '#2c323e', { rx: 5, sw: 2.8 }) +
-      rect(-46, -36, 92, 50, '#d8ebf6', { rx: 2, sw: 1.8 }) +
-      rect(-38, -28, 34 + p * 6, 8, '#6fa8d6', { stroke: 'none', rx: 2, op: 0.65 }) +
-      rect(-38, -14, 48 - p * 5, 6, '#8ac49e', { stroke: 'none', rx: 2, op: 0.65 }) +
+      (o.off ? rect(-46, -36, 92, 50, '#0b0d12', { rx: 2, sw: 1.8 }) + rect(-44, -34, 88, 6, '#ffffff', { stroke: 'none', rx: 2, op: 0.06 }) + circ(38, 10, 2, '#d33', { stroke: 'none' }) :
+        rect(-46, -36, 92, 50, '#d8ebf6', { rx: 2, sw: 1.8 }) +
+        rect(-38, -28, 34 + p * 6, 8, '#6fa8d6', { stroke: 'none', rx: 2, op: 0.65 }) +
+        rect(-38, -14, 48 - p * 5, 6, '#8ac49e', { stroke: 'none', rx: 2, op: 0.65 })) +
       rect(-8, 20, 16, 14, '#6a7280', { sw: 2.4 }) +
       ell(0, 36, 26, 6, '#505864', { sw: 2.4 })
     );
@@ -1096,6 +1097,185 @@ const PROPS = {
     path('M -22 24 L 18 24 L 22 50 Q 0 60 -24 50 Z', '#4c5259', { sw: 2.4 }) +
     path('M -18 28 L 14 28 L 15 36 L -19 36 Z', '#737b85', { stroke: 'none', op: 0.55 })
   ),
+  pc_tower_old: (o = {}) => { // a 1990s beige tower: dusty, scratched, cobweb, floppy slot, tired
+    const t = o.t ?? 0, w = Math.sin(t * 5) * 1.5;
+    return g(
+      rect(-50, -90, 100, 180, '#d9cfae', { sw: 3, rx: 6 }) + rect(-50, -90, 100, 14, '#cfc39d', { sw: 0, rx: 6, stroke: 'none' }) +
+      rect(-38, -76, 76, 14, '#b9ae8a', { sw: 2, rx: 2 }) + line(-30, -69, 30, -69, { stroke: '#7d7458', sw: 2 }) +
+      rect(-38, -52, 76, 12, '#b9ae8a', { sw: 2, rx: 2 }) + rect(-30, -47, 40, 3, '#3b382e', { stroke: 'none' }) + circ(26, -46, 3, '#c33', { sw: 1.2 }) +
+      circ(-20, -6, 12, '#fff', { sw: 2.2 }) + circ(20, -6, 12, '#fff', { sw: 2.2 }) + circ(-19 + w * 0.3, -3, 4, '#222', { stroke: 'none' }) + circ(21 + w * 0.3, -3, 4, '#222', { stroke: 'none' }) +
+      path('M -28 -17 Q -20 -24 -12 -17', '#d9cfae', { stroke: '#7d7458', sw: 2 }) + path('M 12 -17 Q 20 -24 28 -17', '#d9cfae', { stroke: '#7d7458', sw: 2 }) +
+      path('M -16 28 Q 0 18 16 28', 'none', { stroke: '#5a5340', sw: 3 }) +
+      path('M -50 -90 L -22 -90 Q -34 -74 -50 -62 Z', 'none', { stroke: '#ffffff', sw: 1.6, op: 0.85 }) + path('M -50 -90 L -30 -68 M -50 -90 L -40 -56 M -50 -90 L -24 -80', 'none', { stroke: '#ffffff', sw: 1.2, op: 0.8 }) +
+      line(-44, 40, -30, 52, { stroke: '#a89c78', sw: 1.6 }) + line(30, 62, 44, 56, { stroke: '#a89c78', sw: 1.6 }) + circ(-30, 70, 3, '#b3a77f', { stroke: 'none' }) + circ(34, 20, 2.5, '#b3a77f', { stroke: 'none' }) +
+      rect(-40, 78, 80, 6, '#a89c78', { sw: 1.4, rx: 2 })
+    );
+  },
+  ram_stick: (o = {}) => { // an old RAM stick: green board, chips, gold pins, worried face and a sweat drop
+    const t = o.t ?? 0, d = (Math.sin(t * 6) + 1) * 3;
+    let pins = '';
+    for (let x = -88; x <= 88; x += 8) pins += rect(x, 30, 5, 12, '#d4a017', { sw: 0.8, stroke: '#8a6a0c' });
+    let groom = '';
+    if (o.wedding) { // a Bengali groom: pointed white topor with a gold band + tassel, a marigold garland, a sandal-paste dot
+      let mala = '';
+      for (const sx of [-1, 1]) for (let i = 0; i <= 7; i++) { const u = i / 7, x = sx * (92 - 92 * u), y = -24 + 58 * u - 36 * u * (1 - u) * 0 + 14 * Math.sin(u * Math.PI) * 0; mala += circ(x, y, 5.2, i % 2 ? '#f6a21a' : '#f26b1d', { sw: 1.1 }); }
+      groom =
+        path('M -36 -30 Q -34 -66 0 -92 Q 34 -66 36 -30 Z', '#fbf6e6', { sw: 2.6 }) +
+        rect(-37, -40, 74, 10, '#d4a017', { sw: 2, rx: 2 }) + circ(0, -35, 3.2, '#c0392b', { sw: 1 }) +
+        circ(0, -92, 4.2, '#d4a017', { sw: 1.6 }) + line(0, -92, 12, -80, { stroke: '#d4a017', sw: 1.8 }) +
+        mala + circ(0, 36, 6.2, '#f26b1d', { sw: 1.1 }) + circ(-8, 33, 5.2, '#f6a21a', { sw: 1.1 }) + circ(8, 33, 5.2, '#f6a21a', { sw: 1.1 }) +
+        circ(-12, -22, 2.2, '#f2e6c0', { stroke: 'none' }) + circ(12, -22, 2.2, '#f2e6c0', { stroke: 'none' });
+    }
+    return g(
+      rect(-100, -30, 200, 62, '#1f7a46', { sw: 3, rx: 4 }) + pins + rect(-6, 28, 12, 8, '#1f7a46', { stroke: 'none' }) +
+      [-84, -62, 28, 50, 72].map(x => rect(x, -22, 18, 24, '#1b1f27', { sw: 1.8, rx: 2 }) + line(x + 3, -16, x + 15, -16, { stroke: '#4a5262', sw: 1.2 })).join('') +
+      circ(-30, -8, 10, '#fff', { sw: 2 }) + circ(6, -8, 10, '#fff', { sw: 2 }) + circ(-28, -6, 3.6, '#222', { stroke: 'none' }) + circ(8, -6, 3.6, '#222', { stroke: 'none' }) +
+      path('M -36 -20 Q -30 -26 -22 -20', 'none', { stroke: '#e8e0c0', sw: 2.4 }) + path('M 0 -20 Q 6 -26 14 -20', 'none', { stroke: '#e8e0c0', sw: 2.4 }) +
+      path('M -24 14 Q -12 8 0 14', 'none', { stroke: '#10281a', sw: 2.6 }) +
+      path(`M 22 ${-26 + d} q -5 9 0 13 q 5 -4 0 -13 z`, '#7fd0f0', { sw: 1.4 }) + groom
+    );
+  },
+  futuristic_pc: (o = {}) => { // sleek glass tower with RGB light: the "future generation" machine
+    const t = o.t ?? 0, h = (t * 360) % 360;
+    return g(
+      rect(-46, -90, 92, 180, '#121722', { sw: 3, rx: 10 }) + rect(-38, -82, 76, 164, '#0a2433', { sw: 1.6, rx: 6, op: 0.9 }) +
+      circ(0, -48, 20, '#0b1019', { sw: 2, stroke: `hsl(${h} 90% 60%)` }) + circ(0, 0, 20, '#0b1019', { sw: 2, stroke: `hsl(${(h + 90) % 360} 90% 60%)` }) + circ(0, 48, 20, '#0b1019', { sw: 2, stroke: `hsl(${(h + 180) % 360} 90% 60%)` }) +
+      line(-34, -78, -34, 78, { stroke: `hsl(${(h + 40) % 360} 95% 62%)`, sw: 3 }) + line(34, -78, 34, 78, { stroke: `hsl(${(h + 220) % 360} 95% 62%)`, sw: 3 }) +
+      rect(-30, 82, 60, 6, '#2b3446', { sw: 1.4, rx: 2 })
+    );
+  },
+  graphics_card: (o = {}) => { // Expressive GPU card with dual cooling fans, copper heatpipes, PCIe gold pins & mini suitcase
+    const t = o.t ?? 0, sw = Math.sin(t * 7) * 4;
+    let pciePins = '';
+    for (let px = -56; px <= 28; px += 6) pciePins += line(px, 34, px, 43, { stroke: '#d4a017', sw: 2.4 });
+    return g(
+      // I/O bracket on left & copper heatpipes on top
+      rect(-86, -42, 10, 86, '#9aa3ad', { sw: 2.2, rx: 2 }) +
+      rect(-86, 40, 22, 6, '#9aa3ad', { sw: 1.8 }) +
+      path('M -46 -32 Q -10 -44 36 -32', 'none', { stroke: '#d97b38', sw: 5 }) +
+      // Green/dark PCB edge & PCIe gold connector tab along bottom
+      rect(-72, -32, 146, 62, '#1f5e36', { sw: 2.4, rx: 4 }) +
+      rect(-62, 30, 98, 15, '#194d2c', { sw: 2 }) + pciePins +
+      // Main dark metallic GPU shroud & dual fans
+      rect(-76, -28, 154, 58, '#232834', { sw: 2.8, rx: 7 }) +
+      circ(-38, 1, 21, '#12151e', { sw: 2.2 }) + circ(-38, 1, 8, '#3a4254', { sw: 1.8 }) +
+      circ(14, 1, 21, '#12151e', { sw: 2.2 }) + circ(14, 1, 8, '#3a4254', { sw: 1.8 }) +
+      // Fan blades & tired cartoon eyes + GPU label on top-right
+      line(-52, -9, -24, 11, { stroke: '#2c3342', sw: 2.4 }) + line(-24, -9, -52, 11, { stroke: '#2c3342', sw: 2.4 }) +
+      line(0, -9, 28, 11, { stroke: '#2c3342', sw: 2.4 }) + line(28, -9, 0, 11, { stroke: '#2c3342', sw: 2.4 }) +
+      rect(40, -18, 30, 14, '#11151d', { sw: 1.4, rx: 2 }) + text(55, -7, 'GPU', { size: 10, fill: '#00e5ff' }) +
+      // Exhausted cartoon eyes above/on shroud + tiny legs & blue suitcase walking off!
+      circ(46, 10, 5.5, '#ffffff', { sw: 1.6 }) + circ(62, 10, 5.5, '#ffffff', { sw: 1.6 }) +
+      circ(47, 11, 2, '#111', { stroke: 'none' }) + circ(63, 11, 2, '#111', { stroke: 'none' }) +
+      path('M 48 21 Q 55 17 62 21', 'none', { stroke: '#ffffff', sw: 2 }) +
+      // Little cartoon legs walking right & tiny packed suitcase in hand
+      line(-12, 44, -18 + sw, 64, { stroke: '#1c1f28', sw: 4.5 }) + line(12, 44, 18 - sw, 64, { stroke: '#1c1f28', sw: 4.5 }) +
+      line(76, 4, 92, 16, { stroke: '#1c1f28', sw: 4 }) +
+      rect(84, 16, 26, 22, '#3a86ff', { sw: 2.2, rx: 3 }) + rect(92, 10, 10, 6, 'none', { stroke: '#1d3557', sw: 2 })
+    );
+  },
+  old_pc_tower: (o = {}) => { // Shaking 1990s beige dusty PC tower with cobweb, black smoke & sparks (object, no human)
+    const t = o.t ?? 0, shk = Math.sin(t * 42) * 3.5, smk = (t * 28) % 24;
+    return g(
+      // Dusty beige 90s tower casing
+      rect(-48, -68, 96, 136, '#dfd3b6', { sw: 3, rx: 6 }) +
+      rect(-38, -56, 76, 112, '#ebe1c8', { sw: 1.8, rx: 3 }) +
+      // CD-ROM, Floppy drive, vents & glowing red/amber power LED
+      rect(-30, -44, 60, 14, '#b5a788', { sw: 1.8, rx: 2 }) +
+      rect(-30, -22, 60, 10, '#9c8f73', { sw: 1.6 }) +
+      rect(-28, 12, 56, 34, '#c4b799', { sw: 1.6 }) +
+      circ(20, 2, 5, '#ff3b30', { sw: 1.4 }) +
+      // Cobweb in top-left corner
+      path('M -46 -66 Q -24 -52 -14 -66 M -46 -66 Q -32 -40 -46 -32 M -46 -66 L -22 -42', 'none', { stroke: '#a8a296', sw: 1.4, op: 0.75 }) +
+      // Black smoke puffs & sparks coming out of vents!
+      circ(54 + smk * 0.6, -24 - smk, 12, '#3a3d42', { stroke: 'none', op: 0.65 }) +
+      circ(-56 - smk * 0.5, -10 - smk * 0.8, 10, '#2b2d30', { stroke: 'none', op: 0.55 }) +
+      path('M 48 8 L 64 -2 L 56 12 Z', '#ff9f1c', { stroke: 'none' }) +
+      path('M -50 18 L -66 10 L -56 26 Z', '#ffbf69', { stroke: 'none' }),
+      `translate(${shk.toFixed(1)} 0)`
+    );
+  },
+  old_ram_stick: (o = {}) => { // Green RAM stick in wedding pagri turban & garland, trembling with walking stick (object, no human)
+    const t = o.t ?? 0, sh = Math.sin(t * 28) * 2.2;
+    let pins = '';
+    for (let px = -24; px <= 24; px += 6) pins += line(px, 44, px, 53, { stroke: '#d4a017', sw: 2.5 });
+    return g(
+      // Green RAM PCB body & black memory chips + gold pins
+      rect(-30, -44, 60, 88, '#2b7a3d', { sw: 2.8, rx: 4 }) +
+      rect(-22, -16, 16, 22, '#1c1f24', { sw: 1.6 }) + rect(6, -16, 16, 22, '#1c1f24', { sw: 1.6 }) +
+      pins +
+      // Traditional wedding pagri turban on top!
+      path('M -34 -42 Q 0 -76 34 -42 L 28 -32 Q 0 -46 -28 -32 Z', '#e63946', { sw: 2.4 }) +
+      path('M -24 -48 Q 0 -62 24 -48', 'none', { stroke: '#ffd166', sw: 2.5 }) +
+      // Thick round glasses & worried eyes + sweat drop
+      circ(-11, -24, 9, '#ffffff', { sw: 2 }) + circ(11, -24, 9, '#ffffff', { sw: 2 }) +
+      line(-2, -24, 2, -24, { sw: 2 }) +
+      circ(-11, -24, 2.5, '#111', { stroke: 'none' }) + circ(11, -24, 2.5, '#111', { stroke: 'none' }) +
+      path('M -8 -6 Q 0 -10 8 -6', 'none', { stroke: '#ffffff', sw: 2 }) +
+      // Marigold wedding garland around neck/middle
+      path('M -26 10 Q 0 34 26 10', 'none', { stroke: '#f77f00', sw: 6 }) +
+      path('M -22 10 Q 0 30 22 10', 'none', { stroke: '#fcbf49', sw: 3 }) +
+      // Walking cane on right
+      line(38, 12, 42, 58, { stroke: '#7b4d2f', sw: 4.5 }) + path('M 30 12 Q 38 4 44 12', 'none', { stroke: '#7b4d2f', sw: 4 }),
+      `translate(${sh.toFixed(1)} 0)`
+    );
+  },
+  pc_compare: (o = {}) => { // Futuristic RGB PC vs Cobweb-covered Old PC side by side
+    return g(
+      rect(-112, -96, 106, 192, '#081826', { sw: 2.5, rx: 8 }) +
+      g(PROPS.futuristic_pc(o), 'translate(-59 0) scale(0.76)') +
+      text(-59, 84, 'FUTURE PC', { size: 12, fill: '#00e5ff' }) +
+      rect(6, -96, 106, 192, '#2b221a', { sw: 2.5, rx: 8 }) +
+      g(PROPS.pc_tower_old(o), 'translate(59 0) scale(0.76)') +
+      text(59, 84, 'বাপের আমলের', { size: 11, fill: '#dfd3b6' }) +
+      circ(0, 0, 16, '#e63946', { sw: 2.2 }) + text(0, 5, 'VS', { size: 13, fill: '#fff' })
+    );
+  },
+  empty_wallet_moth: (o = {}) => { // Upside-down empty wallet with a tiny moth fluttering out
+    const t = o.t ?? 0, mx = Math.sin(t * 7) * 16, my = 32 - ((t * 18) % 28), w = Math.sin(t * 28) * 5;
+    return g(
+      path('M -52 -36 L 52 -36 L 44 14 L -44 14 Z', '#6b4226', { sw: 2.8 }) +
+      path('M -44 14 L 44 14 L 34 26 L -34 26 Z', '#3b2213', { sw: 2 }) +
+      text(0, -10, '৳ ০.০০', { size: 18, fill: '#f4d35e' }) +
+      g(ell(-6, 0, 7, 3.5 + w * 0.3, '#d9d4c7', { sw: 1.2 }) + ell(6, 0, 7, 3.5 - w * 0.3, '#d9d4c7', { sw: 1.2 }) + circ(0, 0, 3, '#4a3b2c', { stroke: 'none' }), `translate(${mx.toFixed(1)} ${my.toFixed(1)})`)
+    );
+  },
+  gta_trio_sunset: () => g( // Golden sunset sky with 3 dark silhouettes (Michael, Franklin, Trevor)
+    rect(-115, -72, 230, 144, '#f77f00', { sw: 3, rx: 8 }) +
+    rect(-115, -72, 230, 68, '#fcbf49', { stroke: 'none', op: 0.7 }) +
+    circ(0, 8, 36, '#fff3b0', { stroke: 'none', op: 0.88 }) +
+    rect(-115, 42, 230, 30, '#2b1b17', { stroke: 'none' }) +
+    // 3 character silhouettes
+    circ(-54, -8, 12, '#1a1210', { stroke: 'none' }) + path('M -74 44 L -68 6 Q -54 2 -40 6 L -34 44 Z', '#1a1210', { stroke: 'none' }) +
+    circ(0, -14, 13, '#1a1210', { stroke: 'none' }) + path('M -22 44 L -16 2 Q 0 -3 16 2 L 22 44 Z', '#1a1210', { stroke: 'none' }) +
+    circ(54, -6, 12, '#1a1210', { stroke: 'none' }) + path('M 35 44 L 40 8 Q 54 4 68 8 L 73 44 Z', '#1a1210', { stroke: 'none' }) +
+    text(0, 61, 'Michael • Franklin • Trevor', { size: 13, fill: '#ffe8b0' })
+  ),
+  gta_gorib_cover: () => g( // White notebook paper with pencil stick-figure car & driver + "GTA 6: Gorib Edition"
+    rect(-84, -104, 168, 208, '#fbf8f0', { sw: 3, rx: 6 }) +
+    line(-70, -58, 70, -58, { stroke: '#d8e2dc', sw: 1.5 }) + line(-70, -24, 70, -24, { stroke: '#d8e2dc', sw: 1.5 }) +
+    line(-70, 10, 70, 10, { stroke: '#d8e2dc', sw: 1.5 }) + line(-70, 44, 70, 44, { stroke: '#d8e2dc', sw: 1.5 }) +
+    text(0, -76, 'GTA 6:', { size: 18, fill: '#222' }) + text(0, -54, 'Gorib Edition', { size: 17, fill: '#d62828' }) +
+    // Stick-figure car in pencil
+    path('M -54 34 L -48 12 L -20 12 L -8 -4 L 26 -4 L 38 12 L 54 12 L 54 34 Z', 'none', { stroke: '#333', sw: 3 }) +
+    circ(-30, 36, 11, '#fbf8f0', { stroke: '#333', sw: 3 }) + circ(30, 36, 11, '#fbf8f0', { stroke: '#333', sw: 3 }) +
+    // Stick-figure person waving beside car
+    circ(-58, -14, 8, 'none', { stroke: '#333', sw: 2.5 }) + line(-58, -6, -58, 16, { stroke: '#333', sw: 2.5 }) +
+    line(-58, 0, -44, -8, { stroke: '#333', sw: 2.2 }) + line(-58, 16, -66, 32, { stroke: '#333', sw: 2.2 }) +
+    text(0, 76, '[ Pencil Edition ]', { size: 12, fill: '#555' })
+  ),
+  stick_car_monitor: (o = {}) => { // Black monitor screen with chalk-white stick-figure car driving + "Graphics: Imagination Only"
+    const t = o.t ?? 0, cx = -50 + ((t * 65) % 100);
+    return g(
+      rect(-105, -72, 210, 128, '#141720', { sw: 3, rx: 8 }) +
+      rect(-94, -61, 188, 106, '#050608', { sw: 1.5 }) +
+      rect(-16, 56, 32, 20, '#222632', { sw: 2 }) + rect(-44, 76, 88, 8, '#1a1d28', { sw: 2 }) +
+      line(-86, 14, 86, 14, { stroke: '#555', sw: 1.6 }) +
+      g(path('M -24 10 L -18 -2 L -4 -2 L 4 -10 L 16 -10 L 22 -2 L 28 -2 L 28 10 Z', 'none', { stroke: '#f4f4f4', sw: 2.4 }) +
+        circ(-14, 12, 5, '#050608', { stroke: '#f4f4f4', sw: 2.2 }) + circ(16, 12, 5, '#050608', { stroke: '#f4f4f4', sw: 2.2 }), `translate(${cx.toFixed(1)} 0)`) +
+      text(0, 34, 'Graphics: Imagination Only', { size: 12, fill: '#e0e0e0' })
+    );
+  },
 };
 /** framed portrait of a character head; deceased:true adds a flower garland and dark frame */
 // Props are drawn at icon size (for inserts). In a character's hand they need human scale: adult = 261 units ≈ 160 cm,

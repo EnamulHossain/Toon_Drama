@@ -450,6 +450,8 @@ Plain `sit:a` uses a seat that is close by, otherwise a stool; `floor:a` sits on
 | `coastal_cyclone_shore_pan` | 3840 | out |  |  | yes |
 | `personal_gaming_room` | 1920 | in |  | yes |  |
 | `personal_gaming_room_side` | 1920 | in |  | yes |  |
+| `pc_hospital_icu` | 1920 | in |  |  |  |
+| `pc_service_center` | 1920 | in |  |  |  |
 <!-- /AUTO:table -->
 
 ## Horror / Mystery / Vintage Locations (Visual Guide)

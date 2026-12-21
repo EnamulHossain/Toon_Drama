@@ -116,7 +116,7 @@ function build(cfg) {
     const narSpk = ST.narrator ? ST.narrator.speaker : null;
     P.opts.narrator = narSpk;
     const dl = new Set(); beats.forEach(b => { if (b.sent && b.by && b.by !== 'narrator' && !b.vo) for (let i = b.sent[0]; i <= b.sent[1]; i++) if (P.SENTS[i] && P.SENTS[i].spk === narSpk) dl.add(i); });
-    P.opts.dialogue = [...dl];
+    P.opts.dialogue = SPraw.bubbles === false ? [] : [...dl];                         // "bubbles": false = the person's mouth moves, the words stay a bottom subtitle
   }
   const spkOf = (id, b) => {
     if (!voice) return charNum[id];
@@ -783,6 +783,17 @@ function build(cfg) {
     }
     return ov;
   }
+  // Head movement while talking, by mood. nod = lean on a stressed word, sway = slow idle drift, tilt = head tilt on a stressed word,
+  // low = head held down (px), lookY = eyes lowered. Beat "talk": still | low | calm | normal | lively overrides the mood.
+  const HEADTALK = {
+    still:  { nod: 0,   sway: 0,   tilt: 0,   low: 0,   lookY: 0 },
+    low:    { nod: 0.3, sway: 0.1, tilt: 0.2, low: 4,   lookY: 0.55 },
+    calm:   { nod: 1.0, sway: 0.25, tilt: 0.5, low: 0,  lookY: 0 },
+    normal: { nod: 1.7, sway: 0.4, tilt: 0.8, low: 0,   lookY: 0 },
+    lively: { nod: 2.8, sway: 0.8, tilt: 1.4, low: -0.5, lookY: 0 },
+  };
+  const HEADTALK_BY_EXPR = { sad: 'low', crying: 'low', ashamed: 'low', guilty: 'low', shy: 'low', worried: 'calm', scared: 'calm', confused: 'calm', sleepy: 'calm', sick: 'low', cry: 'low', relieved: 'calm', love: 'calm', smile: 'normal', talking: 'normal', determined: 'normal', annoyed: 'normal', neutral: 'normal', happy: 'normal', smug: 'normal', angry: 'lively', excited: 'lively', laughing: 'lively', surprised: 'lively', shocked: 'lively' };
+  P.talkStyle = (expr, over) => HEADTALK[over] || HEADTALK[HEADTALK_BY_EXPR[expr]] || HEADTALK.normal;
   function drawChar(b, id, st, c, lt) {
     const o = chars[id], k = b.kit, s = st[id];
     if (!s.vis) return '';
@@ -816,8 +827,10 @@ function build(cfg) {
       ov.stress = 1;                                                                  // tells the drawing that the head follows the words, not a shake
       { // runs on between the words too, so the head never jumps
         const sk = strokeAt(ov.spk, c.T, b.T0), pulse = sk ? Math.sin(Math.PI * clamp((c.T - sk.x.te + 0.06) / 0.4)) * sk.x.k : 0;   // a small nod on the word that is leaned on
-        ov.headDy = (ov.headDy ?? 0) + 3.4 * pulse;
-        ov.headTilt = (ov.headTilt ?? 0) + Math.sin(c.T * 1.7 + id.length) * 0.9 + (flipOf(id) * 1.6 * pulse);
+        const tk = P.talkStyle(expr, b.talk);                                       // how much the head moves while talking depends on the mood (or the beat's "talk")
+        ov.headDy = (ov.headDy ?? 0) + tk.nod * pulse + tk.low;                     // a small lean on the stressed word; sad/ashamed speech keeps the head down
+        if (tk.lookY) ov.lookY = Math.max(ov.lookY ?? 0, tk.lookY);
+        ov.headTilt = (ov.headTilt ?? 0) + Math.sin(c.T * 1.7 + id.length) * tk.sway + (flipOf(id) * tk.tilt * pulse);
       }
     }
     if (s.sleep && s.lie) ov.exprOverride = { ...ov.exprOverride, lid: 0.95 };
@@ -864,7 +877,7 @@ function build(cfg) {
   }
   function bubbleScreen(b, st, cm, c) {
     // speech bubble in SCREEN space above the speaker's head, never cut off
-    if (!b.speaker) return '';
+    if (!b.speaker || SPraw.bubbles === false) return '';
     const si = voice ? null : b.sentIdx;
     const k = b.kit, o = chars[b.speaker], s = st[b.speaker];
     if (!s || !s.vis) return '';
@@ -900,8 +913,11 @@ function build(cfg) {
     else if (ins.type === 'money') s += S.taka(cx, cy + 20, 2.4 * scF, ins.value ?? '১০০', ins.color ?? '#8ea6c9');
     else if (ins.type === 'text' || ins.type === 'letter') s += g(rect(-420, -260, 840, 520, '#fbf8f0', { sw: 3, rx: 6 }) + F.wrap(String(ins.value ?? ''), 24).map((l, i, arr) => text(0, -20 * arr.length + i * 74 + 20, l, { size: 54 })).join(''), `translate(${cx} ${cy}) scale(${scF}) rotate(-1.5)`);
     else if (ins.type === 'clock') s = `<rect width="${OUT_W}" height="${OUT_H}" fill="#d9c6a0"/>` + S.wallClock(cx, cy, 320 * scF, (ins.from ?? 9) + lt * (ins.speed ?? 1.5), (lt * (ins.speed ?? 1.5) * 60) % 60);
-    else if (ins.type === 'object') s += g((PROPS[ins.prop] ?? PROPS.money)({ value: ins.value, color: ins.color, full: ins.full, empty: ins.empty, t: clamp(lt / Math.max(0.1, D(b))) }), `translate(${cx} ${cy + 40}) scale(${(ins.scale ?? 4) * scF})`);
-    else if (ins.type === 'card') s = `<rect width="${OUT_W}" height="${OUT_H}" fill="#0f0b08"/>` + g(text(cx, cy + 20, ins.value ?? '', { size: VERT ? 52 : 64, fill: '#e9dcc0' }), null, { op: Math.min(sm(lt / 0.4), sm((D(b) - lt) / 0.35)) });
+    else if (ins.type === 'object') s += g((PROPS[ins.prop] ?? PROPS.money)({ value: ins.value, color: ins.color, full: ins.full, empty: ins.empty, off: ins.off, wedding: ins.wedding, t: clamp(lt / Math.max(0.1, D(b))) }), `translate(${cx} ${cy + 40}) scale(${(ins.scale ?? 4) * scF})`);
+    else if (ins.type === 'card') {
+      const lines = F.wrap(String(ins.value ?? ''), VERT ? 20 : 34), sz = VERT ? 52 : 64, lh = sz * 1.35;
+      s = `<rect width="${OUT_W}" height="${OUT_H}" fill="#0f0b08"/>` + g(lines.map((l, i) => text(cx, cy - ((lines.length - 1) * lh) / 2 + i * lh + 16, l, { size: sz, fill: '#e9dcc0' })).join(''), null, { op: Math.min(sm(lt / 0.4), sm((D(b) - lt) / 0.35)) });
+    }
     if (ins.type !== 'card') s = g(s, `translate(${cx} ${cy}) scale(${z}) translate(${-cx} ${-cy})`);
     return s;
   }
@@ -954,7 +970,7 @@ function build(cfg) {
     const physOn = SPraw.physics !== false && b.physics !== false;
     const bk = brakeAt(b, lt);
     const veh = physOn ? PH.vehicleState({ T: c.T, lt, departAt: b.busDepart ?? null, brakeAt: b.brake?.at ?? null }) : null;
-    const bgSvg = k.draw({ ...c, lt, cx: cm.x, cz: cm.z, particles: b.particles ?? b.sc.particles, brake: bk, busDepart: b.busDepart, vehicle: veh });
+    const bgSvg = k.draw({ ...c, lt, cx: cm.x, cz: cm.z, particles: b.particles ?? b.sc.particles, brake: bk, busDepart: b.busDepart, vehicle: veh, pcOff: (b.stageFx ?? []).includes('lamp_off') });
     scene += dofId ? g(bgSvg, null, { filter: `url(#${dofId})` }) : bgSvg;
     if (dofId) { // subtle atmospheric veil separates foreground actors from blurred background
       const tmD = b.sc.time ?? locs[b.sc.location].time ?? 'day';
@@ -1230,8 +1246,8 @@ function build(cfg) {
     for (let i = 0; i < P.SENTS.length; i++) {
       const q = P.SENTS[i], al = q.tag || skipLines.has(i) ? 0 : P.sentAlpha(i, T); if (!(al > 0)) continue;
       const b = beatOfSent[i];
-      if (b?.speaker && !b.insert && T >= b.T0 && T < b.T1 && (Array.isArray(b.split) ? b.split.includes(b.speaker) : stateAt(b, T - b.T0)[b.speaker]?.vis)) continue;
-      if (b?.speaker && !b.insert && (T < b.T0 || T >= b.T1)) continue;
+      if (SPraw.bubbles !== false && b?.speaker && !b.insert && T >= b.T0 && T < b.T1 && (Array.isArray(b.split) ? b.split.includes(b.speaker) : stateAt(b, T - b.T0)[b.speaker]?.vis)) continue;
+      if (SPraw.bubbles !== false && b?.speaker && !b.insert && (T < b.T0 || T >= b.T1)) continue;
       return F.subtitleBox(q.t, al, OUT_W, OUT_H);
     }
     return '';
