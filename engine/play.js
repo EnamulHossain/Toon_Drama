@@ -201,7 +201,7 @@ function build(cfg) {
   const headX = (k, id, st) => st.x + (st.hx ?? 0) * unitOf(k, id, st);
   /** hands or body at work in this beat: a close-up then stays wide enough to show them */
   const CALM = new Set([...EXPRS, 'cry', 'smile', 'nod', 'shake', 'shake_head', 'bow', 'shame', 'sigh', 'gasp', 'think', 'wipe', 'rub_eyes', 'react', 'look', 'face', 'turn', 'fx', 'stand', 'stand_up', 'prop', 'wait', 'then']);
-  const HANDS = new Set(['point', 'pointing', 'wave', 'pray', 'phone', 'scroll_phone', 'read', 'cook', 'sew', 'sip', 'pour', 'stir', 'laptop', 'write', 'present', 'stretch', 'check_watch', 'take_medicine', 'eat', 'hand', 'clap', 'raise_hand', 'raise_hands', 'akimbo', 'shrug', 'salam', 'count', 'fist', 'thumbs_up', 'hold']);   // seen well enough from the waist up
+  const HANDS = new Set(['point', 'pointing', 'wave', 'pray', 'phone', 'scroll_phone', 'read', 'cook', 'sew', 'sip', 'pour', 'stir', 'laptop', 'gaming', 'write', 'present', 'stretch', 'check_watch', 'take_medicine', 'eat', 'hand', 'clap', 'raise_hand', 'raise_hands', 'akimbo', 'shrug', 'salam', 'count', 'fist', 'thumbs_up', 'hold']);   // seen well enough from the waist up
   const busy = (b, id, whole = false) => [].concat(b.do ?? []).some(x => { const [v, who] = String(x).split(':'); return who && !CALM.has(v) && !(whole && HANDS.has(v)) && who.split(/[>,]/).includes(id); });
   /** whose shoulder an "ots" picture looks over: named, else the listener, else the nearest other person */
   const overOf = (b, st, one) => b.ots ?? b.listener ?? Object.keys(st).filter(i => i !== one && st[i].vis && !chars[i].__animal).sort((p, q) => Math.abs(st[p].x - st[one].x) - Math.abs(st[q].x - st[one].x))[0] ?? null;
@@ -698,6 +698,15 @@ function build(cfg) {
       if (x.type === 'pour') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'brass_kettle'; ov.poseR = [44, -40 + 14 * Math.sin(c.T * 4)]; ov.propHand = 'R'; ov.propSvg = g(held(pr, propOpts(pr)), 'rotate(-24)'); }
       if (x.type === 'stir') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'porcelain_cup'; ov.poseL = 'hold'; ov.poseR = [18 + 8 * Math.sin(c.T * 7), -78 + 8 * Math.cos(c.T * 7)]; ov.propHand = 'C'; ov.propSvg = held(pr, propOpts(pr)); ov.lookY = 0.5; }
       if (x.type === 'laptop') { ov.poseR = [18, -78 + 6 * Math.sin(c.T * 11)]; ov.poseL = [18, -78 - 6 * Math.sin(c.T * 11)]; ov.propHand = 'C'; ov.propSvg = held('laptop_code'); ov.lookY = 0.45; }
+      if (x.type === 'gaming') {
+        if (s.view === 'side') {
+          ov.rig = { ...M.RIG.sit, torso: 10, head: -6, n1: 30, n2: 80 + 4 * Math.sin(c.T * 12), f1: 34, f2: 84 + 4 * Math.cos(c.T * 15) };
+          ov.handL = ov.handR = 'claw'; ov.lookY = 0.15;
+        } else {
+          ov.poseR = [18, -78 + 5 * Math.sin(c.T * 13)]; ov.poseL = [18, -78 - 5 * Math.cos(c.T * 11)];
+          ov.handL = ov.handR = 'claw'; ov.lookY = 0.15;
+        }
+      }
       if (x.type === 'write') { ov.poseL = 'hold'; ov.poseR = [24 + 5 * Math.sin(c.T * 9), -68]; ov.propHand = 'C'; ov.propSvg = held('notebook'); ov.lookY = 0.55; }
       if (x.type === 'present') { ov[arm] = 'present'; ov[arm === 'poseL' ? 'handL' : 'handR'] = 'open_palm'; }
       if (x.type === 'think') { ov.poseR = 'chin'; ov.headTilt = -5; ov.lookY = -0.35; }

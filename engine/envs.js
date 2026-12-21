@@ -2486,6 +2486,8 @@ const EXTRA = {
   train_cabin: { seats: [['sofa', 400, 795, 84], ['sofa', 1520, 795, 84]] }, bus_interior: { seats: [['chair', 360, 795, 84], ['chair', 760, 795, 84], ['chair', 1160, 795, 84], ['chair', 1560, 795, 84]] },
   winter_pitha_hearth: { seats: [['chair', 657, 732, 62], ['chair', 1157, 732, 62]] }, living_city: { seats: [['sofa', 400, 790, 104], ['sofa', 680, 790, 104]] }, living_90s: { seats: [['sofa', 380, 790, 104], ['sofa', 660, 790, 104]] },
   bedroom_village: { seats: [['bed', 640, 790, 126]] }, bedroom_city: { seats: [['bed', 640, 800, 134]] }, bedroom_90s: { seats: [['bed', 620, 790, 130]] },
+  personal_gaming_room: { seats: [['chair', 960, 955, 118]] },
+  personal_gaming_room_side: { seats: [['chair', 1290, 955, 118]] },
 };
 // ---- 4 Rich Dynamic Home & Courtyard Environments (Real 2D Vector) ----
 Object.assign(B, {
@@ -3809,6 +3811,151 @@ Object.assign(B, {
       },
     };
   },
+
+  // 20. পার্সোনাল গেমিং রুম (Image 1 & 2 স্টাইল: সায়ান + ম্যাজেন্টা নিওন ওয়াল, গ্লোয়িং অর্ব ল্যাম্প, ডুয়াল/ট্রিপল মনিটর ও RGB পিসি)
+  personal_gaming_room: (spec) => {
+    const fl = 995, sc = 1.54;
+    return {
+      floor: fl, sc, bw: W, indoor: true,
+      slots: [960, 1420, 520, 1200],
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, gid = uid('pgr');
+        let s = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0d2240"/><stop offset="0.48" stop-color="#191b2e"/><stop offset="1" stop-color="#3d1236"/></linearGradient></defs>`;
+        s += rect(-10, -10, W + 20, 805, `url(#${gid})`, { stroke: 'none' });
+        s += rect(-10, 795, W + 20, 295, '#171522', { sw: 2.4 });
+        // Strong Cyan (left) & Magenta/Pink (right) neon wall glows like reference images 1 & 2
+        s += softGlow(360, 380, 460, '#00d8ff', 0.48, { core: '#8cf2ff', mid: '#00689e' });
+        s += softGlow(1540, 360, 460, '#ff2a9d', 0.48, { core: '#ff8fd0', mid: '#9e0059' });
+        // Backlit curtains on left & right edges
+        for (const [cx, col] of [[20, '#143b66'], [140, '#1b4778'], [1690, '#4f1848'], [1800, '#3e1238']]) {
+          s += rect(cx, -10, 105, 805, col, { sw: 1.8, op: 0.88 });
+        }
+        // Glowing round orb lamps on left (cyan) & right (pink/magenta)
+        s += line(490, 260, 490, 650, { stroke: '#222838', sw: 5 }) + softGlow(490, 230, 180, '#00e5ff', 0.65, { core: '#e0fbff', mid: '#0096c7' }) + circ(490, 230, 36, '#e6fcff', { stroke: 'none' });
+        s += line(1470, 240, 1470, 650, { stroke: '#2c1e2e', sw: 5 }) + softGlow(1470, 210, 185, '#ff33a8', 0.65, { core: '#ffe0f4', mid: '#c9184a' }) + circ(1470, 210, 38, '#ffe6f7', { stroke: 'none' });
+        // Center framed poster & warm pendant lamp above monitors
+        s += rect(715, 115, 220, 265, '#0f121d', { sw: 3 }) + rect(729, 129, 192, 237, '#192a45', { sw: 1.5 }) + circ(825, 220, 42, '#4cc9f0', { stroke: 'none', op: 0.72 });
+        s += line(1080, 0, 1080, 120, { stroke: '#1b1d28', sw: 4 }) + path('M 1030 120 L 1130 120 L 1145 175 L 1015 175 Z', '#ff9f43', { sw: 2.2 }) + softGlow(1080, 175, 160, '#ff9f43', 0.42, { core: '#fff3d6', mid: '#e85d04' });
+        // Wide gaming desk (x: 340..1580, y: 745) aligned to seated elbows/hands
+        s += rect(340, 745, 1240, 24, '#1a1d2b', { sw: 2.8, rx: 4 }) + line(344, 756, 1576, 756, { stroke: '#00e5ff', sw: 3, op: 0.85 });
+        s += rect(370, 769, 34, 175, '#121520', { sw: 2.4 }) + rect(1516, 769, 34, 175, '#121520', { sw: 2.4 });
+        // Tall RGB PC Tower on left (cyan) & studio speaker + RGB tower on right (magenta/orange)
+        s += rect(210, 495, 155, 250, '#111624', { sw: 2.8, rx: 6 }) + rect(224, 509, 127, 222, '#09101c', { sw: 1.8 });
+        for (const fy of [550, 610, 670]) s += circ(288, fy, 22, '#00e5ff', { sw: 3, op: 0.9 });
+        s += rect(1590, 465, 175, 280, '#14111c', { sw: 2.8, rx: 6 }) + rect(1605, 480, 145, 250, '#0c0912', { sw: 1.8 });
+        for (const [fy, col] of [[530, '#00e5ff'], [600, '#ff2a9d'], [670, '#ff6b35']]) s += circ(1678, fy, 24, col, { sw: 3, op: 0.9 });
+        // Large Triple/Dual Monitors in center
+        const pulse = 0.78 + 0.22 * Math.sin(T * 4.5);
+        // Left side monitor
+        s += rect(495, 480, 235, 195, '#0f121b', { sw: 3, rx: 6 }) + rect(507, 492, 211, 171, '#e87a3d', { sw: 1.4 });
+        s += path('M 507 620 L 585 555 L 658 595 L 718 545 L 718 663 L 507 663 Z', '#2b1b2e', { stroke: 'none', op: 0.85 });
+        // Main center ultrawide monitor
+        s += rect(748, 445, 424, 230, '#0f121b', { sw: 3.2, rx: 6 }) + rect(762, 459, 396, 202, '#112a4a', { sw: 1.5 });
+        s += path('M 762 610 L 860 535 L 970 580 L 1075 510 L 1158 570 L 1158 661 L 762 661 Z', '#00b4d8', { stroke: 'none', op: 0.52 });
+        s += circ(960, 555, 26, '#00e5ff', { sw: 2.5, op: pulse });
+        // Right side monitor
+        s += rect(1190, 480, 235, 195, '#0f121b', { sw: 3, rx: 6 }) + rect(1202, 492, 211, 171, '#0c3b5e', { sw: 1.4 });
+        s += rect(1220, 515, 120, 12, '#00e5ff', { stroke: 'none', op: 0.85 }) + rect(1220, 542, 155, 12, '#ff2a9d', { stroke: 'none', op: 0.78 });
+        // Studio speaker & mousepad/mouse on desk right
+        s += rect(1450, 595, 78, 150, '#171923', { sw: 2.4, rx: 4 }) + circ(1489, 655, 22, '#ff4d9e', { sw: 2, op: 0.75 });
+        s += rect(1260, 736, 175, 10, '#232638', { sw: 1.5, rx: 2 }) + ell(1345, 732, 20, 8, '#141720', { sw: 1.8 });
+        // Ergonomic chair base & wheels behind seated character at x: 960
+        s += line(960, 855, 960, 922, { stroke: '#1f232e', sw: 12 }) + path('M 902 930 Q 960 916 1018 930 L 1010 936 L 910 936 Z', '#1b1e2a', { sw: 2.4 });
+        for (const wx of [908, 960, 1012]) s += circ(wx, 938, 8, '#141720', { sw: 2 });
+        // Potted indoor plant on far left
+        s += rect(85, 685, 68, 65, '#3a2d26', { sw: 2.2 }) + path('M 119 685 Q 75 575 95 505 Q 130 575 119 685 Z M 119 685 Q 160 585 150 520 Q 115 585 119 685 Z', '#2d6a4f', { sw: 2 });
+        LT.lamp(960, 555, 340, '#48cae4', 0.36);
+        LT.lamp(1470, 210, 260, '#ff4d9e', 0.34);
+        return s + extras(spec.extras, c, { y: 950, xs: [460, 1460], s: 0.9 });
+      },
+      fg: (c) => {
+        // Ergonomic chair backrest wrapping behind seated back-facing gamer at x: 960
+        const cx = 960;
+        let f = path(`M ${cx - 64} 885 L ${cx - 52} 765 Q ${cx} 738 ${cx + 52} 765 L ${cx + 64} 885 Z`, '#161822', { sw: 3 });
+        f += path(`M ${cx - 38} 875 L ${cx - 30} 785 Q ${cx} 766 ${cx + 30} 785 L ${cx + 38} 875 Z`, '#c1121f', { sw: 2, op: 0.88 });
+        f += rect(cx - 88, 795, 22, 65, '#222634', { sw: 2, rx: 4 }) + rect(cx + 66, 795, 22, 65, '#222634', { sw: 2, rx: 4 });
+        return f;
+      },
+    };
+  },
+
+  // 21. পার্সোনাল গেমিং রুম - সাইড ভিউ (প্রকৃত সাইড-অ্যাঙ্গেল পার্সপেক্টিভ: বামে জানালা, ডানমুখী সাইড-প্রোফাইল মনিটর, ডানে গেমার)
+  personal_gaming_room_side: (spec) => {
+    const fl = 995, sc = 1.56;
+    return {
+      floor: fl, sc, bw: W, indoor: true,
+      slots: [1290, 760, 520, 1620],
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, gid = uid('pgrs');
+        let s = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0b2e52"/><stop offset="0.38" stop-color="#112238"/><stop offset="1" stop-color="#0d1321"/></linearGradient><linearGradient id="${gid}beam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#48cae4" stop-opacity="0.34"/><stop offset="0.65" stop-color="#00b4d8" stop-opacity="0.10"/><stop offset="1" stop-color="#00b4d8" stop-opacity="0"/></linearGradient></defs>`;
+        s += rect(-10, -10, W + 20, 815, `url(#${gid})`, { stroke: 'none' });
+        s += rect(-10, 805, W + 20, 285, '#171520', { sw: 2.4 });
+        // Left side: Backlit window with vertical draped curtains (x: 0..760) behind the desk wall edge
+        s += rect(-10, -10, 770, 815, '#0e355c', { stroke: 'none' });
+        for (const cx of [40, 190, 340, 490, 635]) s += rect(cx, -10, 118, 815, '#144678', { sw: 1.6, op: 0.65 });
+        s += line(760, -10, 760, 805, { stroke: '#0b1524', sw: 4 });
+        s += softGlow(560, 420, 440, '#00b4d8', 0.46, { core: '#90e0ef', mid: '#0077b6' });
+        // Side wall subtle RGB acoustic panels & warm amber backlight behind PC tower (x: 760..1920)
+        for (let col = 0; col < 5; col++) s += rect(920 + col * 115, 290, 92, 74, '#111624', { sw: 1.8, rx: 6, op: 0.72 });
+        s += line(880, 255, 1520, 255, { stroke: '#00e5ff', sw: 3.5, op: 0.65 });
+        s += softGlow(1050, 560, 310, '#ff7b00', 0.42, { core: '#ffd166', mid: '#d90429' });
+        // Floor contact shadow under desk & chair
+        s += ell(1290, 932, 95, 16, 'rgba(0,0,0,0.45)', { stroke: 'none' });
+        // Side-view Tempered-Glass RGB Gaming PC Tower resting on back edge of desk (glass side facing camera, front intake mesh angled right ->)
+        s += path('M 935 525 L 1110 525 L 1138 540 L 1138 786 L 935 786 Z', '#10131c', { sw: 2.8 });
+        s += rect(948, 540, 152, 232, '#080b12', { sw: 1.8 });
+        // Glowing front intake strip on right bevel + internal RGB fans/GPU inside tempered glass
+        s += line(1124, 545, 1124, 778, { stroke: '#00e5ff', sw: 3.5, op: 0.85 });
+        s += circ(1018, 608, 26, '#ff4d00', { sw: 4.5, op: 0.92 }) + circ(1018, 608, 11, '#00e5ff', { sw: 2.5, op: 0.9 });
+        s += rect(966, 672, 118, 16, '#ff7b00', { sw: 1.8, rx: 3 }) + line(972, 680, 1078, 680, { stroke: '#00e5ff', sw: 2.5 });
+        // Side-profile Desk (pushed against left curtain wall x: 745..1255, y: 786..812)
+        s += rect(745, 786, 510, 24, '#2d2320', { sw: 2.8, rx: 4 }) + line(749, 796, 1251, 796, { stroke: '#00e5ff', sw: 2.6, op: 0.78 });
+        s += rect(765, 810, 32, 124, '#141720', { sw: 2.4 }) + rect(1206, 810, 26, 124, '#141720', { sw: 2.2 });
+        // Side-profile Gaming Monitor (on left of desk x: 775..885, back shell facing LEFT window, foreshortened glowing screen facing RIGHT toward gamer!)
+        const pulse = 0.8 + 0.2 * Math.sin(T * 5);
+        // Volumetric cyan screen light casting RIGHT onto gamer's face and desk
+        s += path('M 868 485 L 1310 565 L 1310 790 L 850 725 Z', `url(#${gid}beam)`, { stroke: 'none' });
+        // Monitor VESA stand & base sitting cleanly on desk
+        s += path('M 795 605 L 782 780 L 814 780 L 822 615 Z', '#222734', { sw: 2.2 }) + rect(766, 777, 94, 9, '#191d28', { sw: 2 });
+        // Monitor angled back shell (left) + foreshortened tilted glowing display face (right, facing gamer!)
+        s += path('M 798 486 L 830 478 L 806 720 L 776 708 Q 782 595 798 486 Z', '#161a24', { sw: 2.8 });
+        s += line(784, 530, 776, 665, { stroke: '#00e5ff', sw: 2.5, op: 0.75 });
+        // Foreshortened screen face (trapezoid angled toward gamer on right so screen content & glow are clearly visible from side!)
+        s += path('M 830 478 L 876 492 L 852 728 L 806 720 Z', '#0f121b', { sw: 2.8 });
+        s += path('M 835 492 L 870 503 L 849 715 L 814 708 Z', '#0c2e4d', { sw: 1.5 });
+        // Foreshortened FPS HUD glow lines on the angled screen
+        s += path('M 837 518 L 866 525 L 864 538 L 835 531 Z', '#00e5ff', { stroke: 'none', op: pulse });
+        s += path('M 830 572 L 858 578 L 854 636 L 826 630 Z', '#ffbe0b', { stroke: 'none', op: 0.75 });
+        s += path('M 822 652 L 851 657 L 849 692 L 820 686 Z', '#1982c4', { stroke: 'none', op: 0.8 });
+        // Side-profile Studio Speaker on desk beside monitor, facing RIGHT toward gamer
+        s += path('M 896 688 L 946 684 L 946 786 L 896 786 Z', '#181b24', { sw: 2.4 }) + line(942, 692, 942, 780, { stroke: '#00e5ff', sw: 2.5, op: 0.75 });
+        // Side-profile Keyboard (sloped wedge facing gamer) & Mousepad + Arched Gaming Mouse right under gamer's hands (x: 1095..1232)
+        s += rect(1080, 779, 154, 7, '#1b1f2e', { sw: 1.4, rx: 2 });
+        s += path('M 1095 771 L 1168 779 L 1095 782 Z', '#12151e', { sw: 1.8 }) + line(1100, 774, 1164, 779, { stroke: '#00e5ff', sw: 2.4 });
+        s += path('M 1185 781 Q 1205 768 1224 781 Z', '#12151e', { sw: 1.8 }) + line(1194, 776, 1216, 777, { stroke: '#ff2a9d', sw: 2 });
+        // Spare wired headphones resting on desk
+        s += path('M 980 775 Q 1008 746 1036 775', 'none', { stroke: '#2b3040', sw: 6 }) + ell(982, 780, 15, 10, '#141720', { sw: 2 }) + ell(1034, 780, 15, 10, '#141720', { sw: 2 });
+        // Full Ergonomic Side-Profile Gaming Chair drawn BEHIND the seated character (seat ~834, floor ~932)
+        const cx = 1290;
+        s += line(cx + 8, 862, cx + 8, 922, { stroke: '#1f232e', sw: 12 });
+        s += path(`M ${cx - 48} 930 Q ${cx + 8} 916 ${cx + 64} 930 L ${cx + 58} 936 L ${cx - 42} 936 Z`, '#1b1f2a', { sw: 2.4 });
+        for (const wx of [cx - 44, cx + 8, cx + 60]) s += circ(wx, 938, 8, '#141720', { sw: 2 });
+        s += rect(cx - 64, 834, 146, 28, '#181b26', { sw: 2.6, rx: 9 }) + line(cx - 54, 846, cx + 70, 846, { stroke: '#06d6a0', sw: 3 });
+        s += path(`M ${cx + 38} 852 L ${cx + 58} 635 Q ${cx + 76} 610 ${cx + 98} 632 L ${cx + 82} 856 Z`, '#141722', { sw: 2.8 });
+        s += line(cx + 66, 646, cx + 52, 838, { stroke: '#06d6a0', sw: 3.5, op: 0.88 });
+        s += rect(cx + 36, 642, 34, 42, '#1f2332', { sw: 2.2, rx: 8 });
+        LT.lamp(855, 600, 320, '#00b4d8', 0.38);
+        LT.lamp(1030, 615, 250, '#ff7b00', 0.32);
+        return s + extras(spec.extras, c, { y: 950, xs: [560, 1520], s: 0.9 });
+      },
+      fg: (c) => {
+        const cx = 1290;
+        let f = rect(cx - 8, 796, 54, 14, '#242938', { sw: 2.2, rx: 5 });
+        f += rect(cx + 12, 810, 14, 40, '#181b24', { sw: 2 });
+        return f;
+      },
+    };
+  },
 });
 
 /** kit(spec) -> {draw(c) (scene incl. weather/time overlay), fg(c), floor, sc, slots, bw, indoor, walk, desk} */
@@ -3829,6 +3976,8 @@ const DECOR = {
   old_partition_room_mirror: () => '',
   old_archive_study: () => '',
   ritual_mud_chamber: () => '',
+  personal_gaming_room: () => '',
+  personal_gaming_room_side: () => '',
 };
 // Generic set dressing for every other indoor location: one framed picture on the back wall and a potted plant on the floor at the edge.
 // Shared set dressing for plain indoor rooms: a framed picture, a potted plant, a woven rug on the floor and a small wall shelf with jars. Drawn behind characters.
