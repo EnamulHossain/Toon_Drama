@@ -6,6 +6,7 @@
 //  kit(spec) -> { draw(ctx) -> svg, post(ctx) -> svg overlay (inside camera), floor, sc, slots:[x...], bw }
 //  floor = y of the actors' feet, sc = actor scale, slots = good x positions for up to 4 actors.
 // =====================================================================================
+const fs = require('fs'), nodePath = require('path'), { pathToFileURL } = require('url');
 const L = require('./lib');
 const S = require('./scenes');
 const LT = require('./lighting');
@@ -4239,7 +4240,52 @@ Object.assign(B, {
       },
     };
   },
+  // Pure / hybrid raster image background location (supports PNG/JPG/WebP layers: bg, mid, fg, pitFg)
+  image: (spec) => {
+    const bw = Number(spec.width ?? spec.bw ?? W);
+    const fl = Number(spec.floor ?? 985);
+    const sc = Number(spec.sc ?? spec.scale ?? 1.44);
+    const slots = Array.isArray(spec.slots) ? spec.slots : [Math.round(bw * 0.25), Math.round(bw * 0.5), Math.round(bw * 0.75)];
+    return {
+      floor: fl, sc, bw, indoor: !!spec.indoor,
+      walk: spec.walk !== undefined ? !!spec.walk : bw > W,
+      noClouds: spec.clouds === true ? false : true,
+      slots, zones: Array.isArray(spec.zones) ? spec.zones : undefined,
+      draw: () => rect(-10, -10, bw + 20, H + 20, '#14181e', { stroke: 'none' }),
+    };
+  },
 });
+B.custom = B.image;
+
+const _imgWarned = new Set();
+const escXml = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+/** Resolve local path (relative to baseDir/cwd/repo root) or URL into a browser-loadable href. */
+function resolveImage(src, baseDir = process.cwd()) {
+  if (!src || typeof src !== 'string') return { href: null, absPath: null, missing: false };
+  if (/^(data:|https?:|file:)/i.test(src)) return { href: src, absPath: null, missing: false };
+  const roots = [baseDir, process.cwd(), nodePath.resolve(__dirname, '..')].filter(Boolean);
+  for (const r of roots) {
+    const cand = nodePath.resolve(r, src);
+    if (fs.existsSync(cand) && fs.statSync(cand).isFile()) return { href: pathToFileURL(cand).href, absPath: cand, missing: false };
+  }
+  const miss = nodePath.resolve(baseDir || process.cwd(), src);
+  if (!_imgWarned.has(miss)) { _imgWarned.add(miss); console.warn('envs image warning: file not found -> ' + src); }
+  return { href: null, absPath: miss, missing: true };
+}
+const imgTag = (href, x, y, w, h, fit = 'xMidYMid slice', op = 1) =>
+  href ? `<image href="${escXml(href)}" x="${Number(x).toFixed(1)}" y="${Number(y).toFixed(1)}" width="${Number(w).toFixed(1)}" height="${Number(h).toFixed(1)}" preserveAspectRatio="${fit}"${op < 1 ? ` opacity="${op}"` : ''}/>` : '';
+function hybridFogBands(spec, c, bw) {
+  const fRaw = c?.envState?.fog ?? spec.fog;
+  if (!fRaw || fRaw === 'none' || fRaw === 0) return '';
+  const T = c?.T ?? c?.t ?? 0, nt = isNight(spec);
+  const fogMul = fRaw === 'light' || fRaw === 'low' ? 0.55 : fRaw === 'heavy' || fRaw === 'thick' ? 1.65 : typeof fRaw === 'number' ? Math.max(0, Math.min(2.2, fRaw)) : 1;
+  let s = '';
+  for (let i = 0; i < 4; i++) {
+    const fx = ((T * (16 + i * 6) + i * 520) % (bw + 700)) - 350;
+    s += softFog(fx, 760 + (i % 3) * 65, 420, 48 + (i % 2) * 14, nt ? '#647686' : '#e6ecee', +Math.min(0.82, (nt ? 0.22 : 0.34) * fogMul).toFixed(2));
+  }
+  return s;
+}
 
 /** kit(spec) -> {draw(c) (scene incl. weather/time overlay), fg(c), floor, sc, slots, bw, indoor, walk, desk} */
 // Extra set dressing for a first batch of locations. Drawn on top of the existing scene, only in the wall / background area
@@ -4293,36 +4339,102 @@ function ambientOutdoor(spec, c, bw, noClouds = false) {
   return s;
 }
 function kit(spec) {
-  const b = (B[spec.type] ?? B.village_home)(spec);
+  const b = (B[spec.type] ?? B.image ?? B.village_home)(spec);
   if (b.indoor) E_INDOOR.add(spec.type);
+  const Lspec = spec.layers && typeof spec.layers === 'object' ? spec.layers : {};
+  const bgDay = Lspec.bg ?? spec.bgImage ?? spec.bg ?? null;
+  const bgNight = Lspec.bgNight ?? spec.bgNight ?? null;
+  const midDay = Lspec.mid ?? spec.mid ?? null;
+  const midNight = Lspec.midNight ?? spec.midNight ?? null;
+  const fgDay = Lspec.fg ?? spec.fg ?? null;
+  const fgNight = Lspec.fgNight ?? spec.fgNight ?? null;
+  const pitFgSrc = Lspec.pitFg ?? spec.pitFg ?? null;
+  const hasLayers = !!(bgDay || bgNight || midDay || midNight || fgDay || fgNight || pitFgSrc);
+  const baseDir = spec.__baseDir ?? spec.baseDir ?? process.cwd();
+  const nt = isNight(spec);
+  const [bgSrc, usedNightBg] = nt && bgNight ? [bgNight, true] : [bgDay, false];
+  const [midSrc] = nt && midNight ? [midNight, true] : [midDay, false];
+  const [fgSrc] = nt && fgNight ? [fgNight, true] : [fgDay, false];
+  const bgHref = bgSrc ? resolveImage(bgSrc, baseDir).href : null;
+  const midHref = midSrc ? resolveImage(midSrc, baseDir).href : null;
+  const fgHref = fgSrc ? resolveImage(fgSrc, baseDir).href : null;
+  const pitFgHref = pitFgSrc ? resolveImage(pitFgSrc, baseDir).href : null;
+  const replaceBg = !!(bgHref && (spec.type === 'image' || spec.type === 'custom' || (spec.hybridMode !== 'underlay' && spec.replaceBg !== false)));
+  const fit = spec.imageFit ?? Lspec.fit ?? 'xMidYMid slice';
+  const pxBg = Number(spec.parallax?.bg ?? 0);
+  const pxMid = Number(spec.parallax?.mid ?? (b.bw > W ? 0.28 : 0.14));
+  const pxFg = Number(spec.parallax?.fg ?? 0);
+
   const refl = spec.weather === 'rain' && !b.indoor ? { op: 0.18, water: true } : (REFLECT_TYPES[spec.type] ?? null);
-  const k = { ...b, bw: b.bw ?? W, spec, reflect: refl, waterY: WATER_Y[spec.type] };
+  const k = { ...b, bw: Number(spec.width ?? spec.bw ?? b.bw ?? W), floor: Number(spec.floor ?? b.floor ?? 985), sc: Number(spec.sc ?? spec.scale ?? b.sc ?? 1.44), spec, reflect: refl, waterY: WATER_Y[spec.type] };
+  if (Array.isArray(spec.slots)) k.slots = spec.slots;
   const post = b.post ?? (() => '');
+  const layerEl = (href, c, px, op = 1) => {
+    if (!href) return '';
+    const pad = px ? Math.round(Math.abs(px) * 420 + 60) : 10;
+    const raw = imgTag(href, -pad, -10, k.bw + pad * 2, H + 20, fit, op);
+    return px ? midParallax(raw, { bw: k.bw }, c, px) : raw;
+  };
   k.draw = (c) => {
     _drawCtx = { ...(c || {}), time: spec.time ?? 'day', type: spec.type }; LT.reset();
-    try { const out = b.draw(c) + (b.indoor ? '' : ambientOutdoor(spec, c, k.bw, !!b.noClouds)) + decorate(spec, c) + (spec.texture === false ? '' : DP.texture(spec, k, k.bw)) + post(c) + overlay({ ...spec, indoor: b.indoor }, _drawCtx, k.bw); k.lamps = LT.lampsNow(); return out; }
+    try {
+      let out = '';
+      if (hasLayers && bgHref) {
+        const bgEl = layerEl(bgHref, c, pxBg);
+        const midEl = layerEl(midHref, c, pxMid);
+        if (replaceBg) {
+          out = bgEl + midEl;
+          if ((nt || spec.time === 'dusk') && !usedNightBg && spec.autoNightTint !== false) {
+            out += rect(-40, -20, k.bw + 80, H + 40, nt ? '#091326' : '#5c2c18', { stroke: 'none', op: nt ? 0.50 : 0.20 });
+          }
+          if (!b.indoor && spec.hybridAir !== false) out += ambientOutdoor(spec, c, k.bw, true);
+          if (spec.hybridDecor === true) out += decorate(spec, c);
+        } else {
+          out = bgEl + b.draw(c) + midEl + (b.indoor ? '' : ambientOutdoor(spec, c, k.bw, !!b.noClouds)) + decorate(spec, c);
+        }
+        if (spec.texture === true) out += DP.texture(spec, k, k.bw);
+        if (replaceBg) out += hybridFogBands(spec, c, k.bw);
+        out += post(c) + overlay({ ...spec, indoor: b.indoor }, _drawCtx, k.bw);
+      } else {
+        out = b.draw(c) + (midHref ? layerEl(midHref, c, pxMid) : '') + (b.indoor ? '' : ambientOutdoor(spec, c, k.bw, !!b.noClouds)) + decorate(spec, c) + (spec.texture === false ? '' : DP.texture(spec, k, k.bw)) + post(c) + overlay({ ...spec, indoor: b.indoor }, _drawCtx, k.bw);
+      }
+      k.lamps = LT.lampsNow();
+      return out;
+    }
     finally { _drawCtx = null; }
   };
-  k.fg = (c) => (b.fg ? b.fg(c) : '') + fgFrame(spec, k, c);
-  /** doors [{x, y (threshold), w, h, col}] and seats [{type, x, y (feet), h}] of this location, read from one drawing of it */
+  if (pitFgHref) {
+    const basePitFg = b.pitFg;
+    k.pitFg = (c) => {
+      const st = c?.st ?? {}, zones = k.anchors().zones ?? [];
+      const busy = !!(c?.envState?.inPit ?? spec.inPit) || Object.values(st).some(s => s?.vis && (s.zone === 'pit' || zones.some(z => z.occlude && z.elev < 0 && s.x >= z.x - 40 && s.x <= z.x2 + 40 && (s.elev ?? 0) < -12)));
+      if (!busy) return '';
+      return imgTag(pitFgHref, -10, -10, k.bw + 20, H + 20, fit, 1) + (basePitFg ? '' : '');
+    };
+  }
+  k.fg = (c) => (!replaceBg && b.fg ? b.fg(c) : '') + (fgHref ? layerEl(fgHref, c, pxFg) : '') + fgFrame(spec, k, c);
+  /** doors [{x, y (threshold), w, h, col}], seats [{type, x, y (feet), h}], zones, pillars */
   let anchors = null;
   k.anchors = () => {
     if (anchors) return anchors;
     const list = L.ANCHOR.list = [];
     try { k.draw({ T: 0, lt: 0 }); } catch { /* a location that cannot be drawn alone has no anchors */ } finally { L.ANCHOR.list = null; }
-    const E1 = EXTRA[spec.type] ?? {};
+    const E1 = EXTRA[spec.type] ?? {}, SA = spec.anchors ?? {};
     for (const [x, y, w, h, col] of E1.doors ?? []) list.push({ kind: 'door', x, y, w, h, col, leaves: w > 200 ? 2 : 1 });
+    for (const d of SA.doors ?? []) list.push(Array.isArray(d) ? { kind: 'door', x: d[0], y: d[1], w: d[2] ?? 120, h: d[3] ?? 260, col: d[4] ?? '#5c3c24', leaves: (d[2] ?? 120) > 200 ? 2 : 1 } : { kind: 'door', leaves: (d.w ?? 120) > 200 ? 2 : 1, ...d });
     for (const [type, x, y, h] of E1.seats ?? []) list.push({ kind: 'seat', type, x, y, h });
-    // Merge elevation zones: EXTRA defaults -> builder b.zones -> custom spec.zones (override by id)
+    for (const st of SA.seats ?? []) list.push(Array.isArray(st) ? { kind: 'seat', type: st[0] ?? 'chair', x: st[1], y: st[2] ?? k.floor, h: st[3] ?? 65 } : { kind: 'seat', type: 'chair', y: k.floor, h: 65, ...st });
+    // Merge elevation zones: EXTRA defaults -> builder b.zones -> spec.zones -> spec.anchors.zones (override by id)
     const zoneMap = new Map();
-    for (const z of [...(E1.zones ?? []), ...(b.zones ?? []), ...(Array.isArray(spec.zones) ? spec.zones : [])]) {
+    for (const z of [...(E1.zones ?? []), ...(b.zones ?? []), ...(Array.isArray(spec.zones) ? spec.zones : []), ...(Array.isArray(SA.zones) ? SA.zones : [])]) {
       if (!z || !z.id) continue;
       const x1 = Number(z.x ?? 0), x2 = Number(z.x2 ?? (x1 + 300));
       zoneMap.set(z.id, { ...z, x: Math.min(x1, x2), x2: Math.max(x1, x2), elev: Number(z.elev ?? 0), yOff: z.yOff !== undefined ? Number(z.yOff) : undefined, kind: z.kind ?? (Number(z.elev ?? 0) < 0 ? 'pit' : 'platform') });
     }
+    const pillars = [...(E1.pillars ?? []), ...(SA.pillars ?? spec.pillars ?? [])].map(p => typeof p === 'number' ? { x: p, w: 48 } : { w: 48, ...p });
     const at = (a) => a.x > 40 && a.x < k.bw - 40 && a.y > k.floor - 460 && a.y < 1090;
-    return anchors = { doors: list.filter(a => a.kind === 'door' && at(a) && a.h > 150), seats: list.filter(a => a.kind === 'seat' && at(a)), zones: [...zoneMap.values()] };
+    return anchors = { doors: list.filter(a => a.kind === 'door' && at(a) && a.h > 150), seats: list.filter(a => a.kind === 'seat' && at(a)), zones: [...zoneMap.values()], pillars };
   };
   return k;
 }
-module.exports = { kit, shadowVec, midParallax, TYPES: Object.keys(B), PROPS: Object.keys(P), DYN_PROPS: DYN_NAMES, ANIMAL_EXTRAS: Object.keys(ANIMALS), props: P };
+module.exports = { kit, shadowVec, midParallax, resolveImage, TYPES: Object.keys(B), PROPS: Object.keys(P), DYN_PROPS: DYN_NAMES, ANIMAL_EXTRAS: Object.keys(ANIMALS), props: P };

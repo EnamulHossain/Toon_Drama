@@ -40,7 +40,8 @@ async function setup(cacheDir, outW = 1920, outH = 1080) {
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>${fonts}
   html,body{margin:0;overflow:hidden;background:#000}#w{position:relative;width:${outW}px;height:${outH}px;overflow:hidden}svg{display:block}#gr{position:absolute;left:0;top:0;mix-blend-mode:multiply;pointer-events:none}</style></head>
   <body><div id="w"><svg id="s" xmlns="http://www.w3.org/2000/svg" width="${outW}" height="${outH}" viewBox="0 0 ${outW} ${outH}"></svg><img id="gr" src="file://${GRAIN}"></div>
-  ${[500, 600, 700].map(w => `<span style="font-family:'Hind Siliguri';font-weight:${w};position:absolute;left:-999px">অআ abc</span>`).join('')}</body></html>`;
+  ${[500, 600, 700].map(w => `<span style="font-family:'Hind Siliguri';font-weight:${w};position:absolute;left:-999px">অআ abc</span>`).join('')}
+  <script>window.__imgCache=new Set();window.__waitImgs=function(){const els=[...document.querySelectorAll('#s image')];const need=els.map(e=>e.getAttribute('href')||e.getAttributeNS('http://www.w3.org/1999/xlink','href')).filter(u=>u&&!window.__imgCache.has(u));if(!need.length)return Promise.resolve();return Promise.all([...new Set(need)].map(u=>new Promise(r=>{const i=new Image();i.onload=()=>{window.__imgCache.add(u);(i.decode?i.decode().catch(()=>{}):Promise.resolve()).then(r);};i.onerror=r;i.src=u;setTimeout(r,1500);})));};</script></body></html>`;
   const f = path.join(cacheDir, `_page_${process.pid}.html`); fs.writeFileSync(f, html);
   await page.goto('file://' + f); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(300);
   const cleanup = () => { try { fs.unlinkSync(f); } catch {} };
@@ -48,7 +49,7 @@ async function setup(cacheDir, outW = 1920, outH = 1080) {
 }
 async function draw(page, P, T, k) {
   const svg = P.frame(T);
-  await page.evaluate(([s, jx, jy]) => { document.getElementById('s').innerHTML = s; document.getElementById('gr').style.transform = `translate(${jx}px,${jy}px)`; }, [svg, -((k * 37) % 200), -((k * 53) % 200)]);
+  await page.evaluate(async ([s, jx, jy]) => { document.getElementById('s').innerHTML = s; document.getElementById('gr').style.transform = `translate(${jx}px,${jy}px)`; if (window.__waitImgs) await window.__waitImgs(); }, [svg, -((k * 37) % 200), -((k * 53) % 200)]);
 }
 async function renderClip(page, P, out, f0, f1, label) {
   const tmp = `${out}.${process.pid}.tmp.mp4`;
@@ -87,7 +88,7 @@ async function renderClip(page, P, out, f0, f1, label) {
     const { browser, page, cleanup } = await setup(path.dirname(outJpg), ow, oh);
     const svgBase = P.frame(t);
     const banner = title ? `<defs><linearGradient id="thG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0906" stop-opacity=".86"/><stop offset="1" stop-color="#0d0906" stop-opacity="0"/></linearGradient></defs><rect x="0" y="0" width="${ow}" height="${oh * 0.28}" fill="url(#thG)"/><text x="${ow / 2}" y="${oh > ow ? 155 : 112}" font-family="'Hind Siliguri'" font-weight="700" font-size="${oh > ow ? 74 : 88}" fill="#ffdf8e" stroke="#24160e" stroke-width="11" paint-order="stroke" text-anchor="middle">${title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>` : '';
-    await page.evaluate(([s]) => { document.getElementById('s').innerHTML = s; }, [svgBase + banner]);
+    await page.evaluate(async ([s]) => { document.getElementById('s').innerHTML = s; if (window.__waitImgs) await window.__waitImgs(); }, [svgBase + banner]);
     await page.screenshot({ path: outJpg, type: 'jpeg', quality: 92 });
     await browser.close(); cleanup(); console.log('thumb ->', outJpg); return;
   }

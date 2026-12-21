@@ -30,7 +30,10 @@ function loadStory(story, base = process.cwd()) {
   const locations = {};
   // locations: [{ id, type, ... }]  or  { id: { type, ... } }
   const locList = Array.isArray(raw.locations) ? raw.locations : Object.entries(raw.locations || {}).map(([id, l]) => ({ id, ...l }));
-  for (const l of locList) locations[l.id] = withTime({ time: 'day', ...l });
+  for (const l of locList) {
+    const hasImg = !!(l?.bg || l?.bgImage || l?.layers?.bg);
+    locations[l.id] = withTime({ time: 'day', ...(hasImg && !l.type ? { type: 'image' } : {}), ...l, __baseDir: base });
+  }
   if (Array.isArray(raw.scenes)) raw.scenes = raw.scenes.map(withTime);
   const nar = raw.narrator === undefined ? null : raw.narrator;
   return {

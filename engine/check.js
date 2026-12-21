@@ -73,8 +73,17 @@ function check(cfg) {
   const locList = Array.isArray(SP.locations) ? SP.locations : Object.entries(SP.locations ?? {}).map(([id, l]) => ({ id, ...l }));
   if (!locList.length) E('no "locations"');
   for (const l of locList) {
-    if (!envs.TYPES.includes(l.type)) E(`location "${l.id}": unknown type "${l.type}", a village home would be drawn${near(l.type ?? '', envs.TYPES)}`);
+    const effType = l.type ?? ((l.bg || l.bgImage || l.layers?.bg) ? 'image' : '');
+    if (!envs.TYPES.includes(effType)) E(`location "${l.id}": unknown type "${l.type}", a village home would be drawn${near(l.type ?? '', envs.TYPES)}`);
     oneOf(l.time, 'time', `location "${l.id}"`, TIME_NAMES); oneOf(l.weather, 'weather', `location "${l.id}"`);
+    const imgFields = [l.bg, l.bgImage, l.bgNight, l.mid, l.midNight, l.fg, l.fgNight, l.pitFg,
+      l.layers?.bg, l.layers?.bgNight, l.layers?.mid, l.layers?.midNight, l.layers?.fg, l.layers?.fgNight, l.layers?.pitFg].filter(Boolean);
+    for (const src of imgFields) {
+      if (typeof src === 'string' && !/^(data:|https?:|file:)/.test(src)) {
+        const res = envs.resolveImage ? envs.resolveImage(src, base) : null;
+        if (res?.missing) W(`location "${l.id}": image file not found: "${src}"`);
+      }
+    }
   }
   const todo = (o, where) => { for (const [k, v] of Object.entries(o ?? {})) if (k === '_todo' || (typeof v === 'string' && /^TODO\b/i.test(v))) W(`${where}: still to be decided: ${short(k === '_todo' ? [].concat(v).join(' / ') : v, 90)}`); };
   todo(SP, 'top level'); chars.forEach(c => todo(c, `character "${c.id}"`)); locList.forEach(l => todo(l, `location "${l.id}"`));
