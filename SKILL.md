@@ -104,7 +104,7 @@ engine/transcript.js  every transcript format, JSON + SRT together, sentence num
 engine/start.js · check.js  voice -> draft screenplay · mistakes before rendering (run by --play too; --force renders anyway)
 engine/play.js        screenplay director (staging, actions, camera grammar, bubbles, inserts, sound cues)
 engine/actions.js     `do` list -> timeline per character     engine/motion.js  poses, walking styles, joint solving
-engine/designer.js    character spec -> drawing     engine/envs.js  locations (181)  engine/animals.js  animals (114 + motion/calls)
+engine/designer.js    character spec -> drawing     engine/envs.js  locations (214)  engine/animals.js  animals (114 + motion/calls)
 engine/props.js       props (152, incl. hand-locked flashlight/torch) + portraits      engine/story.js  bible loader   engine/auto.js     keyword auto-director
 engine/catalog.js     list of all actions with Bangla names and demo scenes (editor picker + actions/ pictures): add new actions here too
 engine/profile.js · vehicles.js · motion.js · actions.js   side-view heads · cycle, rickshaw, boat · movement · the `do` language

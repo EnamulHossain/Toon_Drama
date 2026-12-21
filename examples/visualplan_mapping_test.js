@@ -86,13 +86,49 @@ assert.strictEqual(byProp.monitor.opts.off, true);
 assert.strictEqual(byProp.ram_stick.opts.wedding, true);
 for (const p of props1) assert.ok(PROPS[p.prop], `prop ${p.prop} must exist in props.js`);
 
-// 8. End-to-end visualplan.plan(--scaffold) on real test/visual.md in temp dir
+// 8. End-to-end visualplan.plan(--scaffold) on test/visual.md or self-contained synthetic fixtures
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vp_smart_test_'));
 try {
   const testDir = path.resolve(__dirname, '..', 'test');
-  for (const fn of ['1.mp3', 'words.json', 'voice.srt', 'visual.md']) {
-    fs.copyFileSync(path.join(testDir, fn), path.join(tmp, fn));
-  }
+  const seedFixtures = (destDir, withVisual = true) => {
+    const req = withVisual ? ['1.mp3', 'words.json', 'voice.srt', 'visual.md'] : ['1.mp3', 'words.json', 'voice.srt'];
+    if (req.every(fn => fs.existsSync(path.join(testDir, fn)))) {
+      for (const fn of req) fs.copyFileSync(path.join(testDir, fn), path.join(destDir, fn));
+      return;
+    }
+    fs.writeFileSync(path.join(destDir, '1.mp3'), Buffer.from('ID3\x03\x00\x00\x00\x00\x00\x00'));
+    const words = [];
+    const lines = [
+      'ভোরের কুয়াশায় বটতলার মাটির বাড়ি নিস্তব্ধ হয়ে আছে।',
+      'রহিম চাচা দরজা খুলে বাইরে তাকালেন।',
+      'পুরোনো কবরস্থানের ভেতর থেকে অদ্ভুত শব্দ আসছে।',
+      'রাকিব ভয়ে জমে দাঁড়িয়ে রইল।',
+      'হঠাৎ বাতাস থেমে চারপাশ অন্ধকার হয়ে গেল।',
+    ];
+    let t = 0.2;
+    for (let li = 0; li < 20; li++) {
+      const txt = lines[li % lines.length];
+      for (const w of txt.split(' ')) {
+        words.push({ text: w, start: +t.toFixed(2), end: +(t + 0.35).toFixed(2), speaker_id: li % 2 ? 'rahim' : 'narrator' });
+        t += 0.4;
+      }
+      t += 0.35;
+    }
+    fs.writeFileSync(path.join(destDir, 'words.json'), JSON.stringify({ words }, null, 2));
+    fs.writeFileSync(path.join(destDir, 'voice.srt'), lines.map((l, i) => `${i + 1}\n00:00:0${i},000 --> 00:00:0${i},900\n${l}\n`).join('\n'));
+    if (withVisual) {
+      let vm = '';
+      for (let i = 0; i < 20; i++) {
+        const s0 = `0:${String(i * 2).padStart(2, '0')}`, s1 = `0:${String(i * 2 + 2).padStart(2, '0')}`;
+        if (i === 0) vm += `## ${s0}–${s1} [কুয়াশাচ্ছন্ন ভোরে বটগাছের ছায়ায় মাটির বাড়ি, dawn]\nকোনো মানুষ নেই।\n- ক্যামেরা: স্লো ড্রোন প্যান (ডান থেকে বামে)\n\n`;
+        else if (i === 2) vm += `## ${s0}–${s1} [স্যাঁতসেঁতে কবরস্থান, night]\nনিচু কুয়াশা ভাসছে।\n\n`;
+        else vm += `## ${s0}–${s1} [পুরোনো বারান্দা, night]\nরহিম দাঁড়িয়ে কথা বলছে।\n\n`;
+      }
+      fs.writeFileSync(path.join(destDir, 'visual.md'), vm);
+    }
+  };
+
+  seedFixtures(tmp, true);
   const res = VP.plan({ file: path.join(tmp, 'visual.md'), out: tmp, scaffold: true });
   assert.ok(res.data.segments.length >= 20, 'should parse all sections of test/visual.md');
   assert.strictEqual(res.data.segments[0].placeKey, 'dawn_banyan_mud_house');
@@ -109,9 +145,7 @@ try {
 
   // 9. End-to-end start.start() WITH visual.md in a fresh temp dir
   const tmpStart = fs.mkdtempSync(path.join(os.tmpdir(), 'start_smart_test_'));
-  for (const fn of ['1.mp3', 'words.json', 'voice.srt', 'visual.md']) {
-    fs.copyFileSync(path.join(testDir, fn), path.join(tmpStart, fn));
-  }
+  seedFixtures(tmpStart, true);
   const spPath = ST.start({ dir: tmpStart, out: tmpStart });
   assert.ok(fs.existsSync(spPath));
   assert.ok(fs.existsSync(path.join(tmpStart, 'visual_plan.json')));
@@ -126,9 +160,7 @@ try {
 
   // 10. End-to-end start.start() WITHOUT visual.md (pure voice + transcript smart mapping)
   const tmpNoVis = fs.mkdtempSync(path.join(os.tmpdir(), 'start_novis_test_'));
-  for (const fn of ['1.mp3', 'words.json', 'voice.srt']) {
-    fs.copyFileSync(path.join(testDir, fn), path.join(tmpNoVis, fn));
-  }
+  seedFixtures(tmpNoVis, false);
   const spPath2 = ST.start({ dir: tmpNoVis, out: tmpNoVis });
   const spCheck3 = check({ screenplay: spPath2 });
   const unk3 = spCheck3.warnings.filter(w => /unknown field/i.test(w));
@@ -137,9 +169,7 @@ try {
 
   // 11. CLI --plan --scaffold test
   const tmpCli = fs.mkdtempSync(path.join(os.tmpdir(), 'cli_plan_test_'));
-  for (const fn of ['1.mp3', 'words.json', 'voice.srt', 'visual.md']) {
-    fs.copyFileSync(path.join(testDir, fn), path.join(tmpCli, fn));
-  }
+  seedFixtures(tmpCli, true);
   execFileSync('node', [path.resolve(__dirname, '../engine/make.js'), '--plan', path.join(tmpCli, 'visual.md'), '--out', tmpCli, '--scaffold'], { stdio: 'pipe' });
   assert.ok(fs.existsSync(path.join(tmpCli, 'visual_plan.json')));
   assert.ok(fs.existsSync(path.join(tmpCli, 'screenplay.json')));
