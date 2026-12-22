@@ -28,7 +28,30 @@ Every location in `screenplay.json` -> `locations` follows this schema:
 Additional optional spec knobs supported by classic rooms (`room`, `north_room`):
 - `clock`: `[hour, minute]` (e.g. `[23, 30]`) — wall clock time.
 - `doorOpen`: `0..1` (fraction open; `1` = open).
-- `lantern`: `true | false` — controls table/lantern glow in `room` / `north_room` at night.
+- `lantern`: `true | false` — controls table/lantern glow in `room` / `north_room` / `bamboo_banyan_veranda` / `dawn_banyan_mud_house` at night.
+- `envState` (at location, scene, or beat level): `{ fog: "none"|"low"|"medium"|"thick", lid: "closed"|"opening"|"open", lantern: true|false, doorOpen: true|false, inPit: true|false, pcOff: true|false, darkness: 0..1 }` (also triggered via `stageFx`: `lamp_off`, `lamp_on`, `door_open`, `day_to_night`).
+
+### Hybrid & Custom Image Backgrounds (`type: "image"` / `layers`)
+You can replace or layer **any** location's procedural background with custom PNG/JPG/WebP artwork while keeping parallax, `envState`, ground-band fog, lighting, shadows, and spatial anchors active:
+```json
+{
+  "id": "graveyard",
+  "type": "image",
+  "layers": {
+    "bg": "bgs/graveyard_day.png",
+    "bgNight": "bgs/graveyard_night.png",
+    "mid": "bgs/fog_trees.png",
+    "fg": "bgs/foreground_branches.png",
+    "pitFg": "bgs/pit_front_rim.png"
+  },
+  "parallax": { "bg": 0, "mid": 0.25, "fg": 0 },
+  "width": 2400, "floor": 985, "sc": 1.42, "slots": [420, 1020, 1520],
+  "anchors": { "pillars": [820], "zones": [{ "id": "pit", "x": 980, "x2": 1420, "elev": -70, "occlude": true }] }
+}
+```
+- `type` can be `"image"` (or `"custom"`, or omitted when `bg`/`bgImage`/`layers.bg` is given).
+- Add `layers` or `bg`/`mid`/`fg` to any existing preset (`"mossy_graveyard_fog"`, etc.) to keep its presets/anchors; set `"hybridMode": "underlay"` to draw the SVG scene on top of an illustrated sky/backdrop.
+- If `bgNight` is omitted for `"night"`/`"dusk"`, `autoNightTint` applies an atmospheric tint automatically.
 
 ---
 

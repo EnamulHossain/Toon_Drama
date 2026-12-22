@@ -30,7 +30,8 @@ node engine/make.js --design --play screenplay.json --out output   # -> output/d
 | `outfit.colors` | `top` · `bottom` · `accent` (saree border / school sash / koti vest / tie) · `scarf` (orna on `salwar_kameez`). Named colours: `white offwhite cream black navy blue skyblue red maroon pink magenta orange yellow green olive teal purple brown grey khaki` or `#hex`. |
 | `props` | only `["stick"]` is kept on a character for the whole film (on by default for `elder`; `[]` removes it). Everything else is held in a scene with `do`: props of `engine/props.js` such as `tea_cup`, `laptop`, `medicine_bottle`, `umbrella` — lifted overhead in rain with water splash) and moving stage props (`engine/anim_props.js`) are triggered via `do: ["hold:id:prop"]` or `do: ["prop:<name>"]`. |
 | `scale` | extra multiplier (e.g. `1.08` for a tall man, `0.92` for shorter adult). |
-| `gait` | how this person always walks: `normal old child tired angry happy limp sneak` (otherwise chosen from age, stick and feeling). |
+| `bodyProfile` | per-character movement/gesture/breathing profile (`engine/body_profile.js`): `default` · `elder` · `child` · `villain` · `possessed` (12 FPS stepped uncanny motion, zero blink, tilted head) · `timid` · `female_grace`, or an override object `{ gestureScale, headDroop, noBlink, steppedFps, gait }`. |
+| `gait` | how this person always walks: `normal old child tired angry happy limp sneak stagger` (otherwise chosen from `bodyProfile`, age, stick and feeling). |
 | `speaker` | the speaker number of the voice transcript (with a voice-over). |
 | `description` | a short note who this is (shown on the design sheet). |
 | `silhouette` · `onPhone` · `phoneLocation` | mystery / phone-only characters (`silhouette: true` renders solid dark figure with warm rim light). |

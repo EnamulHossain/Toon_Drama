@@ -64,6 +64,11 @@ A key starting with `_` is a note and is ignored.
 | `transition` | into this scene: `fade` (default) `dip` (to black: time jump/night) `white` (memory) `cut` `wipe` |
 | `ambience` | omit = automatic by place/time (see Sound); `false` = silence (music only); or an explicit list e.g. `["birds", "moo"]` |
 | `acoustics` | room acoustics reverb/EQ profile: `indoor` · `hall` · `street` · `outdoor` (auto-selected by location if omitted) |
+| `envState` | interactive environment state (location, scene, or beat): `{ fog: "none"\|"low"\|"medium"\|"thick", lid: "closed"\|"opening"\|"open", lantern: true\|false, doorOpen: true\|false, inPit: true\|false, pcOff: true\|false, darkness: 0..1 }` |
+| `autoSplit` | (top level, scene, or beat; default `true`) automatically cuts multi-action beats (`snatch` + `descend`, etc.) into distinct camera sub-cuts without splitting audio/subtitles |
+| `silenceDrop` | (beat: `true` or seconds) smoothly mutes music + ambience right before a horror stinger/scare |
+| `voiceFx` | (beat) `"possessed"` (-5 semitone doubled layer + reverb tail) · `"whisper"` · `"echo"` (auto-applied for `possessed` speakers) |
+| `drone_pan` | (`move` on wide panoramic sets) `"drone_pan"` · `"drone_pan_left"` · `"drone_pan_right"` |
 
 ## Beat fields
 | field | meaning |
@@ -140,7 +145,10 @@ Pictures of every pose, face, hand shape and walking style: `assets/motion_refer
 | `jump:a[>x]` / `fall:a[:left]` | jumps (to x) · falls backwards and stays down; what was in the hand drops. `stand:a` gets up |
 | `face:a>left` (`right` `back` `front` `b`) | turns the whole body and stays so |
 | `hold:a:prop[:value]` / `drop:a` | hold any prop from `PROPS` (`umbrella` lifts overhead in rain; `flashlight`/`torch` aims forward with a hand-locked volumetric beam radiating directly from the lens, mirrored cleanly when facing left) |
-| `lean:a[:left\|right]` / `peek:a` / `hold_railing:a` | spatially locked to real `pillars`, `doors`, `windows`, and `ledges` from `k.anchors()` via 2-bone IK (`lie:a` / `sleep:a` also lock to `beds` anchors) |
+| `lean:a[:left\|right]` / `peek:a` / `hold_railing:a` | spatially locked to real `pillars`, `doors`, `windows`, and `ledges` from `k.anchors()` via 2-bone IK (`lie:a` / `sleep:a` / `lie_down:a` also lock to `beds` anchors) |
+| `descend:a:pit` / `climb_out:a` / `step_up:a` / `ascend:a` | multi-level zone transitions (e.g. descending into `ruined_mud_pit` `pit` zone, climbing out, stepping up stairs/verandas) |
+| `dig:a:spade` / `kneel_dig:a` / `snatch:a>b:spade` | Two-Hand IK digging, kneeling dig, and world-space prop snatch/transfer |
+| `grab_shoulder:a>b` / `faint:a` / `stagger:a>x` | shoulder grab/shake, collapse/faint, and limping/possessed stagger |
 | `pick:a:prop` / `put:a[>x]` | bends down and picks a thing up from the ground / puts down what is in the hands; it stays there for the rest of the scene |
 | `headload:a:prop` / `unload:a` | carries something on the head, one hand up |
 | `push:a>900[:prop]` / `pull:a>500[:prop]` | pushes / drags a big object (default `cardboard_box`); it stays where it was left |

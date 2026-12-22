@@ -35,8 +35,8 @@ bash <SKILL>/setup.sh        # needs node 18+, python3, ffmpeg (installs playwri
 religion, temperament), places, time of day, the emotional arc, the key objects. If there is a voice `.json` or `.srt` run
 `node <SKILL>/engine/tools/inspect.js voice.json` (or `voice.srt`, or both) to see numbered sentences and speakers.
 
-**With a voice-over, start here:** `node <SKILL>/engine/make.js --start <folder>` (folder holds the mp3, json and/or srt, and optionally the user's guideline `.md`/`.txt`;
-or `--voice v.mp3 --json t.json --srt s.srt --guide g.md --out dir`). It writes a draft `screenplay.json` (every line and speaker in place), `lines.md` and `TASK.md`.
+**With a voice-over, start here:** `node <SKILL>/engine/make.js --start <folder>` (folder holds the mp3, json and/or srt, and optionally `visual.md` / `guide.md`;
+or `--voice v.mp3 --json t.json --srt s.srt --guide g.md --visual visual.md --out dir`). It writes a smart-mapped draft `screenplay.json` (every line, speaker, `envState`, `sfx` and safe `do` hints in place), `lines.md`, `TASK.md` (and `visual_plan.json` if `visual.md` is present). Or run `node <SKILL>/engine/make.js --plan visual.md --out dir --scaffold` directly.
 Places, feelings, framing, age and gender in the draft are guesses: decide them from the story, then remove every `_todo`. Then continue with Step 2.
 
 **Step 2 — Design the cast & locations** in `screenplay.json` (`characters`, `locations`) —
@@ -104,7 +104,10 @@ engine/transcript.js  every transcript format, JSON + SRT together, sentence num
 engine/start.js · check.js  voice -> draft screenplay · mistakes before rendering (run by --play too; --force renders anyway)
 engine/play.js        screenplay director (staging, actions, camera grammar, bubbles, inserts, sound cues)
 engine/actions.js     `do` list -> timeline per character     engine/motion.js  poses, walking styles, joint solving
-engine/designer.js    character spec -> drawing     engine/envs.js  locations (214)  engine/animals.js  animals (114 + motion/calls)
+engine/designer.js    character spec -> drawing     engine/envs.js  locations (214 + `type: "image"` hybrid backgrounds)  engine/animals.js  animals (114 + motion/calls)
+engine/body_profile.js  per-character body-language profiles (`elder`, `child`, `villain`, `possessed`, `timid`, `female_grace`)
+engine/action_validator.js  voice-aware Bangla action validator (runs inside `--check`)
+engine/visualplan.js  `--plan visual.md [--scaffold]`, `--review`, `--approve` (smart auto-mapping + plan verification)
 engine/props.js       props (152, incl. hand-locked flashlight/torch) + portraits      engine/story.js  bible loader   engine/auto.js     keyword auto-director
 engine/catalog.js     list of all actions with Bangla names and demo scenes (editor picker + actions/ pictures): add new actions here too
 engine/profile.js · vehicles.js · motion.js · actions.js   side-view heads · cycle, rickshaw, boat · movement · the `do` language

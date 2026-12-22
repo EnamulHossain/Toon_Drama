@@ -1,0 +1,99 @@
+{
+  "title": "হাইব্রিড হরর ও অ্যাকশন টেমপ্লেট",
+  "autoSound": true,
+  "autoSplit": true,
+  "characters": [
+    {
+      "id": "dadima",
+      "name": "দাদিমা",
+      "gender": "female",
+      "age": "elder",
+      "bodyProfile": "elder",
+      "headwear": "ghomta",
+      "outfit": { "type": "saree", "colors": { "top": "#D8D4C8", "bottom": "#4F585E" } }
+    },
+    {
+      "id": "jamal",
+      "name": "জামাল চাচা",
+      "gender": "male",
+      "age": "adult",
+      "headShape": "jaw",
+      "build": "heavy",
+      "bodyProfile": "villain",
+      "outfit": { "type": "panjabi_lungi", "colors": { "top": "#4A2C2A", "bottom": "#6B2D2C" } }
+    },
+    {
+      "id": "maqbul",
+      "name": "মকবুল",
+      "preset": "MOKBUL",
+      "bodyProfile": "timid"
+    }
+  ],
+  "locations": [
+    {
+      "id": "veranda",
+      "type": "bamboo_banyan_veranda",
+      "time": "morning",
+      "envState": { "fog": "medium", "lantern": true }
+    },
+    {
+      "id": "mud_pit",
+      "type": "ruined_mud_pit",
+      "time": "dusk",
+      "envState": { "fog": "medium", "lid": "closed" }
+    }
+  ],
+  "scenes": [
+    {
+      "location": "veranda",
+      "time": "morning",
+      "mood": "sad",
+      "grade": "cool_thriller",
+      "cast": ["dadima@700", "jamal@1220"],
+      "beats": [
+        {
+          "by": "dadima",
+          "say": "পশ্চিমের ঘরটায় হাত দিস না বাবা!",
+          "dur": 3.2,
+          "shot": "medium",
+          "on": "dadima",
+          "emotion": "crying",
+          "talk": "low",
+          "do": ["lean:dadima:pillar", "cry:dadima"]
+        }
+      ]
+    },
+    {
+      "location": "mud_pit",
+      "time": "dusk",
+      "mood": "tense",
+      "grade": "cool_thriller",
+      "cast": ["maqbul@860", "jamal@1260"],
+      "beats": [
+        {
+          "by": "maqbul",
+          "say": "সাব... মাটির নিচ থেকে খটখট শব্দ আসছে!",
+          "dur": 3.4,
+          "shot": "close",
+          "on": "maqbul",
+          "emotion": "scared",
+          "talk": "low",
+          "voiceFx": "whisper",
+          "silenceDrop": 1.1,
+          "sfx": ["knock@1.4", "stinger@2.2"],
+          "do": ["dig:maqbul:spade"]
+        },
+        {
+          "by": "jamal",
+          "say": "সর তো! আমি নিজেই নামছি।",
+          "dur": 4.2,
+          "shot": "medium",
+          "on": "jamal",
+          "emotion": "angry",
+          "envState": { "fog": "thick", "inPit": true },
+          "do": ["snatch:jamal>maqbul:spade", "descend:jamal:pit"]
+        }
+      ]
+    }
+  ]
+}
