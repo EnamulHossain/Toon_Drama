@@ -1721,11 +1721,12 @@ function build(cfg) {
   //  city/road: faint traffic hum + a distant horn / rickshaw bell every 7-12 s;  market/tea stall: faint murmur + bell
   //  river/pond: water;  outdoor night: crickets;  rain: rain;  indoor & memories: nothing;  tense scenes: heartbeat
   //  scene.ambience = false (silence) or ["birds","moo",...] (explicit list) overrides the automatic choice
-  const RURAL = ['village_home', 'courtyard', 'field', 'pond', 'bamboo_grove', 'school', 'tin_house', 'mosque', 'village_yard', 'garden_villa', 'university_campus', 'mosque_courtyard', 'city_park', 'tea_garden', 'village_paddy_path', 'deep_forest', 'camping_site', 'foggy_morning', 'flower_nursery', 'old_zamindar_ruin', 'playground', 'magic_forest', 'banyan_square', 'veranda_90s', 'rice_mill_husking', 'cattle_shed', 'rail_crossing_village', 'union_office_90s', 'mango_orchard', 'khejur_ras_dawn', 'potter_yard', 'blacksmith_forge', 'brick_kiln_rural', 'country_fair_bioscope', 'palm_tree_path', 'tulsi_courtyard', 'tubewell_bathing', 'paddy_harvest_field', 'winter_pitha_hearth', 'cycle_repair_stall', 'primary_school_field', 'jute_drying_yard', 'village_graveyard_edge', 'open_field_football', 'eid_gah_field', 'mud_stove_veranda', 'mustard_field', 'metho_path', 'kids_play_afternoon'];
-  const CITY = ['city_street', 'road', 'main_city_road', 'bus_stop', 'foot_overbridge', 'under_flyover', 'petrol_pump', 'old_town_street', 'rainy_city_street', 'apartment_gate', 'mountain_road', 'scifi_city', 'alley', 'narrow_alley', 'balcony', 'rooftop_terrace', 'dhaka_bus_traffic_outside', 'dhaka_bus_crowded', 'dhaka_bus_door'];
+  const RURAL = ['village_home', 'courtyard', 'field', 'pond', 'bamboo_grove', 'school', 'tin_house', 'mosque', 'village_yard', 'garden_villa', 'university_campus', 'mosque_courtyard', 'city_park', 'tea_garden', 'village_paddy_path', 'deep_forest', 'camping_site', 'foggy_morning', 'flower_nursery', 'old_zamindar_ruin', 'playground', 'magic_forest', 'banyan_square', 'veranda_90s', 'rice_mill_husking', 'cattle_shed', 'rail_crossing_village', 'union_office_90s', 'mango_orchard', 'khejur_ras_dawn', 'potter_yard', 'blacksmith_forge', 'brick_kiln_rural', 'country_fair_bioscope', 'palm_tree_path', 'tulsi_courtyard', 'tubewell_bathing', 'paddy_harvest_field', 'winter_pitha_hearth', 'cycle_repair_stall', 'primary_school_field', 'jute_drying_yard', 'village_graveyard_edge', 'open_field_football', 'eid_gah_field', 'mud_stove_veranda', 'mustard_field', 'metho_path', 'kids_play_afternoon', 'courtyard_bloom', 'village_veranda_cozy', 'golden_paddy_path', 'drone_village_panorama', 'drone_golden_paddy', 'tree_avenue_breeze', 'banyan_tree_field', 'drone_playground_field'];
+  const CITY = ['city_street', 'road', 'main_city_road', 'bus_stop', 'foot_overbridge', 'under_flyover', 'petrol_pump', 'old_town_street', 'rainy_city_street', 'apartment_gate', 'mountain_road', 'scifi_city', 'alley', 'narrow_alley', 'balcony', 'rooftop_terrace', 'dhaka_bus_traffic_outside', 'dhaka_bus_crowded', 'dhaka_bus_door', 'old_dhaka_alley_pan', 'dhaka_flyover_rain_night', 'garment_shift_evening_pan'];
   const MARKET = ['market', 'tea_stall', 'roadside_tea_stall', 'food_cart', 'juice_bar', 'vegetable_market', 'sidewalk_cafe', 'night_market', 'village_haat', 'train_platform', 'stadium', 'mela_fair_90s', 'jatra_pandal', 'cassette_tape_shop', 'village_mela_day', 'rooftop_restaurant'];
-  const WATER = ['river', 'pond', 'launch_ghat', 'lakeside_walkway', 'sea_beach', 'kashful_riverbank', 'pond_ghat', 'waterfall', 'bamboo_bridge', 'ferry_ghat', 'rainy_pond_lotus', 'boat_race_river', 'launch_pontoon_rural', 'fish_farming_ghat', 'gher_embankment'];
-  const WIND_ENVS = ['desert', 'desert_dunes', 'snow_cabin', 'mountain_road'];
+  const WATER = ['river', 'pond', 'launch_ghat', 'lakeside_walkway', 'sea_beach', 'kashful_riverbank', 'pond_ghat', 'pond_ghat_home', 'waterfall', 'bamboo_bridge', 'ferry_ghat', 'rainy_pond_lotus', 'boat_race_river', 'launch_pontoon_rural', 'fish_farming_ghat', 'gher_embankment', 'drone_river_delta', 'sunset_kashful_char_pan', 'coastal_cyclone_shore_pan'];
+  const WIND_ENVS = ['desert', 'desert_dunes', 'snow_cabin', 'mountain_road', 'hill_tracts_cloud_valley_pan'];
+  const HORROR_OUTDOOR = ['mossy_graveyard_fog', 'ruined_mud_pit', 'bamboo_banyan_veranda', 'dawn_banyan_mud_house', 'abandoned_zamindar_palace_pan', 'midnight_river_fog_ghat', 'haunted_tea_estate_bungalow', 'village_graveyard_edge'];
   const HALL_TYPES = new Set(['mosque', 'hospital', 'airport_terminal', 'train_platform', 'classroom', 'exam_hall', 'office_lobby', 'public_library', 'auditorium', 'courtroom']);
   P.audio.acoustics = [];
   P.audio.silenceDrops = [];
@@ -1758,35 +1759,54 @@ function build(cfg) {
   };
   const rnd = (() => { let a = 99; return () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; })();
   const periodic = (name, t0, t1, every, opts = {}) => { let t = t0 + 1.5 + rnd() * Math.min(4, every * 0.4); while (t < t1 - 1.5) { P.sfx(name, t, t + 2, opts); t += every * (0.8 + rnd() * 0.6); } };
-  // Sounds are OPTIONAL: by default only what the screenplay asks for (scene.ambience lists, beat.sfx).
-  // "autoSound": true turns on the automatic situational choice below.
-  const AUTO = SPraw.autoSound === true;
+  // Natural ambience & situational SFX default ON (disable via top-level "autoSound": false or scene "ambience": false)
+  const AUTO = SPraw.autoSound !== false;
   if (SPraw.levels) P.audio.levels = SPraw.levels;
   beats.forEach((b, k) => {
     if (b.newScene) {
       const end = beats.slice(k + 1).find(x => x.newScene)?.T0 ?? lastEnd; const loc = locs[b.sc.location]; const time = b.sc.time ?? loc.time;
       const weather = b.sc.weather ?? loc.weather, indoor = b.kit.indoor, type = loc.type;
-      const roomType = b.sc.acoustics ?? (HALL_TYPES.has(type) ? 'hall' : indoor ? 'indoor' : CITY.includes(type) || MARKET.includes(type) ? 'street' : 'outdoor');
+      const prof = b.sc.soundProfile ?? loc.soundProfile ?? null;
+      const isCity = prof === 'city_jam' || prof === 'city_street' || prof === 'bus_inside' || CITY.includes(type);
+      const isMarket = prof === 'market' || MARKET.includes(type);
+      const isWater = prof === 'river_ghat' || WATER.includes(type);
+      const isHorrorOut = prof === 'horror_outdoor' || prof === 'forest_night' || HORROR_OUTDOOR.includes(type);
+      const isRural = prof === 'village_morning' || prof === 'village_day' || RURAL.includes(type);
+      const roomType = b.sc.acoustics ?? (HALL_TYPES.has(type) ? 'hall' : indoor ? 'indoor' : isCity || isMarket ? 'street' : 'outdoor');
       if (roomType !== 'outdoor') P.audio.acoustics.push({ t0: b.T0, t1: end, room: roomType });
       const explicit = b.sc.ambience;
-      if (explicit === false || b.sc.memory || (!Array.isArray(explicit) && !AUTO)) { /* no ambience: music only (default unless the screenplay asks) */ }
+      if (explicit === false || prof === 'quiet' || b.sc.memory || (!Array.isArray(explicit) && !AUTO)) { /* silence / music only */ }
       else if (Array.isArray(explicit)) { for (const nm of explicit) { if (['birds', 'murmur', 'traffic', 'water', 'rain', 'crickets', 'wind'].includes(nm)) P.sfx(nm, b.T0, end, { vol: 1 }); else periodic(nm, b.T0, end, 9); } }
       else {
-        if (time === 'night') { if (!indoor) P.sfx('crickets', b.T0, end, { vol: 1 }); }
-        else if (RURAL.includes(type) && !indoor) {
-          if (weather !== 'rain') P.sfx('birds', b.T0, end, { density: 0.35, vol: 1 });
-          if (time === 'morning') P.sfx('rooster', b.T0 + 1.2, b.T0 + 3, { vol: 0.7 });
+        if (time === 'night' || prof === 'forest_night') {
+          if (!indoor) { P.sfx('crickets', b.T0, end, { vol: 1 }); if (isHorrorOut || WIND_ENVS.includes(type)) P.sfx('wind', b.T0, end, { vol: 0.65 }); }
+        } else if (isCity) {
+          const jam = prof === 'city_jam' || String(type).includes('dhaka_bus');
+          P.sfx('traffic', b.T0, end, { vol: jam ? 1.15 : 0.95 });
+          if (jam && end - b.T0 >= 2.5) P.sfx('horn', b.T0 + 1.1, b.T0 + 2.6, { vol: 0.65 });
+          periodic('horn', b.T0 + (jam ? 2.5 : 0), end, jam ? 6.5 : 9.5, { vol: jam ? 0.65 : 0.48 });
+          periodic('bell', b.T0 + 3.5, end, 12, { vol: 0.45 });
+        } else if (isMarket) {
+          P.sfx('murmur', b.T0, end, { vol: 1 }); periodic('bell', b.T0 + 3, end, 14, { vol: 0.4 });
+        } else if (isWater) {
+          P.sfx('water', b.T0, end, { vol: 1 });
+          if (weather !== 'rain' && time !== 'dusk') P.sfx('birds', b.T0, end, { density: 0.3, vol: 0.75 });
+        } else if (isHorrorOut && !indoor) {
+          P.sfx('wind', b.T0, end, { vol: 0.75 });
+          if (time === 'dusk') P.sfx('crickets', b.T0, end, { vol: 0.7 });
+          if (time === 'dawn' || time === 'dusk') periodic('crow', b.T0 + 2, end, 14, { vol: 0.45 });
+        } else if (isRural && !indoor) {
+          if (weather !== 'rain' && time !== 'dusk') P.sfx('birds', b.T0, end, { density: (time === 'morning' || time === 'dawn' || prof === 'village_morning') ? 0.45 : 0.35, vol: 1 });
+          if (time === 'morning' || time === 'dawn' || prof === 'village_morning') P.sfx('rooster', b.T0 + 1.2, b.T0 + 3, { vol: 0.7 });
+          if (time === 'dusk') P.sfx('crickets', b.T0, end, { vol: 0.75 });
         }
-        else if (CITY.includes(type)) { P.sfx('traffic', b.T0, end, { vol: 1 }); periodic('horn', b.T0, end, 9, { vol: 0.5 }); periodic('bell', b.T0 + 4, end, 13, { vol: 0.5 }); }
-        else if (MARKET.includes(type)) { P.sfx('murmur', b.T0, end, { vol: 1 }); periodic('bell', b.T0 + 3, end, 14, { vol: 0.4 }); }
-        else if (WATER.includes(type)) { P.sfx('water', b.T0, end, { vol: 1 }); P.sfx('birds', b.T0, end, { density: 0.25, vol: 0.7 }); }
         if (!indoor && WIND_ENVS.includes(type)) P.sfx('wind', b.T0, end, { vol: 0.75 });
         if (!indoor) {
           const animalsHere = [...(loc.extras || []), ...(b.sc.cast || []).map(c => chars[c.split('@')[0]]).filter(o => o && o.__animal).map(o => o.species)];
           const calls = [...new Set(animalsHere.map(a => CALL[a]).filter(Boolean))];
           calls.forEach((c, i) => periodic(c, b.T0 + i * 2.5, end, 12, { vol: 0.65 }));
         }
-        if (weather === 'rain') P.sfx('rain', b.T0, end, { vol: 1.4 });
+        if (weather === 'rain') P.sfx('rain', b.T0, end, { vol: 1.35 });
       }
       if (AUTO && (b.sc.mood ?? b.sc.music) === 'tense') P.sfx('heartbeat', b.T0 + (end - b.T0) * 0.5, end, { vol: 0.8 });
     }

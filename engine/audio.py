@@ -67,6 +67,17 @@ _SOUND_ALIASES = {
     'footstep': ['footsteps', 'steps'],
     'whoosh': ['woosh'],
     'traffic': ['traffic_jam', 'noisy_city_traffic'],
+    'birds': ['bird', 'chirp', 'chirping', 'sparrow'],
+    'bark': ['barking', 'dog_bark', 'dog'],
+    'horn': ['car_horn', 'honk', 'traffic_horn'],
+    'bell': ['rickshaw_bell', 'cycle_bell', 'bicycle_bell'],
+    'murmur': ['crowd', 'chatter', 'bazar', 'market'],
+    'crowd': ['murmur', 'chatter', 'market'],
+    'wind': ['breeze', 'gust', 'howling_wind'],
+    'crickets': ['cricket', 'night_insects'],
+    'water': ['river', 'stream', 'waves', 'pond'],
+    'rain': ['rainfall', 'drizzle', 'thunder_rain'],
+    'rooster': ['cock', 'cock_a_doodle'],
     'music_horror': ['horror', 'horror_background_atmosphere', 'paranormal_horror', 'scary_foley'],
     'music_tense': ['thriller', 'dangerous', 'true_evil', 'horror'],
     'music_comedy': ['comedy_sneaky', 'cheesy_chirp'],
@@ -649,11 +660,16 @@ if HAS_VOICE:
     voice = highp(voice, 80)
     voice = set_level(voice, L.get('voice', -20))
     score = set_level(score, L.get('music', -32))
-    amb = set_level(amb, L.get('ambience', -57))
+    amb = set_level(amb, L.get('ambience', -46))
+    # Smooth auto-ducking: ambience dips gently (-5 dB) under active speech and blooms in silent pauses
+    win = max(1, int(0.25 * SR))
+    v_env = np.convolve(np.abs(voice), np.ones(win) / win, mode='same')
+    v_norm = np.clip(v_env / (np.max(v_env) * 0.25 + 1e-6), 0.0, 1.0)
+    amb *= (1.0 - 0.44 * v_norm)
     fxL, fxR = scale_fx(L.get('effects', -48))
 else:
     score = set_level(score, L.get('music', -25))
-    amb = set_level(amb, L.get('ambience', -50))
+    amb = set_level(amb, L.get('ambience', -41))
     fxL, fxR = scale_fx(L.get('effects', -41))
 scoreL, scoreR = stereo_widen(score, 12, 0.16)
 ambL, ambR = stereo_widen(amb, 19, 0.28)
