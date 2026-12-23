@@ -288,7 +288,7 @@ function bub(x, y, lines, o = {}) {
 }
 const pop = (t, t0, dur = 0.25) => back((t - t0) / dur);
 const LT = require('./lighting');
-const memoryFX = (k = 1, w = W, h = H) => `<rect width="${w}" height="${h}" fill="#f2cf8a" opacity="${0.22 * k}" style="mix-blend-mode:multiply"/><rect width="${w}" height="${h}" fill="#fff3d6" opacity="${0.08 * k}" style="mix-blend-mode:screen"/><rect width="${w}" height="${h}" fill="url(#memEdge)" opacity="${k}"/>`;
+const memoryFX = (k = 1, w = W, h = H) => `<rect width="${w}" height="${h}" fill="#c99c62" opacity="${(0.10 * k).toFixed(3)}" style="mix-blend-mode:multiply;pointer-events:none"/><rect width="${w}" height="${h}" fill="url(#memEdge)" opacity="${k}" style="pointer-events:none"/>`;
 const darkFX = (k, w = W, h = H) => LT.darkFX(k, w, h, { uid: L.uid });
 const tintFX = (color, k, w = W, h = H) => `<rect width="${w}" height="${h}" fill="${color}" opacity="${k}" style="mix-blend-mode:multiply"/>`;
 const gradeFX = (preset, w = W, h = H) => LT.gradeFX(preset, w, h, { uid: L.uid });
@@ -303,14 +303,14 @@ const DEFS = `<defs>
 <radialGradient id="screenGlow"><stop offset="0" stop-color="#7fe0ff" stop-opacity=".38"/><stop offset=".55" stop-color="#7fe0ff" stop-opacity=".10"/><stop offset="1" stop-color="#7fe0ff" stop-opacity="0"/></radialGradient>
 <radialGradient id="insGlow"><stop offset="0" stop-color="#8a6a4e" stop-opacity=".48"/><stop offset=".7" stop-color="#8a6a4e" stop-opacity=".20"/><stop offset="1" stop-color="#8a6a4e" stop-opacity="0"/></radialGradient>
 <radialGradient id="sun"><stop offset="0" stop-color="#fffbe6" stop-opacity="1"/><stop offset=".2" stop-color="#fff1c2" stop-opacity=".8"/><stop offset="1" stop-color="#fff1c2" stop-opacity="0"/></radialGradient>
-<radialGradient id="vig" cx=".5" cy=".46" r=".76"><stop offset=".55" stop-color="#2a1a0c" stop-opacity="0"/><stop offset="1" stop-color="#2a1a0c" stop-opacity=".36"/></radialGradient>
-<radialGradient id="memEdge" cx=".5" cy=".5" r=".72"><stop offset=".55" stop-color="#fff6e0" stop-opacity="0"/><stop offset="1" stop-color="#fff6e0" stop-opacity=".85"/></radialGradient>
+<radialGradient id="vig" cx=".5" cy=".48" r=".78"><stop offset=".68" stop-color="#1a120a" stop-opacity="0"/><stop offset="1" stop-color="#1a120a" stop-opacity=".22"/></radialGradient>
+<radialGradient id="memEdge" cx=".5" cy=".48" r=".80"><stop offset=".74" stop-color="#22160d" stop-opacity="0"/><stop offset="1" stop-color="#22160d" stop-opacity=".24"/></radialGradient>
 <radialGradient id="cardGlow" cx=".5" cy=".45" r=".6"><stop offset="0" stop-color="#5a4030"/><stop offset="1" stop-color="#1a110b"/></radialGradient>
 <filter id="sil"><feFlood flood-color="#06070b"/><feComposite in2="SourceAlpha" operator="in"/></filter>
-<filter id="rim"><feFlood flood-color="#ffcf8a" flood-opacity=".8"/><feComposite in2="SourceAlpha" operator="in"/><feGaussianBlur stdDeviation="1.5"/></filter>
-<filter id="dof1"><feGaussianBlur stdDeviation="1.6"/></filter>
-<filter id="dof2"><feGaussianBlur stdDeviation="3.0"/></filter>
-<filter id="fgSoft"><feGaussianBlur stdDeviation="1.5"/></filter>
+<filter id="rim"><feFlood flood-color="#ffcf8a" flood-opacity=".8"/><feComposite in2="SourceAlpha" operator="in"/><feGaussianBlur stdDeviation="1.2"/></filter>
+<filter id="dof1"><feGaussianBlur stdDeviation="0.8"/></filter>
+<filter id="dof2"><feGaussianBlur stdDeviation="1.4"/></filter>
+<filter id="fgSoft"><feGaussianBlur stdDeviation="0.7"/></filter>
 </defs>`;
 
 function drawShot(P, i, T) { const sh = P.SH[i]; const { ta, gap } = P.audioAt(T); return sh.draw({ T, lt: T - sh.s, ta, gap }); }

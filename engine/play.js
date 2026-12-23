@@ -1703,15 +1703,28 @@ function build(cfg) {
       }
     }
     const shakeAmp = b.shake ? 8 * Math.exp(-3.2 * lt) : ((b.emotion === 'shocked' || b.bubbleStyle === 'shout') && lt < 0.5 ? 4.2 * Math.exp(-4.0 * lt) : 0);
-    let s = F.cam(scene, cm, shakeAmp, c.T, k.bw, H, OUT_W, OUT_H);
-    s += bubbleScreen(b, st, cm, c);
-    if (fx.includes('lamp_on')) s += `<circle cx="${OUT_W / 2}" cy="${OUT_H * 0.45}" r="${OUT_W * 0.75}" fill="url(#lampWarm)" style="mix-blend-mode:screen" opacity="${(0.32 * sm(lt / 0.45)).toFixed(2)}"/>`;
+    // Subtle handheld camera drift on active medium/close/action shots (off on static inserts & 'still')
+    const driftAmp = (b.handheld === false || b.shot === 'insert' || b.move === 'still') ? 0 : (b.shot === 'close' || b.shot === 'extreme' ? 2.4 : b.shot === 'wide' ? 1.0 : 1.7);
+    const drift = LT.handheldDrift ? LT.handheldDrift(c.T, driftAmp) : { dx: 0, dy: 0 };
+    const cmLive = driftAmp ? { ...cm, x: cm.x + drift.dx, y: cm.y + drift.dy } : cm;
+    // Directional motion blur ONLY on fast pans / camera shake / intense action
+    const fastPan = ['cam_pan_left', 'cam_pan_right', 'drone_pan', 'drone_pan_left', 'drone_pan_right'].includes(b.move) || fx.includes('cam_pan_left') || fx.includes('cam_pan_right');
+    const mbX = fastPan ? 1.8 : (shakeAmp > 3.5 ? Math.min(2.6, shakeAmp * 0.35) : 0);
+    const mbY = shakeAmp > 4.0 ? Math.min(1.6, shakeAmp * 0.2) : 0;
+    let sceneWrap = scene;
+    if ((mbX >= 0.25 || mbY >= 0.25) && LT.motionBlurDef) {
+      const mbId = L.uid('mb');
+      sceneWrap = LT.motionBlurDef(mbId, mbX, mbY) + `<g filter="url(#${mbId})">${scene}</g>`;
+    }
+    let s = F.cam(sceneWrap, cmLive, shakeAmp, c.T, k.bw, H, OUT_W, OUT_H);
+    s += bubbleScreen(b, st, cmLive, c);
+    if (fx.includes('lamp_on')) s += `<circle cx="${OUT_W / 2}" cy="${OUT_H * 0.45}" r="${OUT_W * 0.75}" fill="url(#lampWarm)" style="mix-blend-mode:screen" opacity="${(0.24 * sm(lt / 0.45)).toFixed(2)}"/>`;
     s += toonScreen;
     if (fx.includes('lamp_off')) s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#141c38" opacity="${(0.42 * sm(lt / 0.45)).toFixed(2)}" style="mix-blend-mode:multiply"/>`;
     if (fx.includes('day_to_night')) {
       const u = sm(lt / Math.max(0.5, D(b)));
-      if (u < 0.5) s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#e8944a" opacity="${(0.24 * Math.sin(u * 2 * Math.PI)).toFixed(2)}" style="mix-blend-mode:multiply"/>`;
-      s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#1a2448" opacity="${(0.44 * u).toFixed(2)}" style="mix-blend-mode:multiply"/>`;
+      if (u < 0.5) s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#e8944a" opacity="${(0.20 * Math.sin(u * 2 * Math.PI)).toFixed(2)}" style="mix-blend-mode:multiply"/>`;
+      s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#1a2448" opacity="${(0.40 * u).toFixed(2)}" style="mix-blend-mode:multiply"/>`;
     }
     // Hurricane lanterns and hanging scene lamps use natural radial softGlow (no downward spotlight cone).
     // Directional volumetric cones are strictly reserved for windows (envs.js winBox) and handheld torches (props.js).
@@ -1720,14 +1733,16 @@ function build(cfg) {
       if (amb) s += LT.darkFX(Math.min(1, amb[1] * u * 1.4), OUT_W, OUT_H, { tint: amb[0], uid: L.uid });
     }
     if (b.sc.memory) s += memoryFX(1, OUT_W, OUT_H);
-    if (b.sc.tint) s += F.tintFX(b.sc.tint, 0.25, OUT_W, OUT_H);
+    if (b.sc.tint) s += F.tintFX(b.sc.tint, 0.18, OUT_W, OUT_H);
     const autoMoodGrade = { sad: 'cool', tense: 'tense', romantic: 'warm', happy: 'warm' }[b.sc.mood];
-    const gradeName = b.grade ?? b.sc.grade ?? SPraw.grade ?? (b.sc.memory ? 'memory' : autoMoodGrade);
+    const explicitGrade = b.grade ?? b.sc.grade ?? SPraw.grade;
+    // Avoid double-stacking gradeFX('memory') on top of memoryFX so flashbacks stay crisp, not washed out.
+    const gradeName = explicitGrade ?? (b.sc.memory ? null : autoMoodGrade);
     if (gradeName) s += F.gradeFX(gradeName, OUT_W, OUT_H);
     if (b.vignette !== false) {
       const vigId = L.uid('vig');
-      const vMax = ['cool_thriller', 'golden_drama', 'vintage_sepia', 'noir_mono', 'tense'].includes(gradeName) ? 0.14 : 0.26;
-      s += `<defs><radialGradient id="${vigId}" cx="50%" cy="50%" r="72%"><stop offset="62%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="${vMax}"/></radialGradient></defs><rect width="${OUT_W}" height="${OUT_H}" fill="url(#${vigId})" pointer-events="none"/>`;
+      const vMax = ['cool_thriller', 'golden_drama', 'vintage_sepia', 'noir_mono', 'tense'].includes(gradeName) ? 0.10 : 0.15;
+      s += `<defs><radialGradient id="${vigId}" cx="50%" cy="50%" r="76%"><stop offset="68%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="${vMax}"/></radialGradient></defs><rect width="${OUT_W}" height="${OUT_H}" fill="url(#${vigId})" pointer-events="none"/>`;
     }
     if (b.lowerThird) { // a name strip that slides in at the bottom left: "নাম | পরিচয়"
       const [nm, sub] = String(b.lowerThird).split('|').map(x => x.trim()), t0 = 0.35, t1 = Math.min(D(b) - 0.2, 3.6);

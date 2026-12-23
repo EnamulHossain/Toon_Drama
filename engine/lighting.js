@@ -150,22 +150,20 @@ function gradeFX(preset, w = 1920, h = 1080, opts = {}) {
   const u = opts.uid;
   switch (preset) {
     case 'cool_thriller': {
-      // Deep teal-navy shadows pushed to edges (center stays clear!), crisp cyan highlight lift,
-      // and subtle warm center key-light preservation so skin & hurricane light pop instead of turning grey.
+      // Deep teal-navy edge contrast with crystal-clear center (subtle warm key-light kept clean at 0.06).
       const shId = nextId('ctSh', u), hiId = nextId('ctHi', u), keyId = nextId('ctKey', u);
       return `<defs>` +
-        `<radialGradient id="${shId}" cx="50%" cy="46%" r="76%">` +
-          `<stop offset="0%" stop-color="#143252" stop-opacity="0.06"/>` +
-          `<stop offset="56%" stop-color="#0f2844" stop-opacity="0.22"/>` +
-          `<stop offset="100%" stop-color="#061224" stop-opacity="0.58"/>` +
+        `<radialGradient id="${shId}" cx="50%" cy="46%" r="80%">` +
+          `<stop offset="0%" stop-color="#102842" stop-opacity="0.02"/>` +
+          `<stop offset="66%" stop-color="#0d2238" stop-opacity="0.16"/>` +
+          `<stop offset="100%" stop-color="#06101e" stop-opacity="0.38"/>` +
         `</radialGradient>` +
         `<linearGradient id="${hiId}" x1="0" y1="0" x2="0" y2="1">` +
-          `<stop offset="0%" stop-color="#7cd4ff" stop-opacity="0.14"/>` +
-          `<stop offset="48%" stop-color="#5ab4e6" stop-opacity="0.04"/>` +
+          `<stop offset="0%" stop-color="#6ac8ff" stop-opacity="0.05"/>` +
           `<stop offset="100%" stop-color="#12304d" stop-opacity="0"/>` +
         `</linearGradient>` +
         `<radialGradient id="${keyId}" cx="50%" cy="48%" r="48%">` +
-          `<stop offset="0%" stop-color="#ffd59a" stop-opacity="0.13"/>` +
+          `<stop offset="0%" stop-color="#ffd59a" stop-opacity="0.06"/>` +
           `<stop offset="100%" stop-color="#ffd59a" stop-opacity="0"/>` +
         `</radialGradient>` +
         `</defs>` +
@@ -176,14 +174,13 @@ function gradeFX(preset, w = 1920, h = 1080, opts = {}) {
     case 'golden_drama': {
       const shId = nextId('gdSh', u), hiId = nextId('gdHi', u);
       return `<defs>` +
-        `<radialGradient id="${shId}" cx="50%" cy="48%" r="76%">` +
-          `<stop offset="0%" stop-color="#7c3e20" stop-opacity="0.04"/>` +
-          `<stop offset="68%" stop-color="#6b3218" stop-opacity="0.18"/>` +
-          `<stop offset="100%" stop-color="#33140b" stop-opacity="0.38"/>` +
+        `<radialGradient id="${shId}" cx="50%" cy="48%" r="80%">` +
+          `<stop offset="0%" stop-color="#7c3e20" stop-opacity="0.01"/>` +
+          `<stop offset="72%" stop-color="#6b3218" stop-opacity="0.12"/>` +
+          `<stop offset="100%" stop-color="#33140b" stop-opacity="0.26"/>` +
         `</radialGradient>` +
         `<linearGradient id="${hiId}" x1="0" y1="0" x2="1" y2="1">` +
-          `<stop offset="0%" stop-color="#ffe49a" stop-opacity="0.20"/>` +
-          `<stop offset="55%" stop-color="#ffc066" stop-opacity="0.06"/>` +
+          `<stop offset="0%" stop-color="#ffe08a" stop-opacity="0.06"/>` +
           `<stop offset="100%" stop-color="#ffaa44" stop-opacity="0"/>` +
         `</linearGradient>` +
         `</defs>` +
@@ -192,51 +189,62 @@ function gradeFX(preset, w = 1920, h = 1080, opts = {}) {
     }
     case 'vintage_sepia': {
       const shId = nextId('vsSh', u);
-      return `<defs><radialGradient id="${shId}" cx="50%" cy="48%" r="75%">` +
-        `<stop offset="0%" stop-color="#8c5f2e" stop-opacity="0.08"/>` +
-        `<stop offset="65%" stop-color="#724822" stop-opacity="0.22"/>` +
-        `<stop offset="100%" stop-color="#2e1a0c" stop-opacity="0.46"/>` +
+      return `<defs><radialGradient id="${shId}" cx="50%" cy="48%" r="80%">` +
+        `<stop offset="0%" stop-color="#8c5f2e" stop-opacity="0.05"/>` +
+        `<stop offset="70%" stop-color="#6d431e" stop-opacity="0.14"/>` +
+        `<stop offset="100%" stop-color="#2a170a" stop-opacity="0.30"/>` +
         `</radialGradient></defs>` +
-        `<rect width="${w}" height="${h}" fill="url(#${shId})" style="mix-blend-mode:multiply;pointer-events:none"/>` +
-        `<rect width="${w}" height="${h}" fill="#fff1d1" opacity="0.09" style="mix-blend-mode:screen;pointer-events:none"/>`;
+        `<rect width="${w}" height="${h}" fill="url(#${shId})" style="mix-blend-mode:multiply;pointer-events:none"/>`;
     }
     case 'noir_mono': {
       const shId = nextId('nmSh', u);
-      return `<defs><radialGradient id="${shId}" cx="50%" cy="46%" r="74%">` +
-        `<stop offset="0%" stop-color="#0b101c" stop-opacity="0.04"/>` +
-        `<stop offset="60%" stop-color="#0a0e18" stop-opacity="0.24"/>` +
-        `<stop offset="100%" stop-color="#04060c" stop-opacity="0.56"/>` +
+      return `<defs><radialGradient id="${shId}" cx="50%" cy="46%" r="78%">` +
+        `<stop offset="0%" stop-color="#0b101c" stop-opacity="0.02"/>` +
+        `<stop offset="68%" stop-color="#0a0e18" stop-opacity="0.18"/>` +
+        `<stop offset="100%" stop-color="#04060c" stop-opacity="0.42"/>` +
         `</radialGradient></defs>` +
         `<rect width="${w}" height="${h}" fill="#1a1d24" opacity="0.52" style="mix-blend-mode:color;pointer-events:none"/>` +
         `<rect width="${w}" height="${h}" fill="url(#${shId})" style="mix-blend-mode:multiply;pointer-events:none"/>` +
-        `<rect width="${w}" height="${h}" fill="#dce6f5" opacity="0.08" style="mix-blend-mode:screen;pointer-events:none"/>`;
+        `<rect width="${w}" height="${h}" fill="#dce6f5" opacity="0.04" style="mix-blend-mode:screen;pointer-events:none"/>`;
     }
     case 'vibrant_morning': {
-      return `<rect width="${w}" height="${h}" fill="#fff4d4" opacity="0.14" style="mix-blend-mode:screen;pointer-events:none"/>` +
-        `<rect width="${w}" height="${h}" fill="#3daac4" opacity="0.06" style="mix-blend-mode:multiply;pointer-events:none"/>`;
+      return `<rect width="${w}" height="${h}" fill="#fff4d4" opacity="0.04" style="mix-blend-mode:screen;pointer-events:none"/>` +
+        `<rect width="${w}" height="${h}" fill="#3daac4" opacity="0.04" style="mix-blend-mode:multiply;pointer-events:none"/>`;
     }
     case 'cool':
-      return `<rect width="${w}" height="${h}" fill="#5b88b5" opacity="0.12" style="mix-blend-mode:multiply;pointer-events:none"/>` +
-        `<rect width="${w}" height="${h}" fill="#a8d8ff" opacity="0.06" style="mix-blend-mode:screen;pointer-events:none"/>`;
+      return `<rect width="${w}" height="${h}" fill="#4d7aa8" opacity="0.08" style="mix-blend-mode:multiply;pointer-events:none"/>`;
     case 'tense': {
       const shId = nextId('tnSh', u);
-      return `<defs><radialGradient id="${shId}" cx="50%" cy="48%" r="74%">` +
-        `<stop offset="0%" stop-color="#3a526e" stop-opacity="0.05"/>` +
-        `<stop offset="65%" stop-color="#2c415c" stop-opacity="0.22"/>` +
-        `<stop offset="100%" stop-color="#0d1829" stop-opacity="0.46"/>` +
+      return `<defs><radialGradient id="${shId}" cx="50%" cy="48%" r="78%">` +
+        `<stop offset="0%" stop-color="#3a526e" stop-opacity="0.02"/>` +
+        `<stop offset="70%" stop-color="#2c415c" stop-opacity="0.14"/>` +
+        `<stop offset="100%" stop-color="#0d1829" stop-opacity="0.32"/>` +
         `</radialGradient></defs>` +
-        `<rect width="${w}" height="${h}" fill="url(#${shId})" style="mix-blend-mode:multiply;pointer-events:none"/>` +
-        `<rect width="${w}" height="${h}" fill="#90c8f0" opacity="0.05" style="mix-blend-mode:screen;pointer-events:none"/>`;
+        `<rect width="${w}" height="${h}" fill="url(#${shId})" style="mix-blend-mode:multiply;pointer-events:none"/>`;
     }
     case 'warm':
-      return `<rect width="${w}" height="${h}" fill="#f0b668" opacity="0.12" style="mix-blend-mode:multiply;pointer-events:none"/>` +
-        `<rect width="${w}" height="${h}" fill="#ffe8b0" opacity="0.08" style="mix-blend-mode:screen;pointer-events:none"/>`;
+      return `<rect width="${w}" height="${h}" fill="#e6a85c" opacity="0.07" style="mix-blend-mode:multiply;pointer-events:none"/>`;
     case 'memory':
-      return `<rect width="${w}" height="${h}" fill="#c89e64" opacity="0.14" style="mix-blend-mode:multiply;pointer-events:none"/>` +
-        `<rect width="${w}" height="${h}" fill="#fff0cc" opacity="0.08" style="mix-blend-mode:screen;pointer-events:none"/>`;
+      return `<rect width="${w}" height="${h}" fill="#c89e64" opacity="0.09" style="mix-blend-mode:multiply;pointer-events:none"/>`;
     default:
       return '';
   }
+}
+
+/** Subtle organic handheld camera drift (px) for cinematic life without jitter. */
+function handheldDrift(t, amp = 2.0) {
+  if (!amp) return { dx: 0, dy: 0 };
+  return {
+    dx: +(Math.sin(t * 0.73) * amp * 0.65 + Math.sin(t * 1.61 + 1.2) * amp * 0.35).toFixed(2),
+    dy: +(Math.sin(t * 0.59 + 2.4) * amp * 0.6 + Math.cos(t * 1.37) * amp * 0.4).toFixed(2),
+  };
+}
+
+/** Directional SVG motion blur filter (capped softly so imagery never turns muddy). */
+function motionBlurDef(id, bx = 0, by = 0) {
+  const sx = Math.min(4.0, Math.max(0, bx)), sy = Math.min(3.0, Math.max(0, by));
+  if (sx < 0.25 && sy < 0.25) return '';
+  return `<defs><filter id="${id}" x="-4%" y="-4%" width="108%" height="108%"><feGaussianBlur stdDeviation="${sx.toFixed(2)} ${sy.toFixed(2)}"/></filter></defs>`;
 }
 
 /** Contrast-safe darkness vignette: deepens edges richly without washing out the central subject. */
@@ -361,4 +369,4 @@ function groundFogBand(w = 1920, h = 1080, T = 0, opts = {}) {
   return s;
 }
 
-module.exports = { lamp, reset, lampsNow, sceneLight, charLight, wrap, groundShadow, gradeFX, darkFX, volumetricCone, groundFogBand, TIMES };
+module.exports = { lamp, reset, lampsNow, sceneLight, charLight, wrap, groundShadow, gradeFX, darkFX, volumetricCone, groundFogBand, handheldDrift, motionBlurDef, TIMES };
