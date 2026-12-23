@@ -348,18 +348,22 @@ function bub(x, y, lines, o = {}) {
       `${w / 2 + 10},${-h * 0.5}`, `${w / 2},0`, `${tx + 16},0`, `${tx},24`, `${tx - 12},0`,
       `${-w / 2},0`, `${-w / 2 - 10},${-h * 0.5}`
     ];
-    s += P_(`M ${pts.join(' L ')} Z`, o.bg ?? '#fff4ef', { sw: 3.4, stroke: '#7a1f18' });
+    s += P_(`M ${pts.join(' L ')} Z`, o.bg ?? '#fff4ef', { sw: 3.0, stroke: '#7a1f18' });
   } else if (style === 'phone') {
     const bg = o.bg ?? '#eef6ff', st = '#2b5d94';
-    s += P_(`M ${-w / 2 + 14} ${-h} L ${w / 2 - 14} ${-h} Q ${w / 2} ${-h} ${w / 2} ${-h + 14} L ${w / 2} -14 Q ${w / 2} 0 ${w / 2 - 14} 0 L ${tx + 12} 0 L ${tx} 20 L ${tx - 10} 0 L ${-w / 2 + 14} 0 Q ${-w / 2} 0 ${-w / 2} -14 L ${-w / 2} ${-h + 14} Q ${-w / 2} ${-h} ${-w / 2 + 14} ${-h} Z`, bg, { sw: 3, stroke: st });
+    s += P_(`M ${-w / 2 + 14} ${-h} L ${w / 2 - 14} ${-h} Q ${w / 2} ${-h} ${w / 2} ${-h + 14} L ${w / 2} -14 Q ${w / 2} 0 ${w / 2 - 14} 0 L ${tx + 12} 0 L ${tx} 20 L ${tx - 10} 0 L ${-w / 2 + 14} 0 Q ${-w / 2} 0 ${-w / 2} -14 L ${-w / 2} ${-h + 14} Q ${-w / 2} ${-h} ${-w / 2 + 14} ${-h} Z`, bg, { sw: 2.8, stroke: st });
     s += `<rect x="${-w / 2 + 7}" y="${-h + 7}" width="${w - 14}" height="${h - 14}" rx="10" fill="none" stroke="${st}" stroke-width="1.6" stroke-dasharray="8 6" opacity="0.55"/>`;
   } else if (style === 'whisper') {
     s += `<path d="M ${-w / 2 + 16} ${-h} L ${w / 2 - 16} ${-h} Q ${w / 2} ${-h} ${w / 2} ${-h + 16} L ${w / 2} -16 Q ${w / 2} 0 ${w / 2 - 16} 0 L ${tx + 14} 0 L ${tx} 22 L ${tx - 10} 0 L ${-w / 2 + 16} 0 Q ${-w / 2} 0 ${-w / 2} -16 L ${-w / 2} ${-h + 16} Q ${-w / 2} ${-h} ${-w / 2 + 16} ${-h} Z" fill="${o.bg ?? '#f8f5ee'}" stroke="#6a5c52" stroke-width="2.6" stroke-dasharray="9 6" opacity="0.94"/>`;
   } else {
-    s += P_(`M ${-w / 2 + 16} ${-h} L ${w / 2 - 16} ${-h} Q ${w / 2} ${-h} ${w / 2} ${-h + 16} L ${w / 2} -16 Q ${w / 2} 0 ${w / 2 - 16} 0 L ${tx + 14} 0 L ${tx} 22 L ${tx - 10} 0 L ${-w / 2 + 16} 0 Q ${-w / 2} 0 ${-w / 2} -16 L ${-w / 2} ${-h + 16} Q ${-w / 2} ${-h} ${-w / 2 + 16} ${-h} Z`, o.bg ?? '#fbf9f3', { sw: 3.2 });
+    const fillCol = o.bg ?? '#fbf9f3';
+    s += P_(`M ${-w / 2 + 16} ${-h} L ${w / 2 - 16} ${-h} Q ${w / 2} ${-h} ${w / 2} ${-h + 16} L ${w / 2} -16 Q ${w / 2} 0 ${w / 2 - 16} 0 L ${tx + 14} 0 L ${tx} 22 L ${tx - 10} 0 L ${-w / 2 + 16} 0 Q ${-w / 2} 0 ${-w / 2} -16 L ${-w / 2} ${-h + 16} Q ${-w / 2} ${-h} ${-w / 2 + 16} ${-h} Z`, fillCol, { sw: 2.6 });
   }
   const col = style === 'angry' ? '#5e1410' : style === 'phone' ? '#1c3b5e' : (o.fill ?? C.ink);
-  lines.forEach((l, i) => { s += text(0, -h + size * 0.3 + lh * (i + 0.72), l, { size, fill: col }); });
+  lines.forEach((l, i) => {
+    const ty = -h + size * 0.3 + lh * (i + 0.72);
+    s += text(0, ty, l, { size, fill: col });
+  });
   return g(s, `translate(${x} ${y}) scale(${o.sc ?? 1})`);
 }
 const pop = (t, t0, dur = 0.25) => back((t - t0) / dur);

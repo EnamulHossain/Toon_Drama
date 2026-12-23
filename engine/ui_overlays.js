@@ -21,6 +21,7 @@
 //  100% backwards compatible with named presets (`linux_badge`, `karok_drag`, etc.).
 // =====================================================================================
 const F = require('./framework');
+const { PROPS } = require('./props');
 const { g, rect, path, circ, ell, line, text, clamp, sm, eio, back } = F;
 const INK = '#2b211b';
 const MONO = `'DejaVu Sans Mono','Liberation Mono',monospace`;
@@ -131,6 +132,7 @@ function baseSizeOf(t) {
     case 'avatar_box': return t.watch ? [560, 330] : [290, 270];
     case 'symbol': return [104, 104];
     case 'card': return t.fullscreen ? [0, 0] : [t.w ?? 680, t.h ?? 240];
+    case 'sticker': return [t.w ?? 400, t.h ?? 280];
     case 'siren': return [0, 0];
     default: return [0, 0];
   }
@@ -588,6 +590,17 @@ function renderTemplate(t, W, H, lt, T, dur, safeCtx) {
       break;
     }
 
+    case 'sticker': {
+      const hw = bw / 2, hh = bh / 2;
+      const tilt = (t.tilt ?? 0) + Math.sin(T * 3.2) * 1.4;
+      const pFn = PROPS[t.prop];
+      let o = rect(-hw + 8, -hh + 10, bw, bh, 'rgba(43,33,27,0.22)', { rx: 28, stroke: 'none' });
+      o += rect(-hw, -hh, bw, bh, t.bg ?? '#fbf6ea', { rx: 28, sw: 6, stroke: t.border ?? INK });
+      if (pFn) o += g(pFn({ t: u, value: t.value, color: t.color }), `scale(${t.propScale ?? 2.0})`);
+      svg = g(o, `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${tilt.toFixed(2)}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
     default: return { svg: '', box: null };
   }
   return { svg, box };
@@ -607,6 +620,6 @@ function drawOverlays(specs, W, H, lt, T, dur, safeCtx = {}) {
   return out;
 }
 
-const TEMPLATES = ['badge', 'meter', 'stamp', 'counter', 'converter', 'radar', 'chat_popup', 'card', 'alert_btn', 'avatar_box', 'symbol', 'siren'];
+const TEMPLATES = ['badge', 'meter', 'stamp', 'counter', 'converter', 'radar', 'chat_popup', 'card', 'sticker', 'alert_btn', 'avatar_box', 'symbol', 'siren'];
 
 module.exports = { drawOverlays, renderTemplate, resolveSpec, placeSafe, hackerAvatar, iconSvg, PRESETS, TEMPLATES };

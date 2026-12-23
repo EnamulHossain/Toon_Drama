@@ -1092,12 +1092,15 @@ function build(cfg) {
       if (lt < (x.t0 ?? 0) || gw <= 0) continue;
       const bf = gw < 1 || q < 0.75 ? { ...ov } : null;
       const toward = x.to && st[x.to] ? Math.sign(st[x.to].x - s.x) : 1;
-      const arm = toward < 0 ? 'poseL' : 'poseR';
-      if (x.type === 'point' || x.type === 'pointing') { ov[arm] = 'point'; ov[arm === 'poseL' ? 'handL' : 'handR'] = 'pointing'; }
-      if (x.type === 'wave') { ov.poseR = [140 + 15 * Math.sin(c.T * 9), 168]; ov.handR = 'open_palm'; }
-      if (x.type === 'count') { const n = clamp(Math.round(+(x.arg ?? 3)) || 3, 1, 5); ov.poseR = [34, 160 + 3 * Math.sin(q * 9)]; ov.handR = 'count' + Math.min(n, 1 + Math.floor(q / 0.65)); }
-      if (x.type === 'fist') { ov.poseR = [36, 150 + 9 * Math.sin(c.T * 15) * sm((1.4 - q) / 0.5)]; ov.handR = 'fist'; }
-      if (x.type === 'thumbs_up') { ov.poseR = [24, 104]; ov.handR = 'thumbs_up'; }
+      // Keep the prop-holding hand steady: route single-arm gestures to the free hand when holding a single-hand prop
+      const freeSide = ov.propHand === 'R' ? 'L' : ov.propHand === 'L' ? 'R' : null;
+      const gSide = freeSide ?? (toward < 0 ? 'L' : 'R');
+      const gPose = gSide === 'L' ? 'poseL' : 'poseR', gHand = gSide === 'L' ? 'handL' : 'handR';
+      if (x.type === 'point' || x.type === 'pointing') { ov[gPose] = 'point'; ov[gHand] = 'pointing'; }
+      if (x.type === 'wave') { ov[gPose] = [140 + 15 * Math.sin(c.T * 9), 168]; ov[gHand] = 'open_palm'; }
+      if (x.type === 'count') { const n = clamp(Math.round(+(x.arg ?? 3)) || 3, 1, 5); ov[gPose] = [34, 160 + 3 * Math.sin(q * 9)]; ov[gHand] = 'count' + Math.min(n, 1 + Math.floor(q / 0.65)); }
+      if (x.type === 'fist') { ov[gPose] = [36, 150 + 9 * Math.sin(c.T * 15) * sm((1.4 - q) / 0.5)]; ov[gHand] = 'fist'; }
+      if (x.type === 'thumbs_up') { ov[gPose] = [24, 104]; ov[gHand] = 'thumbs_up'; }
       if (x.type === 'gasp' || x.type === 'sigh') { react(x.type, q, ov, Math.sign(ov.look) || 1, c.T); continue; }
       if (x.type === 'dance' && s.view === 'front') { // eight-count: wave, sway, open, clap
         const w = 2 * Math.PI * 1.05, p = q * w, sw = Math.sin(p), up = Math.abs(Math.sin(p)), mv = Math.floor(q * 1.05 / 2) % 4, f1 = sm((q * 1.05 / 2 % 1) / 0.18), M4 = [[[132 + 14 * sw, 166], [132 - 14 * sw, 166]], [[40, -46], [148 + 16 * sw, 172]], [[78 + 10 * sw, 100 + 16 * sw], [78 - 10 * sw, 100 - 16 * sw]], [[24 + 12 * up, -86 - 5 * up], [24 + 12 * up, -86 - 5 * up]]], z = M4[mv], y = M4[(mv + 3) % 4], mixP = (i) => [nums(y[i][0], z[i][0], q > 1.9 ? f1 : 1), nums(y[i][1], z[i][1], q > 1.9 ? f1 : 1)];
@@ -1486,10 +1489,15 @@ function build(cfg) {
     let out = '';
     for (const i of sents) {
       const S1 = P.SENTS[i]; const al = !S1 || S1.tag ? 0 : P.sentAlpha(i, c.T, 0.5); if (!(al > 0)) continue;
-      const lines = F.wrap(S1.t, VERT ? 24 : 30), size = VERT ? 34 : 36, w = Math.max(...lines.map(l => l.length)) * size * 0.5 + 60, h = lines.length * size * 1.32 + size * 0.62;
+      const bubCfg = (typeof SPraw.bubbles === 'object' && SPraw.bubbles) ? SPraw.bubbles : (SPraw.bubble ?? {});
+      const compact = !!bubCfg.compact, noBg = !!bubCfg.transparent;
+      const lines = F.wrap(S1.t, compact ? (VERT ? 18 : 24) : (VERT ? 24 : 30));
+      const size = compact ? (VERT ? 23 : 26) : (VERT ? 34 : 36);
+      const w = Math.max(...lines.map(l => l.length)) * size * 0.52 + (compact ? 42 : 60), h = lines.length * size * 1.32 + size * 0.62;
       const top = o.__animal ? k.floor - k.sc * 0.8 * 140 : headY(k, b.speaker, s) - 36 * unitOf(k, b.speaker, s);
       const hx = (headX(k, b.speaker, s) - cm.x) * cm.z + OUT_W / 2, hy = (top - cm.y) * cm.z + OUT_H / 2;
-      let bx = clamp(hx, w / 2 + 24, OUT_W - w / 2 - 24), by = clamp(hy - 24, h + 30, OUT_H - (VERT ? 220 : 80)), tail = clamp(hx - bx, -w / 2 + 30, w / 2 - 30);
+      const sideBias = compact ? (hx < OUT_W * 0.45 ? -40 : hx > OUT_W * 0.55 ? 40 : 0) : 0;
+      let bx = clamp(hx + sideBias, w / 2 + 20, OUT_W - w / 2 - 20), by = clamp(hy - 24, h + 30, OUT_H - (VERT ? 220 : 80)), tail = clamp(hx - bx, -w / 2 + 24, w / 2 - 24);
       if (by - h < 20) { by = h + 30; tail = clamp(hx - bx, -w / 2 + 30, w / 2 - 30); }
       if (hx < -80 || hx > OUT_W + 80) { by = h + 40; tail = 0; }
       if (!VERT && !o.__animal && ['close', 'extreme'].includes(b.shot)) { // no room above a big face: the bubble goes beside it, tail towards the mouth
@@ -1502,7 +1510,7 @@ function build(cfg) {
       const p = back((c.T - A(S1.s) + 0.05) / 0.22), outA = al;
       const emo = (b.face && b.face[b.speaker]) ?? b.emotion ?? 'neutral';
       const style = b.bubbleStyle ?? b.style ?? (['angry', 'shocked'].includes(emo) ? 'angry' : b.anim.some(x => x.type === 'think') ? 'thought' : b.anim.some(x => ['phone', 'scroll_phone'].includes(x.type)) ? 'phone' : ['shy', 'scared'].includes(emo) ? 'whisper' : 'normal');
-      out += g(F.bub(0, 0, lines, { size, w, tail, style }), `translate(${bx} ${by}) scale(${0.6 + 0.4 * p})`, { op: Math.min(clamp(p * 2), outA) });
+      out += g(F.bub(0, 0, lines, { size, w, tail, style, ...(noBg ? { bg: 'rgba(255,252,244,0.62)' } : {}) }), `translate(${bx} ${by}) scale(${0.6 + 0.4 * p})`, { op: Math.min(clamp(p * 2), outA) });
       if (rectOut) rectOut.push([bx - w / 2, by - h, bx + w / 2, by]);
     }
     return out;
