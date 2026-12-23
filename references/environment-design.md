@@ -1,7 +1,7 @@
 # Environment design (`engine/envs.js`)
 
 <!-- AUTO:counts -->
-214 location types · 207 props · 42 moving stage props · 114 animal species · 60 ready characters · 21 outfits
+215 location types · 213 props · 42 moving stage props · 114 animal species · 60 ready characters · 21 outfits
 <!-- /AUTO:counts -->
 
 **Choosing a place:** pick the type from the story (lists below), then look in [§9](#9-what-each-location-offers) whether it has the door or seat your acting needs.
@@ -256,11 +256,11 @@ All location types in `engine/envs.js` automatically render multi-layer flat-2D 
 
 **`sit:a:sofa`**: `modern_living_room` `guest_room` `fast_food` `office_lobby` `train_cabin` `living_city` `living_90s`
 
-**`sit:a:bench`**: `corridor` `tea_stall` `rooftop_terrace` `roadside_tea_stall` `hospital_corridor` `art_gallery` `train_platform` `bus_stop` `city_park` `banyan_square` `rice_mill_husking` `country_fair_bioscope`
+**`sit:a:bench`**: `corridor` `tea_stall` `rooftop_terrace` `roadside_tea_stall` `tong_tea_stall` `hospital_corridor` `art_gallery` `train_platform` `bus_stop` `city_park` `banyan_square` `rice_mill_husking` `country_fair_bioscope`
 
 **`sit:a:bed`**: `room` `minimal_bedroom` `guest_room` `hospital_ward` `mahajan_gaddi` `bedroom_village` `bedroom_city` `bedroom_90s` `old_partition_room_mirror`
 
-**`extras` are drawn only here** (animals and outdoor objects; elsewhere they are silently not seen): `village_home` `tin_house` `courtyard` `room` `kitchen` `field` `road` `market` `tea_stall` `river` `pond` `mosque` `school` `bamboo_grove` `village_yard` `bamboo_bridge` `banyan_square` `ferry_ghat` `rice_mill_husking` `cattle_shed` `rail_crossing_village` `mela_fair_90s` `union_office_90s` `mango_orchard` `khejur_ras_dawn` `potter_yard` `blacksmith_forge` `brick_kiln_rural` `country_fair_bioscope` `jatra_pandal` `palm_tree_path` `tulsi_courtyard` `tubewell_bathing` `paddy_harvest_field` `cycle_repair_stall` `primary_school_field` `jute_drying_yard` `village_graveyard_edge` `open_field_football` `eid_gah_field` `mud_stove_veranda` `mustard_field` `launch_pontoon_rural` `village_mela_day` `metho_path` `fish_farming_ghat` `gher_embankment` `kids_play_afternoon` `courtyard_bloom` `golden_paddy_path` `dhaka_bus_traffic_outside` `bamboo_banyan_veranda` `mossy_graveyard_fog` `dawn_banyan_mud_house` `abandoned_zamindar_palace_pan` `midnight_river_fog_ghat` `haunted_tea_estate_bungalow` `sunset_kashful_char_pan` `winter_date_palm_fog_pan` `monsoon_flooded_village_pan` `village_rail_crossing_90s` `old_dhaka_alley_pan` `dhaka_flyover_rain_night` `garment_shift_evening_pan` `hill_tracts_cloud_valley_pan` `coastal_cyclone_shore_pan` `personal_gaming_room` `personal_gaming_room_side` `pc_hospital_icu` `pc_service_center`
+**`extras` are drawn only here** (animals and outdoor objects; elsewhere they are silently not seen): `village_home` `tin_house` `courtyard` `room` `kitchen` `field` `road` `market` `tea_stall` `river` `pond` `mosque` `school` `bamboo_grove` `village_yard` `tong_tea_stall` `bamboo_bridge` `banyan_square` `ferry_ghat` `rice_mill_husking` `cattle_shed` `rail_crossing_village` `mela_fair_90s` `union_office_90s` `mango_orchard` `khejur_ras_dawn` `potter_yard` `blacksmith_forge` `brick_kiln_rural` `country_fair_bioscope` `jatra_pandal` `palm_tree_path` `tulsi_courtyard` `tubewell_bathing` `paddy_harvest_field` `cycle_repair_stall` `primary_school_field` `jute_drying_yard` `village_graveyard_edge` `open_field_football` `eid_gah_field` `mud_stove_veranda` `mustard_field` `launch_pontoon_rural` `village_mela_day` `metho_path` `fish_farming_ghat` `gher_embankment` `kids_play_afternoon` `courtyard_bloom` `golden_paddy_path` `dhaka_bus_traffic_outside` `bamboo_banyan_veranda` `mossy_graveyard_fog` `dawn_banyan_mud_house` `abandoned_zamindar_palace_pan` `midnight_river_fog_ghat` `haunted_tea_estate_bungalow` `sunset_kashful_char_pan` `winter_date_palm_fog_pan` `monsoon_flooded_village_pan` `village_rail_crossing_90s` `old_dhaka_alley_pan` `dhaka_flyover_rain_night` `garment_shift_evening_pan` `hill_tracts_cloud_valley_pan` `coastal_cyclone_shore_pan` `personal_gaming_room` `personal_gaming_room_side` `pc_hospital_icu` `pc_service_center`
 <!-- /AUTO:anchors -->
 
 Plain `sit:a` uses a seat that is close by, otherwise a stool; `floor:a` sits on a mat anywhere. Where there is no door, `enter:a:door` comes from the side and `open_door:a` puts a door beside the person.
@@ -313,6 +313,7 @@ Plain `sit:a` uses a seat that is close by, otherwise a stool; `floor:a` sits on
 | `garden_villa` | 3840 | out | yes |  |  |
 | `modern_cafe` | 3840 | in |  | chair |  |
 | `roadside_tea_stall` | 1920 | out |  | bench |  |
+| `tong_tea_stall` | 1920 | out |  | counter bench | yes |
 | `fine_dining` | 3840 | in |  | chair |  |
 | `fast_food` | 1920 | in |  | sofa |  |
 | `bakery` | 1920 | in |  |  |  |

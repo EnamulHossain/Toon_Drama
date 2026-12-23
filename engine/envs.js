@@ -290,8 +290,8 @@ function drawParticles(spec, c, w) {
       s += `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${(2.2 + (i % 3) * 1.4).toFixed(1)}" fill="#ffffff" opacity="${(0.55 + (i % 3) * 0.14).toFixed(2)}"/>`;
     }
   }
-  if (list.includes('steam') || ['tea_stall', 'roadside_tea_stall', 'modern_cafe', 'winter_pitha_hearth', 'mud_stove_veranda'].includes(tp)) {
-    const anchors = Array.isArray(c?.steamPos) && c.steamPos.length ? c.steamPos : [[w * 0.5, 620]];
+  if (list.includes('steam') || ['tea_stall', 'roadside_tea_stall', 'tong_tea_stall', 'modern_cafe', 'winter_pitha_hearth', 'mud_stove_veranda'].includes(tp)) {
+    const anchors = Array.isArray(c?.steamPos) && c.steamPos.length ? c.steamPos : (tp === 'tong_tea_stall' ? [[1170, 498]] : [[w * 0.5, 620]]);
     for (const [ax, ay] of anchors) {
       for (let i = 0; i < 4; i++) {
         const ph = (T * 0.55 + i * 0.25) % 1;
@@ -975,6 +975,167 @@ B.roadside_tea_stall = outScene(W, 990, 1.48, [720, 1220, 960, 460], (sp) => {
   if (nt) s += circ(960, 350, 14, '#fff8c8', { sw: 1.6 }) + softGlow(960, 350, 260, '#ffd478', 0.62, { mid: '#ff9638' });
   return s;
 });
+
+B.tong_tea_stall = (sp) => {
+  const counterFront = (c) => {
+    const nt = isNight(sp), dk = sp.time === 'dusk', T = ctxNow(c).T ?? 0;
+    let f = '';
+    // Glass biscuit & chanachur jars on counter left
+    for (let k = 0; k < 3; k++) {
+      const jx = 704 + k * 58;
+      f += rect(jx, 534, 44, 58, '#efe3c6', { sw: 2, rx: 8, op: 0.92 }) + rect(jx + 4, 526, 36, 10, '#a04b38', { sw: 1.8, rx: 2 });
+      for (let m = 0; m < 6; m++) f += circ(jx + 13 + (m % 3) * 9, 574 - Math.floor(m / 3) * 16, 6, ['#c98842', '#d9a448', '#b96e34'][k], { sw: 1.1 });
+    }
+    // Stove with warm ember & aluminum kettle on counter right + animated rising steam
+    f += box(1108, 562, 120, 30, '#5a5e62', { sw: 2.2 }) + rect(1124, 578, 88, 8, nt || dk ? '#ff9d3b' : '#d96b27', { stroke: 'none', rx: 3, op: 0.85 });
+    f += path('M 1126 562 L 1138 514 Q 1168 498 1198 514 L 1210 562 Z', '#aeb7bd', { sw: 2.5 }) + path('M 1198 526 L 1230 508', 'none', { sw: 4.5, cap: 'round' }) + ell(1168, 509, 17, 5.5, '#cfd6da', { sw: 1.8 });
+    for (let i = 0; i < 3; i++) {
+      const ph = (T * 0.55 + i * 0.33) % 1;
+      const sx = 1170 + Math.sin(T * 2.8 + i * 1.9) * 8, sy = 496 - ph * 64;
+      f += path(`M ${sx.toFixed(1)} ${sy.toFixed(1)} q 6 -12 0 -24`, 'none', { stroke: '#f8f5ee', sw: 2.8 - ph * 1.2, op: 0.55 * (1 - ph), cap: 'round' });
+    }
+    // Glass teacups stacked by the kettle
+    for (const cx of [1028, 1058]) f += path(`M ${cx} 590 L ${cx + 4} 565 L ${cx + 21} 565 L ${cx + 25} 590 Z`, '#e9efe8', { sw: 1.8, op: 0.88 }) + rect(cx + 5, 575, 15, 13, '#c07a3c', { stroke: 'none', op: 0.82 });
+    // Lower plank counter front & overhanging top slab (drawn in pitFg so shopkeeper sits behind it!)
+    f += box(628, 606, 692, 219, '#8a6242', { sw: 3, grain: 'v' });
+    for (let x = 672; x < 1312; x += 48) f += line(x, 608, x, 822, { stroke: C.ink, sw: 1.2, op: 0.22 });
+    f += box(606, 592, 736, 20, '#a67b50', { sw: 2.6, grain: 'h' });
+    // Bamboo support posts on the stall front corners
+    for (const px of [622, 1308]) f += box(px, 336, 18, 489, '#b59254', { sw: 2.2, grain: 'v' }) + crease(`M ${px} 420 H ${px + 18} M ${px} 510 H ${px + 18} M ${px} 610 H ${px + 18} M ${px} 720 H ${px + 18}`, 0.45, 1.5);
+    return f;
+  };
+  return {
+    floor: 995, sc: 1.48, slots: [605, 1315, 455, 1465, 945],
+    pitFg: (c) => counterFront(c),
+    draw: (c) => {
+      const nt = isNight(sp), dk = sp.time === 'dusk', T = ctxNow(c).T ?? 0;
+      // Shopkeeper seat inside the stall behind the counter
+      L.ANCHOR.add('zone', { id: 'stall_counter', x: 740, x2: 1120, y: 700, elev: -20, occlude: true });
+      L.ANCHOR.add('seat', { type: 'counter', x: 945, y: 700, h: 70, elev: -20, zone: 'stall_counter' });
+      // Two taller angled wooden benches cleanly in front of the stall (y > 825), sheltered under the front canopy
+      L.ANCHOR.add('seat', { type: 'bench', x: 605, y: 930, h: 88 });
+      L.ANCHOR.add('seat', { type: 'bench', x: 455, y: 995, h: 95 });
+      L.ANCHOR.add('seat', { type: 'bench', x: 1315, y: 930, h: 88 });
+      L.ANCHOR.add('seat', { type: 'bench', x: 1465, y: 995, h: 95 });
+      let s = sky(sp.time, W, 680);
+      // Distant treeline & village road edge
+      let trees = '';
+      for (let i = 0; i < 20; i++) trees += circ(i * 110 + 30, 678 - (i % 3) * 14, 52 + (i % 2) * 14, nt ? '#1e2c24' : '#5e7850', { stroke: 'none', op: 0.72 });
+      s += midParallax(trees, { bw: W }, c, 0.16);
+      s += ground(680, nt ? '#564a3a' : '#b89f76', nt ? '#40362a' : '#9c835c', W);
+      // Roadside dusty path on the left curving behind the stall + foreground brick edge patches
+      s += path('M -5 708 L 620 682 L 580 745 L -5 785 Z', nt ? '#4a4742' : '#afa696', { stroke: 'none', op: 0.55 });
+      for (const [bx, by, bw0] of [[210, 965, 118], [340, 992, 92], [1500, 976, 120], [1640, 948, 95], [910, 976, 86]]) {
+        s += rect(bx, by, bw0, 18, nt ? '#5c4234' : '#9e6b4f', { sw: 1.4, op: 0.45, rx: 2 });
+        s += line(bx + bw0 * 0.5, by, bx + bw0 * 0.5, by + 18, { stroke: C.ink, sw: 1.1, op: 0.35 });
+      }
+      // Flanking trees & electric utility pole framing the compact stall
+      s += P.tree(145, 720, 1.2) + P.tree(1815, 706, 0.96);
+      s += box(1675, 170, 18, 540, '#5b534c', { sw: 2.2, grain: 'v' }) + box(1628, 220, 112, 10, '#4d4640', { sw: 2 }) +
+        circ(1642, 216, 4, '#cfd6da', { sw: 1.4 }) + circ(1726, 216, 4, '#cfd6da', { sw: 1.4 }) +
+        path('M 1642 216 Q 1780 258 1925 228 M 1726 216 Q 1825 278 1925 252', 'none', { stroke: '#3a342e', sw: 1.6, op: 0.72 });
+      // Ground shadow anchoring the stall & canopy seating area
+      s += shadowEll(1030, 824, 490, 32, 0.24);
+      s += path('M 330 936 L 620 822 L 1340 822 L 1630 936 L 1540 1005 L 420 1005 Z', C.ink, { stroke: 'none', op: nt ? 0.2 : 0.1 });
+      // Parked old bicycle leaning beside the stall right side wall
+      s += P.bicycle(1545, 775, 0.92);
+      // Stall right side wall (compact perspective depth) + propped-open side shutter window
+      s += path('M 1320 336 L 1468 358 L 1468 784 L 1320 825 Z', '#4d6a72', { sw: 2.8 });
+      for (let i = 1; i < 4; i++) {
+        const t = i / 4, lx = 1320 + t * 148, ty = 336 + t * 22, by = 825 - t * 41;
+        s += line(lx, ty, lx, by, { stroke: C.ink, sw: 1.2, op: 0.24 });
+      }
+      // Propped side window & wooden shutter flap
+      s += path('M 1356 462 L 1438 472 L 1438 564 L 1356 556 Z', '#2e2118', { sw: 2.2 });
+      s += path('M 1356 462 L 1438 472 L 1478 492 L 1396 482 Z', '#7b5838', { sw: 2.2 });
+      s += line(1396, 482, 1396, 558, { stroke: '#b59254', sw: 3 }) + line(1478, 492, 1438, 562, { stroke: '#b59254', sw: 3 });
+      // Stall front weathered plank body & dark interior opening
+      s += box(628, 336, 692, 489, '#5f7f87', { sw: 3, grain: 'v' });
+      for (let x = 672; x < 1312; x += 48) s += line(x, 338, x, 822, { stroke: C.ink, sw: 1.2, op: 0.22 });
+      s += rect(668, 396, 612, 200, '#35251b', { sw: 2.6 });
+      // Inside stall: back wooden shelf, milk tins, glass jars & stacked cups
+      s += box(992, 480, 272, 10, '#7c5636', { sw: 2 }) + box(992, 430, 272, 10, '#7c5636', { sw: 2 });
+      for (let k = 0; k < 4; k++) s += rect(1006 + k * 38, 446, 26, 34, k % 2 ? '#e6dec8' : '#b7c7cc', { sw: 1.8, rx: 4 });
+      for (let k = 0; k < 3; k++) s += rect(1162 + k * 30, 456, 24, 24, '#cbd2d6', { sw: 1.6, rx: 2 });
+      // Hanging biscuit/snack packets on the left
+      const pktCols = ['#c24d36', '#d8a642', '#4c7c56', '#c24d36'];
+      for (let k = 0; k < 3; k++) {
+        const px = 702 + k * 36;
+        s += line(px + 12, 396, px + 12, 412, { stroke: C.ink, sw: 1.6 });
+        for (let j = 0; j < 3; j++) s += rect(px, 412 + j * 27, 24, 23, pktCols[(k + j) % pktCols.length], { sw: 1.6, rx: 3 });
+      }
+      // Hanging bunch of yellow bananas
+      s += g(
+        line(0, -34, 0, -14, { sw: 2.6 }) +
+        path('M -18 -14 Q -28 10 -20 34 Q -12 36 -10 14 Q -8 -4 -4 -14 Z', '#d9a938', { sw: 2 }) +
+        path('M -8 -14 Q -14 14 -6 40 Q 2 42 4 14 Q 6 -4 8 -14 Z', '#e2b846', { sw: 2 }) +
+        path('M 4 -14 Q 4 14 12 38 Q 20 36 18 10 Q 16 -6 12 -14 Z', '#d4a234', { sw: 2 }) +
+        path('M -20 -15 Q 0 -22 18 -14 L 16 -8 Q 0 -13 -18 -8 Z', '#6b5228', { sw: 1.8 }),
+        'translate(1118 430)'
+      );
+      // Outer bamboo support poles for the extended front canopy (framing both benches!)
+      for (const px of [340, 1602]) {
+        s += shadowEll(px + 9, 982, 24, 8, 0.2) +
+          box(px, 396, 18, 586, '#b59254', { sw: 2.2, grain: 'v' }) +
+          crease(`M ${px} 490 H ${px + 18} M ${px} 590 H ${px + 18} M ${px} 690 H ${px + 18} M ${px} 790 H ${px + 18} M ${px} 890 H ${px + 18}`, 0.45, 1.4);
+      }
+      // Sloped bamboo canopy side rafters connecting stall corners to front canopy poles
+      s += path('M 626 350 L 348 404 M 1318 350 L 1610 404', 'none', { stroke: '#9f7c44', sw: 8, cap: 'round' }) +
+        path('M 626 350 L 348 404 M 1318 350 L 1610 404', 'none', { stroke: C.ink, sw: 1.8, op: 0.55, cap: 'round' });
+      // Sloped corrugated tin roof (main roof + side gable eave) with subtle rust patches
+      s += path('M 1324 224 L 1430 250 L 1492 358 L 1384 338 Z', nt ? '#323c48' : '#65737d', { sw: 2.8 });
+      s += path('M 548 338 L 1384 338 L 1324 224 L 616 224 Z', nt ? '#3c4854' : '#7b8a94', { sw: 3 });
+      for (let i = 0; i <= 20; i++) {
+        const t = i / 20, tx = 616 + t * 708, bx = 548 + t * 836;
+        s += line(tx, 226, bx, 336, { stroke: C.ink, sw: 1.4, op: 0.28 });
+      }
+      s += path('M 710 242 L 780 242 L 760 296 L 690 296 Z M 1120 264 L 1210 264 L 1236 322 L 1138 322 Z', '#96583b', { stroke: 'none', op: 0.35 });
+      s += line(616, 224, 1324, 224, { sw: 3.4 }) + line(548, 338, 1384, 338, { sw: 3.2 });
+      // Attached extended front tin canopy (সামনের ছাউনি) overhanging the two benches
+      s += path('M 548 338 L 1384 338 L 1624 398 L 336 398 Z', nt ? '#35404b' : '#6f7e89', { sw: 2.8 });
+      for (let i = 0; i <= 24; i++) {
+        const t = i / 24, tx = 548 + t * 836, bx = 336 + t * 1288;
+        s += line(tx, 340, bx, 396, { stroke: C.ink, sw: 1.4, op: 0.26 });
+      }
+      s += path('M 336 398 L 1624 398 L 1624 410 L 336 410 Z', nt ? '#2b333c' : '#5b6872', { sw: 2.4 });
+      // Signboard (above the front canopy seam, fully visible!)
+      s += box(792, 274, 376, 48, '#f4efe3', { sw: 2.4, rx: 4 }) + text(980, 309, sp.sign ?? 'চায়ের টং দোকান', { size: 30 });
+      // Hanging swinging bulb suspended under the front canopy center + dusk/night glow
+      const swg = (Math.sin(T * 2.0) * 3.5).toFixed(2);
+      s += g(line(0, 0, 0, 48, { sw: 2 }) + circ(0, 54, 11, nt || dk ? '#fff0a6' : '#f4efe3', { sw: 2 }), `translate(980 410) rotate(${swg} 0 0)`);
+      if (nt || dk) s += softGlow(980, 464, 340, '#ffd478', nt ? 0.65 : 0.42, { mid: '#ff9638' });
+      // Two taller angled wooden benches cleanly in front of the stall (never intersecting the stall wall)
+      const drawBenchLeft = () => (
+        shadowEll(525, 982, 210, 26, 0.22) +
+        box(588, 846, 15, 90, '#5a3820', { sw: 2 }) + box(642, 858, 15, 90, '#5a3820', { sw: 2 }) +
+        box(366, 932, 17, 94, '#6a4428', { sw: 2.2 }) + box(430, 950, 17, 94, '#6a4428', { sw: 2.2 }) +
+        line(438, 1002, 648, 914, { stroke: '#5a3820', sw: 7.5 }) + line(438, 1002, 648, 914, { stroke: C.ink, sw: 1.6, op: 0.42 }) +
+        line(374, 990, 438, 1010, { stroke: '#6a4428', sw: 6.5 }) + line(596, 904, 648, 916, { stroke: '#5a3820', sw: 6 }) +
+        path('M 580 830 L 660 844 L 444 940 L 352 920 Z', '#8a5a3a', { sw: 2.6 }) +
+        path('M 352 920 L 444 940 L 444 960 L 352 940 Z', '#633e24', { sw: 2.4 }) +
+        path('M 444 940 L 660 844 L 660 862 L 444 960 Z', '#70472a', { sw: 2.4 }) +
+        line(398, 930, 620, 837, { stroke: C.ink, sw: 1.2, op: 0.3 })
+      );
+      const drawBenchRight = () => (
+        shadowEll(1395, 982, 210, 26, 0.22) +
+        box(1317, 846, 15, 90, '#5a3820', { sw: 2 }) + box(1263, 858, 15, 90, '#5a3820', { sw: 2 }) +
+        box(1537, 932, 17, 94, '#6a4428', { sw: 2.2 }) + box(1473, 950, 17, 94, '#6a4428', { sw: 2.2 }) +
+        line(1482, 1002, 1272, 914, { stroke: '#5a3820', sw: 7.5 }) + line(1482, 1002, 1272, 914, { stroke: C.ink, sw: 1.6, op: 0.42 }) +
+        line(1546, 990, 1482, 1010, { stroke: '#6a4428', sw: 6.5 }) + line(1324, 904, 1272, 916, { stroke: '#5a3820', sw: 6 }) +
+        path('M 1340 830 L 1260 844 L 1476 940 L 1568 920 Z', '#8a5a3a', { sw: 2.6 }) +
+        path('M 1568 920 L 1476 940 L 1476 960 L 1568 940 Z', '#633e24', { sw: 2.4 }) +
+        path('M 1476 940 L 1260 844 L 1260 862 L 1476 960 Z', '#70472a', { sw: 2.4 }) +
+        line(1522, 930, 1300, 837, { stroke: C.ink, sw: 1.2, op: 0.3 })
+      );
+      s += drawBenchLeft() + drawBenchRight();
+      // Subtle dry leaves & grass tufts on ground
+      for (const [gx, gy] of [[220, 880], [290, 945], [855, 940], [1110, 948], [1680, 912], [1740, 962]]) {
+        s += path(`M ${gx} ${gy} q -4 -14 -8 -18 M ${gx} ${gy} q 1 -16 2 -22 M ${gx} ${gy} q 6 -12 10 -15`, 'none', { stroke: nt ? '#364430' : '#6f854d', sw: 2, cap: 'round', op: 0.65 });
+      }
+      return s + extras(sp.extras, c, { y: 780, xs: [1620, 260], s: 0.9 });
+    }
+  };
+};
 
 B.fine_dining = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], (sp) => {
   const nt = isNight(sp);

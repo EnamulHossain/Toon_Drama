@@ -109,7 +109,7 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
     const a = nearest(l, s.x); if (!a) { if (named) warn(`${where}: no free "${place}" in this location, ${id} sits on a stool`); return null; }
     const sc1 = chars[id].__scale ?? 1; let z = 1, y = 0;
     for (let i = 0; i < 4; i++) { y = (a.y - a.h + 64 * k.sc * z * sc1 - k.floor) / k.sc; z = clamp(1 + y / 420, 0.82, 1); }
-    return { x: a.x, seatOn: a.x, layer: { depth: 0, zScale: z, yOff: y } };
+    return { x: a.x, seatOn: a.x, ...(a.elev != null ? { elev: a.elev } : {}), ...(a.zone ? { zone: a.zone } : {}), layer: { depth: 0, zScale: z, yOff: y } };
   };
   /** nobody stops inside another person: the next free place beside them */
   const roomy = (id, x, yOff) => {
@@ -156,10 +156,10 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
     }
     const f = { post, bed, vset: null, fdir: bed ? 1 : to === 'left' ? -1 : to === 'right' ? 1 : state[to] ? Math.sign(state[to].x - s.x) || 1 : faceOf(id), sleep };
     const seat = post === 'sit' && (s.post === 'stand' || first) && !s.ride && !chars[id].__animal ? findSeat(id, place) : null;
-    if (seat && first) Object.assign(state[id], { x: seat.x, seatOn: seat.seatOn, back: layerOf(s) }, seat.layer);
+    if (seat && first) Object.assign(state[id], { x: seat.x, seatOn: seat.seatOn, ...(seat.elev != null ? { elev: seat.elev } : {}), ...(seat.zone ? { zone: seat.zone } : {}), back: layerOf(s) }, seat.layer);
     if (first) { Object.assign(state[id], f, bed ? { x: bed.x } : {}); M.flags(state[id]); s0[id] = snap(id); return; }   // a scene opens with people already seated / asleep
     if (bed && !s.bed && Math.abs(bed.x - s.x) > 30) move(id, { x: bed.x });
-    if (seat) { const b0 = layerOf(s); move(id, { x: seat.x, depth: seat.layer }); Object.assign(state[id], seat.layer, { x: seat.x, seatOn: seat.seatOn, back: b0 }); const l = tl[id] ?? []; if (l.length) l[l.length - 1].to = snap(id); else Object.assign(s0[id], snap(id)); }
+    if (seat) { const b0 = layerOf(s); move(id, { x: seat.x, depth: seat.layer, ...(seat.elev != null ? { elev: seat.elev } : {}), ...(seat.zone ? { zone: seat.zone } : {}) }); Object.assign(state[id], seat.layer, { x: seat.x, seatOn: seat.seatOn, ...(seat.elev != null ? { elev: seat.elev } : {}), ...(seat.zone ? { zone: seat.zone } : {}), back: b0 }); const l = tl[id] ?? []; if (l.length) l[l.length - 1].to = snap(id); else Object.assign(s0[id], snap(id)); }
     if (post !== 'sit' && s.seatOn) f.seatOn = null;
     if (s.post === post) { push(id, { kind: 'set', d: 0.001 }, { sleep }); return; }
     const p = M.FRONT.has(s.post) && M.FRONT.has(post) ? { d: post === 'sit' || s.post === 'sit' ? 0.85 : 1.1 } : M.bodyPath(s.post, post);
