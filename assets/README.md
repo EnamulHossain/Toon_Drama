@@ -21,12 +21,13 @@
 | `design_examples/char_*.jpg`, `lineup*.jpg` | নমুনা চরিত্র ও একসাথে তুলনা | নতুন চরিত্রের নকশা |
 | `design_examples/loc_*.jpg` | নমুনা জায়গা (দিন ও রাত) | জায়গা বাছার সময় |
 | `environments_overview_1..6.jpg` | ২১৪টা জায়গার প্রতিটার ছোট ছবি, দরজা ও বসার জায়গার তথ্যসহ | `type` বাছার সময় |
-| `props_overview_1..6.jpg` | হাতে ধরার জিনিস (`hold`, ১৫২টি প্রপ, `flashlight`/`torch` সহ) | জিনিস বাছার সময় |
+| `props_overview_1..8.jpg` | হাতে ধরার জিনিস (`hold`, সব প্রপ, `flashlight`/`torch` সহ) | জিনিস বাছার সময় |
 | `anim_props_overview.jpg` | নড়াচড়ার দৃশ্য-জিনিস (`prop:`) | নড়াচড়ার জিনিস বাছার সময় |
 | `animals_100_overview.jpg` | ১১৪ প্রজাতির প্রাণী | প্রাণী বাছার সময় |
 | `camera_shots.jpg` | একই দৃশ্যের ৮টি শট (`shot`) | শট বাছার সময় |
 | `style_frames.jpg`, `style_frames_extended.jpg` | তৈরি ভিডিওর ফ্রেম | সামগ্রিক চেহারা |
 | `motion_reference/actions/<নাম>.jpg` | প্রতিটা অ্যাকশন ৬ ধাপে | `do` বাছার আগে (সবসময়) |
+| `motion_reference/duets_overview_1..6.jpg` | দুজনের ৫১টা অ্যাকশন (`engine/duets.js`: খোঁড়া, দেওয়া, ছিনানো, জড়ানো, ভাঙা, লড়াই, উদ্ধার…), নাম লেখা, প্রতিটা ৬ ধাপে | জোড়া অ্যাকশন বাছার সময় (একটা verb লিখলেই দুজন চলে) |
 | `motion_reference/sheets/` | মুখ, হাতের ভঙ্গি, শরীরের কোণ, হাঁটা | নড়াচড়ার বিস্তারিত |
 | `templates/preview_*.jpg` | তৈরি টেমপ্লেটের একটা ফ্রেম | টেমপ্লেট থেকে শুরু করার আগে |
 

@@ -115,13 +115,17 @@ if (arg('design')) { // character + environment design sheets from the story bib
     return;
   }
   // 1) video via shot-level content-addressed render cache
-  const workers = +arg('workers', Math.max(1, Math.min(8, os.cpus().length)));
+  const { detectHardware, ffmpegVideoArgs } = require(path.join(ENGINE, 'gpu'));
+  const hw = detectHardware(process.argv);
+  const defaultWorkers = hw.hasGpu ? Math.max(2, Math.min(6, os.cpus().length)) : Math.max(1, Math.min(8, os.cpus().length));
+  const workers = +arg('workers', defaultWorkers);
+  console.log(`hardware -> ${hw.label} | workers=${workers}`);
   const build = path.join(out, 'build'); fs.mkdirSync(build, { recursive: true });
   const cacheDir = path.join(out, 'cache', 'shots'); fs.mkdirSync(cacheDir, { recursive: true });
   const noCache = !!arg('no-cache') || !!arg('fresh');
   const audioOnly = arg('audio-only') && fs.existsSync(path.join(build, 'video.mp4'));   // re-mix sound on an already rendered picture
   if (audioOnly) console.log('audio-only: reusing', path.join(build, 'video.mp4'));
-  let renderEnv = process.env;
+  let renderEnv = { ...process.env, BANGLA_TOON_ENC: hw.encoder, BANGLA_TOON_GPU: hw.hasGpu ? '1' : '0', BANGLA_TOON_HW: hw.mode };
   if (!audioOnly && P.voice && fs.existsSync(P.voice) && fs.existsSync(path.join(ENGINE, 'tools/analyze_voice.py'))) {
     const visPath = path.join(build, 'visemes.json');
     // the words exactly as the film uses them (JSON, SRT or both), so the mouth shapes follow the same times
@@ -139,7 +143,7 @@ if (arg('design')) { // character + environment design sheets from the story bib
     } else console.warn('WARNING: the voice could not be analysed, mouths move by word timing only. ' + (vr.error?.message ?? String(vr.stderr ?? '').trim().split('\n').pop()));
   }
   const jobs = [];
-  const rFlags = [...(vertical ? ['--vertical'] : []), ...(fast ? ['--fast'] : []), ...(lossless ? ['--lossless'] : []), '--fps', String(fps)];
+  const rFlags = [...(vertical ? ['--vertical'] : []), ...(fast ? ['--fast'] : []), ...(lossless ? ['--lossless'] : []), ...(arg('cpu') ? ['--cpu'] : []), ...(arg('gpu') ? ['--gpu'] : []), '--fps', String(fps)];
   let shotsMeta = [];
   if (!audioOnly) {
     const ow = P.OUT_W ?? (vertical ? 1080 : 1920), oh = P.OUT_H ?? (vertical ? 1920 : 1080);
@@ -245,7 +249,14 @@ if (arg('design')) { // character + environment design sheets from the story bib
     const thOut = final.replace(/\.mp4$/, '_thumb.jpg');
     await run('node', [path.join(ENGINE, 'render.js'), '--thumb', sb, tThumb.toFixed(2), thOut, titleStr, ...(vertical ? ['--vertical'] : [])], { env: renderEnv });
   }
-  if (arg('preview')) sh('ffmpeg', ['-v', 'error', '-y', '-i', final, '-c:v', 'libx264', '-preset', 'slow', '-crf', '25', '-tune', 'animation', '-c:a', 'copy', '-movflags', '+faststart', final.replace(/\.mp4$/, '_preview.mp4')]);
+  if (arg('preview')) {
+    const pvArgs = ffmpegVideoArgs(hw.encoder, { preview: true });
+    try {
+      sh('ffmpeg', ['-v', 'error', '-y', '-i', final, ...pvArgs, '-c:a', 'copy', '-movflags', '+faststart', final.replace(/\.mp4$/, '_preview.mp4')]);
+    } catch {
+      sh('ffmpeg', ['-v', 'error', '-y', '-i', final, ...ffmpegVideoArgs('libx264', { preview: true }), '-c:a', 'copy', '-movflags', '+faststart', final.replace(/\.mp4$/, '_preview.mp4')]);
+    }
+  }
   if (arg('qa')) {
     const qaStep = Math.max(0.5, +(total / 16).toFixed(2));
     const qaOut = final.replace(/\.mp4$/, '_qa.jpg');

@@ -118,10 +118,49 @@ const ground = (y, c1 = '#cdb07a', c2 = '#dcc394', w = W) => {
   return s;
 };
 
+// ---------------------------------------------------------------- 2-tone shading for furniture and stage props
+// Plain translucent patches (no masks or filters), because these are drawn many times in every frame. Light comes from the upper left.
+const tone = (d, op = 0.16, col = '#2a1626') => path(d, col, { stroke: 'none', op });
+const lit = (d, op = 0.3, col = '#fff4d8') => path(d, col, { stroke: 'none', op });
+const crease = (d, op = 0.35, sw = 1.4, col = C.ink) => path(d, 'none', { stroke: col, sw, op });
+/** rect with a shaded right + bottom side and a lit top + left edge; grain 'h' | 'v' = wood lines */
+const box = (x, y, w, h, fill, o = {}) => {
+  const e = (o.sw ?? 2.6) / 2, X = x + e, Y = y + e, X2 = x + w - e, Y2 = y + h - e, k = o.k ?? 1;
+  const a = Math.min(w * 0.26, h * 0.5, 16) * k, b = Math.min(h * 0.24, w * 0.5, 16) * k, t = Math.min(3, w * 0.12, h * 0.16), q = Math.min(o.rx ?? 0, w / 2, h / 2) * 0.8;
+  let s = rect(x, y, w, h, fill, { stroke: 'none', rx: o.rx });
+  if (o.grain) {
+    const v = o.grain === 'v', len = v ? h : w, across = v ? w : h, n = Math.min(7, Math.max(1, Math.floor(across / 9)));
+    let d = '';
+    for (let i = 1; i <= n; i++) {
+      const c = (across * i) / (n + 1), l0 = len * (0.04 + (i * 0.17) % 0.2), l1 = len * (0.96 - (i * 0.23) % 0.26), bow = (i % 2 ? 1 : -1) * Math.min(2.4, across * 0.07), m = (l0 + l1) / 2;
+      d += v ? `M ${x + c} ${y + l0} Q ${x + c + bow} ${y + m} ${x + c} ${y + l1} ` : `M ${x + l0} ${y + c} Q ${x + m} ${y + c + bow} ${x + l1} ${y + c} `;
+    }
+    s += crease(d, 0.24, 1.2);
+  }
+  s += tone(`M ${X2} ${Y + q} V ${Y2 - q} Q ${X2} ${Y2} ${X2 - q} ${Y2} H ${X + q} Q ${X} ${Y2} ${X} ${Y2 - q} V ${Y2 - Math.max(b, q)} Q ${X} ${Y2 - b} ${X + q} ${Y2 - b} H ${X2 - a} V ${Y + q} Q ${X2 - a} ${Y} ${X2 - Math.min(a, q)} ${Y} Q ${X2} ${Y} ${X2} ${Y + q} Z`, o.shade ?? 0.17);
+  s += lit(`M ${X + q} ${Y} H ${X2 - q} V ${Y + t} H ${X + t + q} Q ${X + t} ${Y + t} ${X + t} ${Y + t + q} V ${Y2 - q} H ${X} V ${Y + q} Q ${X} ${Y} ${X + q} ${Y} Z`, o.lit ?? 0.26);
+  return s + rect(x, y, w, h, 'none', { sw: o.sw ?? 2.6, rx: o.rx });
+};
+/** wheel: tyre, rim, hub and shine; spokes are passed in because they turn */
+const wheel = (cx, cy, q, spokes) => circ(cx, cy, q, 'none', { sw: 5 }) + circ(cx, cy, q, 'none', { stroke: '#5a5450', sw: 1.2, op: 0.8 }) + circ(cx, cy, q - 4, 'none', { stroke: '#aeb5bb', sw: 1.8 }) + spokes + circ(cx, cy, 4.4, '#aeb5bb', { sw: 1.6 });
+/** bent painted tube */
+const pipe = (d, col, w) => path(d, 'none', { sw: w + 2.6 }) + path(d, 'none', { stroke: col, sw: w }) + g(path(d, 'none', { stroke: '#ffffff', sw: w * 0.24, op: 0.5 }), `translate(${-w * 0.16} ${-w * 0.2})`);
+
 // ---------------------------------------------------------------- props
 const P = {
-  tube_well: (x, y, s = 1) => g(shadowEll(0, 10, 56, 11) + rect(-10, -150, 20, 150, '#4a6b4a', { sw: 2.6 }) + path('M 6 -130 L 70 -150 L 74 -140 L 10 -118 Z', '#4a6b4a', { sw: 2.4 }) + path('M -10 -110 L -40 -100 L -40 -88 L -10 -96 Z', '#4a6b4a', { sw: 2.2 }) + rect(-40, 0, 80, 14, '#9a9a90', { sw: 2.4 }), `translate(${x} ${y}) scale(${s})`),
-  clothesline: (x, y, s = 1) => g(shadowEll(0, 2, 190, 10, 0.12) + line(-200, -170, -200, 0, { stroke: '#7a5a3a', sw: 5 }) + line(200, -170, 200, 0, { stroke: '#7a5a3a', sw: 5 }) + path('M -200 -160 Q 0 -130 200 -160', 'none', { sw: 2 }) + path('M -120 -148 L -60 -143 L -64 -70 L -116 -74 Z', '#c9352b', { sw: 2 }) + path('M -30 -140 L 40 -140 L 38 -60 L -28 -60 Z', '#3f6a9e', { sw: 2 }) + path('M 70 -144 L 130 -150 L 132 -96 L 72 -92 Z', '#e9c24c', { sw: 2 }), `translate(${x} ${y}) scale(${s})`),
+  tube_well: (x, y, s = 1) => g(shadowEll(0, 10, 56, 11) + box(-46, 0, 92, 15, '#9a9a90', { sw: 2.4 }) + crease('M -30 3 l 5 5 l -3 4 M 20 4 l 8 4', 0.4) + tone('M -44 13 q 8 -8 20 -3 q 8 5 14 3 Z', 0.6, '#5f7a3c') +
+    pipe('M 4 -138 Q 40 -152 74 -146', '#3f5d40', 9) + circ(74, -146, 6, '#56795a', { sw: 2 }) +
+    path('M -8 -112 Q -36 -112 -43 -94 L -43 -84 L -29 -84 Q -28 -95 -8 -95 Z', '#4a6b4a', { sw: 2.4 }) + tone('M -8 -101 Q -30 -101 -33 -85 L -29 -85 Q -28 -95 -8 -95 Z', 0.28) + lit('M -10 -110 Q -32 -109 -40 -94 L -38 -92 Q -30 -105 -10 -106 Z') +
+    box(-11, -118, 22, 118, '#4a6b4a', { shade: 0.26 }) + box(-16, -150, 32, 36, '#56795a', { rx: 5, shade: 0.24 }) + box(-16, -10, 32, 10, '#3f5d40', { sw: 2.2 }) + crease('M -11 -58 H 11 M -11 -54 H 11', 0.5) + circ(0, -132, 3.6, '#8a9a80', { sw: 1.6 }) +
+    tone('M -9 -44 q 6 4 4 14 q 5 6 2 16 l -6 0 Z M 3 -92 q 5 4 3 12 l -4 -2 Z', 0.55, '#a3562c') + path('M -37 -82 q 5 7 0 11 q -5 -4 0 -11 Z', '#9fd0ea', { sw: 1.2 }), `translate(${x} ${y}) scale(${s})`),
+  clothesline: (x, y, s = 1) => {
+    const cloth = (d, col, folds, hem) => path(d, col, { stroke: 'none' }) + folds.map(f => tone(f, 0.18)).join('') + (hem ?? '') + path(d, 'none', { sw: 2 });
+    const pegs = [[-114, -148], [-66, -144], [-24, -141], [34, -141], [76, -145], [124, -150]].map(([a, b]) => rect(a - 2, b - 5, 4, 11, '#d9a868', { sw: 1.1, rx: 1 })).join('');
+    return g(shadowEll(0, 2, 190, 10, 0.12) + pipe('M -200 -172 V 0', '#8f6236', 5) + pipe('M 200 -172 V 0', '#8f6236', 5) + crease('M -203 -120 h 6 M -203 -62 h 6 M 197 -120 h 6 M 197 -62 h 6', 0.7) + path('M -200 -160 Q 0 -130 200 -160', 'none', { sw: 2.4 }) +
+      cloth('M -120 -148 L -60 -143 L -64 -70 Q -78 -66 -90 -72 Q -104 -67 -116 -74 Z', '#c9352b', ['M -106 -146 Q -108 -110 -104 -71 L -96 -71 Q -101 -110 -98 -146 Z', 'M -76 -144 Q -80 -108 -76 -69 L -64 -70 L -60 -143 Z'], crease('M -116 -84 Q -90 -79 -64 -81 M -116 -80 Q -90 -75 -64 -77', 0.9, 1.6, '#f0cf70')) +
+      cloth('M -30 -140 L 40 -140 L 38 -60 Q 22 -55 6 -61 Q -12 -55 -28 -60 Z', '#3f6a9e', ['M -14 -140 Q -17 -100 -13 -59 L -4 -59 Q -8 -100 -5 -140 Z', 'M 22 -140 Q 18 -100 22 -58 L 38 -60 L 40 -140 Z'], crease('M -29 -118 H 39 M -29 -96 H 39 M -28 -76 H 38', 0.5, 2, '#d6e4f2')) +
+      cloth('M 70 -144 L 130 -150 L 132 -96 Q 112 -91 100 -96 Q 86 -90 72 -92 Z', '#e9c24c', ['M 84 -145 Q 82 -118 86 -92 L 94 -93 Q 90 -118 93 -146 Z', 'M 114 -148 Q 111 -120 115 -93 L 132 -96 L 130 -150 Z'], crease('M 72 -101 Q 102 -98 132 -105', 0.8, 2, '#b3322a')) + pegs, `translate(${x} ${y}) scale(${s})`);
+  },
   haystack: (x, y, s = 1) => g(shadowEll(0, 6, 120, 16) + L.haystack(0, 0, 220, 250), `translate(${x} ${y}) scale(${s})`),
   tree: (x, y, s = 1, c = '#4d8236', opts = {}) => {
     const sw = Math.sin((ctxNow().T ?? 0) * 1.6 + x * 0.01) * 1.4;
@@ -131,16 +170,16 @@ const P = {
   coconut: (x, y, s = 1) => L.coconut(x, y, 340 * s, s, 10),
   bicycle: (x, y, s = 1, roll = 0) => {
     const sp = (cx, r0) => [0, 60, 120].map(a => { const th = (a * Math.PI / 180) + roll; return line(cx - Math.cos(th) * r0, -30 - Math.sin(th) * r0, cx + Math.cos(th) * r0, -30 + Math.sin(th) * r0, { stroke: '#4a4a4a', sw: 1.5, op: 0.55 }); }).join('');
-    return g(shadowEll(0, 4, 78, 10) + circ(-46, -30, 30, 'none', { sw: 4 }) + circ(46, -30, 30, 'none', { sw: 4 }) + sp(-46, 28) + sp(46, 28) + path('M -46 -30 L -10 -30 L 20 -70 L -24 -70 Z M -10 -30 L 46 -30 M 20 -70 L 46 -30 M 20 -70 L 16 -84 L 30 -86', 'none', { stroke: '#c0392b', sw: 4 }) + rect(-34, -78, 24, 7, '#222', { rx: 3, sw: 1.6 }), `translate(${x} ${y}) scale(${s})`);
+    return g(shadowEll(0, 4, 78, 10) + wheel(-46, -30, 30, sp(-46, 25)) + wheel(46, -30, 30, sp(46, 25)) + crease('M -46 -34 L -10 -37 M -46 -26 L -10 -23', 0.8, 1.2) + pipe('M -46 -30 L -10 -30 L 20 -70 L -24 -70 Z M -24 -70 L -10 -30 M 20 -70 L 46 -30 M -24 -70 L -26 -76', '#c0392b', 3.4) + pipe('M 20 -70 L 16 -84 L 30 -86', '#aeb5bb', 2.6) + circ(-10, -30, 7, '#8b939a', { sw: 1.8 }) + circ(-10, -30, 2.4, '#33302e', { sw: 1 }) + line(-10, -30, -4, -20, { sw: 2.4 }) + line(-8, -19, 1, -19, { sw: 3 }) + path('M -40 -79 Q -26 -83 -11 -78 Q -20 -72 -34 -72 Q -41 -73 -40 -79 Z', '#3a2a22', { sw: 1.8 }) + lit('M -37 -78.6 Q -26 -81 -17 -78.6 L -18 -77.4 Q -28 -79 -37 -77 Z', 0.4) + rect(27, -89, 9, 5, '#2b211b', { sw: 1.2, rx: 2 }) + rect(-74, -46, 5, 7, '#d8352b', { sw: 1.2, rx: 1 }), `translate(${x} ${y}) scale(${s})`);
   },
   rickshaw: (x, y, s = 1) => {
     const roll = (ctxNow().T ?? 0) * 2.2;
     const sp = (cx, cy, r0) => [0, 60, 120].map(a => { const th = (a * Math.PI / 180) + roll; return line(cx - Math.cos(th) * r0, cy - Math.sin(th) * r0, cx + Math.cos(th) * r0, cy + Math.sin(th) * r0, { stroke: '#555', sw: 1.6, op: 0.6 }); }).join('');
-    return g(shadowEll(-45, 4, 150, 14) + circ(-80, -36, 34, 'none', { sw: 4 }) + circ(60, -36, 34, 'none', { sw: 4 }) + circ(-160, -24, 24, 'none', { sw: 4 }) + sp(-80, -36, 32) + sp(60, -36, 32) + sp(-160, -24, 22) + path('M 0 -150 Q 30 -170 90 -150 L 100 -60 L -10 -60 Z', '#2f6b8a', { sw: 3 }) + rect(-10, -80, 110, 26, '#c0392b', { sw: 2.6 }) + path('M -10 -66 L -160 -40 M -120 -40 L -120 -90 L -100 -92', 'none', { sw: 4 }) + path('M 5 -146 L 85 -146 L 92 -110 L 0 -110 Z', '#e9c24c', { sw: 2, op: 0.9 }), `translate(${x} ${y}) scale(${s})`);
+    return g(shadowEll(-45, 4, 150, 14) + wheel(-80, -36, 34, sp(-80, -36, 29)) + wheel(60, -36, 34, sp(60, -36, 29)) + wheel(-160, -24, 24, sp(-160, -24, 19)) + path('M 0 -150 Q 30 -170 90 -150 L 100 -60 L -10 -60 Z', '#2f6b8a', { sw: 3 }) + tone('M 70 -157 Q 84 -154 89 -149 L 98 -62 L 76 -62 Z', 0.24) + lit('M 3 -148 Q 30 -165 62 -158 Q 30 -160 6 -146 Z', 0.45) + path('M 5 -146 L 85 -146 L 92 -110 L 0 -110 Z', '#e9c24c', { sw: 2 }) + tone('M 72 -146 L 85 -146 L 92 -110 L 76 -110 Z', 0.16) + crease('M 24 -146 L 21 -110 M 45 -146 V -110 M 66 -146 L 69 -110', 0.4) + [12, 33, 57, 80].map(q => circ(q, -128, 5, '#c0392b', { sw: 1.2 }) + circ(q, -128, 1.8, '#fff4d8', { stroke: 'none' })).join('') + path('M 0 -110 ' + 'q 5.75 9 11.5 0 '.repeat(8), 'none', { stroke: '#f4efe3', sw: 2.4 }) + box(-10, -80, 110, 26, '#c0392b', { shade: 0.22 }) + [8, 30, 52, 74].map(q => path(`M ${q} -67 l 6 -6 l 6 6 l -6 6 Z`, '#e9c24c', { sw: 1.2 })).join('') + pipe('M -10 -66 L -160 -40', '#4f8a5a', 4) + pipe('M -120 -46 L -120 -90 L -100 -92', '#aeb5bb', 3) + path('M -92 -84 Q -80 -90 -64 -85 Q -72 -77 -86 -77 Z', '#3a2a22', { sw: 1.8 }) + line(-78, -78, -80, -56, { sw: 3 }), `translate(${x} ${y}) scale(${s})`);
   },
-  boat: (x, y, s = 1) => g(ell(0, 6, 195, 16, '#1a3848', { stroke: 'none', op: 0.22 }) + path('M -200 -20 Q 0 40 200 -20 L 170 -50 L -170 -50 Z', '#7b4d2f', { sw: 3 }) + path('M -100 -50 Q 0 -120 100 -50 Z', '#a8875a', { sw: 3 }) + line(-60, -95, 60, -95, { sw: 1.6, op: 0.5 }), `translate(${x} ${y}) scale(${s})`),
-  bench: (x, y, s = 1) => (L.ANCHOR.add('seat', { type: 'bench', x: x - 62 * s, y, h: 60 * s }), L.ANCHOR.add('seat', { type: 'bench', x: x + 62 * s, y, h: 60 * s }), 1) && g(shadowEll(0, 4, 146, 12) + rect(-140, -60, 280, 16, '#8a5a3a', { sw: 2.6 }) + rect(-120, -44, 14, 44, '#6a4428', { sw: 2 }) + rect(106, -44, 14, 44, '#6a4428', { sw: 2 }), `translate(${x} ${y}) scale(${s})`),
-  lamp_post: (x, y, s = 1) => g(shadowEll(0, 4, 34, 8) + rect(-6, -420, 12, 420, '#3b4052', { sw: 2 }) + rect(-40, -432, 80, 18, '#3b4052', { sw: 2, rx: 4 }), `translate(${x} ${y}) scale(${s})`),
+  boat: (x, y, s = 1) => g(ell(0, 6, 195, 16, '#1a3848', { stroke: 'none', op: 0.22 }) + path('M -100 -50 Q 0 -120 100 -50 Z', '#a8875a', { sw: 3 }) + tone('M 30 -80 Q 68 -72 97 -51 L 34 -51 Q 46 -66 30 -80 Z', 0.2) + lit('M -84 -54 Q -40 -84 6 -83 Q -36 -78 -70 -53 Z', 0.35) + crease('M -72 -52 Q -56 -68 -48 -72 M -44 -52 Q -34 -72 -26 -80 M -14 -52 Q -10 -72 -4 -84 M 18 -52 Q 18 -72 16 -83 M 48 -52 Q 44 -68 36 -77 M 74 -52 Q 68 -62 58 -68 M -80 -62 Q 0 -78 80 -62', 0.5, 1.5, '#5d4320') + path('M -200 -20 Q 0 40 200 -20 L 170 -50 L -170 -50 Z', '#7b4d2f', { sw: 3 }) + tone('M -198 -20 Q 0 38 198 -20 L 188 -30 Q 0 18 -188 -30 Z', 0.28) + crease('M -186 -36 Q 0 -4 186 -36 M -192 -27 Q 0 12 192 -27', 0.45, 1.6) + path('M -171 -50 H 171 L 176 -44 H -176 Z', '#96683f', { sw: 1.8 }) + lit('M -168 -48.6 H 120 V -47 H -170 Z', 0.4) + [-150, -110, -70, -30, 10, 50, 90, 130].map(q => circ(q, -36 + 16 * (1 - (q / 190) ** 2), 1.8, '#d8b070', { sw: 0.8 })).join(''), `translate(${x} ${y}) scale(${s})`),
+  bench: (x, y, s = 1) => (L.ANCHOR.add('seat', { type: 'bench', x: x - 62 * s, y, h: 60 * s }), L.ANCHOR.add('seat', { type: 'bench', x: x + 62 * s, y, h: 60 * s }), 1) && g(shadowEll(0, 4, 146, 12) + box(-120, -46, 14, 46, '#6a4428', { sw: 2, grain: 'v' }) + box(106, -46, 14, 46, '#6a4428', { sw: 2, grain: 'v' }) + box(-106, -26, 212, 7, '#6a4428', { sw: 1.8 }) + box(-140, -60, 280, 16, '#8a5a3a', { grain: 'h' }) + tone('M -138 -43 H 138 V -38 H -138 Z', 0.16) + [-113, 113].map(q => circ(q, -52, 1.8, '#c9b08a', { sw: 0.9 })).join(''), `translate(${x} ${y}) scale(${s})`),
+  lamp_post: (x, y, s = 1) => g(shadowEll(0, 4, 34, 8) + box(-6, -420, 12, 420, '#3b4052', { sw: 2, shade: 0.34 }) + box(-14, -22, 28, 22, '#343849', { sw: 2.2, rx: 2 }) + box(-10, -34, 20, 12, '#3b4052', { sw: 2 }) + crease('M -6 -300 h 12 M -6 -294 h 12 M -6 -150 h 12', 0.6) + path('M -34 -414 H 34 L 26 -404 H -26 Z', '#f6e7b0', { sw: 1.8 }) + box(-40, -432, 80, 18, '#3b4052', { sw: 2, rx: 4, shade: 0.3 }) + rect(-7, -440, 14, 8, '#343849', { sw: 1.8, rx: 2 }), `translate(${x} ${y}) scale(${s})`),
   ceiling_fan: (x, y, s = 1, speed = 460) => {
     const T = ctxNow().T ?? 0;
     const blades = [0, 120, 240].map(a => path('M 0 0 L 116 -10 L 116 10 Z', '#d8d2c0', { sw: 2.2, tf: `rotate(${(a + T * speed).toFixed(1)})` })).join('');
@@ -149,7 +188,7 @@ const P = {
   car: (x, y, s = 1, col = '#3f6a9e', roll = 0, night = false) => {
     const sp = (cx, r0) => [0, 60, 120].map(a => { const th = (a * Math.PI / 180) + roll; return line(cx - Math.cos(th) * r0, -18 - Math.sin(th) * r0, cx + Math.cos(th) * r0, -18 + Math.sin(th) * r0, { stroke: '#666', sw: 1.5 }); }).join('');
     const beam = night ? path('M 118 -34 L 280 -75 L 280 5 Z', '#ffe896', { stroke: 'none', op: 0.24 }) : '';
-    return g(shadowEll(0, 2, 130, 12) + beam + path('M -120 -20 L -110 -58 L -64 -92 L 32 -92 L 76 -58 L 118 -46 L 122 -20 Z', col, { sw: 2.8 }) + rect(-58, -84, 42, 26, '#c2dce8', { sw: 2 }) + rect(-6, -84, 44, 26, '#c2dce8', { sw: 2 }) + circ(-68, -18, 22, '#222', { sw: 2.4 }) + circ(68, -18, 22, '#222', { sw: 2.4 }) + circ(-68, -18, 12, '#ccc', { sw: 1.8 }) + circ(68, -18, 12, '#ccc', { sw: 1.8 }) + sp(-68, 11) + sp(68, 11), `translate(${x} ${y}) scale(${s})`);
+    return g(shadowEll(0, 2, 130, 12) + beam + path('M -120 -20 L -110 -58 L -64 -92 L 32 -92 L 76 -58 L 118 -46 L 122 -20 Z', col, { sw: 2.8 }) + tone('M -118 -21 L -115 -36 H 119 L 121 -21 Z', 0.26) + lit('M -106 -57 L -62 -90 H 30 L 33 -88 H -60 L -98 -57 Z', 0.4) + lit('M -112 -50 H 104 L 112 -47 H -113 Z', 0.28) + path('M -78 -59 L -56 -84 H -16 V -59 Z', '#c2dce8', { sw: 2 }) + path('M -6 -84 H 28 L 58 -59 H -6 Z', '#c2dce8', { sw: 2 }) + lit('M -60 -61 L -40 -83 H -32 L -52 -61 Z M 6 -61 L 20 -83 H 26 L 13 -61 Z', 0.6, '#ffffff') + crease('M -11 -58 V -24 M -84 -58 L -80 -40 M 60 -57 L 56 -24', 0.55) + rect(-34, -50, 13, 4, '#d6dade', { sw: 1.3, rx: 1.6 }) + rect(12, -50, 13, 4, '#d6dade', { sw: 1.3, rx: 1.6 }) + path('M 104 -47 L 119 -44 L 120 -34 L 106 -36 Z', '#fff0b8', { sw: 1.7 }) + path('M -114 -47 L -106 -46 L -108 -34 L -118 -35 Z', '#d8352b', { sw: 1.7 }) + box(-126, -26, 34, 8, '#8b939a', { sw: 1.8, rx: 3 }) + box(92, -26, 36, 8, '#8b939a', { sw: 1.8, rx: 3 }) + circ(-68, -18, 22, '#222', { sw: 2.4 }) + circ(68, -18, 22, '#222', { sw: 2.4 }) + circ(-68, -18, 12, '#ccc', { sw: 1.8 }) + circ(68, -18, 12, '#ccc', { sw: 1.8 }) + sp(-68, 11) + sp(68, 11), `translate(${x} ${y}) scale(${s})`);
   },
 };
 for (const [k, fn] of Object.entries(DYN)) P[k] = (x, y, s = 1) => fn(x, y, s, ctxNow().T ?? 0, W);
@@ -513,7 +552,17 @@ B.bamboo_grove = (sp) => ({ draw: (c) => { let s = sky(sp.time) + ground(720, '#
   return s + extras(sp.extras, c, { y: 820, xs: [300, 1650], s: 0.9 }); }, floor: 990, sc: 1.45, slots: [820, 1100, 560, 1360] });
 B.plain = (sp) => ({ draw: () => `<rect width="${W}" height="${H}" fill="${sp.wall ?? '#eadfc6'}"/><rect y="800" width="${W}" height="280" fill="${sp.floor ?? '#d8c7a4'}"/><path d="M 0 800 H ${W}" stroke="#2b211b" stroke-width="2.4" opacity=".55"/>`, floor: 900, sc: 1.5, slots: [960, 700, 1220, 500, 1420], indoor: true });
 B.blank = (sp) => ({ draw: () => `<rect width="${W}" height="${H}" fill="${sp.wall ?? '#5c4434'}"/><circle cx="960" cy="560" r="760" fill="#8a6a4e" opacity=".55"/>`, floor: 1260, sc: 2.3, slots: [960, 700, 1220], indoor: true });
-function door(x, y, w, h, c) { L.ANCHOR.add('door', { x: x + w / 2, y: y + h, w, h, col: c, leaves: 2 }); return rect(x - 12, y - 12, w + 24, h + 12, '#7b4d2f', { sw: 3 }) + rect(x, y, w, h, c, { sw: 2.6 }) + line(x + w / 2, y, x + w / 2, y + h, { sw: 2.4 }); }
+function door(x, y, w, h, c) {
+  L.ANCHOR.add('door', { x: x + w / 2, y: y + h, w, h, col: c, leaves: 2 });
+  let s = box(x - 12, y - 12, w + 24, h + 12, '#7b4d2f', { sw: 3, k: 0.5 }) + rect(x, y, w, h, c, { sw: 2.6 });
+  const lw = w / 2, m = lw * 0.16, ph = h * 0.38;
+  if (lw > 26) for (const lx of [x, x + lw]) for (const py of [y + h * 0.08, y + h * 0.54]) { // two sunk panels on each leaf
+    const a = lx + m, b = lx + lw - m, d = py + ph;
+    s += tone(`M ${a} ${py} H ${b} V ${d} H ${a} Z`, 0.1) + tone(`M ${a} ${py} H ${b} L ${b - 4} ${py + 4} H ${a + 4} V ${d - 4} L ${a} ${d} Z`, 0.24) + lit(`M ${b} ${py} V ${d} H ${a} L ${a + 4} ${d - 4} H ${b - 4} V ${py + 4} Z`, 0.2) + crease(`M ${a} ${py} H ${b} V ${d} H ${a} Z`, 0.45);
+  }
+  s += tone(`M ${x + 1} ${y + 1} H ${x + w - 1} V ${y + 8} H ${x + 1} Z`, 0.24) + line(x + w / 2, y, x + w / 2, y + h, { sw: 2.4 });
+  return lw > 26 ? s + [-7, 7].map(q => circ(x + w / 2 + q, y + h * 0.5, 3.4, '#d9b25c', { sw: 1.4 })).join('') : s;
+}
 // ---------------------------------------------------------------- custom environments (100 scenes)
 const isNight = (sp) => sp.time === 'night';
 const isWarmDay = (sp) => ['morning', 'golden'].includes(sp.time);
@@ -553,7 +602,7 @@ function winBox(x, y, w, h, sp, opts = {}) {
   L.ANCHOR.add('window', { x: x + w / 2, y: y + h / 2, left: x, right: x + w, top: y, bottom: y + h, w, h });
   const nt = isNight(sp), T = ctxNow().T ?? 0;
   const skyCol = nt ? '#182242' : sp.time === 'golden' ? '#f5cf8f' : sp.time === 'dusk' ? '#9088a8' : '#bfe2f2';
-  let s = rect(x - 10, y - 10, w + 20, h + 20, opts.frame ?? '#6a462c', { sw: 3, rx: 4 });
+  let s = box(x - 10, y - 10, w + 20, h + 20, opts.frame ?? '#6a462c', { sw: 3, rx: 4, k: 0.5 });
   s += rect(x, y, w, h, skyCol, { sw: 2.6 });
   if (nt) {
     s += softGlow(x + w * 0.72, y + h * 0.28, 86, '#c8daf0', 0.42, { core: '#fffdf2', mid: '#9eb6d4' });
@@ -563,6 +612,7 @@ function winBox(x, y, w, h, sp, opts = {}) {
     s += ell(x + w * 0.35 + Math.sin(T * 0.2) * 8, y + h * 0.3, 44, 16, '#ffffff', { stroke: 'none', op: 0.7 });
     if (opts.trees) s += path(`M ${x} ${y + h} Q ${x + w * 0.3} ${y + h * 0.65} ${x + w * 0.55} ${y + h * 0.82} Q ${x + w * 0.8} ${y + h * 0.6} ${x + w} ${y + h * 0.85} L ${x + w} ${y + h} Z`, '#5f8a48', { sw: 1.6 });
   }
+  s += lit(`M ${x + w * 0.08} ${y + h * 0.62} L ${x + w * 0.4} ${y + 3} H ${x + w * 0.5} L ${x + w * 0.08} ${y + h * 0.8} Z`, nt ? 0.07 : 0.24, '#ffffff') + tone(`M ${x + 1} ${y + 1} H ${x + w - 1} V ${y + 7} H ${x + 7} V ${y + h - 1} H ${x + 1} Z`, 0.26);
   const cols = opts.panes ?? 2;
   for (let i = 1; i < cols; i++) s += line(x + (w / cols) * i, y, x + (w / cols) * i, y + h, { stroke: opts.frame ?? '#6a462c', sw: 3 });
   if (opts.grill) for (let i = 1; i < 5; i++) s += line(x + (w / 5) * i, y, x + (w / 5) * i, y + h, { stroke: '#3a322e', sw: 2.4 });
@@ -570,6 +620,9 @@ function winBox(x, y, w, h, sp, opts = {}) {
     const cc = opts.curtain === true ? '#d9c6a4' : opts.curtain, sw = Math.sin(T * 1.9 + x * 0.01) * 4.5;
     s += path(`M ${x - 8} ${y - 6} L ${x + 48} ${y - 6} Q ${x + 34 + sw} ${y + h * 0.5} ${x + 56 + sw * 1.2} ${y + h + 40} L ${x - 8} ${y + h + 40} Z`, cc, { sw: 2.4 });
     s += path(`M ${x + w + 8} ${y - 6} L ${x + w - 48} ${y - 6} Q ${x + w - 34 + sw} ${y + h * 0.5} ${x + w - 56 + sw * 1.2} ${y + h + 40} L ${x + w + 8} ${y + h + 40} Z`, cc, { sw: 2.4 });
+    const top = y - 4, mid = y + h * 0.5, bot = y + h + 38; // folds follow the sway
+    for (const [m, x0] of [[1, x - 8], [-1, x + w + 8]]) for (const u of [14, 32]) s += tone(`M ${x0 + m * u} ${top} Q ${x0 + m * (u - 4) + sw} ${mid} ${x0 + m * (u + 2) + sw} ${bot} L ${x0 + m * (u + 10) + sw} ${bot} Q ${x0 + m * (u + 3) + sw} ${mid} ${x0 + m * (u + 7)} ${top} Z`, 0.16);
+    s += pipe(`M ${x - 22} ${y - 9} H ${x + w + 22}`, '#8a6238', 4) + circ(x - 24, y - 9, 5, '#c79a4a', { sw: 1.6 }) + circ(x + w + 24, y - 9, 5, '#c79a4a', { sw: 1.6 });
   }
   if (opts.sunbeam !== false) {
     // Volumetric screen-blended window light cone (warm sunbeam by day/golden, cool moonlight ray by night!)
@@ -586,18 +639,25 @@ function winBox(x, y, w, h, sp, opts = {}) {
 
 function curtainDoor(x, y, w, h, col = '#5a3a26') {
   L.ANCHOR.add('door', { x: x + w / 2, y: y + h, w, h, col, leaves: 1 });
-  return rect(x - 10, y - 10, w + 20, h + 10, '#6a4428', { sw: 3 }) + rect(x, y, w, h, col, { sw: 2.6 }) + circ(x + w - 28, y + h * 0.52, 6, '#e3b23c', { sw: 1.8 });
+  const a = x + w * 0.14, b = x + w * 0.86;
+  const panel = (p, q) => tone(`M ${a} ${p} H ${b} V ${q} H ${a} Z`, 0.1) + tone(`M ${a} ${p} H ${b} L ${b - 5} ${p + 5} H ${a + 5} V ${q - 5} L ${a} ${q} Z`, 0.26) + lit(`M ${b} ${p} V ${q} H ${a} L ${a + 5} ${q - 5} H ${b - 5} V ${p + 5} Z`, 0.18) + crease(`M ${a} ${p} H ${b} V ${q} H ${a} Z`, 0.45);
+  return box(x - 10, y - 10, w + 20, h + 10, '#6a4428', { sw: 3, k: 0.5 }) + rect(x, y, w, h, col, { sw: 2.6 }) + panel(y + h * 0.07, y + h * 0.44) + panel(y + h * 0.58, y + h * 0.93) + tone(`M ${x + 1} ${y + 1} H ${x + w - 1} V ${y + 9} H ${x + 1} Z`, 0.24) +
+    circ(x + w - 28, y + h * 0.52, 9, '#a87a20', { sw: 1.4 }) + circ(x + w - 28, y + h * 0.52, 6, '#e3b23c', { sw: 1.8 }) + circ(x + w - 30, y + h * 0.52 - 2, 1.8, '#fff', { stroke: 'none', op: 0.8 });
 }
 
 function sofa(x, y, w = 420, col = '#4f7a8a') {
   for (const u of w > 340 ? [0.28, 0.72] : [0.5]) L.ANCHOR.add('seat', { type: 'sofa', x: x + w * u, y, h: 68 });
+  const n = w > 340 ? 2 : 1, cw = (w - 28) / n;
+  let seats = '', tufts = '';
+  for (let i = 0; i < n; i++) {
+    const a = 14 + i * cw;
+    seats += box(a, -68, cw, 52, shade(col, 0.12), { sw: 2.4, rx: 8, k: 1.1 }) + crease(`M ${a + 10} -26 H ${a + cw - 10}`, 0.3) + crease(`M ${a + cw * 0.4} -60 q 14 6 30 2`, 0.22);
+    for (const u of [0.3, 0.7]) tufts += crease(`M ${a + cw * u - 13} -112 q 13 8 26 0 M ${a + cw * u} -106 v -12`, 0.28) + circ(a + cw * u, -106, 3, shade(col, -0.2), { sw: 1.2 });
+  }
   return g(
-    shadowEll(w / 2, 10, w * 0.52, 14) +
-    rect(0, -140, w, 90, col, { sw: 2.8, rx: 14 }) +
-    rect(-22, -90, 38, 90, shade(col, -0.15), { sw: 2.6, rx: 10 }) +
-    rect(w - 16, -90, 38, 90, shade(col, -0.15), { sw: 2.6, rx: 10 }) +
-    rect(14, -68, w - 28, 52, shade(col, 0.12), { sw: 2.4, rx: 8 }) +
-    rect(22, -16, 18, 22, '#4a3220', { sw: 2 }) + rect(w - 40, -16, 18, 22, '#4a3220', { sw: 2 }),
+    shadowEll(w / 2, 10, w * 0.52, 14) + box(22, -16, 18, 22, '#4a3220', { sw: 2 }) + box(w - 40, -16, 18, 22, '#4a3220', { sw: 2 }) +
+    box(0, -140, w, 90, col, { sw: 2.8, rx: 14 }) + tufts + tone(`M 16 -80 H ${w - 16} V -67 H 16 Z`, 0.22) + box(10, -20, w - 20, 10, shade(col, -0.2), { sw: 2 }) + seats +
+    box(-22, -90, 38, 90, shade(col, -0.15), { rx: 10 }) + box(w - 16, -90, 38, 90, shade(col, -0.15), { rx: 10 }) + crease(`M -14 -72 Q -3 -80 8 -72 M ${w - 8} -72 Q ${w + 3} -80 ${w + 14} -72`, 0.35),
     `translate(${x} ${y})`
   );
 }
@@ -607,29 +667,31 @@ function bed(x, y, w = 480, col = '#6a82a6') {
   L.ANCHOR.add('bed', { id: 'bed', x: x + w * 0.42, pillowX: x + 85, left: x + 22, right: x + w - 22, y: y - 74, floorY: y, w: w - 44, h: 74 });
   return g(
     shadowEll(w / 2, 8, w * 0.52, 15) +
-    rect(0, -160, 26, 160, '#6a4428', { sw: 2.8, rx: 4 }) +
-    rect(w - 22, -90, 22, 90, '#6a4428', { sw: 2.6, rx: 4 }) +
-    rect(22, -74, w - 40, 48, '#f4efe3', { sw: 2.4, rx: 6 }) +
-    rect(160, -78, w - 178, 54, col, { sw: 2.4, rx: 8 }) +
-    ell(85, -82, 52, 16, '#ffffff', { sw: 2.2 }),
+    box(18, -30, w - 34, 16, '#7b5030', { sw: 2.4, grain: 'h' }) + tone(`M 24 -14 H ${w - 20} V -4 H 24 Z`, 0.12) +
+    box(22, -74, w - 40, 48, '#f4efe3', { sw: 2.4, rx: 6 }) + crease('M 30 -44 H 158', 0.2) +
+    box(160, -78, w - 178, 54, col, { sw: 2.4, rx: 8 }) + lit(`M 162 -76 H 186 V -27 H 162 Z`, 0.3) + crease(`M 186 -77 V -26 M 190 -77 V -26`, 0.35) +
+    crease(`M ${160 + (w - 178) * 0.36} -74 q 10 22 -4 46 M ${160 + (w - 178) * 0.62} -76 q -12 24 4 48 M ${160 + (w - 178) * 0.84} -70 q 6 20 -2 40`, 0.28, 1.8) +
+    ell(85, -82, 52, 16, '#ffffff', { sw: 2.2 }) + tone('M 36 -78 Q 85 -62 134 -78 Q 126 -67 85 -67 Q 46 -67 36 -78 Z', 0.14) + crease('M 62 -84 q 12 6 26 2 M 104 -90 q 6 6 2 12', 0.25) +
+    box(0, -160, 26, 160, '#6a4428', { sw: 2.8, rx: 4, grain: 'v' }) + box(w - 22, -90, 22, 90, '#6a4428', { rx: 4, grain: 'v' }),
     `translate(${x} ${y})`
   );
 }
 
 function table(x, y, w = 220, h = 110, col = '#8a5a3a') {
   return shadowEll(x + w / 2, y + 6, w * 0.52, 12) +
-    rect(x, y - h, w, 18, col, { sw: 2.6, rx: 3 }) +
-    rect(x + 16, y - h + 18, 16, h - 18, shade(col, -0.2), { sw: 2.2 }) +
-    rect(x + w - 32, y - h + 18, 16, h - 18, shade(col, -0.2), { sw: 2.2 });
+    box(x + 16, y - h + 18, 16, h - 18, shade(col, -0.2), { sw: 2.2, grain: 'v' }) +
+    box(x + w - 32, y - h + 18, 16, h - 18, shade(col, -0.2), { sw: 2.2, grain: 'v' }) +
+    (h > 60 ? box(x + 32, y - h + 18, w - 64, 12, shade(col, -0.12), { sw: 2, lit: 0 }) + tone(`M ${x + 17} ${y - h + 19} H ${x + w - 17} V ${y - h + 25} H ${x + 17} Z`, 0.26) : '') +
+    box(x, y - h, w, 18, col, { rx: 3, grain: 'h' });
 }
 
 function chair(x, y, col = '#6a4428', flip = 1) {
   L.ANCHOR.add('seat', { type: 'chair', x: x + 5 * flip, y, h: 66, flip });
   return g(
     shadowEll(2, 6, 44, 10) +
-    rect(-24, -120, 14, 120, col, { sw: 2.4 }) +
-    rect(22, -62, 12, 62, col, { sw: 2.4 }) +
-    rect(-26, -66, 62, 14, shade(col, 0.15), { sw: 2.4, rx: 3 }),
+    box(-12, -30, 36, 6, shade(col, -0.12), { sw: 1.8 }) + box(-24, -120, 14, 120, col, { sw: 2.4, grain: 'v' }) +
+    box(22, -62, 12, 62, col, { sw: 2.4, grain: 'v' }) + tone('M -10 -52 H 22 V -46 H -10 Z', 0.14) +
+    box(-26, -66, 62, 14, shade(col, 0.15), { sw: 2.4, rx: 3, grain: 'h' }),
     `translate(${x} ${y}) scale(${flip} 1)`
   );
 }
@@ -637,40 +699,40 @@ function chair(x, y, col = '#6a4428', flip = 1) {
 function plantPot(x, y, sc = 1) {
   return g(
     shadowEll(0, 6, 38, 10) +
-    path('M -28 -56 L 28 -56 L 20 0 L -20 0 Z', '#c86a3a', { sw: 2.6 }) +
-    rect(-32, -66, 64, 12, '#d47a4a', { sw: 2.2, rx: 3 }) +
-    path('M 0 -66 Q -40 -120 -26 -150 Q 0 -120 0 -66 Z', '#4c8c42', { sw: 2.4 }) +
-    path('M 0 -66 Q 40 -120 26 -150 Q 0 -120 0 -66 Z', '#5fa452', { sw: 2.4 }) +
-    path('M 0 -66 Q -8 -145 0 -170 Q 10 -145 0 -66 Z', '#6cb85e', { sw: 2.4 }),
+    path('M -28 -56 L 28 -56 L 20 0 L -20 0 Z', '#c86a3a', { sw: 2.6 }) + tone('M 12 -55 H 27 L 19 -1 H 7 Z M -26 -54 H 26 V -48 H -25 Z', 0.2) + lit('M -22 -46 L -16 -46 L -12 -4 L -16 -4 Z') + crease('M -24 -28 Q 0 -22 24 -28', 0.4) +
+    path('M 0 -66 Q -40 -120 -26 -150 Q 0 -120 0 -66 Z', '#4c8c42', { sw: 2.4 }) + tone('M 0 -67 Q -10 -112 -25 -146 Q -1 -118 0 -67 Z', 0.16) + crease('M -2 -72 Q -20 -112 -25 -142', 0.5, 1.3, '#d8ecb0') +
+    path('M 0 -66 Q 40 -120 26 -150 Q 0 -120 0 -66 Z', '#5fa452', { sw: 2.4 }) + tone('M 1 -68 Q 38 -118 26 -147 Q 26 -112 1 -68 Z', 0.2) + crease('M 2 -72 Q 20 -112 25 -142', 0.5, 1.3, '#d8ecb0') +
+    path('M 0 -66 Q -8 -145 0 -170 Q 10 -145 0 -66 Z', '#6cb85e', { sw: 2.4 }) + crease('M 0 -76 V -158', 0.6, 1.2, '#e4f4c0') + box(-32, -66, 64, 12, '#d47a4a', { sw: 2.2, rx: 3 }),
     `translate(${x} ${y}) scale(${sc})`
   );
 }
 
 function shelf(x, y, w = 260, h = 380, rows = 4, col = '#7b4d2f') {
-  let s = shadowEll(x + w / 2, y + 6, w * 0.52, 12) + rect(x, y - h, w, h, shade(col, -0.15), { sw: 2.8, rx: 4 });
+  let s = shadowEll(x + w / 2, y + 6, w * 0.52, 12) + box(x, y - h, w, h, shade(col, -0.15), { sw: 2.8, rx: 4, k: 0.4, grain: 'v' });
   const cols = ['#c9352b', '#2f6b8a', '#e9c24c', '#3b7a5a', '#e0703a'];
   for (let r = 0; r < rows; r++) {
     const sy = y - h + (r + 1) * (h / rows);
-    s += rect(x + 8, sy - 10, w - 16, 10, col, { sw: 2 });
+    s += tone(`M ${x + 8} ${sy - h / rows + 1} H ${x + w - 8} V ${sy - 10} H ${x + w - 16} V ${sy - h / rows + 12} H ${x + 8} Z`, 0.26) + box(x + 8, sy - 10, w - 16, 10, col, { sw: 2 });
     for (let bx = x + 18; bx < x + w - 34; bx += 22) {
       const bh = 36 + ((bx + r * 13) % 24);
-      s += rect(bx, sy - 10 - bh, 18, bh, cols[(bx + r) % cols.length], { sw: 1.6 });
+      s += rect(bx, sy - 10 - bh, 18, bh, cols[(bx + r) % cols.length], { sw: 1.6 }) + tone(`M ${bx + 12} ${sy - 10 - bh + 1} h 5 v ${bh - 2} h -5 Z`, 0.24) + lit(`M ${bx + 2} ${sy - 10 - bh + 2} h 2 v ${bh - 4} h -2 Z`, 0.4) + crease(`M ${bx + 1} ${sy - 10 - bh + 8} h 16 M ${bx + 1} ${sy - 18} h 16`, 0.75, 1.4, '#f3dfa8');
     }
   }
   return s;
 }
 
-function pendantLamp(x, y = 0, len = 180, lit = true, col = '#d9a448') {
+function pendantLamp(x, y = 0, len = 180, on = true, col = '#d9a448') {
   return line(x, y, x, y + len, { stroke: '#2c2420', sw: 3 }) +
-    path(`M ${x - 44} ${y + len + 34} Q ${x} ${y + len - 6} ${x + 44} ${y + len + 34} Z`, col, { sw: 2.6 }) +
-    (lit ? circ(x, y + len + 36, 12, '#fff4b0', { sw: 1.6 }) + softGlow(x, y + len + 36, 110, '#ffd478', 0.45, { mid: '#ff9f40' }) + lightCone(x, y + len + 36, 48, 360, H - (y + len + 36), '#ffe494', 0.22) : '');
+    path(`M ${x - 44} ${y + len + 34} Q ${x} ${y + len - 6} ${x + 44} ${y + len + 34} Z`, col, { sw: 2.6 }) + tone(`M ${x + 8} ${y + len + 15} Q ${x + 28} ${y + len + 18} ${x + 42} ${y + len + 33} H ${x + 20} Q ${x + 20} ${y + len + 22} ${x + 8} ${y + len + 15} Z`, 0.24) + lit(`M ${x - 36} ${y + len + 30} Q ${x - 18} ${y + len + 17} ${x - 4} ${y + len + 16} Q ${x - 18} ${y + len + 22} ${x - 28} ${y + len + 31} Z`, 0.5) + rect(x - 6, y + len + 4, 12, 9, '#2c2420', { sw: 1.4, rx: 2 }) +
+    (on ? circ(x, y + len + 36, 12, '#fff4b0', { sw: 1.6 }) + softGlow(x, y + len + 36, 110, '#ffd478', 0.45, { mid: '#ff9f40' }) + lightCone(x, y + len + 36, 48, 360, H - (y + len + 36), '#ffe494', 0.22) : '');
 }
 
-function floorLamp(x, y, lit = true) {
+function floorLamp(x, y, on = true) {
   return shadowEll(x, y + 4, 34, 8) +
-    rect(x - 26, y - 12, 52, 12, '#4a3525', { sw: 2.4, rx: 4 }) +
-    line(x, y - 12, x, y - 280, { stroke: '#4a3525', sw: 6 }) +
-    path(`M ${x - 36} ${y - 250} L ${x + 36} ${y - 250} L ${x + 24} ${y - 310} L ${x - 24} ${y - 310} Z`, lit ? '#ffe6a8' : '#e4d8be', { sw: 2.6 });
+    box(x - 26, y - 12, 52, 12, '#4a3525', { sw: 2.4, rx: 4 }) +
+    pipe(`M ${x} ${y - 14} V ${y - 262}`, '#6b4d36', 4) +
+    path(`M ${x - 36} ${y - 250} L ${x + 36} ${y - 250} L ${x + 24} ${y - 310} L ${x - 24} ${y - 310} Z`, on ? '#ffe6a8' : '#e4d8be', { sw: 2.6 }) +
+    tone(`M ${x + 12} ${y - 309} H ${x + 23} L ${x + 34} ${y - 251} H ${x + 18} Z`, 0.12) + crease(`M ${x - 12} ${y - 309} L ${x - 18} ${y - 251} M ${x} ${y - 309} V ${y - 251} M ${x + 12} ${y - 309} L ${x + 18} ${y - 251}`, 0.25) + crease(`M ${x - 34} ${y - 256} H ${x + 34}`, 0.6, 2, '#b8843c');
 }
 
 function fairyLights(x1, x2, y, dip = 36, lit = true, step = 46) {

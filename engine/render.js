@@ -3,6 +3,8 @@
 //   node render.js --stills <storyboard.js> <t1,t2,...> <outDir>
 const fs = require('fs'), path = require('path'), os = require('os'), { spawn } = require('child_process');
 const { chromium } = require('playwright');
+const { detectHardware, ffmpegVideoArgs, chromiumLaunchArgs } = require('./gpu');
+const HW = detectHardware(process.argv);
 const fpsArg = (() => { const i = process.argv.indexOf('--fps'); return i >= 0 && process.argv[i + 1] ? +process.argv[i + 1] : null; })();
 const fastFlag = process.argv.includes('--fast');
 const losslessFlag = process.argv.includes('--lossless') || process.argv.includes('--png');
@@ -21,7 +23,16 @@ async function launch() { // set CHROMIUM_PATH to use a specific Chrome/Chromium
     exe = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/snap/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find(p => fs.existsSync(p));
     if (!exe) throw new Error('no browser found: run "npx playwright install chromium" in engine/, or set CHROMIUM_PATH');
   }
-  return chromium.launch(exe ? { executablePath: exe, args: ['--no-sandbox'] } : {});
+  const args = chromiumLaunchArgs(HW, !!exe);
+  try {
+    return await chromium.launch({ ...(exe ? { executablePath: exe } : {}), ...(args.length ? { args } : {}) });
+  } catch (e) {
+    if (HW.hasGpu) {
+      console.warn('GPU browser launch failed, falling back to CPU:', e.message);
+      return chromium.launch(exe ? { executablePath: exe, args: ['--no-sandbox'] } : {});
+    }
+    throw e;
+  }
 }
 async function setup(cacheDir, outW = 1920, outH = 1080) {
   const FD = fontDir();
@@ -51,22 +62,50 @@ async function draw(page, P, T, k) {
   const svg = P.frame(T);
   await page.evaluate(async ([s, jx, jy]) => { document.getElementById('s').innerHTML = s; document.getElementById('gr').style.transform = `translate(${jx}px,${jy}px)`; if (window.__waitImgs) await window.__waitImgs(); }, [svg, -((k * 37) % 200), -((k * 53) % 200)]);
 }
-async function renderClip(page, P, out, f0, f1, label) {
+async function renderClip(page, P, out, f0, f1, label, opts = {}) {
   const tmp = `${out}.${process.pid}.tmp.mp4`;
-  const enc = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', losslessFlag ? 'png' : 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', fastFlag ? 'veryfast' : 'medium', '-crf', losslessFlag ? '15' : fastFlag ? '23' : '18', '-pix_fmt', 'yuv420p', '-r', String(FPS), tmp], { stdio: ['pipe', 'inherit', 'inherit'] });
-  const encDone = new Promise((res, rej) => enc.on('close', c => c === 0 ? res() : rej(new Error(`ffmpeg failed on ${out} (${c})`))));
+  const encName = opts.forceCpu ? 'libx264' : HW.encoder;
+  const vArgs = ffmpegVideoArgs(encName, { fast: fastFlag, lossless: losslessFlag });
+  const enc = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', losslessFlag ? 'png' : 'mjpeg', '-i', '-', ...vArgs, '-r', String(FPS), tmp], { stdio: ['pipe', 'inherit', 'inherit'] });
+  enc.stdin.on('error', () => {});
+  let encErr = null;
+  const encDone = new Promise((res, rej) => enc.on('close', c => c === 0 ? res() : rej(encErr = new Error(`ffmpeg (${encName}) failed on ${out} (${c})`))));
   const t0 = Date.now();
+  const totalF = f1 - f0;
+  const logEvery = totalF > 600 ? 150 : 50;
+  let broken = false;
   for (let k = f0; k < f1; k++) {
+    if (encErr) { broken = true; break; }
     await draw(page, P, k / FPS, k);
     const buf = await page.screenshot(losslessFlag ? { type: 'png' } : { type: 'jpeg', quality: fastFlag ? 78 : 93 });
+    if (enc.stdin.destroyed || encErr) { broken = true; break; }
     if (!enc.stdin.write(buf)) await new Promise(r => enc.stdin.once('drain', r));
-    if ((k - f0) % 150 === 0) console.log(`[${label ?? path.basename(out)}] ${k - f0}/${f1 - f0} frames  ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+    const done = k - f0;
+    if (done % logEvery === 0) {
+      const el = (Date.now() - t0) / 1000;
+      const pct = totalF ? Math.round((done / totalF) * 100) : 0;
+      const eta = done > 0 ? Math.max(0, Math.round((el / done) * (totalF - done))) : null;
+      const etaStr = eta !== null ? `  ETA ~${eta >= 60 ? `${Math.floor(eta / 60)}m ${eta % 60}s` : `${eta}s`}` : '';
+      console.log(`[${label ?? path.basename(out)}] ${done}/${totalF} frames (${pct}%)  ${el.toFixed(0)}s${etaStr}`);
+    }
   }
-  enc.stdin.end();
-  await encDone;
+  if (!enc.stdin.destroyed) enc.stdin.end();
+  try {
+    await encDone;
+  } catch (e) {
+    try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch {}
+    if (!opts.forceCpu && encName !== 'libx264') {
+      console.warn(`${label ?? path.basename(out)}: ${encName} unavailable/busy, retrying on CPU libx264`);
+      return renderClip(page, P, out, f0, f1, label, { forceCpu: true });
+    }
+    throw e;
+  }
+  if (broken && !opts.forceCpu && encName !== 'libx264') {
+    return renderClip(page, P, out, f0, f1, label, { forceCpu: true });
+  }
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.renameSync(tmp, out);
-  console.log('done', label ?? path.basename(out));
+  console.log('done', label ?? path.basename(out), `(${encName})`);
 }
 (async () => {
   const a = process.argv.slice(2);

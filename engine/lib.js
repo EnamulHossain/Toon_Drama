@@ -246,6 +246,8 @@ function headShape(R, shape) {
   return `M 0 ${-R * 1.04} C ${R * 0.62} ${-R * 1.04} ${R * 0.92} ${-R * 0.55} ${R * 0.90} ${-R * 0.02} C ${R * 0.88} ${R * 0.56} ${R * 0.45} ${R * 0.98} 0 ${R * 1.02} C ${-R * 0.45} ${R * 0.98} ${-R * 0.88} ${R * 0.56} ${-R * 0.90} ${-R * 0.02} C ${-R * 0.92} ${-R * 0.55} ${-R * 0.62} ${-R * 1.04} 0 ${-R * 1.04} Z`;
 }
 
+/** how hard the brows are drawn together, 0..1: anger most, worry and grief a little */
+const browKnit = (ex, o) => { const [a, z] = ex.brow, m = (o.browMicro ?? [0, 0])[0]; return clamp(a < 0 ? (-a - m - 2) / 5 : a > 4.5 && z < 0 ? 0.45 + m * 0.1 : -m * 0.22); };
 function face(o, R, ex) {
   if (R !== 56) return g(face(o, 56, ex), `scale(${(R / 56).toFixed(3)})`);
   const look = o.look ?? 0;           // -1 left … 1 right (viewer space)
@@ -301,7 +303,7 @@ function face(o, R, ex) {
         const yL = ly - tilt, yR = ly + tilt, x0 = cx - rx - 4, x1 = cx + rx + 4;
         s += `<clipPath id="${clipId}"><ellipse cx="${r(cx)}" cy="${eyeY}" rx="${r(rx)}" ry="${r(ry)}"/></clipPath>`;
         s += `<clipPath id="${openId}"><path d="M ${r(x0)} ${r(yL)} L ${r(x1)} ${r(yR)} L ${r(x1)} ${r(eyeY + ry + 4)} L ${r(x0)} ${r(eyeY + ry + 4)} Z"/></clipPath>`;
-        const px = cx + look * 4.5 * es, py = eyeY + 1.5 + (o.lookY ?? 0) * 3;
+        const px = cx + clamp(look + (o.eyeDx ?? 0), -1.05, 1.05) * 4.5 * es, py = eyeY + 1.5 + ((o.lookY ?? 0) + (o.eyeDy ?? 0)) * 3;
         const upperShade = ell(cx, eyeY - ry * 0.55, rx * 1.1, ry * 0.55, '#6a5b73', { stroke: 'none', op: 0.14 });
         const upperArc = path(`M ${r(cx - rx * 0.95)} ${r(eyeY - ry * 0.15)} Q ${r(cx)} ${r(eyeY - ry * 1.18)} ${r(cx + rx * 0.95)} ${r(eyeY - ry * 0.15)}`, 'none', { sw: 2.8 });
         const ball = ell(cx, eyeY, rx, ry, '#fbf8f1', { stroke: 'none' }) + g(upperShade + circ(px, py, 4.4 * es, C.ink, { stroke: 'none' }) + circ(px + 1.35, py - 1.45, 1.35, '#fff', { stroke: 'none' }), null, { clip: `url(#${clipId})` }) + ell(cx, eyeY, rx, ry, 'none', { sw: 1.45 }) + upperArc;
@@ -313,7 +315,7 @@ function face(o, R, ex) {
     const by = eyeY - 17 - (es - 1) * 8;
     const ix = fx + sd * (ex0 - 10) * (sd * turn > 0 ? 0.82 : 0.96), ox = fx + sd * (ex0 + 11) * (sd * turn > 0 ? 0.82 : 0.96);
     const bLift = ex.asymBrow && sd > 0 ? [-ex.brow[0] * 0.5, ex.brow[1] * 0.4] : ex.brow;
-    const iy = by - bLift[0], oy = by - bLift[1];
+    const bm = o.browMicro ?? [0, 0], iy = by - bLift[0] - bm[0], oy = by - bLift[1] - bm[1];
     const bSw = o.browW ?? (o.browShape === 'bushy' ? 6.0 : o.browShape === 'thin' ? 3.0 : 4.4);
     const bArch = o.browShape === 'arched' ? 6 : 3;
     if (!o.noBrows) s += path(`M ${r(ox)} ${r(oy)} Q ${r((ix + ox) / 2)} ${r(Math.min(iy, oy) - bArch)} ${r(ix)} ${r(iy)}`, 'none', { stroke: browCol, sw: bSw });
@@ -322,6 +324,8 @@ function face(o, R, ex) {
       s += path(`M ${cx + sd * 3} ${eyeY + 9} Q ${cx + sd * 6} ${eyeY + 20} ${cx + sd * 3} ${eyeY + 28} Q ${cx - sd * 1} ${eyeY + 20} ${cx + sd * 3} ${eyeY + 9}Z`, C.tear, { sw: 1.35, stroke: '#4d86b5' });
     }
   }
+  const knit = browKnit(ex, o);          // knitted brows: two short lines above the nose
+  if (knit > 0.05 && !o.noBrows) s += path(`M ${r(fx - 3.4)} ${r(eyeY - 18)} Q ${r(fx - 2)} ${r(eyeY - 14)} ${r(fx - 3)} ${r(eyeY - 10)} M ${r(fx + 3.4)} ${r(eyeY - 18)} Q ${r(fx + 2)} ${r(eyeY - 14)} ${r(fx + 3)} ${r(eyeY - 10)}`, 'none', { sw: 1.5, op: r(0.62 * knit) });
   // glasses
   if (o.glasses) {
     const gc = o.glassesColor ?? '#3a2c22';
@@ -1327,6 +1331,7 @@ function characterSideSvg(o, dir) {
     up += g(o.propSvg, `translate(${r(q.hand[0])} ${r(q.hand[1])}) rotate(${r(-rig.torso * sd)})${pRot}`) + (far || o.noGrip ? '' : gripOver(q.hand, sd, o.skin, q.ang));
   }
   s += g(up, tf);
+  if (o.only === 'armN') return g(g(aN.svg, tf), rig.y ? `translate(0 ${r(rig.y)})` : null);      // the near arm once more, to lie over another person
   if (rig.y) s = g(s, `translate(0 ${r(rig.y)})`);
   return g(shadow + s, o.tf);
 }
@@ -1772,6 +1777,6 @@ function lightCone(x, y, topW, botW, h, color = '#ffe494', op = 0.24) {
     `<path d="M ${x - topW / 2} ${y} L ${x + topW / 2} ${y} L ${x + botW / 2} ${y + h} L ${x - botW / 2} ${y + h} Z" fill="url(#${id})" style="mix-blend-mode:screen;pointer-events:none"/>`;
 }
 
-module.exports = { withLW, ANCHOR, hull, lap, drapedKantha, limbPublic: (...a) => limb(...a), C, E, EXPR, POSES, SW, uid, resetUid: () => { UID = 0; }, el, path, circ, ell, rect, line, g, text, softGlow, softFog, smokePlume, lightCone, tree, character, characterBack, characterSide, head, shade, mixHex, celShape, resolveLight, motionWave, groundShadowSvg,
+module.exports = { browKnit, withLW, ANCHOR, hull, lap, drapedKantha, limbPublic: (...a) => limb(...a), C, E, EXPR, POSES, SW, uid, resetUid: () => { UID = 0; }, el, path, circ, ell, rect, line, g, text, softGlow, softFog, smokePlume, lightCone, tree, character, characterBack, characterSide, head, shade, mixHex, celShape, resolveLight, motionWave, groundShadowSvg,
   sceneVillage, sceneInteriorNight, sceneDesert, sceneCargo, sceneField, sceneMember, sceneHospital, bubble, defsCommon, postFX,
   coconut, banana, haystack, goat, lantern, mudHouse, tinHouse, barWindow, W, H };

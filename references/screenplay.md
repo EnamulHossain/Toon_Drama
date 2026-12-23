@@ -36,7 +36,7 @@ A key starting with `_` is a note and is ignored.
 ```
 
 <!-- AUTO:counts -->
-214 location types · 200 props · 42 moving stage props · 114 animal species · 60 ready characters · 21 outfits
+214 location types · 207 props · 42 moving stage props · 114 animal species · 60 ready characters · 21 outfits
 <!-- /AUTO:counts -->
 
 ## Scene fields
@@ -180,6 +180,70 @@ Pictures of every pose, face, hand shape and walking style: `assets/motion_refer
 | `shocked:b:0.5` / `"face": {"b": "happy>sad@0.5"}` | the expression **changes** in the middle of the beat (0–1 = part of the beat, more than 1 = seconds) and blends smoothly |
 | `react:b:startle[:0.4]` | a short reaction while somebody else speaks: `startle flinch eyes_down look_away lean_in gasp sigh freeze recoil` |
 | `look:b>a:0.5` | turns the head towards a at that moment |
+
+### Two people, one action (`engine/duets.js`)
+
+Both run on ONE clock and their hands are aimed at each other or at the shared thing on every picture, so a push, a grip or a handover always meets. The first person acts, the second one answers. Write **one** verb, not two. `a` walks up by himself; the prop, the faces, the sound and the end state (who holds the thing now, who lies on the ground) come with it. A `face` of the beat wins over the built-in one. A longer beat repeats the middle (pats, blows, strokes) or holds the pose; give a beat at least the time shown. The thing can be swapped: `snatch_behind:a,b:suitcase`, `give_weapon:a,b:spade`.
+
+| Write | Meaning | Natural length, default thing |
+| --- | --- | --- |
+| `dig_together:a,b` | দুজনে মিলে গর্ত খোঁড়া | 2.8 s |
+| `dig_out:a,b` | মাটিচাপা মানুষকে খুঁড়ে বের করা | 5 s |
+| `dig_up_box:a,b` | পোঁতা বাক্স খুঁড়ে তোলা | 5.2 s |
+| `dig_trench:a,b` | পাশাপাশি পরিখা খোঁড়া | 2.8 s |
+| `tug_of_war:a,b` | দড়ি টানাটানি (গোড়ালি গেঁথে) | 4.4 s |
+| `give_secret:a,b[:prop]` | গোপন চিঠি গুঁজে দেওয়া | 3.2 s, letter |
+| `help_up:a,b` | হাত ধরে টেনে তোলা | 3.4 s |
+| `give_bouquet:a,b[:prop]` | ফুলের তোড়া দেওয়া | 3.8 s, bouquet |
+| `give_water:a,b[:prop]` | ক্লান্ত মানুষকে পানি খাওয়ানো | 4.2 s, glass |
+| `give_weapon:a,b[:prop]` | ভারী জিনিস/হাতিয়ার তুলে দেওয়া | 3.4 s, axe |
+| `snatch_behind:a,b[:prop]` | পেছন থেকে ব্যাগ ছিনতাই | 2.7 s, bag |
+| `snatch_letter:a,b[:prop]` | হাত থেকে চিঠি কেড়ে নেওয়া | 2.5 s, letter |
+| `disarm:a,b[:prop]` | হাতের অস্ত্র কেড়ে নেওয়া | 3 s, bamboo_stick |
+| `snatch_hat:a,b[:prop]` | মাথা থেকে মুকুট/টুপি ছিনিয়ে নেওয়া | 2.8 s, crown |
+| `snatch_falling:a,b[:prop]` | পড়ন্ত জিনিস অন্যজনের আগে ধরা | 2.5 s, crystal |
+| `hug_behind:a,b` | পেছন থেকে জড়িয়ে ধরা | 3.2 s |
+| `hug_reunion:a,b` | বহুদিন পর দেখা: ছুটে এসে আলিঙ্গন | 4 s |
+| `hug_comfort:a,b` | কাঁদতে থাকা মানুষকে বুকে নেওয়া | 3.6 s |
+| `bear_hug:a,b` | জাপটে ধরে শূন্যে তোলা | 3.8 s |
+| `hug_awkward:a,b` | অনিচ্ছায় এক হাতে জড়ানো | 3.2 s |
+| `break_lock:a,b` | মিলে তালা/শিকল ভাঙা | 4.2 s |
+| `break_up:c,a,b` (c = the one who steps in) | মারামারি থামিয়ে দুজনকে আলাদা করা | 3.8 s |
+| `tear_contract:a,b[:prop]` | সামনে দাঁড়িয়ে চুক্তিপত্র ছেঁড়া | 3.6 s, contract |
+| `break_door:a,b` | দুজনে মিলে বন্ধ দরজা ভাঙা | 4.2 s |
+| `break_fall:a,b` | পড়ে যাওয়া মানুষকে ধরে ফেলা | 3.6 s |
+| `block_punch:a,b` | ঘুষি ঠেকানো | 2.6 s |
+| `grapple:a,b` | মাটিতে ধস্তাধস্তি | 4 s |
+| `parry:a,b[:prop]` | তলোয়ারের কোপ ঠেকানো | 3.2 s, sword |
+| `push_clear:a,b` | বিপদ থেকে ধাক্কা দিয়ে সরানো | 3 s |
+| `hold_back:a,b` | আক্রমণ করতে যাওয়া মানুষকে আটকে রাখা | 3.6 s |
+| `chase_crowd:a,b[>x]` | ভিড়ের মধ্যে তাড়া করা | the distance |
+| `grab_collar:a,b` | কলার চেপে ধরা | 3.2 s |
+| `handcuff:a,b` | হাতকড়া পরানো | 3.4 s |
+| `trip:a,b` | দৌড়ানো মানুষকে ল্যাং মারা | 3.2 s |
+| `drag_partner:a,b[>x]` | আহত সঙ্গীকে টেনে সরানো | 2.6 s |
+| `cliff_pull:a,b` | খাদের কিনারা থেকে টেনে তোলা | 4.8 s |
+| `carry_back:a,b[>x]` | অচেতন মানুষকে পিঠে তুলে নেওয়া | 4.4 s |
+| `bandage:a,b` | ক্ষতে ব্যান্ডেজ বাঁধা | 4 s |
+| `boost_wall:a,b` | উঁচু দেয়াল পার করিয়ে দেওয়া | 4.6 s |
+| `shield:a,b` | বৃষ্টি/গুলি থেকে শরীর দিয়ে আড়াল করা | 3.8 s |
+| `carry_log:a,b[>x]` | দুজনে কাঁধে ভারী গুঁড়ি বওয়া | 3.4 s |
+| `row_sync:a,b[>x]` | তালে তালে নৌকা বাওয়া | 3 s |
+| `whisper:a,b` | কানে কানে গোপন পরিকল্পনা | 3.4 s |
+| `fix_collar:a,b` | টাই/কলার ঠিক করে দেওয়া | 3.6 s |
+| `teach_aim:a,b[:prop]` | নিশানা করা শেখানো (গুলতি) | 4 s, slingshot |
+| `wipe_tears:a,b` | গালের চোখের পানি মুছে দেওয়া | 3.6 s |
+| `pat_back:a,b` | পিঠ চাপড়ে সাহস দেওয়া | 3 s |
+| `rest_head:a,b` | কাঁধে মাথা রাখা | 3.6 s |
+| `feed_spoon:a,b` | চামচে তুলে খাওয়ানো | 3.8 s |
+| `argue:a,b` | আঙুল তুলে তর্ক | 4.2 s |
+| `beg:a,b` | হাঁটু গেড়ে ক্ষমা চাওয়া | 4 s |
+| `turn_away:a,b[>x]` | মুখ ফিরিয়ে চলে যাওয়া | the distance |
+| `stare:a,b` | চোখে চোখ রেখে তাকানো | 3.4 s |
+
+`shield:a,b:bullets` shows hits instead of rain. `row_sync` must open a scene at a `river`. `cliff_pull`, `boost_wall`, `break_door`, `break_lock` bring their own cliff, wall, door and chest, which stay until the scene ends. For `carry_log`, `carry_back` and `drag_partner`, `>x` says where they go. Holding hands while walking is `walk_hand:a,b>x`, a slap is `slap:a,b`.
+
+Small life of faces (eye jumps, brows that lift or knit) is automatic; `"micro": false` (film or beat) switches it off.
 
 Props (`engine/props.js` — usable in `hold`, `give`, and `insert: { type: "object", prop }`):
 - **Core:** `money kantha kantha_folded needle letter phone bag file baby sweets pot plate umbrella flower book glass roti_plate claw_plate floating_roti lantern spade`

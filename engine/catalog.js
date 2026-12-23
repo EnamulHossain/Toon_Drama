@@ -5,10 +5,10 @@
 //  Template: {who} {other} {to} {prop} … are filled in by the user; a part in [ ] is left out
 //  when its field is empty.   "walk:{who}>{to}[:{style}]"  ->  "walk:rafi>900:sad"
 // =====================================================================================
-const M = require('./motion'), { POSTURE } = require('./actions');
+const M = require('./motion'), { POSTURE } = require('./actions'), { DUETS } = require('./duets');
 const FIELDS = {
   who: { bn: 'কে', type: 'char' }, other: { bn: 'কার সাথে / কার দিকে', type: 'other' }, to: { bn: 'কোথায় (x, left, right বা চরিত্রের id)', type: 'place' },
-  side: { bn: 'দিক', type: 'pick', of: ['', 'left', 'right'] }, dir: { bn: 'কোন দিকে', type: 'pick', of: ['left', 'right', 'back', 'front'] },
+  third: { bn: 'আরেকজন', type: 'other' }, side: { bn: 'দিক', type: 'pick', of: ['', 'left', 'right'] }, dir: { bn: 'কোন দিকে', type: 'pick', of: ['left', 'right', 'back', 'front'] },
   style: { bn: 'হাঁটার ধরন', type: 'pick', of: ['', ...Object.keys(M.GAITS).filter(k => !['push', 'pull', 'back', 'climb', 'run'].includes(k))] },
   prop: { bn: 'জিনিস', type: 'prop' }, seat: { bn: 'কোথায় বসবে', type: 'pick', of: ['', 'sofa', 'chair', 'bench', 'bed', 'stool'] },
   veh: { bn: 'বাহন', type: 'pick', of: Object.keys(M.VEH) }, at: { bn: 'কখন (0–1 = লাইনের কত ভাগে)', type: 'time' },
@@ -20,6 +20,20 @@ const g1 = (v, bn, o) => [v, bn, `${v}:{who}`, D(`${v}:a`, o)];
 const react = (k, bn) => [`react_${k}`, bn, `react:{who}:${k}[:{at}]`, D(`react:a:${k}:0.3`, { dur: 2.4, w: 420, y: 560, cast: ['a@960'] })];
 const face = (k, bn) => [k, bn, `${k}:{who}[:{at}]`, D(`${k}:a:0.25`, { dur: 2.2, w: 300, y: 530, cast: ['a@960'] })];
 const two = ['a@800', 'b@1120'];
+const DUET_GROUPS = [
+  ['একসাথে খোঁড়া', ['dig_together', 'dig_out', 'dig_up_box', 'dig_trench', 'tug_of_war']], ['হাতে তুলে দেওয়া', ['give_secret', 'help_up', 'give_bouquet', 'give_water', 'give_weapon']],
+  ['ছিনিয়ে নেওয়া', ['snatch_behind', 'snatch_letter', 'disarm', 'snatch_hat', 'snatch_falling']], ['আলিঙ্গন', ['hug_behind', 'hug_reunion', 'hug_comfort', 'bear_hug', 'hug_awkward']],
+  ['ভাঙা ও থামানো', ['break_lock', 'break_up', 'tear_contract', 'break_door', 'break_fall']], ['লড়াই ও প্রতিরোধ', ['block_punch', 'grapple', 'parry', 'push_clear', 'hold_back']],
+  ['ধরা ও পালানো', ['chase_crowd', 'grab_collar', 'handcuff', 'trip', 'drag_partner']], ['সাহায্য ও উদ্ধার', ['cliff_pull', 'carry_back', 'bandage', 'boost_wall', 'shield']],
+  ['যৌথ কাজ', ['carry_log', 'row_sync', 'whisper', 'fix_collar', 'teach_aim']], ['স্নেহ ও যত্ন', ['wipe_tears', 'pat_back', 'rest_head', 'feed_spoon']], ['তর্ক ও নাটকীয়তা', ['argue', 'beg', 'turn_away', 'stare']],
+];
+const duetItem = (n) => {
+  if (n === 'chase_crowd') return [n, 'ভিড়ের মধ্যে তাড়া করা', 'chase_crowd:{who},{other}[>{to}]', D('chase_crowd:a,b>1500', { cast: ['a@420', 'b@620', 'w@900', 's@1160'], dur: 3.4, w: 1300 })];
+  if (n === 'turn_away') return [n, 'মুখ ফিরিয়ে চলে যাওয়া', 'turn_away:{who},{other}[>{to}]', D('turn_away:a,b', { cast: ['a@820', 'b@1000'], dur: 5, w: 900, x: 760 })];
+  const s = DUETS[n], w = s.order ? 'c' : 'a', trip = s.travel || s.glide;
+  return [n, s.bn, `${n}:${s.order ? '{who},{other},{third}' : '{who},{other}'}${trip ? '[>{to}]' : ''}${s.prop ? '[:{prop}]' : ''}`,
+    D(s.order ? `${n}:w,a,b` : `${n}:a,b`, { cast: s.order ? ['a@860', 'b@1060', 'w@1300'] : ['a@880', `b@${880 + Math.round(Math.abs(s.gap) * 1.2)}`], dur: s.d + (s.travel ? s.travel.dist / s.travel.v : 0) + 0.1, w: trip || n === 'trip' || n === 'hug_reunion' ? 1150 : 760, ...(s.glide ? { loc: 'river' } : {}) })];
+};
 const GROUPS = [
   ['হাঁটাচলা', [
     ['walk', 'হেঁটে যাওয়া', 'walk:{who}>{to}[:{style}]', D('walk:a>1200', { cast: ['a@720'], w: 760 })],
@@ -58,6 +72,8 @@ const GROUPS = [
     ['headload', 'মাথায় বোঝা', 'headload:{who}:{prop}', D(['headload:s:fruit_basket', 'walk:s>1240'], { cast: ['s@680'], w: 800 }), { prop: 'fruit_basket' }], ['push', 'ঠেলা', 'push:{who}>{to}[:{prop}]', D('push:a>1160', { cast: ['a@600'], dur: 4, w: 1080 })], ['pull', 'টানা', 'pull:{who}>{to}[:{prop}]', D('pull:a>760', { cast: ['a@1060'], dur: 4, w: 1000 })],
     ['open_door', 'দরজা খোলা', 'open_door:{who}', D('open_door:a', { loc: 'courtyard', cast: ['a@700'], x: 860, w: 760, y: 600, dur: 4 })], ['close_door', 'দরজা লাগানো', 'close_door:{who}', D('close_door:a', { pre: ['open_door:a'], preDur: 4, loc: 'courtyard', cast: ['a@700'], x: 860, w: 760, y: 600, dur: 2 })],
   ]],
+  // the two-person choreography of duets.js: names, templates and demos come from there
+  ...DUET_GROUPS.map(([bn, names]) => [bn, names.map((n) => duetItem(n))]),
   ['যানবাহন', [
     ['ride_rickshaw', 'রিকশা', 'ride:{who},{other}:rickshaw>{to}', D('ride:w,b:rickshaw>1340', { cast: ['w@600', 'b@420'], w: 1280, dur: 5 })], ['ride_cycle', 'সাইকেল', 'ride:{who}:cycle>{to}', D('ride:a:cycle>1300', { cast: ['a@600'], dur: 4, w: 1150 })],
     ['ride_boat', 'নৌকা', 'ride:{who},{other}:boat>{to}', D('ride:w,b:boat>1000', { loc: 'river', cast: ['w@500', 'b@300'], x: 800, y: 620, w: 1100, dur: 7 })], ['ride_off', 'চড়ে চলে যাওয়া', 'ride:{who}:{veh}>off', D('ride:a:cycle>off', { cast: ['a@700'], dur: 5, w: 1500 }), { veh: 'cycle' }], ['get_off', 'নেমে পড়া', 'get_off:{who}', D('get_off:a', { pre: ['ride:a:cycle'], cast: ['a@900'], dur: 1.8 })],

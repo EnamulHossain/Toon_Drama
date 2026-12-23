@@ -1,7 +1,7 @@
 # Environment design (`engine/envs.js`)
 
 <!-- AUTO:counts -->
-214 location types · 200 props · 42 moving stage props · 114 animal species · 60 ready characters · 21 outfits
+214 location types · 207 props · 42 moving stage props · 114 animal species · 60 ready characters · 21 outfits
 <!-- /AUTO:counts -->
 
 **Choosing a place:** pick the type from the story (lists below), then look in [§9](#9-what-each-location-offers) whether it has the door or seat your acting needs.

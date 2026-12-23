@@ -19,7 +19,7 @@ const { PROFILES: BODY_PROFILES } = require('./body_profile');
 const { DYN } = require('./anim_props');
 const TOPICS = require('./topics');
 const LT = require('./lighting');
-const TOONFX = require('./toonfx');
+const TOONFX = require('./toonfx'), DUETS = require('./duets');
 const M = require('./motion');
 const PH = require('./physics');
 const { resolveActions, warn } = require('./actions');
@@ -413,7 +413,7 @@ function build(cfg) {
   function buildSubCuts(b, d, st0) {
     if (b.insert || Array.isArray(b.split) || b.autoSplit === false || b.sc.autoSplit === false || SPraw.autoSplit === false) return null;
     if (d < 2.6 || /^(drone_pan|pan|follow)/.test(String(b.move ?? ''))) return null;
-    const TWO_ACTS = new Set(['snatch', 'give', 'hug', 'slap', 'shove', 'grab_shoulder', 'fight', 'console']);
+    const TWO_ACTS = new Set(['snatch', 'give', 'hug', 'slap', 'shove', 'grab_shoulder', 'fight', 'console', 'duet']);
     const WIDE_ACTS = new Set(['descend', 'climb_out', 'step_up', 'ascend', 'fall', 'faint', 'lie_down', 'open_door']);
     const MED_ACTS = new Set(['pick', 'put']);
     const evs = [];
@@ -422,6 +422,7 @@ function build(cfg) {
         const act = sg.act;
         if (!act || sg.kind === 'set') continue;
         // Skip passive mirror partners when active partner already represents the same exchange
+        if (act === 'duet' && (sg.role !== (DUETS.DUETS[sg.duet].order ?? ['a'])[0] || sg.trav || sg.glide || ['cliff_pull', 'boost_wall', 'hug_reunion', 'trip', 'push_clear', 'break_door'].includes(sg.duet))) continue;      // big moves stay in the picture of the beat
         if (act === 'take' || act === 'snatched' || act === 'shaken' || act === 'shoved') continue;
         let shot = null, on = id, focus = null, punchZoom = null, angle = null, yShift = 0, impactShake = false;
         if (TWO_ACTS.has(act)) {
@@ -829,6 +830,37 @@ function build(cfg) {
     ov.propAngle = angleDeg;
     return true;
   }
+  /** where everybody of a duet is, for the hands and the shared things (duets.js) */
+  function duetEnv(b, st, sg, lt) {
+    const k = b.kit, pe = {}; for (const [r, i] of Object.entries(sg.w0.ids)) { const s = st[i]; pe[r] = { x: s.x, y: groundY(k, s), u: unitOf(k, i, s), dir: s.dir || 1, rig: s.view === 'side' ? s.rig : { ...M.RIG.stand } }; }
+    const sp = DUETS.DUETS[sg.duet], t = lt - sg.t0, T = sg.t1 - sg.t0, env = { pe, x0: sg.w0.x0, y0: pe.a.y, u: sg.unit, fwd: sg.fwd, glide: sg.glide ? sg.glide * M.travel(clamp(t, 0, T), T) : 0 };
+    DUETS.propsAt(sp, env, t, T, sg.base); return { sp, env, t, T };
+  }
+  function duetArms(b, id, st, s, lt, ov) {
+    const sg = s.seg, { sp, env, t, T } = duetEnv(b, st, sg, lt), p = env.pe[sg.role], hs = sp.hand?.[sg.role];
+    delete ov.propSvg; delete ov.propLock; delete ov.propHand; delete ov.handToL; delete ov.handToR; ov.poseL = ov.poseR = 'down'; ov.handToN = ov.handToF = undefined;
+    ov.touch = [];
+    if (s.duetFace) { const q = s.duetFace; ov.headTilt = (ov.headTilt ?? 0) + (q.tilt ?? 0) * sg.fwd; ov.headDx = (ov.headDx ?? 0) + (q.hx ?? 0) * sg.fwd; ov.headDy = (ov.headDy ?? 0) + (q.hy ?? 0); ov.lean = (ov.lean ?? 0) + (q.lean ?? 0) * sg.fwd; ov.lidAdd = (ov.lidAdd ?? 0) + Math.abs(q.tilt ?? 0) * 0.02; }
+    for (const f of ['N', 'F']) {
+      const h = DUETS.hand(sp, sg.role, f, env, t, T, sg.base); if (!h) continue;
+      if (s.view !== 'side') { const x = (h[0] - p.x) / p.u, key = x >= 0 ? 'handToR' : 'handToL'; if (!ov[key]) ov[key] = [x, (h[1] - p.y) / p.u, h[2], sg.front ? -1 : 1]; continue; }      // the arm on that side, never across the chest
+      ov['handTo' + f] = [(h[0] - p.x) / p.u, (h[1] - p.y) / p.u, h[2], h[3]];
+      const on = h[4], grip = on && typeof on[0] === 'string' && on[0][0] === 'p', shape = hs?.[f === 'N' ? 0 : 1] ?? (grip ? 'grip' : on && typeof on[0] === 'string' ? (on[0] === 'm' ? 'grip' : 'flat') : null);
+      if (shape && h[2] > 0.35) ov[(f === 'N') === (s.dir > 0) ? 'handR' : 'handL'] = shape;
+      if (grip && h[2] > 0.97) ov.touch.push({ x: h[0], y: h[1], rot: env.props[+on[0].slice(1) + (env.shift ?? 0)].rot * p.dir, f });
+    }
+    ov.rigArms = true;
+  }
+  /** the shared things and effects of the duets of this moment: half = 'back' | 'front' */
+  function duetThings(b, st, sg, lt, T, half) {
+    const { sp, env, t, T: L0 } = duetEnv(b, st, sg, lt), o = { duet: sg.duet, prop: sg.prop, arg: sg.arg, T, t, u: clamp(t / L0), dur: L0, base: sg.base };
+    let s = env.props.filter(p => (p.sp.layer === 'back' || p.tau < (p.sp.behind ?? -1)) === (half === 'back')).map(p => DUETS.drawProp(p, env, o)).join('');
+    if (half === 'front') {
+      for (const [r, i] of Object.entries(sg.w0.ids)) if (st[i].vis && st[i].view === 'side') { const ov = {}; duetArms(b, i, st, st[i], lt, ov); for (const h of ov.touch) if (h.f === 'N') s += g([-3, 0, 3].map(y => ell(0, y, 4.4, 1.9, chars[i].skin ?? L.C.skin, { sw: 1.2 })).join(''), `translate(${h.x.toFixed(1)} ${h.y.toFixed(1)}) scale(${env.pe[r].u.toFixed(3)}) rotate(${h.rot.toFixed(1)})`); }      // fingers close over what is held
+      s += DUETS.drawFx(sp, env, o);
+    }
+    return s;
+  }
   /** hands that must meet something in the world: another hand, a box, a door handle, a friend's back */
   function armsToTargets(b, id, st, s, lt, ov, T = 0) {
     const k = b.kit, u = unitOf(k, id, s), gy = groundY(k, s), sg = s.seg;
@@ -919,6 +951,7 @@ function build(cfg) {
   }
   function drawItem(it, k, T) {
     const u = it.u, y = k.floor + (it.yOff ?? 0) * k.sc;
+    if (it.kind === 'duetset') return DUETS.drawSet(it, T);
     if (it.kind === 'stairs') {
       let s = '', d = `M ${it.x0 + it.dir * it.half * 0.5} ${y}`;
       for (let j = 1; j <= it.n; j++) { const yy = y - j * it.rise, xe = j === it.n ? it.x0 + it.dir * (it.half * it.n + 150 * u) : it.x0 + it.dir * it.half * (j + 0.5); d += ` L ${it.x0 + it.dir * it.half * (j - 0.5)} ${yy} L ${xe} ${yy}`; s += line(it.x0 + it.dir * it.half * (j - 0.5), yy + 6, xe, yy + 6, { stroke: '#8d7a64', sw: 2, op: 0.5 }); }
@@ -971,12 +1004,13 @@ function build(cfg) {
     const lookTo = s.look ?? (b.speaker && !isSp && st[b.speaker]?.vis ? b.speaker : isSp && b.listener ? b.listener : null);
     ov.look = typeof lookTo === 'number' ? lookTo : lookTo && st[lookTo] ? Math.sign(st[lookTo].x - s.x) * 0.9 : (s.walking ? s.dir : 0);
     if (b.facing && b.facing[id]) ov.facing = b.facing[id];
-    let headLook = ov.look;                                                           // the eyes get there first, the head follows a moment later
-    for (const x of a) if (x.type === 'lookat' && x.id === id && lt >= x.at) { const z = x.look === null ? 0 : typeof x.look === 'number' ? x.look : st[x.look] ? Math.sign(st[x.look].x - s.x) * 0.9 : 0; ov.look = nums(ov.look, z, sm((lt - x.at) / 0.14)); headLook = nums(headLook, z, sm((lt - x.at - 0.09) / 0.38)); }
+    let turnArc = 0, headLook = ov.look;                                                           // the eyes get there first, the head follows a moment later
+    for (const x of a) if (x.type === 'lookat' && x.id === id && lt >= x.at) { const z = x.look === null ? 0 : typeof x.look === 'number' ? x.look : st[x.look] ? Math.sign(st[x.look].x - s.x) * 0.9 : 0; ov.look = nums(ov.look, z, sm((lt - x.at) / 0.14)); const h0 = headLook, hu = clamp((lt - x.at - 0.09) / 0.42); headLook = nums(headLook, z, sm(hu)); if (Math.abs(z - h0) > 0.5) turnArc = Math.sin(Math.PI * hu); }
     const calm = s.fg ? 1 - s.fg.k : 1, seated = s.post !== 'stand' || s.lift > 8, yaw0 = clamp(headLook * (seated ? 0.3 : 0.46), -0.46, 0.46) * calm, turn0 = clamp(headLook * 0.56, -0.56, 0.56) * calm;   // in talk the whole body opens towards the other: a 3/4 view
     if (!ov.facing) { const fk = s.faceK ?? 0; ov.faceTurn = nums(turn0, s.dir * 0.9, fk); ov.yaw = nums(yaw0, s.dir * 0.65, fk); }
     else if (ov.facing === '3/4R' || ov.facing === '3/4L') ov.yaw = ov.facing === '3/4R' ? 0.6 : -0.6;
     if (s.fg) ov.look *= calm;
+    if (turnArc > 0.01) { ov.headDy = 2.6 * turnArc; if (turnArc > 0.8) ov.blink = true; }      // a head turns through a shallow arc, and the eyes blink on the way
     if (s.head34) ov.head34 = s.head34;
     const tm = b.sc.time ?? locs[b.sc.location].time ?? 'day';
     const fxS = b.stageFx ?? [];
@@ -1045,8 +1079,9 @@ function build(cfg) {
       if (x.id !== id && x.a !== id && x.b !== id) continue;
       if (['lookat', 'expr', 'react'].includes(x.type)) continue;
       const q = lt - (x.t0 ?? 0), gw = Math.min(sm((lt - (x.t0 ?? 0)) / 0.3), x.t1 === undefined ? 1 : sm((x.t1 - lt) / 0.25));      // gestures rise and settle, they never snap
+      const ga = SPraw.smooth === false ? gw : M.swingTo(q) * (x.t1 === undefined ? 1 : sm((x.t1 - lt) / 0.25));                     // the arms: a small move back first, a little past the pose, then they settle
       if (lt < (x.t0 ?? 0) || gw <= 0) continue;
-      const bf = gw < 1 ? { ...ov } : null;
+      const bf = gw < 1 || q < 0.75 ? { ...ov } : null;
       const toward = x.to && st[x.to] ? Math.sign(st[x.to].x - s.x) : 1;
       const arm = toward < 0 ? 'poseL' : 'poseR';
       if (x.type === 'point' || x.type === 'pointing') { ov[arm] = 'point'; ov[arm === 'poseL' ? 'handL' : 'handR'] = 'pointing'; }
@@ -1220,7 +1255,7 @@ function build(cfg) {
       if (x.type === 'shrug') { const q = Math.sin(Math.PI * clamp((lt - (x.t0 ?? 0)) / 1.3)); ov.poseL = [12 + 22 * q, 8 + 72 * q]; ov.poseR = [12 + 22 * q, 8 + 72 * q]; ov.headTilt = 6 * q; }
       if (x.type === 'salam') { ov.poseR = [34, -152]; ov.handR = 'flat'; ov.headDy = 3; }
       if (bf) { // blend with what the body was doing before
-        for (const p of ['poseL', 'poseR']) if (ov[p] !== bf[p]) { const p0 = angOf(bf[p]), p1 = angOf(ov[p]); ov[p] = [p0[0] + (p1[0] - p0[0]) * gw, p0[1] + (p1[1] - p0[1]) * gw]; }
+        for (const p of ['poseL', 'poseR']) if (ov[p] !== bf[p]) { const p0 = angOf(bf[p]), p1 = angOf(ov[p]); ov[p] = [p0[0] + (p1[0] - p0[0]) * ga, p0[1] + (p1[1] - p0[1]) * ga]; }
         for (const n of ['headDx', 'headDy', 'headTilt', 'lookY', 'lidAdd']) if (ov[n] !== undefined && ov[n] !== bf[n]) ov[n] = (bf[n] ?? 0) + (ov[n] - (bf[n] ?? 0)) * gw;
         if (gw < 0.45) for (const n of ['propSvg', 'propHand', 'handL', 'handR']) ov[n] = bf[n];
       }
@@ -1233,6 +1268,7 @@ function build(cfg) {
     }
     if (inHand && ov.propHand === 'C' && !ov.propLock && (ov.poseL === 'hold') !== (ov.poseR === 'hold')) ov.propHand = ov.poseL === 'hold' ? 'L' : 'R';   // one hand gestures, the other keeps the thing
     armsToTargets(b, id, st, s, lt, ov, c.T);
+    if (s.seg?.act === 'duet') duetArms(b, id, st, s, lt, ov);
     if (o.prop === 'stick' && !ov.poseR && !s.walking) ov.poseR = [14, 4];
     if (!isSp && b.speaker && st[b.speaker]?.vis && !s.sleep && !s.walking && !['angry', 'shocked', 'sad', 'crying'].includes(expr) && ov.headDy == null) {
       for (const t of stopsOf(spkOf(b.speaker, b))) { const q = c.T - t - 0.1; if (q > 0 && q < 0.6 && t > b.T0) ov.headDy = Math.sin(q * Math.PI / 0.6) * 3.2; }   // "mm": a small nod when the other finishes a phrase
@@ -1270,6 +1306,17 @@ function build(cfg) {
     }
     return ov;
   }
+  /** the small life of a face: the eyes jump a little from point to point, now and then the brows lift or knit */
+  const MICRO = { neutral: [0.13, 1], talking: [0.13, 1], happy: [0.12, 1], angry: [0.05, -1], determined: [0.05, -1], annoyed: [0.09, -1], sad: [0.07, 0.6], crying: [0.05, 0.6], worried: [0.24, -0.7], scared: [0.3, 0.8], confused: [0.22, -0.8], shy: [0.18, 0.6], sick: [0.05, -0.5], shocked: [0.05, 0], surprised: [0.08, 0.4], smug: [0.08, 0.8] };
+  function microFace(b, id, ov, expr, c, isSp) {
+    const [amp, lift] = MICRO[expr] ?? [0.1, 0.8], sd = id.length * 7.1 + id.charCodeAt(0) + id.charCodeAt(id.length - 1) * 3.3, step = 0.92, q = c.T / step + hash(sd), k = Math.floor(q);
+    const spot = (n, z) => hash(n * 12.9 + sd + z) < 0.35 ? 0 : (hash(n * 7.7 + sd * 1.3 + z) - 0.5) * 2, j = sm((q - k) * step / 0.06);      // a jump takes 2 frames, then the eyes rest
+    ov.eyeDx = +(nums(spot(k - 1, 1), spot(k, 1), j) * amp).toFixed(3); ov.eyeDy = +(nums(spot(k - 1, 2), spot(k, 2), j) * amp * 0.8).toFixed(3);
+    const per = 2.9, bq = c.T / per + hash(sd * 2.1), bk = Math.floor(bq), bt = (bq - bk) * per - hash(bk * 3.1 + sd) * 1.6, on = hash(bk * 5.3 + sd * 0.7) < 0.6 ? sm(bt / 0.14) * sm((1.05 - bt) / 0.4) : 0;
+    let i = on * lift * 2.3, o = on * lift * (lift > 0 ? 1.5 : -0.5);
+    if (isSp && ov.spk !== undefined) { const st0 = strokeAt(ov.spk, c.T, b.T0); if (st0) { i += st0.e * (lift < 0 ? -1.8 : 1.8); o += st0.e * (lift < 0 ? 0.6 : 1.7); } }    // the brows lean on the stressed word too
+    if (i || o) ov.browMicro = [+i.toFixed(2), +o.toFixed(2)];
+  }
   // Head movement while talking, by mood. nod = lean on a stressed word, sway = slow idle drift, tilt = head tilt on a stressed word,
   // low = head held down (px), lookY = eyes lowered. Beat "talk": still | low | calm | normal | lively overrides the mood.
   const HEADTALK = {
@@ -1289,12 +1336,15 @@ function build(cfg) {
     const expr = ov.expr;
     const lookTo = s.look ?? (b.speaker && !isSp && st[b.speaker]?.vis ? b.speaker : isSp && b.listener ? b.listener : null);
     const floorBlend = s.mat ?? (s.floor ? 1 : 0);
-    if (!b.newScene && b.prevBeat && b.prevBeat.s1[id]?.vis && lt < 0.3 && !s.seg && !s.walking && !s.ride && !s.carried) { // carry the pose over from the beat before
+    if (!b.newScene && b.prevBeat && b.prevBeat.s1[id]?.vis && lt < 0.5 && !s.seg && !s.walking && !s.ride && !s.carried) { // carry the pose over from the beat before
       const pb = b.prevBeat, prevLt = Math.max(0, D(pb) - 0.02), ps = stateAt(pb, prevLt);
       if (ps[id]?.vis && ps[id].view === s.view) {
         const pOv = computePose(pb, id, ps, { ...c, T: pb.T1 - 0.02, ta: -1 }, prevLt), tB = sm(lt / 0.3);
         for (const p of ['poseL', 'poseR']) { const l0 = angOf(pOv[p]), l1 = angOf(ov[p]); if (pOv[p] !== ov[p]) ov[p] = [l0[0] + (l1[0] - l0[0]) * tB, l0[1] + (l1[1] - l0[1]) * tB]; }
-        for (const n of ['headTilt', 'headDx', 'headDy', 'lean', 'faceTurn', 'yaw', 'look', 'lookY', 'lidAdd']) if (typeof (pOv[n] ?? 0) === 'number' && typeof (ov[n] ?? 0) === 'number' && (pOv[n] ?? 0) !== (ov[n] ?? 0)) ov[n] = (pOv[n] ?? 0) + ((ov[n] ?? 0) - (pOv[n] ?? 0)) * tB;
+        // a turn: the eyes go first, then the head, the body last
+        const eyesW = sm(lt / 0.15), headW = sm((lt - 0.04) / 0.36), bodyW = sm((lt - 0.08) / 0.4), pace = { look: eyesW, lookY: eyesW, lidAdd: eyesW, faceTurn: headW, yaw: bodyW, lean: bodyW }, far = Math.abs((ov.faceTurn ?? 0) - (pOv.faceTurn ?? 0));
+        for (const n of ['headTilt', 'headDx', 'headDy', 'lean', 'faceTurn', 'yaw', 'look', 'lookY', 'lidAdd']) if (typeof (pOv[n] ?? 0) === 'number' && typeof (ov[n] ?? 0) === 'number' && (pOv[n] ?? 0) !== (ov[n] ?? 0)) ov[n] = (pOv[n] ?? 0) + ((ov[n] ?? 0) - (pOv[n] ?? 0)) * (pace[n] ?? tB);
+        if (far > 0.4) { const arc = Math.sin(Math.PI * clamp((lt - 0.04) / 0.36)); ov.headDy = (ov.headDy ?? 0) + 2.4 * arc; if (arc > 0.82) ov.blink = true; }
       }
     }
     const physOn = SPraw.physics !== false && b.physics !== false;
@@ -1338,6 +1388,7 @@ function build(cfg) {
       }
     }
     if (s.sleep && s.lie) ov.exprOverride = { ...ov.exprOverride, lid: 0.95 };
+    if (SPraw.micro !== false && b.micro !== false && !s.sleep && !isPoss && !s.uncanny) microFace(b, id, ov, expr, c, isSp);
     const y = baseFloor + floorBlend * 34 * sc * ageScale;
     let view = s.view, vdir = s.dir;
     if (view === 'front' && !s.seg) { // "facing" of the beat turns the whole body
@@ -1381,7 +1432,9 @@ function build(cfg) {
     const activeZ = (k.anchors?.().zones ?? []).find(z => z.id === s.zone || ((s.elev ?? 0) < -12 && z.elev < 0 && s.x >= z.x - 24 && s.x <= z.x2 + 24));
     const pitClip = activeZ && activeZ.clipBottom && (s.elev ?? 0) < -8;
     const actorOpts = { ...ov, __draw: drawFn, light: cLight, wind: cWind, seed: (id.length * 7.3 + (id.charCodeAt(0) || 0) * 0.41), ...(lit ? {} : { noCel: true, noRim: true }), shDx: shV.dx, shSc: shV.sc, shOp: shV.op, noShadow: s.floor || s.sit || s.seat || s.bedK > 0 || !!s.ride || !!s.mounting || s.carried > 0.1 || !!activeZ?.occlude };
+    if (c.only) actorOpts.only = c.only;
     const actorSvg = LT.wrap(sq(P.actor(o, actorOpts, c, 0, 0, sc * ageScale / (o.__scale ?? 1), (id.length * 7) % 11), cx, y), lit, cx, 9 * sc * ageScale, L.uid, { skipCel: !!cLight });
+    if (c.only) return actorSvg;
     if (pitClip) {
       const cpId = L.uid('zclip'), clipTop = -400, clipBot = (activeZ.rimY ?? (k.floor - 90)) + 52;
       svg += `<clipPath id="${cpId}"><rect x="${Math.round(activeZ.x - 160)}" y="${clipTop}" width="${Math.round((activeZ.x2 - activeZ.x) + 320)}" height="${Math.round(clipBot - clipTop)}"/></clipPath>` + g(actorSvg, null, { clip: `url(#${cpId})` });
@@ -1502,7 +1555,7 @@ function build(cfg) {
     const otsMain = [].concat(b.on ?? b.speaker ?? [])[0], otsId = b.shot === 'ots' && st[otsMain] ? overOf(b, st, otsMain) : b.ots ?? null;
     const order = Object.keys(st).sort((p, q) => ((st[p].zScale ?? 1) + (st[p].carried > 0.3 ? 0.006 : 0)) - ((st[q].zScale ?? 1) + (st[q].carried > 0.3 ? 0.006 : 0)) || (chars[p].__animal ? 0 : 1) - (chars[q].__animal ? 0 : 1) || (st[p].lie ? -1 : 0));
     const here = items.filter(it => it.si === b.si && c.T >= it.t0 && c.T < it.t1);
-    for (const it of here) if (it.kind === 'veh') continue; else if (it.kind === 'stairs' || it.kind === 'door' || it.kind === 'envdoor' || (it.zScale ?? 1) < 1) scene += drawItem(it, k, c.T);
+    for (const it of here) if (it.kind === 'veh') continue; else if (it.kind === 'stairs' || it.kind === 'door' || it.kind === 'envdoor' || it.kind === 'duetset' || (it.zScale ?? 1) < 1) scene += drawItem(it, k, c.T);
     for (const id of order) { const sg = st[id].seg; if (sg?.load) { const un = unitOf(k, id, st[id]); scene += drawItem({ ...sg.load, kind: 'load', u: un, yOff: st[id].yOff, x: st[id].x + st[id].dir * (sg.load.pull ? -1 : 1) * 130 * un }, k, c.T); } }
     for (const it of here) if (it.kind === 'load') scene += drawItem(it, k, c.T);
     const cart = (it, half) => { // vehicles: one half behind the riders, one in front
@@ -1514,7 +1567,9 @@ function build(cfg) {
     const drawn = new Set(), carts = here.filter(it => it.kind === 'veh').map(it => ({ it, on: Object.entries(it.riders).sort((p, q) => q[0].localeCompare(p[0])).map(e => e[1]).filter(i => st[i]?.ride || st[i]?.mounting) }));
     for (const v of carts) if (!v.on.length) scene += cart(v.it, 'back') + cart(v.it, 'front');
     const doStr = [].concat(b.do ?? []).join(' ');
-    const intimate = /\b(hug|give|fight|console|support|hold_child|walk_hand|walk_with):/.test(doStr);
+    const intimate = /\b(hug|give|fight|console|support|hold_child|walk_hand|walk_with):/.test(doStr) || Object.values(st).some(s => s.seg?.act === 'duet');
+    const duos = [...new Set(order.map(i => st[i]?.seg).filter(q => q?.act === 'duet').map(q => q.w0))].map(w0 => ({ w0, sg: st[w0.ids.a].seg?.act === 'duet' ? st[w0.ids.a].seg : null })).filter(q => q.sg);
+    for (const { w0, sg } of duos) { const ids = Object.values(w0.ids), fr = w0.ids[DUETS.DUETS[sg.duet].front ?? 'b'], at = Math.max(...ids.map(i => order.indexOf(i))); for (const i of ids) order[order.indexOf(i)] = null; const rest = order.slice(0, at + 1).filter(Boolean), tail = order.slice(at + 1).filter(Boolean); order.length = 0; order.push(...rest, ...ids.filter(i => i !== fr), fr, ...tail); }
     const pushMap = (physOn && !intimate && !b.busDepart) ? PH.resolveCrowdPush(order.filter(id => st[id]?.vis && !chars[id].__animal && !st[id].sit && !st[id].floor).map(id => ({ id, x: st[id].x, yOff: st[id].yOff, sc: k.sc * (st[id].zScale ?? 1), elbow: doStr.includes(`akimbo:${id}`) }))) : {};
     const cPush = { ...c, pushMap, envState };
     const envZones = k.anchors?.().zones ?? [];
@@ -1529,7 +1584,15 @@ function build(cfg) {
     const drawActors = (ids) => {
       for (const id of ids) if ((id !== otsId || id === b.speaker) && !drawn.has(id)) {
         const v = carts.find(w => w.on.includes(id));
-        if (!v) { scene += drawChar(b, id, st, cPush, lt); continue; }
+        const du = duos.find(q => Object.values(q.w0.ids).includes(id));
+        if (du) { // the shared things go between and over the people who hold them; an arm around somebody lies on top
+          const ids = Object.values(du.w0.ids), l = ids.map(i => order.indexOf(i)), at = order.indexOf(id), sp = DUETS.DUETS[du.sg.duet];
+          if (at === Math.min(...l)) scene += duetThings(b, st, du.sg, lt, c.T, 'back');
+          scene += drawChar(b, id, st, cPush, lt);
+          if (at === Math.max(...l)) { for (const r of sp.over ?? []) if (st[du.w0.ids[r]].view === 'side') scene += drawChar(b, du.w0.ids[r], st, { ...cPush, only: 'armN' }, lt); scene += duetThings(b, st, du.sg, lt, c.T, 'front'); }
+          continue;
+        }
+        if (!v) { scene += drawChar(b, id, st, cPush, lt); const hg = st[id].seg; if (hg?.act === 'hug' && st[id].view === 'side' && st[hg.other]?.view === 'side' && order.indexOf(hg.other) < order.indexOf(id)) scene += drawChar(b, hg.other, st, { ...cPush, only: 'armN' }, lt); continue; }      // an arm around somebody lies on top of them
         scene += cart(v.it, 'back'); for (const r of v.on) { scene += drawChar(b, r, st, cPush, lt); drawn.add(r); } scene += cart(v.it, 'front');
       }
     };
@@ -1830,6 +1893,7 @@ function build(cfg) {
       for (const segs of Object.values(b.tl ?? {})) for (const sg of segs ?? []) {
         const sd = Math.max(0.1, (sg.t1 ?? 0) - (sg.t0 ?? 0));
         if (sg.act === 'snatch') addSync('thud', sg.t0 + sd * 0.42, 0.9);
+        if (sg.act === 'duet' && sg.role === 'a') { const sp = DUETS.DUETS[sg.duet]; for (const [tau, nm, late = 0, vol = 0.85] of sp.sfx ?? []) for (const q of DUETS.times(sp, tau, sd, sg.base)) addSync(nm, sg.t0 + q + (late || 0), vol); }
         if (sg.act === 'faint' || sg.act === 'fall') addSync('thud_heavy', sg.t0 + sd * 0.78, 0.95);
         if (sg.act === 'descend') addSync('step_hit', sg.t0 + sd * 0.76, 0.65);
         if (sg.act === 'climb_out') addSync('step_hit', sg.t0 + sd * 0.65, 0.6);

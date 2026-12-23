@@ -8,9 +8,9 @@ const fs = require('fs'), path = require('path'), { spawnSync } = require('child
 const EMO = () => require('./actions').EXPRS;
 const TIME_NAMES = ['morning', 'day', 'golden', 'dusk', 'night', 'evening', 'sunset', 'afternoon', 'noon', 'dawn', 'midnight'];
 const KNOWN = {
-  top: 'title bubbles titleCard endCard endMusic endStinger characters locations voice narrator scenes fix gaps gestures cuts library intro recap toon grade lighting reactions tail autoSound skipLines levels physics description soundNotes notes vertical aspect episode language plan autoSplit validateActions',
+  top: 'title bubbles titleCard endCard endMusic endStinger characters locations voice narrator scenes fix gaps gestures cuts library intro recap toon grade lighting reactions tail autoSound skipLines levels physics description soundNotes notes vertical aspect episode language plan autoSplit validateActions micro smooth',
   scene: 'location time weather toon cast mood music memory transition ambience acoustics grade lighting particles dof physics tint title name beats note notes autoSplit envState soundProfile',
-  beat: 'by say lines vo emotion face facing fx shot on ots move ease dof particles style bubbleStyle gesture do insert sfx dur pause transition split splitLoc grade lighting physics jcut lcut lowerThird angle toon talk vignette reactions shake note notes autoSplit possessed envState silenceDrop voiceFx autoSound',
+  beat: 'by say lines vo emotion face facing fx shot on ots move ease dof particles style bubbleStyle gesture do insert sfx dur pause transition split splitLoc grade lighting physics jcut lcut lowerThird angle toon talk vignette reactions shake note notes autoSplit possessed envState silenceDrop voiceFx autoSound micro',
   voice: 'audio transcript srt',
 };
 const LIST = {

@@ -15,8 +15,9 @@ const POSTURE = { sit: 'sit', sit_down: 'sit', floor: 'floor', stand: 'stand', s
 const BODY = ['enter', 'enter_left', 'enter_right', 'exit', 'exit_left', 'exit_right', 'walk', 'run', 'run_left', 'run_right', 'stagger', 'pace', 'come', 'away', 'backstep', 'walk_with', 'walk_hand', 'climb', 'descend', 'ascend', 'climb_out', 'step_up', 'push', 'pull', 'jump', 'fall', 'faint', 'lie_down', 'kneel_dig', 'grab_shoulder', 'pick', 'put', 'give', 'snatch', 'throw', 'hug', 'open_door', 'face', 'headload', 'unload', 'hold', 'carry', 'drop', 'look', 'turn', 'prop', 'then', 'wait',
   'ride', 'get_off', 'hold_child', 'put_down', 'shove', 'slap', 'fight', 'console', 'support', 'close_door'];
 const TOONFX = ['dust', 'speedlines', 'stars', 'impact', 'pop'];
-const COMBO = ['bonk', 'crash', 'slip', 'chase', 'zip_out'];                                     // several verbs and effects in one word                                    // see toonfx.js
-const VERBS = new Set([...EXPRS, ...GESTURES, ...STAGE, ...TOONFX, ...COMBO, ...Object.keys(POSTURE), ...BODY]);
+const COMBO = ['bonk', 'crash', 'slip', 'chase', 'zip_out', 'chase_crowd', 'turn_away'];                                     // several verbs and effects in one word                                    // see toonfx.js
+const { DUETS, realTime } = require('./duets');                                                     // what two people do together: engine/duets.js
+const VERBS = new Set([...Object.keys(DUETS), ...EXPRS, ...GESTURES, ...STAGE, ...TOONFX, ...COMBO, ...Object.keys(POSTURE), ...BODY]);
 /** sleeping surfaces drawn by the environments: pillow x and mattress y */
 const BEDS = { room: { x: 215, y: 708 }, minimal_bedroom: { x: 345, y: 750 }, guest_room: { x: 265, y: 750 }, hospital_ward: { x: 385, y: 745 }, bedroom_village: { x: 290, y: 636 }, bedroom_city: { x: 295, y: 576 }, bedroom_90s: { x: 300, y: 608 } };
 /** edit distance, to suggest the closest known verb */
@@ -34,7 +35,7 @@ const { VEH } = M;
 const layerOf = (o) => ({ depth: o.depth, zScale: o.zScale, yOff: o.yOff });
 
 function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, err, PROPS }) {
-  const s0 = clone(state), anim = [], stageFx = [], tl = {}, cur = {}, hugs = [];
+  const s0 = clone(state), anim = [], stageFx = [], tl = {}, cur = {}, hugs = [], duetsNow = [], groupHold = [];
   b.toonFx = [];
   const where = `scene ${b.si} beat ${b.bi}`;
   let floorT = 0;                                              // nobody starts anything before this ("then")
@@ -215,6 +216,53 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
   const setHold = (id, pr) => { if ((tl[id] ?? []).some(s => s.act)) push(id, { kind: 'set', d: 0.001 }, { prop: pr }); else setAll(id, { prop: pr }); };
   const knownProp = (name) => { if (!PROPS[name]) warn(`${where}: unknown prop "${name}"`); };
 
+  /** two or three people on one clock (see duets.js): "help_up:a,b"  "carry_log:a,b>900"  "give_weapon:a,b:axe" */
+  function duet(name, parts, a1, a2, rhs, raw) {
+    const sp = DUETS[name], order = sp.order ?? ['a', 'b'], who = {}, ids = [...parts];
+    if (ids.length < order.length && rhs !== undefined) for (const x of rhs.split(',')) if (state[x] && !ids.includes(x)) { ids.push(x); rhs = undefined; }      // "help_up:a>b" is the same as "help_up:a,b"
+    if (ids.length < order.length && state[a1]) { ids.push(a1); a1 = a2; a2 = undefined; }
+    order.forEach((r, i) => { need(ids[i], raw); who[r] = ids[i]; });
+    if (new Set(Object.values(who)).size < order.length) { warn(`${where}: "${raw}" needs ${order.length} different people`); return; }
+    if (Object.values(who).some(i => chars[i].__animal)) { warn(`${where}: "${raw}" is for people, not animals`); return; }
+    const { a, b: z, c } = who, all = Object.values(who), A = state[a], Z = state[z], uu = (unit(a) + unit(z)) / 2;
+    for (const i of all) { if (!state[i].vis) warn(`${where}: "${raw}": ${i} is not in the picture yet (enter first)`); if (state[i].ride) getOff(i); }
+    // which way a looks, and where a has to stand
+    let dist = 0, fwd = Math.sign(Z.x - A.x) * (Math.sign(sp.gap) || 1) || 1;
+    if (sp.travel) { const to = rhs !== undefined ? target(rhs, a).x : undefined; if (to !== undefined && Math.abs(to - A.x) > 40) { fwd = Math.sign(to - A.x) * sp.travel.dir; } dist = to !== undefined ? Math.abs(to - (Z.x - fwd * sp.gap * uu)) / uu : sp.travel.dist; }
+    else if (sp.glide && rhs !== undefined) { const to = target(rhs, a).x; if (to !== undefined) fwd = Math.sign(to - A.x) || fwd; }
+    if (sp.depth === 'water' && k.waterY) { const L0 = { yOff: (k.waterY - k.floor) / k.sc, zScale: 0.84, depth: 0 }; for (const i of all) { if (b.newScene && !(tl[i] ?? []).length) { Object.assign(state[i], L0); Object.assign(s0[i], L0); } else warn(`${where}: "${raw}": start the boat scene with it, so nobody walks on the water`); } }
+    const post = (i, r) => sp.keep && ['sit', 'floor'].includes(state[i].post) ? state[i].post : sp.start?.[r] ?? 'stand', fresh = (i) => b.newScene && !(tl[i] ?? []).length && at(i) === 0;
+    let xa = Z.x - fwd * sp.gap * uu; const lo = 70, hi = k.bw - 70;
+    if (!sp.travel && !sp.glide && (xa < lo || xa > hi)) { const nx = clamp(xa, lo, hi) - xa; if (fresh(z)) { Z.x += nx; Object.assign(s0[z], { x: Z.x }); } else if (Math.abs(nx) > 8) move(z, { x: Z.x + nx }); xa += nx; }
+    const low = (i) => ['lie', 'floor', 'sit_up'].includes(state[i].post);
+    if (low(z) && post(z, 'b') === 'floor' && state[z].post !== 'floor') posture(z, 'floor', { to: a });
+    if (sp.at0 && fresh(a) && fresh(z)) Object.assign(A, { x: xa, ...layerOf(Z) }), Object.assign(s0[a], snap(a));
+    else {
+      const near = Math.abs(xa - A.x), y = A.yOff !== Z.yOff;
+      if (near > 10 * uu || y) { standUp(a); move(a, { x: xa, depth: y ? layerOf(Z) : undefined, back: near < 70 * uu && (xa - A.x) * fwd < 0 && !y, style: ['tired', 'sad'].includes(styleOf(a)) ? 'normal' : undefined }); }
+    }
+    if (c && Math.abs(state[c].x - (xa + Z.x) / 2) > 12) move(c, { x: (xa + Z.x) / 2, depth: state[c].yOff !== Z.yOff ? layerOf(Z) : undefined });
+    if (!sp.at0) for (const r of order) { const i = who[r], w = post(i, r); if (state[i].post === w) continue; if (fresh(i) && w !== 'stand') { Object.assign(state[i], { post: w, bed: null, fdir: r === 'b' && !sp.same ? -fwd : fwd }); M.flags(state[i]); s0[i] = snap(i); } else if (!['kneel', 'squat'].includes(w)) posture(i, w); }
+    else for (const r of order) if (fresh(who[r]) && sp.start?.[r]) { state[who[r]].post = sp.start[r]; M.flags(state[who[r]]); s0[who[r]] = snap(who[r]); }
+    for (const i of all) sync(all[0], i); for (const i of all) sync(all[0], i);
+    const pr = sp.prop ? { name: a1 && PROPS[a1] ? a1 : (sp.end?.b?.prop === null && Z.prop?.name) || (sp.end?.a?.prop === null && A.prop?.name) || sp.prop, value: a2 } : null;
+    if (sp.prop && a1 && !PROPS[a1]) knownProp(a1);
+    const need2 = dist && sp.travel ? dist / sp.travel.v : 0, base = sp.d + need2, segs = [], glide = sp.glide ? Math.min(sp.glide * Math.max(sp.d, D - at(a)), Math.max(60, ((fwd > 0 ? k.bw - 330 * uu : 330 * uu) - A.x) * fwd / uu)) : 0;
+    const w0 = { x0: state[a].x, unit: (unit(a) + unit(z)) / 2, fwd, ids: who };
+    for (const r of order) {
+      const i = who[r], st = state[i], e = sp.end?.[r] ?? {}, dir = r === 'b' && !sp.same ? -fwd : fwd, ks = sp[r].keys, lastX = ks[ks.length - 1][2].x * (r === 'b' && !sp.same ? -1 : 1) + dist * (sp.travel?.dir ?? 0) + glide;
+      const p1 = e.post ?? (sp.keep ? st.post : 'stand'), f = { post: p1, fdir: e.turn ? -dir : dir, vset: null, bed: null, sleep: !!e.sleep, x: st.x + fwd * lastX * uu, ...(e.vis === false ? { vis: false } : {}) };
+      if (e.prop !== undefined) f.prop = e.prop === true ? pr : e.prop ? { name: e.prop } : null;
+      segs.push(push(i, { kind: 'act', act: 'duet', duet: name, role: r, d: base, base, dir, fwd, unit: uu, w0, other: r === 'a' ? z : a, prop: pr, arg: a1, trav: dist ? { dist: dist * sp.travel.dir } : null, glide, front: sp.view === 'front', turnIn: M.FRONT.has(st.post) && st.vset !== 'side' && !low(i) && !sp.at0, turnOut: M.FRONT.has(p1) && e.vis !== false }, f));
+    }
+    const lead = segs[0], put = (art, x, y, o) => items.push({ si: b.si, kind: 'duetset', art, x, y, u: uu, dir: fwd, t0: b.T0, t1: Infinity, ...o });
+    const wx = (tg) => tg[0] === 'm' ? [(w0.x0 + state0x(segs[1])) / 2 + fwd * tg[1] * uu, tg[2] * uu] : [w0.x0 + fwd * tg[1] * uu, tg[2] * uu];
+    function state0x(s) { return s.from.x; }
+    for (const [art, tg, ev] of sp.set ?? []) { const [x, y] = wx(tg); put(art, x, k.floor + (A.yOff ?? 0) * k.sc + y, { span: ['hole', 'trench', 'mound'].includes(art) ? 1 : 0, segSet: lead, evTau: ev }); }
+    if (sp.leave) { const [art, tg, rot] = sp.leave, mv = dist * (sp.travel?.dir ?? 0) * fwd * uu, [x, y] = wx(tg); put(art, x + mv, k.floor + (A.yOff ?? 0) * k.sc + y, { rot, since: lead }); }
+    duetsNow.push({ sp, segs, who, face: sp.face ?? {} });
+    if (sp.loop || (sp.hold !== undefined && !sp.travel)) groupHold.push(segs);
+  }
   const queue = [].concat(b.do ?? []);
   for (let qi = 0; qi < queue.length; qi++) {
     const raw = queue[qi];
@@ -232,6 +280,16 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
       else if (verb === 'chase') { // chase:a,b>x : b runs off to x, a runs after him
         need(o, raw); const x = rhs !== undefined ? spot(rhs, o).x : (Math.sign(state[o].x - state[id].x) >= 0 ? k.bw + 240 : -240), dr = Math.sign(x - state[id].x) || 1;
         L.push(`run:${o}>${Math.round(x)}`, `run:${id}>${Math.round(clamp(x - dr * 150 * (unit(id) + unit(o)) / 2, -240, k.bw + 240))}`); b.toon = b.toon ?? true;
+      }
+      else if (verb === 'chase_crowd') { // the same through a crowd: whoever stands in between jumps aside
+        need(o, raw); const x = rhs !== undefined ? spot(rhs, o).x : (Math.sign(state[o].x - state[id].x) >= 0 ? k.bw + 240 : -240), x0 = state[id].x, sp = M.GAITS.run.speed * unit(id);
+        for (const i of others(id)) if (i !== o && !chars[i].__animal && (state[i].x - x0) * (x - x0) > 0 && Math.abs(state[i].x - x0) < Math.abs(x - x0)) L.push(`react:${i}:recoil:${Math.min(D * 0.8, Math.max(1.01, Math.abs(state[i].x - x0) / sp)).toFixed(2)}`);
+        L.push(`run:${o}>${Math.round(x)}`, `run:${id}>${Math.round(clamp(x - (Math.sign(x - x0) || 1) * 118 * (unit(id) + unit(o)) / 2, -240, k.bw + 240))}`); b.toon = b.toon ?? true;
+        L.push(`speedlines:${o}:0.4:${Math.max(1, D - 1).toFixed(1)}`);
+      }
+      else if (verb === 'turn_away') { // a last look, then the back, and off with slow steps
+        const from = o && state[o] ? state[o].x : k.bw / 2, dr = Math.sign(state[id].x - from) || -1; if (o) need(o, raw);
+        L.push(`face:${id}>${o && state[o] ? o : dr > 0 ? 'left' : 'right'}`, `wait:${id}:0.7`, `walk:${id}:tired>${rhs ?? Math.round(clamp(state[id].x + dr * 420 * unit(id), 90, k.bw - 90))}`);
       }
       else if (verb === 'zip_out') { const dr = faceOf(id); L.push(`dust:${id}:~0.05`, `speedlines:${id}:~0.1:0.9`, dr > 0 ? `run_right:${id}` : `run_left:${id}`, ...(a1 ? [`pop:${id}:${a1}:~-0.5`] : [])); }
       queue.splice(qi + 1, 0, ...L); continue;
@@ -261,6 +319,7 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
       e.seed = (b.toonFx.length + 1) * 3 + id.length;
       b.toonFx.push(e); continue;
     }
+    if (DUETS[verb]) { duet(verb, parts, a1, a2, rhs, raw); continue; }
     if (POSTURE[verb]) { if (!chars[id].__animal) posture(id, POSTURE[verb], { sleep: verb === 'sleep', place: a1, to: rhs }); continue; }
     switch (verb) {
       case 'wait': cur[id] = at(id) + +(a1 ?? 0.5); break;
@@ -707,6 +766,9 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
   for (const e of b.toonFx) if (e.rel) { e.at *= fit(e.id); delete e.rel; }
   for (const g of anim) { const q = fit(g.id); if (g.t0 !== undefined) g.t0 *= q; if (g.t1 !== undefined) g.t1 *= q; }
   for (const [id, seg] of hugs) if (tl[id][tl[id].length - 1] === seg) seg.t1 = Math.max(seg.t1, D - 0.05);   // an embrace lasts as long as the beat
+  for (const segs of groupHold) if (segs.every((s) => Object.values(tl).some(l => l[l.length - 1] === s))) for (const s of segs) s.t1 = Math.max(s.t1, D - 0.05);
+  // the faces of a duet, unless the screenplay chose one; and the moment its scenery changes
+  for (const { sp, segs, who, face } of duetsNow) for (const r in face) if (!b.face?.[who[r]]) for (const [tau, e] of typeof face[r] === 'string' ? [[0, face[r]]] : face[r]) anim.push({ type: 'expr', id: who[r], expr: e, at: segs[0].t0 + realTime(sp, tau, segs[0].t1 - segs[0].t0, segs[0].base) });
   // strides: whole half-cycles between two standing poses, so feet stay planted from the first step to the last
   const groups = {};
   for (const l of Object.values(tl)) for (const s of l) if (s.kind === 'move' && !s.ride) {
@@ -730,6 +792,7 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
     if (it.since) { it.t0 = T(it.since, it.kind === 'load' ? 1 : it.sinceFrac ?? it.frac ?? 1); delete it.since; delete it.sinceFrac; }
     if (it.openAt) { it.open = T(...it.openAt); delete it.openAt; }
     if (it.closeAt) { it.close = T(...it.closeAt); delete it.closeAt; }
+    if (it.segSet) { const s = it.segSet, L0 = s.t1 - s.t0; if (it.span) { it.t1 = Infinity; it.dig0 = b.T0 + s.t0; it.span = L0; } if (it.evTau !== undefined) it.ev = b.T0 + s.t0 + realTime(DUETS[s.duet], it.evTau, L0, s.base); delete it.segSet; }
     if (it.until) { it.t1 = T(it.until, it.kind === 'load' ? 0 : it.frac ?? 0); delete it.until; }
     if (it.seg) { it.open = T(it.seg, 0.32); delete it.seg; }
   }

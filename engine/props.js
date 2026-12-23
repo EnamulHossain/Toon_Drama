@@ -3,7 +3,7 @@
 const L = require('./lib');
 const S = require('./scenes');
 const LT = require('./lighting');
-const { C, g, rect, path, circ, ell, line, text, softGlow } = L;
+const { C, g, rect, path, circ, ell, line, text, softGlow, shade } = L;
 
 function kanthaPattern(w, h, base = '#c9352b', thread = '#f4e2b0') {
   let s = rect(-w / 2, -h / 2, w, h, base, { sw: 2.6, rx: 4 }) + rect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12, 'none', { stroke: thread, sw: 2, rx: 2 });
@@ -26,6 +26,55 @@ function pillShape(cx, cy, len, rot, c1, c2) {
     `translate(${cx} ${cy}) rotate(${rot})`
   );
 }
+// ---- Rich prop shading: same crisp 2-tone cel + rim as the characters (L.celShape), light from the upper left ----
+const PROP_LIGHT = { dir: -1, rimDir: -1, col: '#fff6dc', rimOp: 0.5, shadeCol: '#3a2436', shadeOp: 0.36 };
+/** closed path with a shaded right/bottom side, a lit left/top edge and clipped `inner` texture; the ink outline stays on top */
+const cel = (d, fill, o = {}) => L.celShape(d, fill, { sw: 2.4, shDepth: 6, rimW: 2, light: PROP_LIGHT, box: boxOf(d), ...o });
+/** bounds of an absolute-command path: keeps the shading masks as small as the shape, so auto-fitted sheets measure the real prop */
+const boxOf = (d) => {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  const add = (x, y, a = 0, b = 0) => { x0 = Math.min(x0, x - a); x1 = Math.max(x1, x + a); y0 = Math.min(y0, y - b); y1 = Math.max(y1, y + b); };
+  let px = 0, py = 0;
+  for (const [, c, args] of d.matchAll(/([A-DF-Za-df-z])([^A-DF-Za-df-z]*)/g)) {
+    const n = (args.match(/-?[\d.]+(?:e-?\d+)?/g) ?? []).map(Number);
+    if (c === 'Z') continue;
+    if (!'MLHVCQA'.includes(c)) throw new Error(`boxOf: use absolute path commands, not "${c}"`);
+    if (c === 'H') for (const x of n) add(px = x, py);
+    else if (c === 'V') for (const y of n) add(px, py = y);
+    else if (c === 'A') for (let i = 0; i < n.length; i += 7) add(px = n[i + 5], py = n[i + 6], 0, n[i + 1]);
+    else for (let i = 0; i < n.length; i += 2) add(px = n[i], py = n[i + 1]);
+  }
+  return [x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2].map(v => Math.round(v * 10) / 10);
+};
+const dRect = (x, y, w, h, q = 0) => q ? `M ${x + q} ${y} H ${x + w - q} Q ${x + w} ${y} ${x + w} ${y + q} V ${y + h - q} Q ${x + w} ${y + h} ${x + w - q} ${y + h} H ${x + q} Q ${x} ${y + h} ${x} ${y + h - q} V ${y + q} Q ${x} ${y} ${x + q} ${y} Z` : `M ${x} ${y} H ${x + w} V ${y + h} H ${x} Z`;
+const dEll = (cx, cy, rx, ry = rx) => `M ${cx - rx} ${cy} A ${rx} ${ry} 0 1 1 ${cx + rx} ${cy} A ${rx} ${ry} 0 1 1 ${cx - rx} ${cy} Z`;
+const ink = (d, sw = 1, op = 0.5, col = C.ink) => path(d, 'none', { stroke: col, sw, op });           // fine detail line
+const tone = (d, col, op = 0.3) => path(d, col, { stroke: 'none', op });                              // flat patch (shadow, stain, glint)
+const glint = (d, op = 0.55) => tone(d, '#ffffff', op);
+const seeded = (a) => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+/** fixed random specks (pores, rust, grit) inside the box x,y,w,h */
+const specks = (seed, n, [x, y, w, h], col, op = 0.35, size = 1.2) => { const R = seeded(seed); let s = ''; for (let i = 0; i < n; i++) s += ell(x + R() * w, y + R() * h, size * (0.4 + R()), size * (0.3 + R() * 0.7), col, { stroke: 'none', op }); return s; };
+/** wood grain: long wavy lines and one knot, drawn along x */
+const grain = (x, y, w, h, col = '#2e1a0e', op = 0.32, gap = 6) => {
+  let s = '', i = 0;
+  for (let gy = y + gap / 2; gy < y + h; gy += gap, i++) { const b = i % 2 ? 1.6 : -1.4; s += ink(`M ${x} ${gy.toFixed(1)} q ${w * 0.25} ${b} ${w * 0.5} 0 t ${w * 0.5} 0`, 0.9, op, col); }
+  return s;
+};
+/** straight handle between two points: outlined, cel-shaded, with grain along it */
+const shaft = (x1, y1, x2, y2, w, col, o = {}) => {
+  const len = Math.hypot(x2 - x1, y2 - y1), a = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI, h = w / 2, up = Math.abs(a) > 90 ? -1 : 1;
+  let s = rect(0, -h, len, w, col, { stroke: 'none', rx: h * 0.6 }) + rect(0.5, up > 0 ? h * 0.15 : -h, len - 1, h * 0.85, '#2b1a20', { stroke: 'none', op: 0.32, rx: h * 0.4 }) + line(h, -h * 0.5 * up, len - h, -h * 0.5 * up, { stroke: '#fff2d0', sw: Math.max(0.7, w * 0.14), op: 0.5 });
+  if (o.grain !== false) for (let gx = 5; gx < len - 9; gx += 13) s += line(gx, h * 0.12, gx + 7, h * 0.2, { stroke: '#2e1a0e', sw: 0.8, op: 0.4 });
+  for (const n of o.nodes ?? []) s += rect(len * n - 1.4, -h - 0.7, 2.8, w + 1.4, col, { sw: 1.1, rx: 1 });     // bamboo joints
+  return g(s + rect(0, -h, len, w, 'none', { sw: o.sw ?? 2, rx: h * 0.6 }), `translate(${x1} ${y1}) rotate(${a.toFixed(2)})`);
+};
+const strokeEl = (d, col, w, o = {}) => L.el('path', { d, fill: 'none', stroke: col, 'stroke-width': w, 'stroke-linecap': o.cap ?? 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': o.dash, opacity: o.op, transform: o.tf }, null);
+/** bent metal rod / ring: ink edge, body, lower shade, upper shine */
+const tube = (d, w, col, o = {}) => strokeEl(d, C.ink, w + (o.ow ?? 3)) + strokeEl(d, shade(col, -0.28), w) + strokeEl(d, col, w * 0.62, { tf: `translate(${-w * 0.14} ${-w * 0.16})` }) + strokeEl(d, '#ffffff', w * 0.2, { op: o.shine ?? 0.6, tf: `translate(${-w * 0.2} ${-w * 0.22})` });
+/** twisted rope along any path */
+const rope = (d, w, col = '#b5925b') => strokeEl(d, C.ink, w + 2.6) + strokeEl(d, col, w) + strokeEl(d, shade(col, -0.36), w * 0.92, { dash: `1.3 ${(w * 0.72).toFixed(1)}`, cap: 'butt', op: 0.75 }) + strokeEl(d, shade(col, 0.45), w * 0.2, { op: 0.6, tf: `translate(${-w * 0.2} ${-w * 0.2})` });
+/** thin rising smoke, moves with t */
+const smokeLine = (x, y, h, t = 0, w = 2.4, op = 0.6) => { const d = Math.sin(t * 3 + x) * 3; const p = `M ${x} ${y} C ${x - 9 + d} ${y - h * 0.3} ${x + 9 - d} ${y - h * 0.55} ${x + d} ${y - h * 0.78} S ${x + 5 - d} ${y - h * 0.95} ${x + 3 + d} ${y - h}`; return strokeEl(p, '#a9a6a2', w + 1.4, { op: op * 0.45 }) + strokeEl(p, '#e9e6e0', w * 0.7, { op }); };
 const PROPS = {
   money: (o = {}) => S.taka(0, 0, o.scale ?? 0.45, o.value ?? '১০০', o.color ?? '#8ea6c9'),
   letter: () => g(rect(-34, -24, 68, 48, '#fbf8f0', { sw: 2.2 }) + path('M -34 -24 L 0 4 L 34 -24', 'none', { sw: 1.8 })),
@@ -1319,261 +1368,427 @@ const PROPS = {
   },
 
   // --- Horror & Occult (12) ---
-  skull: () => g(
-    path('M -32 -12 C -34 -44 34 -44 32 -12 C 32 4 22 14 18 20 L 18 32 L -18 32 L -18 20 C -22 14 -32 4 -32 -12 Z', '#e8e0d0', { sw: 2.6 }) +
-    circ(-12, -8, 8, '#1b1817', { sw: 1.5 }) + circ(12, -8, 8, '#1b1817', { sw: 1.5 }) +
-    path('M 0 2 L -5 12 L 5 12 Z', '#1b1817', { sw: 1.2 }) +
-    line(-10, 22, -10, 32, { sw: 1.6 }) + line(0, 22, 0, 32, { sw: 1.6 }) + line(10, 22, 10, 32, { sw: 1.6 })
-  ),
+  skull: () => {
+    const bone = '#e9dfc8', dark = '#1b1412';
+    const eye = (m) => g(tone('M -25 -8 C -24 -20 -5 -20 -3 -8 C -3 3 -9 6 -14 6 C -21 6 -26 0 -25 -8 Z', '#8a6a4c', 0.38) +
+      path('M -22 -8 C -21 -17 -7 -16 -5 -8 C -5 0 -10 3 -14 3 C -20 3 -23 -2 -22 -8 Z', dark, { sw: 1.8 }) + tone('M -20 -3 C -17 2 -10 2 -7 -4 C -8 1 -11 2 -14 2 C -17 2 -19 0 -20 -3 Z', '#7a4b36', 0.75), m < 0 ? 'scale(-1 1)' : null);
+    let teeth = '';
+    for (let i = 0; i < 6; i++) { const x = -13.2 + i * 4.4; teeth += cel(dRect(x, 17, 4.2, 6.6 - Math.abs(i - 2.5) * 0.4, 1.4), i === 4 ? '#c9b283' : '#f3ead2', { sw: 0.9, shDepth: 1.2, rimW: 0.7 }); if (i !== 1) teeth += rect(x + 0.2, 25.4, 3.9, 5.2, '#ddcfac', { sw: 0.9, rx: 1.3 }); }
+    return g(
+      cel('M -21 8 C -23 24 -18 36 -9 38 Q 0 40 9 38 C 18 36 23 24 21 8 L 15 18 L -15 18 Z', '#cdbd9b', { shDepth: 5, inner: ink('M -8 34 Q 0 37 8 34', 1, 0.5) }) +
+      rect(-14, 17, 28, 14, dark, { stroke: 'none', rx: 3 }) +
+      cel('M -31 -11 C -35 -46 35 -46 31 -11 C 31 -3 28 0 26 5 C 26 13 20 15 17 16 C 14 22 -14 22 -17 16 C -20 15 -26 13 -26 5 C -28 0 -31 -3 -31 -11 Z', bone, {
+        sw: 2.8, shDepth: 8, rimW: 2.4,
+        inner: tone('M -26 5 C -20 12 -15 9 -13 17 L -24 18 Z', '#8a6a4c', 0.35) + tone('M 26 5 C 20 12 15 9 13 17 L 24 18 Z', '#8a6a4c', 0.45) + tone('M -31 -14 Q -24 -16 -25 -4 L -31 0 Z', '#a88b66', 0.4) +
+          specks(3, 26, [-28, -36, 56, 24], '#8a6a4c', 0.4, 0.9) + glint('M -23 -24 C -20 -35 -8 -38 0 -37 C -9 -33 -16 -29 -19 -21 Z', 0.65)
+      }) + teeth +
+      eye(1) + eye(-1) +
+      path('M 0 0 C -2 4 -6 9 -4.6 12 C -2.5 13.4 -1 11 0 9.6 C 1 11 2.5 13.4 4.6 12 C 6 9 2 4 0 0 Z', dark, { sw: 1.4 }) +
+      ink('M -24 -13 Q -14 -20 -5 -13 M 24 -13 Q 14 -20 5 -13', 1.2, 0.55, '#5c4230') +
+      ink('M 13 -36 L 10 -30 L 15 -26 L 11 -21 L 14 -17 M 15 -26 L 21 -24 M 10 -30 L 5 -29', 1.4, 0.9) +
+      ink('M -28 -20 q 3 1 4 4 q 3 0 3 3', 0.9, 0.45)
+    );
+  },
   bone: () => g(
-    path('M -38 -8 C -46 -16 -52 -6 -44 0 C -52 6 -46 16 -38 8 L 38 8 C 46 16 52 6 44 0 C 52 -6 46 -16 38 -8 Z', '#eae2d3', { sw: 2.4 })
+    cel('M -34 -6 C -36 -16 -50 -14 -47 -4 C -46 -1 -44 0 -44 0 C -44 0 -47 1 -47 5 C -48 14 -36 16 -33 7 Q 0 3 33 7 C 36 16 48 14 47 5 C 47 1 44 0 44 0 C 44 0 46 -1 47 -4 C 50 -14 36 -16 34 -6 Q 0 -3 -34 -6 Z', '#eae0c8', {
+      shDepth: 4, rimW: 1.6, inner: specks(9, 22, [-44, -9, 88, 18], '#8a6a4c', 0.4, 0.9) + tone('M 30 -8 Q 26 0 31 9 L 36 6 L 36 -6 Z', '#8a6a4c', 0.3) + tone('M -30 -8 Q -27 0 -31 9 L -36 6 L -36 -6 Z', '#8a6a4c', 0.25) + glint('M -42 -9 q 3 -3 6 0 q -3 1 -4 4 Z', 0.7)
+    }) + ink('M -22 -1 Q -4 -3 12 -1 M 2 2 Q 12 1 22 2', 0.9, 0.4) + ink('M 8 -4 L 11 -1 L 9 1', 1.1, 0.7)
   ),
   tasbih: () => {
-    let s = circ(0, 0, 28, 'none', { stroke: '#2b211b', sw: 2 });
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      s += circ(Math.cos(a) * 28, Math.sin(a) * 28, 4.5, '#1e1918', { sw: 1.4 });
+    let s = circ(0, 0, 28, 'none', { stroke: '#6b4a2c', sw: 1.6 });
+    for (let i = 0; i < 22; i++) {
+      const a = Math.PI / 2 + ((i + 0.5) / 22) * Math.PI * 2, x = Math.cos(a) * 28, y = Math.sin(a) * 28, m = i === 7 || i === 14;
+      s += circ(x, y, 4.1, m ? '#c89d3c' : '#5a2f22', { sw: 1.2 }) + tone(`M ${x - 1.8} ${y + 3.2} A 3.6 3.6 0 0 0 ${x + 3.4} ${y - 1.4} A 5 5 0 0 1 ${x - 1.8} ${y + 3.2} Z`, '#160a0a', 0.5) + circ(x - 1.3, y - 1.4, 1.05, '#fff', { stroke: 'none', op: 0.75 });
     }
-    return g(s + path('M 0 28 L -4 44 L 4 44 Z', '#4a2c2a', { sw: 1.6 }));
+    s += cel('M -3 26 Q 0 23 3 26 L 3.6 37 Q 0 39 -3.6 37 Z', '#c89d3c', { sw: 1.5, shDepth: 2, rimW: 1 }) + cel('M -3 37 L 3 37 L 7 54 Q 0 57 -7 54 Z', '#2f6b4a', { sw: 1.6, shDepth: 3, rimW: 1.2 }) + ink('M -1.5 40 L -3.6 54 M 0.4 40 L 0.4 55 M 2 40 L 4 54', 0.8, 0.6) + rect(-3.6, 37, 7.2, 3, '#e3c063', { sw: 1 });
+    return g(s);
   },
-  amulets_tabij: () => g(
-    path('M -36 -18 Q 0 12 36 -18', 'none', { stroke: '#1a1a1a', sw: 2.5 }) +
-    rect(-12, -4, 24, 12, '#8b6f47', { sw: 2.2, rx: 4 }) +
-    rect(-5, -4, 10, 12, '#c8a96e', { sw: 1.4 })
+  amulets_tabij: () => {
+    const tab = (x, y, rot, k) => g(circ(0, -8, 2.6, 'none', { stroke: C.ink, sw: 3 }) + circ(0, -8, 2.6, 'none', { stroke: '#e3c063', sw: 1.4 }) +
+      cel(dRect(-12, -5, 24, 11, 3), '#c49a48', { sw: 1.9, shDepth: 3.4, rimW: 1.3, inner: ink('M -5 -3 l 3 3 l -3 3 l -3 -3 Z M 5 -3 l 3 3 l -3 3 l -3 -3 Z M -1 -4 V 5 M 1 -4 V 5', 0.8, 0.7) + specks(5 + x, 8, [-10, -4, 20, 9], '#5d6b3a', 0.5, 0.9) }) +
+      cel(dRect(-14.5, -6, 5, 13, 1.6), '#a57a30', { sw: 1.6, shDepth: 2, rimW: 1 }) + cel(dRect(9.5, -6, 5, 13, 1.6), '#a57a30', { sw: 1.6, shDepth: 2, rimW: 1 }) + glint('M -7 -4 H 3 L 2 -2.6 H -7 Z', 0.55), `translate(${x} ${y}) rotate(${rot}) scale(${k})`);
+    return g(rope('M -38 -20 Q -26 2 0 5 Q 26 2 38 -20', 2.4, '#4a3a38') + circ(-31, -9, 3, '#b3322a', { sw: 1.2 }) + circ(31, -9, 3, '#b3322a', { sw: 1.2 }) + circ(-32, -10, 0.9, '#fff', { stroke: 'none', op: 0.8 }) + circ(30, -10, 0.9, '#fff', { stroke: 'none', op: 0.8 }) + tab(-20, 9, 16, 0.62) + tab(20, 9, -16, 0.62) + tab(0, 15, 0, 1));
+  },
+  blood_stain: () => {
+    const d = 'M -34 6 C -44 -8 -26 -14 -20 -18 C -12 -28 -2 -20 8 -19 C 20 -27 30 -18 32 -11 C 44 -8 42 6 34 11 C 34 22 20 20 14 20 C 6 28 -4 21 -12 22 C -26 24 -26 12 -34 6 Z';
+    return g(
+      path(d, '#4a0607', { stroke: '#4a0607', sw: 2.4, op: 0.9 }) + tone('M -28 4 C -34 -6 -20 -10 -16 -14 C -8 -22 0 -15 9 -14 C 18 -20 26 -13 27 -7 C 36 -4 34 4 28 7 C 28 15 18 14 12 15 C 4 21 -4 16 -11 17 C -22 18 -21 9 -28 4 Z', '#7d0d0f', 0.95) +
+      tone('M -18 2 C -20 -6 -6 -11 4 -8 C 14 -10 20 -2 16 4 C 8 11 -12 11 -18 2 Z', '#991518', 0.75) + glint('M -18 -8 Q -10 -15 -2 -12 Q -10 -10 -15 -4 Z', 0.38) + glint('M 18 -11 q 5 -1 7 3 q -4 -2 -7 -3 Z', 0.32) +
+      [[41, 19, 5, 3.6], [-41, -13, 3.6, 3], [47, 24, 2, 1.4], [-36, 20, 2.6, 1.8], [24, -27, 2.4, 1.8], [-47, -17, 1.5, 1.2], [4, 30, 2, 1.4]].map(([x, y, a, b]) => ell(x, y, a, b, '#7a0a0c', { stroke: '#4a0607', sw: 1, op: 0.9 }) + (a > 2.5 ? ell(x - a * 0.3, y - b * 0.35, a * 0.3, b * 0.22, '#fff', { stroke: 'none', op: 0.4 }) : '')).join('')
+    );
+  },
+  broken_mirror: () => {
+    const I = [6, -8], P = (l) => 'M ' + l.map(p => p.join(' ')).join(' L ') + ' Z';
+    const shards = [ // glass pieces around the impact point; each catches the light differently
+      [[[-26, -16], [-26, -38], [-9, -38]], '#a9c0cf', 0, 0], [[[-9, -38], [13, -38]], '#c9dbe5', 0.4, -0.8], [[[13, -38], [26, -38], [26, -21]], '#93adbf', 0.9, -0.5],
+      [[[26, -21], [26, 5]], '#bcd1dd', 0.8, 0.2], [[[26, 5], [26, 38], [13, 38]], '#8aa5b8', 0.6, 0.9], [[[-10, 38], [-26, 38], [-26, 13]], '#b3c9d6', -0.7, 0.8], [[[-26, 13], [-26, -16]], '#d3e2ea', -0.8, 0]];
+    const cid = L.uid('bm');
+    let glass = rect(-27, -39, 54, 78, '#2a201c', { stroke: 'none' }) + ink('M -4 20 L 2 34 M 4 14 L 8 30', 1, 0.6, '#5a463a');
+    for (const [pts, col, dx, dy] of shards) glass += g(path(P([I, ...pts]), col, { sw: 1.5 }) + ink('M ' + I.join(' ') + ' L ' + pts[0].join(' '), 0.9, 0.85, '#f6fbff'), `translate(${dx} ${dy})`);
+    glass += tone('M -26 -6 L 4 -38 L 11 -38 L -26 4 Z', '#ffffff', 0.42) + tone('M -26 9 L 17 -38 L 19.5 -38 L -26 13 Z', '#ffffff', 0.35) + tone('M 8 30 L 26 10 L 26 18 L 12 34 Z', '#ffffff', 0.26) +
+      tone('M -26 -38 H 26 V -34 H -22 V 38 H -26 Z', '#1f2a38', 0.35) +                                      // shadow of the frame on the glass
+      ink('M -4 -15 L 1 -20 L 9 -19 L 16 -13 L 16 -4 L 10 3 M -4 -15 L -6 -5 L -2 3', 1.1, 0.8) + ink('M -14 -20 L -4 -30 L 11 -29 L 21 -18 M -14 -20 L -16 -4 L -10 11 M 21 -18 L 20 1 L 15 14', 0.9, 0.6) +
+      specks(21, 14, [0, -14, 13, 13], '#ffffff', 0.9, 0.8);
+    const corner = (x, y, sx, sy) => g(cel('M -4 -4 H 9 Q 8 1 3 3 Q 1 8 -4 9 Z', '#c59a4a', { sw: 1.4, shDepth: 2, rimW: 1 }) + circ(0, 0, 1.3, '#5a3a1a', { stroke: 'none' }), `translate(${x} ${y}) scale(${sx} ${sy})`);
+    return g(
+      `<defs><clipPath id="${cid}"><rect x="-26" y="-38" width="52" height="76"/></clipPath></defs>` +
+      cel(dRect(-35, -47, 70, 94, 4), '#6e4a2e', { sw: 3, shDepth: 4, rimW: 2, inner: g(grain(-47, -35, 94, 9, '#2e1a0e', 0.45, 3) + grain(-47, 26, 94, 9, '#2e1a0e', 0.45, 3), 'rotate(90)') + grain(-35, -47, 70, 9, '#2e1a0e', 0.4, 3) + grain(-35, 38, 70, 9, '#2e1a0e', 0.4, 3) }) +
+      ink('M -35 -47 L -26 -38 M 35 -47 L 26 -38 M -35 47 L -26 38 M 35 47 L 26 38', 1.2, 0.6) + rect(-30.5, -42.5, 61, 85, 'none', { stroke: '#d0a765', sw: 1.1, op: 0.75, rx: 1 }) +
+      g(glass, null, { clip: `url(#${cid})` }) + rect(-26, -38, 52, 76, 'none', { sw: 2.2 }) + circ(...I, 1.8, '#1a1412', { stroke: 'none' }) +
+      corner(-30, -42, 1, 1) + corner(30, -42, -1, 1) + corner(-30, 42, 1, -1) + corner(30, 42, -1, -1) +
+      g(path('M -8 -7 L 9 -3 L -3 8 Z', '#b9d0dd', { sw: 1.7 }) + glint('M -5 -5 L 2 -3.4 L -3 3 Z', 0.6), 'translate(-8 47) rotate(8)') + g(path('M -5 -4 L 6 0 L -2 5 Z', '#9fb9c9', { sw: 1.5 }) + glint('M -3 -2.5 L 1 -1 L -2 2 Z', 0.6), 'translate(13 51) rotate(-24)')
+    );
+  },
+  red_cloth_bundle: () => {
+    let border = '';
+    for (let i = 0; i <= 14; i++) { const t = i / 14, x = -33 + 66 * t, y = 17.5 + Math.sin(t * Math.PI) * 3.4; border += circ(x, y, 1.25, '#f0cf70', { stroke: 'none', op: 0.9 }); }
+    let buti = ''; for (const [x, y] of [[-24, 4], [-10, 9], [7, 10], [22, 5], [-15, -5], [15, -4], [-1, 0]]) buti += path(`M ${x} ${y - 2.8} L ${x + 2} ${y} L ${x} ${y + 2.8} L ${x - 2} ${y} Z`, '#e9b94c', { stroke: 'none', op: 0.8 });
+    return g(
+      cel('M -37 20 C -43 -4 -22 -15 -9 -19 C -3 -21 3 -21 9 -19 C 22 -15 43 -4 37 20 C 32 28 18 25 10 27 C 0 29 -10 25 -18 27 C -28 28 -35 26 -37 20 Z', '#a3201f', {
+        sw: 2.8, shDepth: 9, rimW: 2.6,
+        inner: buti + ink('M -36 15.5 Q 0 24 36 15.5', 1.1, 0.85, '#f0cf70') + ink('M -36 21 Q 0 28 36 21', 1.1, 0.85, '#f0cf70') + border +
+          tone('M -6 -20 C -14 -6 -30 0 -31 18 C -23 4 -11 -4 -3 -18 Z', '#4c0a10', 0.55) + tone('M 3 -19 C 4 -4 -4 10 0 26 C 8 12 9 -4 7 -19 Z', '#4c0a10', 0.42) + tone('M 8 -19 C 14 -8 26 0 27 20 C 33 6 24 -8 11 -19 Z', '#4c0a10', 0.45) +
+          tone('M -8 -17 C -17 -10 -29 -6 -33 6 C -31 -8 -20 -14 -10 -18 Z', '#ff8a70', 0.5) + tone('M 1 -18 C 0 -6 -9 4 -9 17 C -13 3 -5 -8 -2 -18 Z', '#ff8a70', 0.35)
+      }) +
+      ink('M -9 -16 C -15 -7 -25 -2 -29 9 M -4 -16 C -6 -6 -12 0 -13 10 M 5 -16 C 7 -6 6 0 9 9 M 9 -15 C 15 -7 23 -2 26 8', 1.2, 0.6) +
+      cel('M -5 -21 C -12 -27 -25 -28 -27 -40 C -17 -43 -9 -36 -4 -30 C -5 -38 2 -44 7 -45 C 9 -38 6 -33 4 -29 C 10 -36 20 -39 28 -34 C 25 -25 13 -26 5 -21 Z', '#b92a26', { sw: 2.3, shDepth: 4, rimW: 1.7, inner: tone('M -4 -22 C -10 -30 -17 -35 -26 -39 L -20 -30 Z', '#4c0a10', 0.45) + tone('M 2 -22 C 8 -30 17 -33 28 -34 L 17 -26 Z', '#4c0a10', 0.35) }) +
+      ink('M -4 -24 C -9 -31 -15 -35 -21 -37 M 0 -25 C 0 -32 2 -37 5 -41 M 4 -24 C 9 -30 15 -33 22 -33', 1.1, 0.65) + ink('M -26 -39 Q -17 -42 -10 -36 M 8 -44 Q 9 -38 6 -33 M 27 -33 Q 24 -27 16 -26', 1, 0.8, '#f0cf70') +
+      rope('M -11 -18 Q 0 -14 11 -18', 3.4, '#d9b44a') + rope('M -11 -22 Q 0 -18 11 -22', 3.4, '#d9b44a') + rope('M 5 -17 Q 12 -11 10 -4', 2.2, '#d9b44a') + rope('M 3 -17 Q 5 -10 1 -5', 2.2, '#d9b44a') + circ(5, -18.5, 3.2, '#e3c063', { sw: 1.4 }) + circ(4, -19.6, 1, '#fff', { stroke: 'none', op: 0.7 })
+    );
+  },
+  incense_burner: (o = {}) => g(
+    smokeLine(-6, -4, 38, o.t ?? 0.5, 2.6, 0.65) + smokeLine(6, -4, 34, (o.t ?? 0.5) + 1, 2.2, 0.55) +
+    cel('M -7 22 L 7 22 Q 6 29 15 32 L 17 37 L -17 37 L -15 32 Q -6 29 -7 22 Z', '#8d4c2e', { sw: 2.2, shDepth: 4, rimW: 1.6 }) + ink('M -14 33.5 H 14', 1, 0.5) +
+    cel('M -27 3 C -26 16 -14 25 0 25 C 14 25 26 16 27 3 Z', '#a85a36', { sw: 2.5, inner: ink('M -26 9 Q 0 16 26 9', 1.1, 0.5) + [...Array(9)].map((_, i) => path(`M ${-20 + i * 5} ${12.5 + Math.sin(i / 8 * Math.PI) * 2.4} l 2 3 l 2 -3`, 'none', { stroke: '#f0d2a0', sw: 1.1, op: 0.75 })).join('') + tone('M -26 3 H 27 V 6 Q 0 11 -26 6 Z', '#2b1410', 0.35) }) +
+    ell(0, 3, 28, 6.5, '#b8683f', { sw: 2.2 }) + ell(0, 3.4, 23, 4.4, '#2a1a16', { sw: 1.2 }) +
+    [[-13, 3, 4], [-5, 1.6, 5], [4, 2.6, 4.6], [12, 2.4, 4]].map(([x, y, q], i) => ell(x, y, q, q * 0.62, '#4a3c38', { sw: 1 }) + ell(x + 0.6, y - 0.4, q * 0.55, q * 0.3, i % 2 ? '#ff9a3c' : '#ef5a24', { stroke: 'none' })).join('') + ink('M -26 1 Q -14 -3.4 0 -3.4', 1, 0.6, '#ffe2bf')
   ),
-  blood_stain: () => g(
-    path('M -34 6 C -42 -14 -14 -28 8 -18 C 30 -24 44 -4 32 14 C 24 28 -18 26 -34 6 Z', '#7a0a0a', { sw: 0, op: 0.9 }) +
-    circ(38, 18, 6, '#7a0a0a', { sw: 0, op: 0.85 }) + circ(-38, -12, 4, '#7a0a0a', { sw: 0, op: 0.8 })
-  ),
-  broken_mirror: () => g(
-    rect(-34, -46, 68, 92, '#5a402c', { sw: 3, rx: 4 }) +
-    rect(-26, -38, 52, 76, '#b8c8d4', { sw: 2 }) +
-    line(-26, -12, 14, 16, { stroke: '#2b211b', sw: 2 }) +
-    line(14, 16, 26, -24, { stroke: '#2b211b', sw: 1.8 }) +
-    line(14, 16, -6, 38, { stroke: '#2b211b', sw: 1.8 })
-  ),
-  red_cloth_bundle: () => g(
-    path('M -36 22 C -40 -10 -16 -22 0 -18 C 16 -22 40 -10 36 22 Z', '#8f1d1d', { sw: 2.6 }) +
-    path('M -10 -18 L -18 -34 L 0 -26 L 18 -34 L 10 -18 Z', '#a82424', { sw: 2.2 }) +
-    rect(-12, -20, 24, 6, '#d9b44a', { sw: 1.6, rx: 2 })
-  ),
-  incense_burner: () => g(
-    path('M -24 6 L 24 6 L 16 26 L -16 26 Z', '#6b4b32', { sw: 2.4 }) +
-    rect(-10, 26, 20, 10, '#4a3322', { sw: 2 }) +
-    path('M -6 4 Q -14 -16 -4 -34', 'none', { stroke: '#cfcfcf', sw: 2.4, op: 0.7 }) +
-    path('M 6 4 Q 14 -14 4 -32', 'none', { stroke: '#cfcfcf', sw: 2, op: 0.6 })
-  ),
-  black_cat: () => g(
-    ell(0, 14, 24, 16, '#141418', { sw: 2.2 }) +
-    circ(-14, -8, 14, '#141418', { sw: 2.2 }) +
-    path('M -24 -16 L -20 -32 L -10 -20 Z', '#141418', { sw: 2 }) +
-    path('M -8 -20 L -2 -32 L 0 -16 Z', '#141418', { sw: 2 }) +
-    circ(-19, -9, 2.5, '#f2d03b', { sw: 0 }) + circ(-9, -9, 2.5, '#f2d03b', { sw: 0 }) +
-    path('M 22 14 Q 42 4 36 -14', 'none', { stroke: '#141418', sw: 5 })
-  ),
+  black_cat: (o = {}) => {
+    const fur = '#1d1d26', a = Math.sin((o.t ?? 0) * 2) * 3, tail = `M 21 22 C 40 22 44 6 ${36 + a} -4 C ${32 + a} -10 ${36 + a} -17 ${41 + a} -16`;
+    const eye = (x) => path(`M ${x - 4} -9 Q ${x} -14 ${x + 4} -9.6 Q ${x} -5.4 ${x - 4} -9 Z`, '#f2d03b', { sw: 1 }) + ell(x, -9.4, 0.9, 2.9, '#0b0b0d', { stroke: 'none' }) + circ(x - 1.3, -10.8, 0.75, '#fff', { stroke: 'none' });
+    return g(
+      strokeEl(tail, C.ink, 9) + strokeEl(tail, fur, 6.4) + strokeEl(tail, '#6b74a0', 1.1, { op: 0.7, tf: 'translate(-2 -1)' }) +
+      cel('M -22 30 C -26 10 -14 2 0 1 C 18 0 28 12 26 24 C 26 31 20 31 14 31 L -18 31 Q -22 32 -22 30 Z', fur, { sw: 2.3, shDepth: 6, light: { ...PROP_LIGHT, col: '#8f9ccf', shadeCol: '#000000' }, inner: ink('M -2 10 q 3 2 4 6 M 6 8 q 3 2 4 6 M 13 10 q 2 2 3 5', 1, 0.6, '#6b74a0') }) +
+      ink('M 8 30 C 6 20 14 14 21 18', 1.3, 0.7, '#565e86') + ell(-15, 30, 6, 3.4, '#262631', { sw: 1.5 }) + ell(-3, 30.4, 6, 3.4, '#262631', { sw: 1.5 }) + ink('M -17 29 v 3 M -14 29 v 3 M -5 29.4 v 3 M -2 29.4 v 3', 0.8, 0.7, '#6b74a0') +
+      cel('M -29 -9 C -30 -14 -28 -20 -27 -33 C -22 -31 -19 -26 -17 -23 Q -13 -24 -9 -23 C -7 -27 -4 -31 1 -33 C 2 -21 3 -14 2 -9 C 1 2 -7 6 -13.5 6 C -20 6 -28 2 -29 -9 Z', fur, { sw: 2.3, shDepth: 4.5, light: { ...PROP_LIGHT, col: '#8f9ccf', shadeCol: '#000000' }, inner: tone('M -25 -20 L -25.4 -28 L -20 -21 Z', '#8a4a58', 0.8) + tone('M -1 -20 L -1 -28 L -6.6 -21 Z', '#8a4a58', 0.7) }) +
+      eye(-20) + eye(-7.4) + path('M -15.4 -3.6 H -11.8 L -13.6 -1.6 Z', '#c97a86', { sw: 0.8 }) + ink('M -13.6 -1.6 V 0.4 M -17 0.6 Q -15 2.4 -13.6 0.4 Q -12 2.4 -10 0.6', 0.9, 0.9, '#8f96ba') + ink('M -21 -2 L -34 -5 M -21 0 L -34 1 M -6 -2 L 7 -5 M -6 0 L 7 1', 0.8, 0.85, '#b9bed6')
+    );
+  },
   hanging_noose: () => g(
-    line(0, -56, 0, -4, { stroke: '#9c7a4c', sw: 5 }) +
-    ell(0, 16, 16, 22, 'none', { stroke: '#9c7a4c', sw: 5 }) +
-    rect(-5, -8, 10, 12, '#7d5e36', { sw: 1.6, rx: 2 })
+    rope('M 0 -4 C -20 2 -20 38 0 39 C 20 38 20 2 0 -4', 5, '#a98452') + rope('M 0 -56 V -10', 5, '#a98452') +
+    [0, 1, 2, 3].map(i => cel(dRect(-6.4, -17 + i * 4.6, 12.8, 5, 2.2), '#957040', { sw: 1.3, shDepth: 2.4, rimW: 0.9 }) + ink(`M -3 ${-13.4 + i * 4.6} l 2 -2.6 M 2 ${-13.4 + i * 4.6} l 2 -2.6`, 0.8, 0.5)).join('') + ink('M 5 -17 l 4 -3 M 5 -16 l 5 0 M -3 -56 l -3 -3 M 2 -56 l 3 -4', 1, 0.7, '#7d5e36')
   ),
-  spider_web: () => g(
-    line(-40, -40, 40, 40, { stroke: '#d8d8d8', sw: 1.4 }) +
-    line(40, -40, -40, 40, { stroke: '#d8d8d8', sw: 1.4 }) +
-    line(0, -48, 0, 48, { stroke: '#d8d8d8', sw: 1.4 }) +
-    line(-48, 0, 48, 0, { stroke: '#d8d8d8', sw: 1.4 }) +
-    circ(0, 0, 16, 'none', { stroke: '#d8d8d8', sw: 1.2 }) +
-    circ(0, 0, 32, 'none', { stroke: '#d8d8d8', sw: 1.2 })
-  ),
+  spider_web: () => {
+    const N = 10, ang = (i) => (i / N) * Math.PI * 2 + 0.16, R = [46, 41, 48, 43, 47, 42, 48, 41, 46, 44], pt = (i, q) => [Math.cos(ang(i)) * R[i % N] * q, Math.sin(ang(i)) * R[i % N] * q];
+    const f = (p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+    let d = '', dew = ''; for (let i = 0; i < N; i++) d += `M 0 0 L ${f(pt(i, 1))} `;
+    for (const q of [0.14, 0.28, 0.44, 0.61, 0.8]) for (let i = 0; i < N; i++) { if (q === 0.8 && i === 6) continue; const a = pt(i, q), b = pt(i + 1, q), m = [(a[0] + b[0]) * 0.43, (a[1] + b[1]) * 0.43]; d += `M ${f(a)} Q ${f(m)} ${f(b)} `; if ((i * 3 + Math.round(q * 10)) % 5 === 0) dew += circ(a[0], a[1], 1.3, '#ffffff', { stroke: '#8fa3b8', sw: 0.6 }); }
+    return g(ink(d, 2.2, 0.28, '#4a4a58') + ink(d, 1.1, 0.95, '#e9ecf2') + dew + line(14, 9, 14, 21, { stroke: '#e9ecf2', sw: 0.9 }) +
+      g(ink('M -3 -1 Q -8 -6 -10 -1 M -3 1 Q -9 0 -10 5 M -3 2 Q -7 5 -7 10 M 3 -1 Q 8 -6 10 -1 M 3 1 Q 9 0 10 5 M 3 2 Q 7 5 7 10', 1.4, 1, '#1d1718') + ell(0, 5, 4.4, 5.6, '#2c2226', { sw: 1.2 }) + circ(0, -1.6, 2.8, '#2c2226', { sw: 1.1 }) + ell(-1.4, 3, 1.2, 1.8, '#fff', { stroke: 'none', op: 0.45 }) + path('M 0 4 l 1.4 2 l -1.4 2 l -1.4 -2 Z', '#b3322a', { stroke: 'none' }), 'translate(14 25)'));
+  },
   grave_stone: () => g(
-    path('M -28 32 L -28 -18 C -28 -42 28 -42 28 -18 L 28 32 Z', '#8a8984', { sw: 2.6 }) +
-    rect(-36, 30, 72, 12, '#696864', { sw: 2.4, rx: 2 }) +
-    line(-14, -10, 14, -10, { stroke: '#555450', sw: 2 }) +
-    line(-10, 2, 10, 2, { stroke: '#555450', sw: 2 })
+    cel('M -29 32 L -29 -17 C -29 -28 -16 -30 -10 -34 Q -4 -42 0 -44 Q 4 -42 10 -34 C 16 -30 29 -28 29 -17 L 29 32 Z', '#97968f', {
+      sw: 2.8, shDepth: 7, rimW: 2.4,
+      inner: specks(31, 46, [-28, -40, 56, 72], '#4c4b47', 0.35, 1.3) + specks(32, 20, [-28, -40, 56, 72], '#e6e3d6', 0.4, 1.1) +
+        ink('M -22 28 L -22 -15 C -22 -22 -11 -24 -6 -29 Q -2 -34 0 -35 Q 2 -34 6 -29 C 11 -24 22 -22 22 -15 L 22 28', 1.3, 0.55) + ink('M -20.6 28 L -20.6 -14', 0.9, 0.5, '#ffffff') +
+        tone('M -30 34 L -30 8 C -24 12 -27 18 -20 20 C -16 24 -10 23 -8 34 Z', '#5f7a3c', 0.8) + tone('M 30 -6 C 23 -3 27 4 22 8 C 26 12 24 18 30 20 Z', '#5f7a3c', 0.65) + specks(33, 16, [-29, 12, 18, 20], '#9db85e', 0.8, 1.4)
+    }) +
+    path('M 3.4 -24.6 A 5.6 5.6 0 1 0 3.4 -15.4 A 4.4 4.4 0 1 1 3.4 -24.6 Z', '#5b5a55', { sw: 0.9 }) +
+    [[-15, -8, 15], [-12, 0, 12], [-15, 8, 14], [-8, 16, 9]].map(([a, y, b]) => line(a, y, b, y, { stroke: '#4a4945', sw: 2 }) + line(a, y + 1.4, b, y + 1.4, { stroke: '#d9d6c8', sw: 0.8, op: 0.8 })).join('') +
+    ink('M 26 -22 L 18 -14 L 21 -7 L 14 0 M 18 -14 L 12 -15', 1.4, 0.9) +
+    cel(dRect(-38, 30, 76, 13, 2), '#75746e', { sw: 2.5, shDepth: 4, rimW: 1.8, inner: specks(35, 22, [-37, 31, 74, 11], '#3c3b38', 0.4, 1.2) + tone('M -38 43 L -38 34 Q -28 32 -24 38 Q -16 36 -13 43 Z', '#5f7a3c', 0.8) }) +
+    ink('M -40 43 q -2 -7 -5 -9 M -38 43 q 0 -8 -2 -12 M 36 43 q 1 -8 5 -11 M 39 43 q 3 -5 7 -6', 1.6, 1, '#5a7a34')
   ),
 
   // --- Village & Rural Life (12) ---
   plough: () => g(
-    line(-42, 18, 42, -14, { stroke: '#7a5230', sw: 5 }) +
-    path('M -10 8 L -22 32 L 4 24 Z', '#5c5e61', { sw: 2.2 }) +
-    line(22, -6, 32, -28, { stroke: '#7a5230', sw: 4 })
+    shaft(22, -4, 34, -31, 5.4, '#85592f') + shaft(28, -31, 41, -27, 5, '#85592f', { grain: false }) + shaft(-46, 20, 44, -14, 6.6, '#8f6236') +
+    cel('M -14 4 L 4 -2 L 8 12 L -8 20 Z', '#74491f', { sw: 2.1, shDepth: 4, rimW: 1.5, inner: ink('M -10 7 L 6 2 M -9 12 L 7 7', 0.9, 0.45) }) +
+    cel('M -9 10 L 8 9 L 4 24 Q -10 28 -25 36 Q -18 20 -9 10 Z', '#7d848a', { sw: 2.2, shDepth: 5, rimW: 1.8, inner: glint('M -19 30 Q -12 18 -6 12 L -3 12 Q -10 20 -15 29 Z', 0.55) + specks(41, 14, [-10, 10, 18, 16], '#9a5a30', 0.7, 1.3) + tone('M -25 37 L -17 26 Q -12 27 -10 31 Z', '#6b4a2c', 0.7) }) +
+    rope('M -8 -1 L -3 13 M -4 -3 L 1 11', 2.2, '#c4a46c')
   ),
   sickle: () => g(
-    path('M -18 28 L -4 8', 'none', { stroke: '#7a4b2a', sw: 6 }) +
-    path('M -4 8 C -16 -24 26 -34 32 -6 C 18 -18 -2 -10 -4 8 Z', '#b8bec4', { sw: 2.2 })
+    cel('M -7 9 C -20 -26 24 -40 36 -5 C 18 -19 -1 -11 -1 7 Z', '#a9b1b8', { sw: 2.3, shDepth: 3.4, rimW: 1.8, inner: tone('M -2 8 C -3 -12 18 -20 36 -5 L 32 -9 C 16 -17 1 -10 1 8 Z', '#f4f8fa', 0.85) + specks(42, 12, [-10, -20, 22, 24], '#9a5a30', 0.6, 1.2) }) +
+    ink('M 3 -4 l 2 1.6 M 6 -7.6 l 1.6 2 M 10 -10.4 l 1.2 2.4 M 15 -12.4 l 0.6 2.6 M 20 -13 l 0 2.6 M 25 -11.6 l -0.8 2.4', 0.9, 0.75) + ink('M -5 -4 C -6 -18 10 -27 24 -19', 0.9, 0.45) +
+    shaft(-22, 34, -4, 7, 8.4, '#8a5530') + g(rect(-5.4, -2.4, 10.8, 5, '#c89d3c', { sw: 1.4, rx: 1 }), 'translate(-5 8.6) rotate(33)') + circ(-17.6, 27.4, 1.3, '#d8dde0', { sw: 0.8 }) + circ(-11.6, 18.4, 1.3, '#d8dde0', { sw: 0.8 })
   ),
-  fishing_net: () => g(
-    path('M -32 28 L 0 -32 L 32 28 Q 0 38 -32 28 Z', '#c9b79c', { sw: 2.2, op: 0.85 }) +
-    line(-16, 0, 16, 0, { stroke: '#8c7a60', sw: 1.2 }) +
-    line(-24, 14, 24, 14, { stroke: '#8c7a60', sw: 1.2 })
-  ),
-  bamboo_basket: () => g(
-    path('M -36 -14 L 36 -14 L 24 24 L -24 24 Z', '#c79c5e', { sw: 2.4 }) +
-    ell(0, -14, 36, 8, '#dfc08d', { sw: 2.2 }) +
-    line(-28, 4, 28, 4, { stroke: '#96703b', sw: 1.6 })
-  ),
-  winnowing_fan: () => g(
-    path('M -32 -20 L 32 -20 L 26 24 Q 0 32 -26 24 Z', '#d4ad72', { sw: 2.4 }) +
-    line(-20, -18, -16, 24, { stroke: '#a37e47', sw: 1.4 }) +
-    line(0, -18, 0, 26, { stroke: '#a37e47', sw: 1.4 }) +
-    line(20, -18, 16, 24, { stroke: '#a37e47', sw: 1.4 })
-  ),
+  fishing_net: () => {
+    const cid = L.uid('fn'), d = 'M -34 27 Q -14 8 -3 -31 L 3 -31 Q 14 8 34 27 Q 17 35 0 35 Q -17 35 -34 27 Z';
+    let m = ''; for (let i = -9; i <= 9; i++) m += `M ${i * 1.1} -32 Q ${i * 3.4} 2 ${i * 6 + 9} 38 M ${i * 1.1} -32 Q ${i * 3.4} 2 ${i * 6 - 9} 38 `;
+    let wt = ''; for (let i = 0; i <= 8; i++) { const t = i / 8, x = -34 + 68 * t, y = 27 + Math.sin(t * Math.PI) * 8; wt += ell(x, y + 1, 2.4, 3, '#6c7278', { sw: 1.2 }) + circ(x - 0.7, y, 0.7, '#fff', { stroke: 'none', op: 0.8 }); }
+    return g(`<defs><clipPath id="${cid}"><path d="${d}"/></clipPath></defs>` + path(d, '#d9c8a4', { stroke: 'none', op: 0.5 }) +
+      g(tone('M 4 -31 Q 6 8 12 36 L 36 30 L 34 26 Q 14 8 4 -31 Z', '#4a3a2c', 0.28) + tone('M -4 -30 Q -10 6 -22 32 L -12 35 Q -4 6 -1 -30 Z', '#4a3a2c', 0.2) + ink(m, 1, 0.8, '#7d6846') + ink('M -8 -14 Q 0 -11 8 -14 M -15 2 Q 0 8 15 2 M -23 16 Q 0 24 23 16', 1.1, 0.55, '#5d4b30'), null, { clip: `url(#${cid})` }) +
+      path(d, 'none', { sw: 1.8 }) + wt + rope('M 0 -32 C 2 -42 16 -44 14 -34 C 13 -28 24 -30 26 -36', 2.4, '#b5925b') + rect(-4.6, -34, 9.2, 5, '#8c6239', { sw: 1.4, rx: 1.4 }));
+  },
+  bamboo_basket: () => {
+    let w = '';
+    for (let r = 0; r < 6; r++) for (let i = 0; i < 12; i++) { const y = -9 + r * 6, x = -37 + i * 6.4 + (r % 2) * 3.2; w += rect(x, y, 5.4, 4.8, (i + r) % 2 ? '#dcb878' : '#b98a4b', { stroke: '#7b5729', sw: 0.8, rx: 1.4 }); }
+    return g(
+      cel('M -36 -14 Q 0 -4 36 -14 L 25 22 Q 0 31 -25 22 Z', '#a87a40', { sw: 2.5, shDepth: 8, rimW: 2, inner: w + ink('M -24 -10 L -17 26 M -12 -8 L -9 28 M 0 -7 V 29 M 12 -8 L 9 28 M 24 -10 L 17 26', 1.4, 0.55, '#6e4c22') + tone('M -36 -14 Q 0 -2 36 -14 V -6 Q 0 5 -36 -6 Z', '#2b1a10', 0.3) }) +
+      ell(0, -14, 36, 8.6, '#d8b272', { sw: 2.3 }) + ell(0, -13.2, 31, 6, '#7a5429', { sw: 1.3 }) + tone('M -30 -12 Q 0 -4 30 -12 Q 16 -8.6 0 -8.6 Q -16 -8.6 -30 -12 Z', '#c69a58', 0.9) + ink('M -22 -17 L -18 -9.6 M -10 -18.4 L -8 -8 M 4 -18.6 L 4 -7.6 M 16 -18 L 14 -8.4', 0.9, 0.4) +
+      strokeEl('M -34 -11.6 Q 0 -1.6 34 -11.6', '#7b5729', 2.6, { dash: '1.2 5', cap: 'butt', op: 0.8 }) + ink('M -33 -17 Q -18 -22 0 -22', 1.2, 0.8, '#fff0cc')
+    );
+  },
+  winnowing_fan: () => {
+    let w = '', grainS = ''; const R = seeded(77);
+    for (let r = 0; r < 9; r++) for (let i = 0; i < 12; i++) if ((i + r) % 2) w += rect(-33 + i * 5.6, -18 + r * 5.4, 5.6, 5.4, '#b98f52', { stroke: 'none', op: 0.55 });
+    for (let i = 0; i < 26; i++) { const x = -13 + R() * 26, y = 6 + R() * 13; grainS += ell(x, y, 2, 1, i % 3 ? '#f3e2ae' : '#e0bf6a', { sw: 0.6, tf: `rotate(${(R() * 170).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})` }); }
+    return g(cel('M -34 -20 L 34 -20 L 28 22 Q 0 34 -28 22 Z', '#dbb77c', { sw: 2.5, shDepth: 6, rimW: 2, inner: w + ink([...Array(12)].map((_, i) => `M ${-33 + i * 6} -20 L ${-28 + i * 5.1} 30`).join(' '), 0.8, 0.45, '#8a6430') + tone('M -34 -20 H 34 L 33 -13 H -33 Z', '#3a2412', 0.18) + tone('M -14 14 Q 0 1 15 14 Q 6 22 -8 21 Z', '#6b4a22', 0.35) }) + grainS +
+      strokeEl('M -34 -20 L -28 22 Q 0 34 28 22 L 34 -20', C.ink, 5.6) + strokeEl('M -34 -20 L -28 22 Q 0 34 28 22 L 34 -20', '#a87a40', 3.4) + strokeEl('M -34 -20 L -28 22 Q 0 34 28 22 L 34 -20', '#5f3f1c', 3.4, { dash: '1.2 5.4', cap: 'butt' }) + ink('M -34.8 -18 L -29 21', 0.9, 0.7, '#ffe9bd'));
+  },
   clay_pitcher: () => g(
-    ell(0, 10, 28, 26, '#a65738', { sw: 2.6 }) +
-    rect(-12, -24, 24, 12, '#a65738', { sw: 2.4 }) +
-    ell(0, -24, 16, 5, '#7a3c24', { sw: 2 })
+    cel('M -11 -15 C -34 -10 -36 28 -12 36 Q 0 39 12 36 C 36 28 34 -10 11 -15 Z', '#b3603d', {
+      sw: 2.7, shDepth: 9, rimW: 2.6,
+      inner: ink('M -28 1 Q 0 9 28 1 M -29.4 5 Q 0 13 29.4 5', 1.2, 0.7, '#f3dcb4') + [...Array(9)].map((_, i) => { const x = -24 + i * 6, y = 9.4 + Math.sin((i / 8) * Math.PI) * 3.4; return path(`M ${x - 2.4} ${y} l 2.4 4 l 2.4 -4`, 'none', { stroke: '#f3dcb4', sw: 1.2, op: 0.8 }); }).join('') +
+        ink('M -24 24 Q 0 31 24 24 M -28 -3 Q 0 4 28 -3', 0.8, 0.28) + specks(51, 24, [-28, -12, 56, 46], '#6b2f1c', 0.4, 1.2) + glint('M -21 -1 C -18 -9 -13 -11 -8 -12 C -15 -6 -18 2 -18 11 C -21 7 -22 3 -21 -1 Z', 0.42) + tone('M -13 -16 H 13 V -11 Q 0 -7 -13 -11 Z', '#3a1810', 0.35)
+    }) +
+    cel('M -11 -13 L -9 -23 L 9 -23 L 11 -13 Q 0 -10 -11 -13 Z', '#b3603d', { sw: 2.2, shDepth: 4, rimW: 1.6 }) + ink('M -10 -17 Q 0 -14.4 10 -17', 1, 0.5) +
+    ell(0, -25, 17, 5.4, '#c4714b', { sw: 2.2 }) + ell(0, -24.6, 12, 3.2, '#3a1a12', { sw: 1.2 }) + ink('M -14.6 -26.6 Q -8 -29 0 -29', 1.2, 0.75, '#ffd9b8') + ink('M 13 28 l 3 -5 l -2 -3 l 4 -4', 1, 0.65)
   ),
-  hand_fan: () => g(
-    line(0, 14, 0, 42, { stroke: '#8c6239', sw: 4 }) +
-    path('M 0 -32 C 28 -32 34 4 0 18 C -34 4 -28 -32 0 -32 Z', '#d9b578', { sw: 2.4 })
+  hand_fan: () => {
+    const d = 'M 0 -34 C 30 -35 37 2 5 17 L -5 17 C -37 2 -30 -35 0 -34 Z'; let rays = '';
+    for (let i = -7; i <= 7; i++) { const a = -Math.PI / 2 + i * 0.27; rays += `M 0 17 L ${(Math.cos(a) * (50 - Math.abs(i) * 2.6)).toFixed(1)} ${(17 + Math.sin(a) * (50 - Math.abs(i) * 2.6)).toFixed(1)} `; }
+    return g(cel(d, '#e0be82', { sw: 2.4, shDepth: 6, rimW: 2, inner: ink(rays, 1, 0.6, '#96703b') + ink('M -16 -4 Q 0 -13 16 -4', 3, 0.8, '#b3322a') + ink('M -21 -13 Q 0 -25 21 -13', 1.8, 0.75, '#2f6b4a') }) +
+      strokeEl(d, '#b3322a', 3.2, { op: 0.95 }) + strokeEl(d, '#f0cf70', 1.2, { dash: '1.6 3.4', cap: 'butt' }) + path(d, 'none', { sw: 1.3, tf: 'translate(0 -10) scale(1.06) translate(0 9.6)' }) +
+      shaft(0, 8, 0, 46, 5, '#a8763f', { nodes: [0.45, 0.85] }) + rope('M -5 14 H 5 M -5 18 H 5', 2, '#b3322a'));
+  },
+  hurricane_lamp_rusty: (o = {}) => {
+    const fl = Math.sin((o.t ?? 0) * 9) * 0.8, rust = '#7a5140';
+    return g(
+      tube('M -16 -22 C -18 -50 18 -50 16 -22', 1.6, '#8a8078', { ow: 2.4 }) + softGlow(0, -2, 34, '#ffc766', 0.5, { mid: '#ff9f40' }) +
+      tube('M -17 20 C -23 6 -23 -12 -14 -24', 2.8, rust, { shine: 0.35 }) + tube('M 17 20 C 23 6 23 -12 14 -24', 2.8, rust, { shine: 0.3 }) +
+      path('M -9 14 C -18 6 -16 -8 -8 -17 L 8 -17 C 16 -8 18 6 9 14 Z', '#f3dca0', { sw: 1.9, op: 0.72 }) + path(`M 0 ${-13 + fl} C 5 -4 6 2 3 8 Q 0 11 -3 8 C -6 2 -4 -5 0 ${-13 + fl} Z`, '#ff9a2e', { sw: 1.1, stroke: '#c0561c' }) + path(`M 0 ${-6 + fl} C 2.4 0 2.4 4 0 8 C -2.4 4 -2.4 0 0 ${-6 + fl} Z`, '#fff0a8', { stroke: 'none' }) +
+      glint('M -11 6 C -14 -2 -12 -9 -7 -14 L -4.6 -14 C -9 -8 -10 -1 -8 7 Z', 0.6) + tone('M 3 -17 H 8 C 11 -14 12.6 -11 13 -8 Q 8 -14 3 -17 Z', '#3a2a22', 0.45) + ink('M -14.6 -3 Q 0 1 14.6 -3 M -14 6 Q 0 10 14 6', 1.1, 0.6) +
+      cel('M -11 -17 L -14 -24 L -8 -31 L 8 -31 L 14 -24 L 11 -17 Z', rust, { sw: 2, shDepth: 4, rimW: 1.5, inner: specks(61, 14, [-13, -30, 26, 13], '#c8703a', 0.8, 1.4) }) + rect(-5, -36, 10, 6, '#5c4338', { sw: 1.7, rx: 1.6 }) + ink('M -6 -26 v 4 M -2 -26 v 4 M 2 -26 v 4 M 6 -26 v 4', 1.3, 0.8) +
+      cel('M -13 14 H 13 L 21 21 V 33 Q 0 38 -21 33 V 21 Z', rust, { sw: 2.4, shDepth: 6, rimW: 2, inner: specks(62, 34, [-21, 15, 42, 20], '#c8703a', 0.75, 1.6) + specks(63, 14, [-21, 18, 42, 16], '#2b1a14', 0.45, 1.4) + ink('M -21 22 Q 0 27 21 22', 1.1, 0.6) }) + circ(13, 25, 3.2, '#a08a5c', { sw: 1.4 }) + shaft(-18, 17, -27, 17, 2, '#8a8078', { grain: false, sw: 1.2 })
+    );
+  },
+  firewood_bundle: () => {
+    const log = (x, y, w, h, col, seed) => cel(dRect(x, y, w, h, 4), col, { sw: 2, shDepth: 4, rimW: 1.5, inner: grain(x, y, w, h, '#2a160b', 0.55, 3.6) + specks(seed, 7, [x + 8, y, w - 12, h], '#2a160b', 0.4, 1.3) }) +
+      ell(x + 3.6, y + h / 2, 5, h / 2, '#d9af76', { sw: 1.8 }) + ell(x + 3.8, y + h / 2, 3, h * 0.3, 'none', { stroke: '#8a5e30', sw: 1 }) + ell(x + 4, y + h / 2, 1.2, h * 0.12, '#8a5e30', { stroke: 'none' });
+    return g(log(-26, -22, 56, 11, '#6f4826', 1) + log(-36, -12, 73, 12.6, '#85592f', 2) + shaft(20, -8, 31, -21, 3.4, '#6f4826', { grain: false, sw: 1.5 }) + log(-31, 0, 69, 12.6, '#6b4423', 3) + log(-36, 12, 71, 12.6, '#8f6236', 4) +
+      rope('M -10 -23 Q -15 0 -10 25', 3.4, '#c4a46c') + rope('M 17 -23 Q 13 0 17 25', 3.4, '#c4a46c') + rope('M -12 0 Q -19 -4 -20 4', 2, '#c4a46c') + ink('M 26 -12 q 5 -2 6 -7', 1.2, 0.7, '#5a7a34') + path('M 31 -19 q 6 -4 9 1 q -5 3 -9 -1 Z', '#6b8a3c', { sw: 1.1 }));
+  },
+  betel_leaf_box: () => {
+    const leaf = (x, y, rot, k, col) => g(cel('M 0 -10 C 4 -14 12 -10 11 -2 C 10 5 4 8 0 13 C -4 8 -10 5 -11 -2 C -12 -10 -4 -14 0 -10 Z', col, { sw: 1.4, shDepth: 3, rimW: 1.2 }) + ink('M 0 -10 V 11 M 0 -4 Q 5 -6 8 -7 M 0 -4 Q -5 -6 -8 -7 M 0 2 Q 5 0 8 -1 M 0 2 Q -5 0 -8 -1', 0.8, 0.75, '#cfe39a'), `translate(${x} ${y}) rotate(${rot}) scale(${k})`);
+    return g(
+      cel('M -35 0 L -33 14 Q 0 32 33 14 L 35 0 Z', '#bf9440', { sw: 2.5, shDepth: 7, rimW: 2, inner: [...Array(11)].map((_, i) => { const x = -30 + i * 6, y = 9 + Math.sin((i / 10) * Math.PI) * 7; return path(`M ${x - 2.4} ${y} Q ${x} ${y - 5} ${x + 2.4} ${y} Q ${x} ${y + 5} ${x - 2.4} ${y} Z`, 'none', { stroke: '#6b4a14', sw: 1, op: 0.75 }); }).join('') + ink('M -34 5 Q 0 20 34 5', 1, 0.5) + glint('M -30 5 Q -26 10 -20 12 L -20 16 Q -27 13 -30 9 Z', 0.55) }) +
+      ell(0, -1, 35, 14, '#e0ba62', { sw: 2.3 }) + ell(0, 0, 30.5, 11, '#7a5a22', { sw: 1.3 }) + ink('M -32 -4 Q -22 -13.4 -2 -14', 1.3, 0.85, '#fff3c8') +
+      leaf(-14, -4, -38, 0.86, '#4a8a3c') + leaf(-5, -5, -8, 0.92, '#5a9c46') + leaf(4, -4, 22, 0.86, '#3f7a36') +
+      ell(18, -1, 7.4, 4.4, '#e9e4d6', { sw: 1.4 }) + ell(18, -2, 5, 2.6, '#ffffff', { stroke: 'none' }) + [[12, 6.4], [18, 6], [6, 8], [1, 7]].map(([x, y]) => circ(x, y, 2.4, '#9a5a34', { sw: 1 }) + circ(x - 0.6, y - 0.6, 0.8, '#f0cfa8', { stroke: 'none' })).join('')
+    );
+  },
+  hookah: (o = {}) => g(
+    smokeLine(0, -42, 20, o.t ?? 0.5, 2, 0.5) +
+    strokeEl('M 4 -4 C 26 -20 42 -8 36 8 S 30 24 42 26', C.ink, 6) + strokeEl('M 4 -4 C 26 -20 42 -8 36 8 S 30 24 42 26', '#9c3a30', 3.6) + strokeEl('M 4 -4 C 26 -20 42 -8 36 8 S 30 24 42 26', '#e9c24c', 3.6, { dash: '1.6 4', cap: 'butt' }) + shaft(39, 25.6, 49, 28, 3.6, '#c89d3c', { grain: false, sw: 1.4 }) +
+    cel('M -7 4 H 7 C 8 12 22 15 21 27 Q 20 35 12 36 H -12 Q -20 35 -21 27 C -22 15 -8 12 -7 4 Z', '#6e4423', { sw: 2.5, shDepth: 6, rimW: 2.2, inner: ink('M -20 24 Q 0 31 20 24 M -19 20 Q 0 26 19 20', 1.3, 0.85, '#e3c063') + specks(71, 16, [-18, 12, 36, 22], '#2a160b', 0.45, 1.2) + glint('M -14 22 C -14 17 -9 15 -6 11 L -4 12 C -7 17 -10 19 -10 24 Z', 0.4) }) +
+    shaft(0, 6, 0, -28, 6, '#8a5a30', { grain: false }) + [-2, -10, -18].map(y => cel(dRect(-5.4, y - 2.4, 10.8, 5, 2), '#c89d3c', { sw: 1.3, shDepth: 2.4, rimW: 1 })).join('') +
+    cel('M -11 -39 H 11 L 6 -27 H -6 Z', '#a85638', { sw: 2.1, shDepth: 4, rimW: 1.6, inner: ink('M -10 -35 H 10', 1, 0.5) }) + ell(0, -39, 11, 3.2, '#3a1f18', { sw: 1.6 }) + ell(-3, -39.6, 3, 1.6, '#ff8a3a', { sw: 0.7 }) + ell(3.4, -39.2, 3, 1.5, '#e8562a', { sw: 0.7 })
   ),
-  hurricane_lamp_rusty: () => g(
-    rect(-20, 18, 40, 16, '#5c4338', { sw: 2.4, rx: 4 }) +
-    ell(0, 0, 14, 18, '#d9c59a', { sw: 2, op: 0.7 }) +
-    path('M -18 18 L -18 -24 Q 0 -38 18 -24 L 18 18', 'none', { stroke: '#5c4338', sw: 2.4 })
-  ),
-  firewood_bundle: () => g(
-    rect(-36, -12, 72, 12, '#7d5432', { sw: 2, rx: 4 }) +
-    rect(-32, 0, 68, 12, '#694426', { sw: 2, rx: 4 }) +
-    rect(-34, 12, 70, 12, '#8a5e39', { sw: 2, rx: 4 }) +
-    rect(-6, -14, 12, 40, '#c4a46c', { sw: 1.8 })
-  ),
-  betel_leaf_box: () => g(
-    ell(0, 8, 34, 18, '#b58d3d', { sw: 2.4 }) +
-    ell(0, 0, 34, 14, '#cfa853', { sw: 2.2 }) +
-    circ(-10, -2, 6, '#3d7a36', { sw: 1.4 }) + circ(8, -2, 6, '#3d7a36', { sw: 1.4 })
-  ),
-  hookah: () => g(
-    path('M -18 32 L 18 32 L 10 4 L -10 4 Z', '#7a5230', { sw: 2.4 }) +
-    line(0, 4, 0, -26, { stroke: '#5c3c22', sw: 4 }) +
-    rect(-8, -34, 16, 10, '#8f4b32', { sw: 2 }) +
-    path('M 6 -6 Q 32 -14 36 10', 'none', { stroke: '#4a3220', sw: 3 })
-  ),
-  bamboo_stick: () => g(
-    line(-40, 28, 40, -28, { stroke: '#9c8a47', sw: 6 }) +
-    line(-14, 10, -10, 14, { stroke: '#695c2d', sw: 2 }) +
-    line(14, -10, 18, -6, { stroke: '#695c2d', sw: 2 })
-  ),
+  bamboo_stick: () => g(shaft(-42, 29, 42, -29, 7, '#b5a052', { nodes: [0.16, 0.39, 0.62, 0.84] }) + ell(42, -29, 2, 3.2, '#e6d796', { sw: 1.3, tf: 'rotate(-35 42 -29)' }) + tone('M -20 17 l 8 -5.6 l 0.8 2 l -7 4.8 Z', '#6e7a34', 0.5) + tone('M 8 -2.6 l 9 -6.2 l 0.6 2 l -8 5.6 Z', '#6e7a34', 0.45)),
 
   // --- Family & Domestic (12) ---
-  sewing_machine: () => g(
-    rect(-38, 18, 76, 14, '#6e472b', { sw: 2.4, rx: 3 }) +
-    path('M 28 18 L 28 -18 L -22 -18 L -22 4', 'none', { stroke: '#1e2226', sw: 12 }) +
-    line(-22, 4, -22, 16, { stroke: '#b8bec4', sw: 2.4 }) +
-    circ(30, -10, 10, '#363b40', { sw: 2 })
-  ),
-  hanging_clothes: () => g(
-    line(-46, -24, 46, -24, { stroke: '#4a3a2c', sw: 2 }) +
-    rect(-32, -24, 24, 38, '#5c8ab5', { sw: 2, rx: 2 }) +
-    rect(8, -24, 26, 44, '#c7697a', { sw: 2, rx: 2 })
-  ),
-  broom: () => g(
-    line(0, -40, 0, 2, { stroke: '#8c6239', sw: 5 }) +
-    path('M -6 2 L 6 2 L 18 38 L -18 38 Z', '#d4b26a', { sw: 2.2 })
-  ),
+  sewing_machine: () => {
+    const M = '#23282e', gold = '#e3c063';
+    return g(
+      cel(dRect(-42, 18, 84, 15, 3), '#85592f', { sw: 2.4, shDepth: 4, rimW: 1.7, inner: grain(-42, 18, 84, 15, '#2a160b', 0.5, 4) }) + cel(dRect(-36, 13.5, 70, 6, 2), M, { sw: 1.7, shDepth: 2, rimW: 1 }) + ink('M -30 15.4 H 14', 1, 0.8, gold) +
+      circ(33, -11, 13, M, { sw: 2.4 }) + circ(33, -11, 9.4, '#8b939a', { sw: 1.3 }) + ink('M 33 -20 V -2 M 24 -11 H 42 M 26.6 -17.4 L 39.4 -4.6 M 39.4 -17.4 L 26.6 -4.6', 1.8, 1, M) + circ(33, -11, 3.4, '#c9ced2', { sw: 1.2 }) + ink('M 23 -17 A 11.4 11.4 0 0 1 32 -22.4', 1.2, 0.8, '#ffffff') +
+      cel('M -31 -22 Q -31 -27 -25 -27 H 22 Q 33 -27 33 -15 L 31 14 H 14 L 16 -4 Q 16 -9 10 -9 H -17 V 3 H -28 Z', M, { sw: 2.4, shDepth: 4, rimW: 2, inner: ink('M -26 -13 H 12 Q 20 -13 20 -5 L 19 12 M -26 -23 H 22 Q 29 -23 28.6 -14 L 27 12', 1.1, 0.9, gold) + ink('M -10 -18 q 5 -5 10 0 q 5 5 10 0 q -5 -5 -10 0 q -5 5 -10 0 M -13 -18 l 3 0 M 10 -18 l 3 0', 1.3, 1, gold) + glint('M -27 -25 H 10 V -23.8 H -27 Z', 0.55) }) +
+      cel(dRect(-26, 2, 7, 6, 1), '#aeb5bb', { sw: 1.3, shDepth: 2, rimW: 0.8 }) + line(-22.4, 8, -22.4, 15, { stroke: C.ink, sw: 2.6 }) + line(-22.4, 8, -22.4, 15, { stroke: '#dfe5e9', sw: 1.2 }) + rect(-27, 12.6, 9, 2, '#aeb5bb', { sw: 1 }) +
+      rect(3, -36, 7.6, 9, '#c9352b', { sw: 1.5, rx: 1 }) + ink('M 3.6 -33.6 L 10 -34.6 M 3.6 -31 L 10 -32 M 3.6 -28.6 L 10 -29.6', 0.8, 0.6) + ink('M 3 -32 Q -14 -36 -23 -27 L -22.4 10', 0.9, 0.95, '#c9352b') +
+      cel('M -42 14 Q -30 11 -17 14.4 L -19 22 Q -23 28 -27 24 L -34 27 Q -40 24 -42 28 Z', '#4f8f8a', { sw: 1.7, shDepth: 4, rimW: 1.4, inner: specks(81, 12, [-42, 13, 25, 14], '#f7ecd0', 0.9, 1.1) })
+    );
+  },
+  hanging_clothes: () => {
+    const fold = (d) => tone(d, '#1d1a30', 0.24);
+    const peg = (x, y) => cel(dRect(x - 1.7, y - 4.4, 3.4, 9, 1), '#d9a868', { sw: 1.1, shDepth: 1, rimW: 0.7 });
+    let dots = ''; for (let r = 0; r < 5; r++) for (let i = 0; i < 4; i++) dots += circ(11 + i * 7 + (r % 2) * 3, -16 + r * 7.4, 1.1, '#ffe3c2', { stroke: 'none', op: 0.9 });
+    return g(
+      rope('M -50 -27 Q 0 -19 50 -27', 1.9, '#a88a5c') +
+      cel('M -36 -23.4 L -28 -22.4 Q -22 -19 -16 -21.4 L -8 -21 L -2 -10 L -8 -6 L -10 -9 Q -8 4 -10 17 Q -16 20 -22 16.6 Q -28 20 -33 17 Q -34 4 -33 -10 L -36 -7 L -42 -12 Z', '#5c8ab5', { sw: 2.1, shDepth: 4, rimW: 1.7, inner: fold('M -26 -20 Q -30 0 -28 18 L -25 18 Q -26 0 -23 -19 Z') + fold('M -14 -18 Q -17 2 -15 18 L -12 18 Q -14 0 -11 -18 Z') + ink('M -21 -20 V 2', 1.1, 0.7) + ink('M -33 14 Q -21 17 -10 14', 0.9, 0.6, '#e6f0f8') }) + ink('M -28 -22.4 Q -22 -15 -16 -21.4', 1.4, 0.9) + circ(-21, -11, 0.9, '#fff', { sw: 0.5 }) + circ(-21, -4, 0.9, '#fff', { sw: 0.5 }) +
+      cel('M 7 -20.8 Q 22 -21 37 -24 Q 35 0 38 21 Q 30 25 23 21.6 Q 15 25 8 21 Q 10 0 7 -20.8 Z', '#c9566c', { sw: 2.1, shDepth: 5, rimW: 1.7, inner: dots + fold('M 15 -21 Q 12 0 15 24 L 19 23 Q 17 0 19 -21 Z') + fold('M 28 -22 Q 25 0 28 24 L 32 23 Q 29 0 32 -23 Z') + ink('M 8 13.6 Q 22 17.6 37 13.4', 3, 0.95, '#e9c24c') + ink('M 8 17.6 Q 22 21 37 17.4', 1, 0.95, '#e9c24c') }) +
+      peg(-32, -22.6) + peg(-11, -21) + peg(11, -21) + peg(33, -23.4) + path('M -24 21 q 2.4 4 0 5.4 q -2.4 -1.4 0 -5.4 Z', '#9fd0ea', { sw: 0.9 })
+    );
+  },
+  broom: () => {
+    let st = ''; for (let i = 0; i <= 14; i++) { const t = i / 14 - 0.5; st += `M ${(t * 11).toFixed(1)} 4 Q ${(t * 22).toFixed(1)} 20 ${(t * 42).toFixed(1)} ${(42 - Math.abs(t) * 7 + (i % 3)).toFixed(1)} `; }
+    return g(cel('M -6 2 L 6 2 Q 11 20 22 37 L 17 38 L 15 41 L 10 39 L 7 43 L 2 40 L -2 43 L -6 40 L -10 42 L -14 38 L -22 37 Q -11 20 -6 2 Z', '#d9b56a', { sw: 2.2, shDepth: 6, rimW: 1.9, inner: ink(st, 1.1, 0.7, '#8a6228') + tone('M -8 1 H 8 V 9 H -8 Z', '#3a2412', 0.25) }) +
+      shaft(0, 4, 0, -44, 6, '#96683a', { nodes: [0.5] }) + rope('M -7 4 Q 0 7 7 4 M -7.4 8 Q 0 11 7.4 8', 2.6, '#b3322a') + rope('M -9.4 15 Q 0 19 9.4 15', 1.8, '#b3322a') + tube('M 0 -44 C -5 -52 5 -52 0 -44', 1.2, '#b3322a', { ow: 1.6 }));
+  },
   bucket_mug: () => g(
-    path('M -24 -12 L 24 -12 L 18 30 L -18 30 Z', '#3e78a8', { sw: 2.4 }) +
-    rect(26, 8, 16, 20, '#d9534f', { sw: 2, rx: 2 })
+    tube('M -25 -12 C -24 -42 24 -42 25 -12', 2, '#b8bec4', { ow: 2.4 }) + rect(-6, -36.6, 12, 4.6, '#e8e4da', { sw: 1.4, rx: 2 }) +
+    cel('M -26 -12 Q 0 -4 26 -12 L 19 30 Q 0 37 -19 30 Z', '#3e7fb5', { sw: 2.5, shDepth: 8, rimW: 2.4, inner: ink('M -24 0 Q 0 8 24 0 M -23.4 4 Q 0 12 23.4 4 M -20.4 23 Q 0 30 20.4 23', 1.1, 0.45) + glint('M -20 -5 L -15 -4 L -11 28 L -14.6 27 Z', 0.4) + glint('M -11 -3 L -9 -2.6 L -6.6 29 L -8 29 Z', 0.3) }) +
+    ell(0, -12, 26, 7, '#5a9bd0', { sw: 2.2 }) + ell(0, -11.4, 22, 5, '#a8dcf0', { sw: 1.2 }) + ink('M -14 -12 Q -7 -14 0 -12 T 13 -12', 1.1, 0.95, '#ffffff') + ink('M -8 -9 Q 0 -10.4 8 -9', 0.9, 0.8, '#ffffff') + circ(-25, -11, 2, '#b8bec4', { sw: 1.1 }) + circ(25, -11, 2, '#b8bec4', { sw: 1.1 }) +
+    tube('M 41 14 C 51 12 51 27 40 26', 2.6, '#d9534f', { ow: 2.6 }) + cel('M 24 9 H 43 L 41 32 Q 33 35 26 32 Z', '#d9534f', { sw: 2.1, shDepth: 5, rimW: 1.7, inner: glint('M 27.4 13 H 30.4 L 31 30 H 29 Z', 0.45) + ink('M 25 27 Q 33 30 42 27', 1, 0.5) }) + ell(33.5, 9, 9.6, 2.8, '#7c2422', { sw: 1.7 }) + path('M 20 34 q 6 -3 9 1 q -5 3 -9 -1 Z', '#a8dcf0', { sw: 1 })
   ),
-  plate_rice: () => g(
-    ell(0, 6, 38, 16, '#e6e8eb', { sw: 2.4 }) +
-    path('M -24 4 Q 0 -18 24 4 Z', '#f7f7f2', { sw: 1.8 }) +
-    circ(12, 6, 7, '#c44d29', { sw: 1.4 })
-  ),
+  plate_rice: (o = {}) => {
+    const R = seeded(91); let rice = '';
+    for (let i = 0; i < 46; i++) { const a = R() * Math.PI, q = Math.sqrt(R()), x = -5 + Math.cos(a) * 19 * q, y = 5 - Math.sin(a) * 17 * q; rice += ell(x, y, 1.9, 0.8, i % 4 ? '#ffffff' : '#e2dcc6', { stroke: '#b5ab8e', sw: 0.45, tf: `rotate(${(R() * 180).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})` }); }
+    return g(
+      smokeLine(-10, -14, 18, o.t ?? 0.5, 1.7, 0.45) + smokeLine(0, -16, 18, (o.t ?? 0.5) + 2, 1.7, 0.45) +
+      cel(dEll(0, 7, 40, 17), '#d3d8dc', { sw: 2.5, shDepth: 4, rimW: 1.9 }) + ell(0, 6, 33, 12.6, '#eef1f3', { sw: 1.2 }) + tone('M -32 9 Q 0 26 32 9 Q 20 17 0 17 Q -20 17 -32 9 Z', '#8d979f', 0.35) + ink('M -36 2 Q -26 -7 -8 -9', 1.4, 0.95, '#ffffff') +
+      tone('M -28 8 Q -4 18 20 9 L 18 4 L -26 4 Z', '#6a6f74', 0.35) + cel('M -27 7 C -24 -10 -12 -15 -5 -15 C 4 -15 14 -8 17 7 Q -5 14 -27 7 Z', '#fbf9ef', { sw: 1.7, shDepth: 6, rimW: 1.4, inner: rice }) +
+      cel('M 8 10 C 8 3 17 1 23 3 C 31 4 31 11 25 14 C 18 17 9 16 8 10 Z', '#b8481f', { sw: 1.4, shDepth: 3, rimW: 1.2, inner: specks(92, 10, [9, 3, 20, 11], '#f0b040', 0.8, 1.1) }) + ell(16, 8, 4.2, 3, '#e0a854', { sw: 1.1 }) + ell(23.6, 9.4, 3.4, 2.4, '#cf8a3c', { sw: 1.1 }) + ell(15, 7, 1.4, 0.8, '#fff', { stroke: 'none', op: 0.6 }) +
+      cel('M -8 13 Q -3 6 9 16 Q 2 20 -8 13 Z', '#4c9a3c', { sw: 1.1, shDepth: 1.6, rimW: 0.8 }) + ink('M -7 13 Q 0 12 8 16', 0.8, 0.8, '#cfe8a8')
+    );
+  },
   tea_kettle_tin: () => g(
-    ell(0, 8, 24, 20, '#9aa1a8', { sw: 2.4 }) +
-    path('M 22 4 L 38 -8', 'none', { stroke: '#9aa1a8', sw: 5 }) +
-    path('M -18 -6 Q 0 -28 18 -6', 'none', { stroke: '#333', sw: 3 })
+    cel('M 17 6 C 28 4 27 -8 38 -15 L 43 -10 C 37 -2 36 14 20 19 Z', '#9aa1a8', { sw: 2.3, shDepth: 4, rimW: 1.6 }) + ell(40.4, -12.4, 4, 2, '#3a3f44', { sw: 1.3, tf: 'rotate(45 40.4 -12.4)' }) +
+    tube('M -17 -7 C -20 -38 20 -38 17 -7', 2.6, '#6b7278', { ow: 2.6 }) + cel('M -9 -31.6 Q 0 -34.6 9 -31.6 L 9 -26.6 Q 0 -29.6 -9 -26.6 Z', '#6e4423', { sw: 1.6, shDepth: 2, rimW: 1 }) +
+    cel('M -15 -8 C -30 -4 -30 24 -18 28 H 18 C 30 24 30 -4 15 -8 Z', '#a9b0b7', { sw: 2.6, shDepth: 8, rimW: 2.4, inner: tone('M -30 30 C -24 16 -12 22 -2 18 C 10 15 18 23 30 15 V 32 H -30 Z', '#2b2422', 0.55) + specks(95, 22, [-26, 6, 52, 14], '#2b2422', 0.35, 1.3) + glint('M -20 6 C -20 -1 -15 -4 -11 -5 C -15 0 -16 6 -15 14 C -18 12 -20 10 -20 6 Z', 0.65) + ell(9, 5, 4.4, 3, '#6b7278', { stroke: 'none', op: 0.5 }) + ink('M 5 4 Q 9 1 13 4', 0.9, 0.6) + ink('M -25 2 Q 0 7 25 2', 0.9, 0.35) }) +
+    cel('M -15 -8 Q -10 -15 0 -15 Q 10 -15 15 -8 Q 0 -4 -15 -8 Z', '#bcc3c9', { sw: 2, shDepth: 3, rimW: 1.4 }) + circ(0, -17.4, 3.2, '#33302e', { sw: 1.4 }) + circ(-1, -18.4, 0.9, '#fff', { stroke: 'none', op: 0.7 })
   ),
-  framed_photo: () => g(
-    rect(-28, -36, 56, 72, '#5c3c24', { sw: 3, rx: 3 }) +
-    rect(-20, -28, 40, 56, '#d9ceb8', { sw: 1.8 }) +
-    circ(0, -6, 10, '#7a6f62', { sw: 1.6 }) +
-    path('M -14 24 C -14 10 14 10 14 24 Z', '#5c5349', { sw: 1.6 })
-  ),
-  wall_clock_vintage: () => g(
-    circ(0, 0, 32, '#694426', { sw: 3 }) +
-    circ(0, 0, 24, '#f2ead8', { sw: 2 }) +
-    line(0, 0, 0, -14, { stroke: '#1b1817', sw: 2.4 }) +
-    line(0, 0, 12, 4, { stroke: '#1b1817', sw: 2 })
-  ),
-  wooden_box: () => g(
-    rect(-36, -16, 72, 44, '#6e472b', { sw: 2.6, rx: 3 }) +
-    line(-36, -4, 36, -4, { stroke: '#3b2414', sw: 2.4 }) +
-    rect(-6, -10, 12, 12, '#c8a96e', { sw: 1.8 })
-  ),
-  mosquito_coil: () => g(
-    circ(0, 4, 24, 'none', { stroke: '#3e5c3a', sw: 3.5 }) +
-    circ(0, 4, 14, 'none', { stroke: '#3e5c3a', sw: 3.5 }) +
-    circ(24, 4, 3, '#e85d22', { sw: 0 })
-  ),
-  matchbox: () => g(
-    rect(-24, -14, 48, 28, '#d9a441', { sw: 2.2, rx: 2 }) +
-    rect(-16, -8, 32, 16, '#8f2424', { sw: 1.4 }) +
-    line(26, 6, 44, -10, { stroke: '#d4b483', sw: 2.4 }) +
-    circ(44, -10, 3.5, '#8f2424', { sw: 0 })
-  ),
+  framed_photo: () => {
+    const cid = L.uid('fp'), vg = L.uid('fv'), hair = '#4a3a2c', skin = '#cfae82';
+    const pic = rect(-17, -25, 34, 50, '#d8c49c', { stroke: 'none' }) + tone('M -17 -25 H 17 V 4 Q 0 -6 -17 8 Z', '#efe1bf', 0.7) +
+      path('M -17 26 C -16 13 -8 11 -4 9 L 4 9 C 8 11 16 13 17 26 Z', '#ece0c4', { sw: 1.2 }) + tone('M 6 10 C 12 13 16 15 17 26 L 7 26 Z', '#5a4028', 0.3) + ink('M -4 9 L 0 14 L 4 9 M 0 14 V 25', 0.9, 0.75) + circ(0, 18, 0.6, C.ink, { stroke: 'none' }) + circ(0, 22, 0.6, C.ink, { stroke: 'none' }) +
+      path('M -3.6 4 L -3.8 10 L 0 13 L 3.8 10 L 3.6 4 Z', shade(skin, -0.16), { sw: 0.9 }) + ell(-8.4, -5, 1.6, 2.4, skin, { sw: 0.8 }) + ell(8.4, -5, 1.6, 2.4, skin, { sw: 0.8 }) +
+      path('M -8 -9 C -8 4 -4 7.6 0 7.6 C 4 7.6 8 4 8 -9 C 7 -16 -7 -16 -8 -9 Z', skin, { sw: 1.2 }) + tone('M 3 -12 C 5 -4 4 3 0 7.4 C 5 7 8 2 8 -9 Z', '#6b4a2c', 0.32) +
+      path('M -8.6 -6 C -11 -17 -4 -20 1 -19 C 8 -19 10.6 -13 8.6 -6 C 7.6 -9 7 -11 5 -12 C 0 -11 -4 -12 -5 -13 C -7 -11 -8 -9 -8.6 -6 Z', hair, { sw: 1.1 }) + ink('M -5 -16 Q 0 -18 5 -16', 0.7, 0.6, '#a88b66') +
+      ink('M -5.6 -7 Q -3.6 -8.4 -1.8 -7.2 M 1.8 -7.2 Q 3.6 -8.4 5.6 -7', 0.9, 0.9) + circ(-3.6, -4.6, 0.85, C.ink, { stroke: 'none' }) + circ(3.6, -4.6, 0.85, C.ink, { stroke: 'none' }) + ink('M 0 -4 L -0.9 -0.6 L 0.6 -0.4 M -2.4 3.2 Q 0 4.6 2.4 3.2', 0.8, 0.8);
+    const corner = (x, y, sx, sy) => g(path('M -3.6 -3.6 H 6 Q 4 -1 2 -0.4 Q 1 0 -0.4 2 Q -1 4 -3.6 6 Z', '#d9b25c', { sw: 0.9 }) + circ(-0.8, -0.8, 0.9, '#6b4a14', { stroke: 'none' }), `translate(${x} ${y}) scale(${sx} ${sy})`);
+    return g(
+      `<defs><clipPath id="${cid}"><rect x="-17" y="-25" width="34" height="50"/></clipPath><radialGradient id="${vg}" cy=".45" r=".72"><stop offset=".5" stop-color="#4a2e18" stop-opacity="0"/><stop offset="1" stop-color="#4a2e18" stop-opacity=".62"/></radialGradient></defs>` +
+      rope('M -16 -37 L 0 -49 L 16 -37', 1.4, '#b5925b') + circ(0, -49, 2, '#b8bec4', { sw: 1.1 }) +
+      cel(dRect(-30, -38, 60, 76, 2.5), '#6b4326', { sw: 3, shDepth: 3.4, rimW: 1.9, inner: grain(-30, -38, 60, 8, '#2a160b', 0.5, 2.6) + grain(-30, 30, 60, 8, '#2a160b', 0.5, 2.6) + g(grain(-38, -30, 76, 8, '#2a160b', 0.5, 2.6) + grain(-38, 22, 76, 8, '#2a160b', 0.5, 2.6), 'rotate(90)') }) +
+      ink('M -30 -38 L -22 -30 M 30 -38 L 22 -30 M -30 38 L -22 30 M 30 38 L 22 30', 1, 0.65) + rect(-26, -34, 52, 68, 'none', { stroke: '#d9b25c', sw: 1.2, op: 0.85 }) +
+      rect(-22, -30, 44, 60, '#efe6d0', { sw: 1.8 }) + tone('M -22 -30 H 22 V -27.6 H -19.6 V 30 H -22 Z', '#3a2412', 0.35) +
+      g(pic + `<rect x="-17" y="-25" width="34" height="50" fill="url(#${vg})"/>` + ink('M 10 -25 L 13 -19 L 17 -17 M -17 15 L -13 18', 0.7, 0.7, '#fff6e0'), null, { clip: `url(#${cid})` }) + rect(-17, -25, 34, 50, 'none', { sw: 1.3 }) +
+      tone('M -22 -6 L 2 -30 L 10 -30 L -22 2 Z', '#ffffff', 0.3) + tone('M -22 6 L 14 -30 L 17 -30 L -22 9 Z', '#ffffff', 0.26) + tone('M 8 30 L 22 16 V 21 L 13 30 Z', '#ffffff', 0.24) +
+      corner(-26, -34, 1, 1) + corner(26, -34, -1, 1) + corner(-26, 34, 1, -1) + corner(26, 34, -1, -1)
+    );
+  },
+  wall_clock_vintage: () => {
+    let m = ''; for (let i = 0; i < 60; i++) { const a = (i / 60) * Math.PI * 2, q = i % 5 ? 21.6 : 20; m += line(Math.cos(a) * q, Math.sin(a) * q, Math.cos(a) * 22.8, Math.sin(a) * 22.8, { stroke: '#3a2a20', sw: i % 5 ? 0.5 : 1.3 }); }
+    const num = ['১২', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯', '১০', '১১'].map((n, i) => { const a = (i / 12) * Math.PI * 2 - Math.PI / 2; return text(+(Math.cos(a) * 16).toFixed(1), +(Math.sin(a) * 16 + 2.4).toFixed(1), n, { size: 6.6, fill: '#3a2a20' }); }).join('');
+    return g(
+      cel(dEll(0, 0, 34), '#7b4d2a', { sw: 3, shDepth: 5, rimW: 2.4, inner: [27, 30, 32.4].map(q => circ(0, 0, q, 'none', { stroke: '#2a160b', sw: 0.9, op: 0.4 })).join('') }) + circ(0, 0, 25.6, '#d9b25c', { sw: 1.5 }) + circ(0, 0, 24, '#f4ead2', { sw: 1.4 }) +
+      specks(97, 16, [-16, -16, 32, 32], '#a88b56', 0.35, 1.4) + tone('M -23 -4 A 23.4 23.4 0 0 1 20 -12 A 26 26 0 0 0 -23 -4 Z', '#3a2412', 0.32) + m + num +
+      path('M -1.6 3 L 0 -12.6 L 1.6 3 Z', '#1b1817', { sw: 0.8, tf: 'rotate(108)' }) + path('M -1.2 4 L 0 -19 L 1.2 4 Z', '#1b1817', { sw: 0.8 }) + line(3, -4, -9, 14, { stroke: '#b3322a', sw: 0.9 }) + circ(0, 0, 2.2, '#d9b25c', { sw: 1 }) +
+      tone('M -18 9 L 6 -21 L 14 -18 L -12 16 Z', '#ffffff', 0.3) + tone('M -9 18 L 17 -15 L 19 -13 L -6 20 Z', '#ffffff', 0.24)
+    );
+  },
+  wooden_box: () => {
+    const strap = (x) => cel(dRect(x, -19, 7, 49, 1), '#8f7440', { sw: 1.6, shDepth: 2.6, rimW: 1.1 }) + [-14, 4, 14, 24].map(y => circ(x + 3.5, y, 1.3, '#e8cf8a', { sw: 0.8 })).join('');
+    return g(
+      cel(dRect(-38, -5, 76, 34, 2), '#7d5230', { sw: 2.6, shDepth: 7, rimW: 2, inner: grain(-38, -5, 76, 34, '#2a160b', 0.45, 4.4) + ink('M -38 6 H 38 M -38 17.6 H 38', 1.5, 0.65) + ell(19, 12, 4, 2, 'none', { stroke: '#2a160b', sw: 1, op: 0.6 }) + tone('M -38 -5 H 38 V -0.6 H -38 Z', '#1f0f08', 0.45) }) +
+      cel('M -39 -5 V -13 Q -38 -20 -30 -20 H 30 Q 38 -20 39 -13 V -5 Z', '#8f6038', { sw: 2.6, shDepth: 5, rimW: 2.2, inner: grain(-39, -20, 78, 15, '#2a160b', 0.45, 4) }) + strap(-29) + strap(22) +
+      cel('M -8 -11 H 8 V 4 Q 0 11 -8 4 Z', '#cfa853', { sw: 1.9, shDepth: 3.4, rimW: 1.4 }) + circ(0, -2, 2, '#2b1a12', { stroke: 'none' }) + path('M -1 -1 L -1.8 4 H 1.8 L 1 -1 Z', '#2b1a12', { stroke: 'none' }) + ink('M -5.6 -9 H 2', 1, 0.85, '#fff3c8')
+    );
+  },
+  mosquito_coil: (o = {}) => {
+    let d = ''; for (let i = 0; i <= 90; i++) { const a = (i / 90) * Math.PI * 5.4, q = 5 + (i / 90) * 21; d += `${i ? 'L' : 'M'} ${(Math.cos(a) * q).toFixed(1)} ${(4 + Math.sin(a) * q * 0.92).toFixed(1)} `; }
+    const a = Math.PI * 5.4, ex = Math.cos(a) * 26, ey = 4 + Math.sin(a) * 26 * 0.92, k = 0.7 + 0.3 * Math.sin((o.t ?? 0) * 5);
+    return g(ell(3, 32, 22, 4, '#b9b2a2', { sw: 1.4 }) + ell(3, 31, 16, 2.4, '#8a8478', { stroke: 'none', op: 0.6 }) + path('M -3 32 L 0 6 L 4 32 Z', '#aeb5bb', { sw: 1.5 }) +
+      strokeEl(d, C.ink, 6.4) + strokeEl(d, '#33553a', 4.2) + strokeEl(d, '#4f7a4e', 2.4, { tf: 'translate(-0.6 -0.7)' }) + strokeEl(d, '#22392a', 4, { dash: '0.8 3', cap: 'butt', op: 0.45 }) + strokeEl(d, '#c4dca8', 0.7, { op: 0.6, tf: 'translate(-1.1 -1.2)' }) +
+      smokeLine(ex, ey - 4, 34, o.t ?? 0.5, 2, 0.6) + softGlow(ex, ey, 11, '#ff8a3a', 0.6 * k) + circ(ex, ey, 3.4, '#cfc9bd', { sw: 1.1 }) + circ(ex + 0.4, ey + 0.4, 2.1, '#ff6a24', { stroke: 'none' }) + circ(ex, ey, 0.9, '#ffe08a', { stroke: 'none' }));
+  },
+  matchbox: () => {
+    const stick = (x1, y1, x2, y2) => shaft(x1, y1, x2, y2, 2.4, '#e6c894', { grain: false, sw: 1.1 }) + ell(x2, y2, 3.5, 2.9, '#b3322a', { sw: 1.1 }) + circ(x2 - 1, y2 - 1, 0.9, '#fff', { stroke: 'none', op: 0.65 });
+    return g(
+      cel(dRect(8, -12, 26, 23, 1), '#ead9b4', { sw: 1.9, shDepth: 3, rimW: 1.3 }) + rect(11, -9, 21, 17, '#5a4428', { sw: 1 }) + [-6.4, -2.6, 1.2, 5].map(y => line(12, y, 26, y, { stroke: '#e6c894', sw: 2 }) + ell(28, y, 2.4, 1.6, '#b3322a', { sw: 0.8 })).join('') +
+      cel('M -28 11 H 20 V 18 H -26 Z', '#5a3626', { sw: 1.8, shDepth: 2, rimW: 0.6, inner: specks(99, 34, [-28, 11, 48, 7], '#c9a08a', 0.5, 0.8) }) +
+      cel(dRect(-28, -15, 48, 27, 1.5), '#e0a93e', { sw: 2.3, shDepth: 4, rimW: 1.8, inner: rect(-25, -12, 42, 21, 'none', { stroke: '#8f2424', sw: 1.2 }) + [...Array(12)].map((_, i) => { const a = i * Math.PI / 6; return line(-4 + Math.cos(a) * 7, -1.5 + Math.sin(a) * 7, -4 + Math.cos(a) * 26, -1.5 + Math.sin(a) * 26, { stroke: '#c9832a', sw: 2, op: 0.6 }); }).join('') + tone('M -28 -8 L -20 -15 H -16 L -28 -4 Z', '#ffffff', 0.35) }) +
+      circ(-4, -1.5, 9, '#8f2424', { sw: 1.4 }) + path('M -4 -9 C 1 -4 2 1 -1 5 Q -4 7 -7 5 C -10 1 -7 -3 -4 -9 Z', '#ff9a2e', { sw: 1 }) + path('M -4 -3 C -2 0 -2 3 -4 5 C -6 3 -6 0 -4 -3 Z', '#fff0a8', { stroke: 'none' }) + stick(24, 21, 47, 8) + stick(20, 25, 45, 24)
+    );
+  },
   newspaper: () => g(
-    rect(-32, -24, 64, 48, '#e3dfd3', { sw: 2.2, rx: 2 }) +
-    rect(-24, -16, 22, 16, '#8a857b', { sw: 1.2 }) +
-    line(4, -14, 24, -14, { stroke: '#4a4742', sw: 2 }) +
-    line(4, -6, 24, -6, { stroke: '#4a4742', sw: 2 }) +
-    line(-24, 8, 24, 8, { stroke: '#4a4742', sw: 2 }) +
-    line(-24, 16, 18, 16, { stroke: '#4a4742', sw: 2 })
+    path('M -31 -21 H 37 V 28 H -31 Z', '#c4beae', { sw: 1.8 }) + path('M -33 -23 H 35 V 26 H -33 Z', '#d6d1c2', { sw: 1.6 }) +
+    cel('M -35 -26 L 32 -26 L 33 18 L 25 25 L -35 25 Z', '#ece7d9', { sw: 2.2, shDepth: 3.4, rimW: 1.5, inner: tone('M -35 -26 H 33 V -1 H -35 Z', '#ffffff', 0.3) + tone('M -35 -1 H 33 V 2.6 H -35 Z', '#5a4c3a', 0.16) + specks(101, 20, [-34, -24, 66, 48], '#a08a5c', 0.3, 1.3) }) +
+    text(-1, -16.6, 'আজকের খবর', { size: 9.4, fill: '#221c18' }) + ink('M -31 -13.6 H 29 M -31 -12 H 29', 0.7, 0.9) + rect(-31, -9, 26, 17, '#8f897c', { sw: 1 }) + tone('M -31 8 V 0 L -24 -4 L -18 1 L -13 -2 L -5 4 V 8 Z', '#4a453d', 0.85) + circ(-11, -5, 2, '#e6e0cf', { stroke: 'none' }) +
+    rect(-2, -9, 31, 4.6, '#3a332c', { stroke: 'none', rx: 0.8 }) + ink([-1.4, 1.2, 3.8, 6.4].map((y, i) => `M -2 ${y} H 12 M 15 ${y} H ${i === 3 ? 23 : 29}`).join(' ') + ' ' + [11.6, 14.2, 16.8, 19.4].map((y, i) => `M -31 ${y} H -14 M -11 ${y} H 6 M 9 ${y} H ${i === 3 ? 18 : 25}`).join(' '), 1, 0.65) +
+    path('M 25 25 L 33 18 L 25.6 17.4 Z', '#cfc8b6', { sw: 1.5 })
   ),
 
   // --- Thriller, Crime & Action (12) ---
   crowbar: () => g(
-    line(-36, 28, 28, -24, { stroke: '#4b5054', sw: 6 }) +
-    path('M 28 -24 C 36 -32 44 -22 36 -14', 'none', { stroke: '#4b5054', sw: 5 })
+    tube('M -36 27 L 25 -22 C 35 -31 46 -21 37 -11', 5.6, '#59636b', { shine: 0.55 }) + cel('M 33.4 -14 L 40.4 -8.6 L 33 0 L 29.8 -2.4 Z', '#7b868e', { sw: 1.9, shDepth: 2.6, rimW: 1.2 }) + ink('M 35 -8.6 L 31.6 -2', 1.2, 0.9) + cel('M -33 21 L -28.6 26.6 L -42 36 L -45 32.6 Z', '#7b868e', { sw: 1.9, shDepth: 2.4, rimW: 1.2 }) +
+    [[-20, 14], [-6, 3], [6, -7], [17, -15.6]].map(([x, y], i) => tone(`M ${x - 4} ${y + 2.4} q 3 -5 7 -5 q 0 4 -4 6 Z`, i % 2 ? '#a3562c' : '#8a4522', 0.75)).join('')
   ),
   hammer: () => g(
-    line(-24, 32, 12, -16, { stroke: '#7a5230', sw: 6 }) +
-    rect(-4, -28, 36, 16, '#5c6066', { sw: 2.4, rx: 2 })
+    shaft(-26, 35, 13, -17, 7.4, '#a06a38') + g(rect(0, -4.4, 20, 8.8, '#3a2c28', { sw: 1.8, rx: 2.6 }) + ink('M 4 -4 V 4 M 8 -4 V 4 M 12 -4 V 4 M 16 -4 V 4', 1, 0.6, '#9a8478'), 'translate(-26 35) rotate(-53.1)') +
+    cel('M 4 -30 C -4 -32 -12 -28 -17 -17 C -9 -20 -4 -17 4 -13 Z', '#7d858c', { sw: 2.2, shDepth: 3.4, rimW: 1.6 }) + ink('M -15 -18.6 C -9 -24 -4 -24 2 -23', 1.2, 0.8) +
+    cel('M 3 -31 H 21 L 24 -28 H 28 V -14.6 H 24 L 21 -12 H 3 Z', '#6d757c', { sw: 2.4, shDepth: 4.4, rimW: 1.9, inner: specks(113, 10, [3, -30, 24, 17], '#2f3439', 0.45, 1.1) + glint('M 5 -29 H 20 V -26.6 H 5 Z', 0.55) }) + cel(dRect(27, -31.6, 7.4, 20.2, 1.8), '#a3abb1', { sw: 2.1, shDepth: 2.6, rimW: 1.5 }) + ell(12, -31, 5, 1.8, '#a06a38', { sw: 1.3 })
   ),
   axe: () => g(
-    line(-26, 34, 16, -24, { stroke: '#7a5230', sw: 6 }) +
-    path('M 8 -28 L 34 -34 L 28 -6 L 6 -12 Z', '#9aa1a8', { sw: 2.4 })
+    shaft(-28, 37, 18, -28, 7.6, '#96622f') + rope('M -24.4 25.6 L -18 30.4 M -22 22 L -15.6 26.8 M -19.6 18.6 L -13.2 23.4', 2.2, '#5a4030') +
+    cel('M 3 -21 L 12 -33 C 22 -34 30 -40 38 -44 C 46 -28 42 -10 32 2 C 28 -6 24 -11 16 -13 Z', '#87909a', { sw: 2.5, shDepth: 4.4, rimW: 2, inner: tone('M 32 -41 C 38 -27 35 -12 27 -3 L 33 4 L 46 -10 L 44 -46 Z', '#dfe6ea', 0.95) + ink('M 32 -41 C 38 -27 35 -12 27.6 -4', 1, 0.6) + specks(115, 16, [6, -32, 24, 22], '#9a5a30', 0.6, 1.4) + glint('M 13 -30 C 20 -31 25 -34 29 -36.6 L 30 -34 C 25 -31 20 -28.6 14 -28 Z', 0.5) }) + ink('M 41.4 -30 l -2.6 1 M 42 -20 l -3 0', 1.1, 0.8) +
+    cel('M 0 -20 L 9.6 -33 L 17 -27.6 L 7.6 -14.6 Z', '#6d757c', { sw: 2, shDepth: 3, rimW: 1.4 })
   ),
   rope_coil: () => g(
-    ell(0, 12, 28, 12, 'none', { stroke: '#b5925b', sw: 5 }) +
-    ell(0, 4, 26, 11, 'none', { stroke: '#a3804b', sw: 5 }) +
-    ell(0, -4, 24, 10, 'none', { stroke: '#b5925b', sw: 5 })
+    rope('M 24 18 C 38 22 42 30 32 33 C 26 35 20 31 16 33', 5, '#b5925b') + [[13, 29, 12], [7, 28, 11.6], [1, 27, 11], [-5, 26, 10.6]].map(([y, a, b], i) => rope(dEll(0, y, a, b), 5.4, i % 2 ? '#a98450' : '#bd9a62')).join('') + ell(0, -4.4, 19, 5.4, '#2b1a10', { stroke: 'none', op: 0.22 }) +
+    rope('M -20 -11 C -26 0 -26 10 -21 21', 4.4, '#a07a48') + rope('M -15 -13 C -21 0 -21 12 -15.4 23.6', 4.4, '#a07a48') + ink('M 16 33 l -5 -2 M 16 33 l -5 1 M 16 33 l -4 4', 1.3, 0.9, '#8a6a3c')
   ),
-  handcuffs: () => g(
-    circ(-20, 4, 14, 'none', { stroke: '#7f868c', sw: 4.5 }) +
-    circ(20, 4, 14, 'none', { stroke: '#7f868c', sw: 4.5 }) +
-    line(-6, 4, 6, 4, { stroke: '#7f868c', sw: 3.5 })
-  ),
-  magnifying_glass: () => g(
-    line(12, 12, 36, 36, { stroke: '#5c3c24', sw: 6 }) +
-    circ(-6, -6, 22, '#cfe4f0', { stroke: '#4a4e54', sw: 4, op: 0.75 })
-  ),
-  cash_bundle: () => g(
-    rect(-32, -14, 64, 28, '#538a4e', { sw: 2.2, rx: 2 }) +
-    rect(-8, -14, 16, 28, '#e8dfc5', { sw: 1.6 })
-  ),
-  gold_ornaments: () => g(
-    path('M -24 -12 Q 0 28 24 -12', 'none', { stroke: '#e6b835', sw: 5 }) +
-    circ(0, 14, 6, '#d9483b', { sw: 1.4 })
-  ),
+  handcuffs: () => {
+    const M = '#aab2b9'; let teeth = ''; for (let i = 0; i < 7; i++) { const a = -2.5 + i * 0.22; teeth += line(-21 + Math.cos(a) * 15.6, 6 + Math.sin(a) * 15.6, -21 + Math.cos(a) * 18.4, 6 + Math.sin(a) * 18.4, { sw: 1.1 }); }
+    const cuff = (s) => g(tube(dEll(-21, 6, 14), 5, M) + teeth + cel('M -13 -7 Q -4 -6 -3 6 Q -4 17 -13 18 L -9.6 11 Q -7 6 -9.6 0.6 Z', '#8f989f', { sw: 1.9, shDepth: 3, rimW: 1.4 }) + circ(-7, 2, 1.3, '#dfe5e9', { sw: 0.8 }) + circ(-6.4, 9, 1.8, '#1f1a18', { stroke: 'none' }) + ink('M -6.4 9 V 12.4', 1.3, 1, '#1f1a18'), s < 0 ? 'scale(-1 1)' : null);
+    return g(tube(dEll(-1.8, 0, 3.6, 2.6), 1.6, M, { ow: 2.2 }) + tube(dEll(2.6, 1.6, 3.6, 2.6), 1.6, M, { ow: 2.2 }) + cuff(1) + cuff(-1));
+  },
+  magnifying_glass: () => {
+    const cid = L.uid('mg');
+    return g(
+      `<defs><clipPath id="${cid}"><circle cx="-6" cy="-6" r="20"/></clipPath></defs>` + shaft(9, 9, 16, 16, 6, '#c89d3c', { grain: false, sw: 1.7 }) + shaft(14.6, 14.6, 39, 39, 8.6, '#6b3a22') + g(rect(-2, -4.8, 4, 9.6, '#d9b25c', { sw: 1.4, rx: 1 }), 'translate(17 17) rotate(45)') + g(rect(-2, -4.6, 4, 9.2, '#d9b25c', { sw: 1.4, rx: 1 }), 'translate(36 36) rotate(45)') +
+      circ(-6, -6, 20, '#cfe6f2', { stroke: 'none', op: 0.72 }) + g(tone('M 14 -14 A 21 21 0 0 1 -18 11 A 26 26 0 0 0 14 -14 Z', '#5b87a3', 0.5) + tone('M -26 2 L 2 -28 L 9 -26 L -23 10 Z', '#ffffff', 0.55) + tone('M -19 14 L 13 -20 L 15 -17 L -16 16 Z', '#ffffff', 0.4), null, { clip: `url(#${cid})` }) +
+      tube(dEll(-6, -6, 22), 4, '#c89d3c', { ow: 3.2 }) + ink('M -21 -14 A 17 17 0 0 1 -12 -21.6', 2, 0.95, '#ffffff')
+    );
+  },
+  cash_bundle: () => {
+    const note = '#5f9a5a'; let edge = '';
+    for (let i = 0; i < 5; i++) edge += path(`M -34 ${14 + i * 2.6} L 26 ${14 + i * 2.6} L 36 ${7 + i * 2.6}`, 'none', { stroke: i % 2 ? '#8fb98a' : '#3d6e3c', sw: 1.2 });
+    return g(
+      cel('M -34 13 H 26 L 36 6 V 18 L 26 26 H -34 Z', '#dfe6cc', { sw: 2.1, shDepth: 3, rimW: 0.6, inner: edge }) + cel('M -34 13 L -24 -17 H 45 L 26 13 Z', note, {
+        sw: 2.3, shDepth: 3.4, rimW: 1.8,
+        inner: path('M -29.6 10 L -21.4 -14 H 40 L 24 10 Z', 'none', { stroke: '#d9e8c4', sw: 1.1, op: 0.9 }) + tone('M -34 13 L -24 -17 H -10 L -21 13 Z', '#ffffff', 0.12) + ell(27, -5, 9, 5.8, '#a9cc9c', { stroke: '#2f5a33', sw: 1 }) + ink('M 21 -5 q 3 -5 6 0 t 6 0 M 22 -2 q 3 -3 5 0 t 5 0', 0.8, 0.7, '#2f5a33') + ink('M -26 6 q 4 -4 8 0 M -24 1 q 4 -4 8 0 M -22 -4 q 4 -4 8 0 M -20 -9 q 4 -4 8 0', 0.9, 0.7, '#2f5a33')
+      }) + g(text(0, 0, '৳', { size: 13, fill: '#23482a' }), 'translate(-17 3.4) skewX(-18)') + g(text(0, 0, '১০০০', { size: 6.4, fill: '#23482a' }), 'translate(25 9.4) skewX(-18) scale(0.72)') +
+      cel('M -8 13 L 6 -17 H 18 L 4 13 V 26 H -8 Z', '#efe4c4', { sw: 1.8, shDepth: 2.6, rimW: 1.4, inner: tone('M -8 13 H 4 V 26 H -8 Z', '#5a4428', 0.28) }) + ink('M -5 13 L 9 -17 M 1 13 L 15 -17 M -5 13 V 26 M 1 13 V 26', 0.9, 0.7, '#b3322a')
+    );
+  },
+  gold_ornaments: () => {
+    const G = '#eebb35'; let beads = '', drops = '';
+    for (let i = 0; i <= 16; i++) { const t = i / 16, x = -30 + 60 * t, y = -22 + Math.sin(t * Math.PI) * 34; beads += circ(x, y, 3, G, { sw: 1.1 }) + tone(`M ${x - 1} ${y + 2.4} A 2.6 2.6 0 0 0 ${x + 2.5} ${y - 0.8} A 3.6 3.6 0 0 1 ${x - 1} ${y + 2.4} Z`, '#8a4e10', 0.6) + circ(x - 0.9, y - 1, 0.8, '#fffbe0', { stroke: 'none' }); if (i > 2 && i < 14 && i !== 8) drops += cel(`M ${x} ${y + 2} C ${x + 3.4} ${y + 7} ${x + 2.4} ${y + 10.4} ${x} ${y + 10.4} C ${x - 2.4} ${y + 10.4} ${x - 3.4} ${y + 7} ${x} ${y + 2} Z`, i % 2 ? G : '#c9352b', { sw: 1, shDepth: 1.6, rimW: 0.8 }); }
+    const ear = (x) => g(tube('M 0 -7 C -4 -13 4 -13 0 -7', 1, G, { ow: 1.6 }) + cel('M -6 3 C -6 -5 -3 -7 0 -7 C 3 -7 6 -5 6 3 Q 0 6 -6 3 Z', G, { sw: 1.4, shDepth: 2.6, rimW: 1.2 }) + ink('M -5.4 0 Q 0 2.6 5.4 0', 0.9, 0.75, '#8a4e10') + [-4.4, 0, 4.4].map(q => circ(q, 6.6 - Math.abs(q) * 0.2, 1.4, '#fff4d6', { sw: 0.8 })).join(''), `translate(${x} 26)`);
+    const star = (x, y, q) => glint(`M ${x} ${y - q} L ${x + q * 0.22} ${y - q * 0.22} L ${x + q} ${y} L ${x + q * 0.22} ${y + q * 0.22} L ${x} ${y + q} L ${x - q * 0.22} ${y + q * 0.22} L ${x - q} ${y} L ${x - q * 0.22} ${y - q * 0.22} Z`, 0.98);
+    return g(drops + beads + cel('M 0 10 C 10 12 11 22 0 32 C -11 22 -10 12 0 10 Z', G, { sw: 1.9, shDepth: 3.6, rimW: 1.6, inner: ink('M -6 16 q 2 8 6 12 M 6 16 q -2 8 -6 12', 0.9, 0.6, '#8a4e10') }) + cel(dEll(0, 19, 4.4, 5), '#d42f3c', { sw: 1.3, shDepth: 2, rimW: 0.9 }) + ell(-1.4, 17, 1.2, 1.6, '#fff', { stroke: 'none', op: 0.85 }) + ear(-24) + ear(24) + star(-21, -9, 6) + star(8, 13, 5) + star(28, 21, 4));
+  },
   locked_padlock: () => g(
-    path('M -14 -8 L -14 -24 C -14 -38 14 -38 14 -24 L 14 -8', 'none', { stroke: '#7f868c', sw: 5 }) +
-    rect(-22, -8, 44, 34, '#c89d3c', { sw: 2.4, rx: 4 }) +
-    circ(0, 8, 4, '#2b211b', { sw: 0 })
+    tube('M -14 -4 V -20 C -14 -39 14 -39 14 -20 V -4', 6, '#a3abb1') + tone('M -17 -10 H -11 V -7 H -17 Z M 11 -10 H 17 V -7 H 11 Z', '#1f1a18', 0.45) +
+    cel(dRect(-24, -8, 48, 37, 5), '#cf9f3a', { sw: 2.7, shDepth: 6.4, rimW: 2.4, inner: rect(-19.4, -3.6, 39, 28, 'none', { stroke: '#7a5410', sw: 1.1, op: 0.75, rx: 3 }) + rect(-18.4, -2.6, 39, 28, 'none', { stroke: '#fff0bd', sw: 0.8, op: 0.6, rx: 3 }) + glint('M -24 8 L -8 -8 H -1 L -24 15 Z', 0.34) + glint('M -24 19 L 3 -8 H 5.4 L -24 22 Z', 0.28) + ink('M 10 18 l 6 -3 M 8 21 l 5 -2 M -15 20 l 5 -5 M 13 1 l 4 3', 0.8, 0.45) + specks(121, 12, [-22, 12, 44, 16], '#6b4a14', 0.45, 1.3) }) +
+    [[-19, -3], [19, -3], [-19, 24], [19, 24]].map(([x, y]) => circ(x, y, 1.7, '#f0d68c', { sw: 0.9 })).join('') + circ(0, 9, 7.4, '#a87a20', { sw: 1.5 }) + ink('M -5.4 6 A 6.4 6.4 0 0 1 1 2.8', 1, 0.8, '#fff0bd') + circ(0, 7.4, 2.8, '#1f1612', { stroke: 'none' }) + path('M -1.4 8 L -2.4 14 H 2.4 L 1.4 8 Z', '#1f1612', { stroke: 'none' })
   ),
-  broken_glass: () => g(
-    path('M -24 18 L -8 -24 L 14 -6 Z', '#b8d8e8', { sw: 2, op: 0.85 }) +
-    path('M 4 22 L 26 -14 L 34 16 Z', '#a2c8db', { sw: 2, op: 0.85 })
-  ),
+  broken_glass: () => {
+    const sh = (d, col, facet, gl) => path(d, col, { stroke: 'none', op: 0.74 }) + tone(facet, '#3f7a96', 0.42) + glint(gl, 0.75) + path(d, 'none', { sw: 1.9 }) + strokeEl(d, '#ffffff', 0.8, { op: 0.75, tf: 'translate(0.9 1.1)' });
+    return g(
+      sh('M -30 20 L -10 -28 L -2 -17 L 13 -8 L 4 2 Z', '#b8dcec', 'M -30 20 L 4 2 L 13 -8 L 4 -4 Z', 'M -19 0 L -10 -20 L -6 -14 L -16 6 Z') + ink('M -10 -28 L -8 -8 L 4 2 M -8 -8 L -18 6', 0.9, 0.6) +
+      sh('M 6 23 L 17 3 L 27 -17 L 31 -2 L 38 15 L 22 18 Z', '#a5cfe2', 'M 6 23 L 22 18 L 38 15 L 27 11 Z', 'M 17 11 L 25 -7 L 27 -2 L 20 13 Z') + ink('M 27 -17 L 25 4 L 22 18 M 25 4 L 38 15', 0.9, 0.6) +
+      sh('M -14 26 L -4 13 L 2 24 Z', '#c8e4ef', 'M -14 26 L 2 24 L -3 21 Z', 'M -9 23 L -4 16.6 L -3 19 Z') + sh('M 17 -26 L 24 -30 L 22 -21 Z', '#c8e4ef', 'M 17 -26 L 22 -21 L 21 -25 Z', 'M 19 -26 L 22 -28 L 21 -26 Z') +
+      [[-22, 27], [9, 29], [-36, 14], [32, 24], [14, -14], [-20, -14]].map(([x, y], i) => path(`M ${x} ${y} l ${3 + (i % 2)} -2.6 l 1 4 Z`, '#d9eef6', { sw: 0.9 })).join('')
+    );
+  },
   tin_shard: () => g(
-    path('M -32 16 L -12 -24 L 36 -8 L 12 22 Z', '#6b7278', { sw: 2.4 }) +
-    path('M 12 22 L 36 -8 L 28 10 Z', '#8a1414', { sw: 0, op: 0.85 })
+    cel('M -34 16 L -27 4 L -24 -2 L -14 -26 L 2 -19 L 9 -20 L 38 -9 L 30 0 L 27 8 L 13 24 L 1 19 L -6 21 Z', '#87919a', {
+      sw: 2.5, shDepth: 4.4, rimW: 1.9,
+      inner: [...Array(8)].map((_, i) => tone(`M ${-34 + i * 10} 30 L ${-22 + i * 10} -30 L ${-18 + i * 10} -30 L ${-30 + i * 10} 30 Z`, i % 2 ? '#c4ccd2' : '#4f575e', 0.55)).join('') + specks(131, 30, [-30, -2, 34, 20], '#a3562c', 0.75, 2) + specks(132, 12, [-10, -24, 40, 20], '#8a4522', 0.6, 1.5) +
+        tone('M 40 -12 L 24 -13 C 22 -4 14 -2 16 6 C 12 10 8 14 6 22 L 14 27 L 30 10 Z', '#6e0c0e', 0.92) + tone('M 34 -8 C 26 -6 22 2 20 8 C 24 4 30 0 32 -4 Z', '#b3201f', 0.8) + glint('M 24 -4 q 3 -4 7 -4 q -4 3 -6 7 Z', 0.5)
+    }) + ink('M -14 -26 L -8 -14 M 2 -19 L 4 -12 M -24 -2 L -17 0', 1.2, 0.8) + circ(-17, 6, 1.8, '#2b211b', { stroke: 'none' }) + path('M 14 26 q 3 5 0 7 q -3 -2 0 -7 Z', '#7d0d0f', { sw: 1 })
   ),
-  police_whistle: () => g(
-    ell(-6, 4, 18, 14, '#8c949c', { sw: 2.4 }) +
-    rect(8, -6, 22, 10, '#8c949c', { sw: 2.2 }) +
-    circ(-24, 4, 5, 'none', { stroke: '#555', sw: 2 })
-  ),
+  police_whistle: () => {
+    const M = '#b9c1c8';
+    return g(
+      rope('M -27 6 C -44 14 -42 28 -24 27 S 6 24 18 30', 2.4, '#2f4a7a') + tube(dEll(-25, 4, 4.6), 1.6, '#c89d3c', { ow: 2 }) +
+      cel('M -6 -11 H 34 V 1 H 12 C 13 11 6 19 -6 19 C -16 19 -22 12 -22 4 C -22 -5 -15 -11 -6 -11 Z', M, { sw: 2.5, shDepth: 5, rimW: 2.2, inner: tone('M -22 12 C -14 18 2 18 12 4 L 14 20 H -22 Z', '#4a535b', 0.4) + ink('M 27 -11 V 1', 1.2, 0.65) + glint('M -12 -8 H 25 V -6 H -10 C -14 -4 -17 0 -17 4 C -20 -1 -17 -6 -12 -8 Z', 0.85) }) +
+      path('M 6 -11 H 15 L 12 -4 H 8 Z', '#23201f', { sw: 1.4 }) + circ(-5, 5, 7, '#98a1a9', { sw: 1.3 }) + path('M -5 0 l 1.5 3.2 l 3.5 0.4 l -2.6 2.3 l 0.8 3.5 l -3.2 -1.8 l -3.2 1.8 l 0.8 -3.5 l -2.6 -2.3 l 3.5 -0.4 Z', '#e3c063', { sw: 0.9 }) + rect(29, -12, 6, 14, '#8f989f', { sw: 1.6, rx: 1.4 })
+    );
+  },
+  // ------------------------------------------------------------ things that pass between people (duets.js)
+  bouquet: () => g([[-16, 26], [-6, 30], [6, 30], [16, 26]].map(([x, y]) => line(0, 4, x * 0.5, y + 8, { stroke: '#3b7a4a', sw: 3 })).join('') +
+    cel('M -30 -14 L 30 -14 L 9 24 L -9 24 Z', '#f3e3c8', { sw: 2.4, inner: path('M -16 -12 L -4 22 M 14 -12 L 4 22', 'none', { sw: 1.3, op: 0.45 }) }) + rect(-10, 12, 20, 6, '#c0392b', { sw: 1.8, rx: 2 }) +
+    [[-24, -20, '#e9708f'], [24, -20, '#e9708f'], [-10, -36, '#f2b134'], [12, -37, '#d94f6a'], [0, -22, '#c0392b'], [-27, -36, '#4f8a4a'], [28, -37, '#4f8a4a']].map(([x, y, c]) => c === '#4f8a4a' ? ell(x, y, 5, 9, c, { sw: 1.6 }) : circ(x, y, 11.5, c, { sw: 2 }) + path(`M ${x - 5} ${y + 1} Q ${x} ${y - 7} ${x + 5} ${y} Q ${x + 1} ${y + 6} ${x - 2} ${y + 1}`, 'none', { sw: 1.5, op: 0.6 }) + circ(x - 4, y - 5, 2, '#fff', { stroke: 'none', op: 0.45 })).join('')),
+  sword: () => g(cel('M -5 0 L -5 -92 L 0 -108 L 5 -92 L 5 0 Z', '#cfd6dc', { sw: 2.2, inner: line(0, -2, 0, -94, { stroke: '#7d8790', sw: 1.8 }) }) + rect(-15, -2, 30, 7, '#d9a93a', { rx: 3, sw: 2 }) + rect(-4, 5, 8, 22, '#6a3a24', { rx: 2, sw: 2 }) + path('M -4 11 L 4 14 M -4 17 L 4 20', 'none', { sw: 1.3, op: 0.6 }) + circ(0, 31, 5, '#d9a93a', { sw: 2 })),
+  crown: () => g(cel('M -25 12 L -29 -16 L -13 -3 L 0 -25 L 13 -3 L 29 -16 L 25 12 Z', '#edbe45', { sw: 2.5 }) + rect(-25, 6, 50, 9, '#d39a2c', { rx: 3, sw: 2 }) + [[-29, -18], [0, -27], [29, -18]].map(([x, y]) => circ(x, y, 3.8, '#f7e3a0', { sw: 1.6 })).join('') + circ(0, 10, 3.2, '#c0392b', { sw: 1.3 }) + circ(-14, 10, 2.4, '#2f7f9a', { sw: 1.1 }) + circ(14, 10, 2.4, '#2f7f9a', { sw: 1.1 })),
+  contract: () => g(rect(-20, -26, 40, 52, '#fbf6e6', { sw: 2.4, rx: 2 }) + line(-10, -19, 10, -19, { sw: 2.6 }) + [0, 1, 2, 3].map(i => line(-14, -11 + i * 7, i === 3 ? 2 : 14, -11 + i * 7, { sw: 1.4, op: 0.6 })).join('') + path('M -14 18 q 4 -7 8 0 t 7 -2', 'none', { stroke: '#2c4c86', sw: 1.7 }) + circ(12, 17, 5.4, '#c0392b', { sw: 1.5 })),
+  log: () => g(cel('M -92 -15 Q 0 -19 118 -14 L 118 15 Q 0 19 -92 15 Z', '#8a5f3c', { sw: 2.9, inner: path('M -76 -5 Q -20 -9 30 -4 M -50 6 Q 10 3 70 7 M 52 -8 Q 80 -9 104 -5 M -14 0 q 9 -5 16 0 q -7 6 -16 0', 'none', { sw: 1.6, op: 0.55 }) }) + ell(118, 0, 7, 15, '#d9b482', { sw: 2.4 }) + ell(118, 0, 3.4, 8, 'none', { sw: 1.4, op: 0.6 }) + path('M 12 -17 L 20 -32 L 29 -30 L 26 -16', '#8a5f3c', { sw: 2.3 })),
+  slingshot: () => g(path('M 0 32 L 0 4 M 0 6 Q -15 -4 -15 -24 M 0 6 Q 15 -4 15 -24', 'none', { sw: 10.5 }) + path('M 0 32 L 0 4 M 0 6 Q -15 -4 -15 -24 M 0 6 Q 15 -4 15 -24', 'none', { stroke: '#9a6a3f', sw: 6.4 }) + path('M -15 -21 Q -8 -8 0 -9 Q 8 -8 15 -21', 'none', { stroke: '#b5482f', sw: 2.8 }) + rect(-4.5, -12.5, 9, 6, '#5a3a26', { rx: 2, sw: 1.5 })),
+  spoon: () => g(line(-24, 0, 4, 0, { sw: 6 }) + line(-24, 0, 4, 0, { stroke: '#c3cad0', sw: 3 }) + ell(11, 0.5, 9, 5, '#d7dde2', { sw: 2 }) + ell(11, -2, 6.4, 3.4, '#f6efe0', { sw: 1.2 })),
 };
 /** framed portrait of a character head; deceased:true adds a flower garland and dark frame */
 // Props are drawn at icon size (for inserts). In a character's hand they need human scale: adult = 261 units ≈ 160 cm,

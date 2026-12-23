@@ -263,12 +263,24 @@ function start({ dir, voice, json, srt, guide, visual, out, title, vertical }) {
 
   const beatNo = {}; scenes.forEach((sc, si) => sc.beats.forEach((b, bi) => { for (let i = b.lines[0]; i <= b.lines[1]; i++) beatNo[i] = `${si}.${bi}`; }));
   const said = TR.describe(d.info);
-  fs.writeFileSync(path.join(outDir, 'lines.md'), `# সব বাক্য (${d.SENTS.length})\n\n\`"lines": [প্রথম, শেষ]\`-এ এই নম্বর বসে। ভয়েসের শব্দ-চিহ্নেরও ([…]) নম্বর আছে।\n${said ? `\n${said}\n` : ''}\n| # | speaker | শুরু | শেষ | কথা | scene.beat |\n|---|---|---|---|---|---|\n` +
-    d.SENTS.map((s, i) => `| ${i} | ${s.spk} | ${s.s.toFixed(2)} | ${s.e.toFixed(2)} | ${s.tag ? `*${s.tag}*` : s.t.replace(/\|/g, '/')} | ${beatNo[i] ?? ''} |`).join('\n') + '\n');
+  const linesMdPath = path.join(outDir, 'lines.md');
+  const linesMdBody = `# সব বাক্য (${d.SENTS.length})\n\n\`"lines": [প্রথম, শেষ]\`-এ এই নম্বর বসে। ভয়েসের শব্দ-চিহ্নেরও ([…]) নম্বর আছে।\n${said ? `\n${said}\n` : ''}\n| # | speaker | শুরু | শেষ | কথা | scene.beat |\n|---|---|---|---|---|---|\n` +
+    d.SENTS.map((s, i) => `| ${i} | ${s.spk} | ${s.s.toFixed(2)} | ${s.e.toFixed(2)} | ${s.tag ? `*${s.tag}*` : s.t.replace(/\|/g, '/')} | ${beatNo[i] ?? ''} |`).join('\n') + '\n';
+  fs.writeFileSync(linesMdPath, linesMdBody);
+  const kb = (p) => (p && fs.existsSync(p)) ? `${(fs.statSync(p).size / 1024).toFixed(1)} KB` : null;
+  const rawSizes = [json && `JSON ${kb(json)}`, srt && `SRT ${kb(srt)}`].filter(Boolean).join(' + ');
+  const linesKb = kb(linesMdPath);
+  const rawBytes = (json && fs.existsSync(json) ? fs.statSync(json).size : 0) + (srt && fs.existsSync(srt) ? fs.statSync(srt).size : 0);
+  const savedPct = rawBytes > 0 ? Math.max(0, Math.round((1 - Buffer.byteLength(linesMdBody, 'utf8') / rawBytes) * 100)) : 0;
 
   const text = guides.filter(g => /\.(md|txt|text)$/i.test(g)), other = guides.filter(g => !text.includes(g));
   const mk = `node "${path.join(ENGINE, 'make.js')}"`, q = (f) => `"${f}"`, v = vertical ? ' --vertical' : '', outp = path.join(outDir, 'output');
+  const planHint = (!planFile && visual)
+    ? `\n> **নোট:** \`${path.basename(visual)}\`-এ \`## 0:12–0:20 [place, time]\` হেডার না থাকায় \`visual_plan.json\` তৈরি হয়নি। এটি \`VISUAL.md\` ফরম্যাটে সাজিয়ে \`${mk} --plan ${q(visual)} --out ${q(outDir)}\` চালালে কোড নিজেই টাইমলাইন ম্যাপ করবে।\n`
+    : '';
   fs.writeFileSync(path.join(outDir, 'TASK.md'), `# কাজ: ${name} সম্পূর্ণ করে ভিডিও বানাও
+
+> **লো-টোকেন নিয়ম:** বড় কাঁচা \`words.json\` / \`.srt\`${rawSizes ? ` (${rawSizes})` : ''} বা পুরো \`engine/*.js\` সরাসরি পড়বে না। শুধু এই ছোট **\`lines.md\`** (${linesKb}${savedPct ? `, ~${savedPct}% ছোট` : ''})${planFile ? `, **\`${planFile}\`**` : ''} ও খসড়া **\`${name}\`** পড়ে কাজ করো—ইঞ্জিন রেন্ডারের সময় আসল অডিও ও ট্রান্সক্রিপ্ট থেকে নিখুঁত টাইমিং ও লিপ-সিঙ্ক নেবে।${planHint}
 
 **আগে পড়ো:** \`${path.join(path.dirname(ENGINE), 'SKILL.md')}\`, \`references/directing-playbook.md\`, \`references/screenplay.md\`, \`references/character-design.md\`, \`references/environment-design.md\`
 (শেষ চারটি একই ফোল্ডারে)। ক্রিয়া বাছার আগে ছবিতে দেখো: \`assets/motion_reference/actions/<নাম>.jpg\`।
@@ -291,7 +303,10 @@ ${d.speakers.map(k => `- speaker ${k}: “${d.SENTS.find(s => s.spk === k && !s.
 3. **প্রতিটা বিটে অভিনয়**: \`_idea\`, \`_warn\`, \`_sub\` দেখে \`do\`, \`insert\`, \`emotion\`, \`face\`, \`shot\`, \`on\`, \`move\` চূড়ান্ত করো। কথা ছাড়া দৃশ্য: \`{"do": […], "dur": 2}\`।
 4. শেষ হলে সব \`_todo\` মুছে **পরীক্ষা**: \`${mk} --check --play ${q(spPath)}${v}\`। ERROR একটাও থাকবে না, WARNING (বিশেষ করে ভয়েস-অ্যাকশন ভ্যালিডেটর) পড়ে ঠিক করো।
 5. **স্থির ছবি ও রিভিউ**: \`${mk} --play ${q(spPath)} --out ${q(outp)} --stills${v}\`${planFile ? ` → \`${mk} --review --play ${q(spPath)} --out ${q(outp)}\`` : ''} → \`output/stills/\`-এর প্রতিটা ছবি দেখো, ভুল ঠিক করো।
-6. **অনুমোদন ও রেন্ডার**:${planFile ? ` \`${mk} --approve --play ${q(spPath)} --out ${q(outp)}\` →` : ''} \`${mk} --play ${q(spPath)} --out ${q(outp)} --preview --qa --thumb${v}\`, তারপর \`_qa.jpg\` দেখো।
+6. **থামো ও অনুমতি নাও (রেন্ডার গেট):** এখানে থেমে ব্যবহারকারীকে \`--check\` (০ Error) এবং \`output/stills/\` দেখাও এবং লোকাল টার্মিনালে (Windows/Linux) চালানোর জন্য নিচের ফাইনাল রেন্ডার কমান্ডটি দাও:
+   \`${mk} --play ${q(spPath)} --out ${q(outp)} --preview --qa --thumb${v}\`
+   ব্যবহারকারী নিজেই টার্মিনালে রেন্ডার চালাবেন, অথবা স্পষ্টভাবে "এখন রেন্ডার শুরু করো" বললে তখনই চালাবে—এবং চালু থাকলে নিয়মিত প্রগ্রেস (%) ও আনুমানিক বাকি সময় (ETA) জানাবে।${planFile ? ` (রেন্ডারের আগে \`${mk} --approve --play ${q(spPath)} --out ${q(outp)}\`)` : ''}
+   রেন্ডার শেষে \`_qa.jpg\` দেখো।
 ${guides.length ? `\n## ব্যবহারকারীর নির্দেশনা (এটাই শেষ কথা, উপরের অনুমানের চেয়ে বড়)\n${other.map(g => `- এই ফাইলটাও পড়ো: \`${g}\`\n`).join('')}${text.map(g => `\n### ${path.basename(g)}\n\n${fs.readFileSync(g, 'utf8').trim()}\n`).join('')}` : '\n(ব্যবহারকারী কোনো চরিত্র বা ভিজ্যুয়াল নির্দেশনা ফাইল দেননি: কথোপকথনে বলা নির্দেশনা মানো।)\n'}`);
   console.log(`voice      ${rel(process.cwd(), voice)}\ntimes      ${json ? rel(process.cwd(), json) : '(from the SRT)'}\nspelling   ${srt ? rel(process.cwd(), srt) : '(from the JSON)'}\nvisual     ${visual ? rel(process.cwd(), visual) : '(none)'}\nguideline  ${guides.length ? guides.map(g => rel(process.cwd(), g)).join(', ') : '(none)'}`);
   if (said) console.log(said); notes.forEach(n => console.log('NOTE: ' + n));

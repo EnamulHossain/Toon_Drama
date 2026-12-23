@@ -204,8 +204,8 @@ module.exports = ({ path, circ, ell, line, rect, g, uid, r, clamp, mixHex, celSh
     s += hairOver(o, sw, mwHair);
     if (o.earrings && !cover) s += circ(-12, 21, 3.4, '#e3b23c', { sw: 1.2 });
     // eye, brow
-    s += eye(o, ex, o.look ?? 0, (o.lookY ?? 0));
-    const by = (o.eyeY ?? 2) - 17 - ((ex.eye ?? 1) - 1) * 8, bi = ex.asymBrow ? [ex.brow[0] * 0.6, ex.brow[1]] : ex.brow;
+    s += eye(o, ex, (o.look ?? 0) + (o.eyeDx ?? 0), (o.lookY ?? 0) + (o.eyeDy ?? 0));
+    const by = (o.eyeY ?? 2) - 17 - ((ex.eye ?? 1) - 1) * 8, bm = o.browMicro ?? [0, 0], bi = (ex.asymBrow ? [ex.brow[0] * 0.6, ex.brow[1]] : ex.brow).map((v, i) => v + bm[i]);
     if (!o.noBrows) s += path(`M 43 ${r(by + 2 - bi[0])} Q 33 ${r(by - 4 - Math.max(bi[0], bi[1]) * 0.8)} 21 ${r(by + 2 - bi[1])}`, 'none', { stroke: o.browColor ?? (o.old ? C.greyDark : C.hair), sw: o.browW ?? 4.4 });
     if (o.bindi) s += ell(45.4, -24, 2, 3.6, o.bindi === true ? '#c0262d' : o.bindi, { stroke: 'none' });
     if (o.freckles) for (let k = 0; k < 3; k++) s += circ(28 + k * 5, 17 + (k % 2) * 4, 1.4, '#b77a52', { stroke: 'none', op: 0.8 });

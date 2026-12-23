@@ -70,8 +70,23 @@ function rideRig(veh, role, q, k = 1) {
   return hands(R({ jx: V.hip[0], drop: V.hip[1], torso: 17 + 1.2 * Math.sin(2 * a) * k, head: -14, nx: n[0], ny: n[1], na: 8 + 8 * Math.sin(a), fx: f[0], fy: f[1], fa: 8 - 8 * Math.sin(a) }), V.bar, [V.bar[0] - 4, V.bar[1]]);
 }
 const rigMix = (a, b, u) => { const o = {}; for (const k in a) o[k] = typeof a[k] === 'number' ? mix(a[k], b[k] ?? a[k], u) : a[k]; return o; };
+/** one number through keyframes ks = [[time, value], …]: a monotone cubic. It starts and ends at rest, holds where two keys are equal,
+ *  but runs THROUGH the keys in between with its speed instead of stopping at each one, and never overshoots them (feet stay on the ground) */
+function curve(ks, u) {
+  const n = ks.length; if (u <= ks[0][0]) return ks[0][1]; if (u >= ks[n - 1][0]) return ks[n - 1][1];
+  let i = 0; while (u > ks[i + 1][0]) i++;
+  const dl = (j) => (ks[j + 1][1] - ks[j][1]) / ((ks[j + 1][0] - ks[j][0]) || 1e-6);
+  const slope = (j) => { if (j === 0 || j === n - 1) return 0; const a = dl(j - 1), z = dl(j); if (a * z <= 0) return 0; const h0 = ks[j][0] - ks[j - 1][0], h1 = ks[j + 1][0] - ks[j][0], w1 = 2 * h1 + h0, w2 = h1 + 2 * h0; return (w1 + w2) / (w1 / a + w2 / z); };
+  const h = ks[i + 1][0] - ks[i][0] || 1e-6, t = (u - ks[i][0]) / h, t2 = t * t, t3 = t2 * t;
+  return ks[i][1] * (2 * t3 - 3 * t2 + 1) + ks[i + 1][1] * (3 * t2 - 2 * t3) + h * (slope(i) * (t3 - 2 * t2 + t) + slope(i + 1) * (t3 - t2));
+}
+/** what moves late in a body in motion: head and arms are carried by the trunk (overlapping action) */
+const LATE = { head: 0.022, n1: 0.03, f1: 0.036, n2: 0.05, f2: 0.056 };
 /** keyframed poses: keys = [[time 0..1, rig], …] */
-const rigKeys = (u, keys) => { for (let i = 1; i < keys.length; i++) if (u <= keys[i][0]) return rigMix(keys[i - 1][1], keys[i][1], sm((u - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]))); return keys[keys.length - 1][1]; };
+const rigKeys = (u, keys) => { const o = {}, w = Math.sin(Math.PI * clamp(u)); for (const k in keys[0][1]) { const v = keys[0][1][k]; o[k] = typeof v === 'number' ? curve(keys.map(q => [q[0], q[1][k] ?? v]), u - (LATE[k] ?? 0) * w) : v; } return o; };
+/** a limb that swings to a new pose: a small move the other way, past the target, then it settles (0 -> 1, starts and ends at rest) */
+const spring = (t) => t <= 0 ? 0 : 1 - Math.exp(-9 * t) * (Math.cos(10 * t) + 0.9 * Math.sin(10 * t));
+const swingTo = (t) => spring(t - 0.06) - 0.07 * Math.sin(Math.PI * clamp(t / 0.16));
 /** height of the head centre above the ground and its forward offset, for camera and bubbles */
 const headOf = (r) => { const p = fromTorso(r, 4, -230); return { hu: -p[1] - r.y, hx: p[0] }; };
 
@@ -113,9 +128,13 @@ function gait(phase, cyc, G, k = 1) {
   if (G.limp) { const st = Math.max(0, Math.sin(2 * Math.PI * (phase + 0.02))); drop += 7 * st * G.limp; torso += 9 * st * G.limp; }
   const stagSway = G.stagger ? Math.sin(2 * Math.PI * phase * 0.5) : 0;
   if (G.stagger) { torso += stagSway * 10; drop += Math.abs(stagSway) * 5; }
-  const sw = Math.cos(2 * Math.PI * phase), el = G.run ? 78 : G.stagger ? 24 : 14;
-  const g = R({ drop, torso, head: G.head + (G.stagger ? stagSway * 6 : 0), nx: n.x, ny: n.y, na: n.a, fx: f.x, fy: f.y, fa: f.a,
-    n1: -G.arm * sw + (G.stagger ? 12 : 0), n2: -G.arm * 0.8 * sw + el + (G.run ? 0 : 6), f1: G.arm * sw + (G.stagger ? 10 : 0), f2: G.arm * 0.8 * sw + el + (G.run ? 0 : 6) });
+  const sw = Math.cos(2 * Math.PI * phase), el = G.run ? 78 : G.stagger ? 24 : 14, wt = G.weight ?? (G.run ? 1.5 : 1);
+  const sw2 = Math.cos(2 * Math.PI * (phase - 0.045));                                          // the forearm follows the upper arm
+  // weight: the hips fall onto the front leg after the heel strikes, then vault over it; the trunk gives a little, the head stays level
+  const load = Math.exp(-(((phase * 2) % 1 + 1) % 1) * 9), jx = 2.1 * wt * Math.sin(4 * Math.PI * (phase - 0.03));
+  drop += 1.5 * wt * load; torso += 1.1 * wt * load;
+  const g = R({ jx, drop, torso, head: G.head - 0.75 * (torso - G.torso) * (G.stagger || G.limp ? 0.3 : 1) + (G.stagger ? stagSway * 6 : 0), nx: n.x, ny: n.y, na: n.a, fx: f.x, fy: f.y, fa: f.a,
+    n1: -G.arm * sw + (G.stagger ? 12 : 0), n2: -G.arm * 0.8 * sw2 + el + (G.run ? 0 : 6), f1: G.arm * sw + (G.stagger ? 10 : 0), f2: G.arm * 0.8 * sw2 + el + (G.run ? 0 : 6) });
   return k >= 1 ? g : rigMix(RIG.stand, g, k);
 }
 /** accelerate – cruise – brake: position 0..1 at time lt of a move lasting T seconds */
@@ -288,6 +307,10 @@ function sample(start, segs, lt) {
       s.zone = pv > 0.45 ? (seg.to.zone ?? null) : (seg.from.zone ?? null);
     }
     else if (seg.act === 'pick' || seg.act === 'put') rig = rigKeys(u, PICK);
+    else if (seg.act === 'duet') { const q = require('./duets').body(seg, t, T); rig = q.rig; s.x = seg.from.x + q.x * seg.fwd * seg.unit; s.tau = q.tau; s.hold = u; s.ht = t; s.hT = T;
+      if (q.face) s.duetFace = q.face;
+      if (seg.front) return s;                                                    // side by side, facing the audience
+      s.post = u < 0.5 ? (seg.from.post === 'floor' ? 'sit_up' : seg.from.post) : seg.to.post; flags(s); s.lie = false; }
     else if (seg.act === 'turn') { // change of view in place: gentle turn without squashing the body flat
       const w = rest(u < 0.5 ? seg.from : seg.to); return { ...w, seg, squash: 1 - 0.06 * Math.sin(Math.PI * u) };
     } else { // give / take / hug / door: the arms are solved by the director
@@ -299,4 +322,4 @@ function sample(start, segs, lt) {
   return s;
 }
 
-module.exports = { VEH, rideRig, footAt, ANK, RIG, GAITS, POST, FRONT, LIFT, HU, TURN, JY, SHY, ikArm, knee, toTorso, fromTorso, reach, rigMix, rigKeys, gait, travel, sample, bodyPath, headOf, flags, mix };
+module.exports = { curve, spring, swingTo, VEH, rideRig, footAt, ANK, RIG, GAITS, POST, FRONT, LIFT, HU, TURN, JY, SHY, ikArm, knee, toTorso, fromTorso, reach, rigMix, rigKeys, gait, travel, sample, bodyPath, headOf, flags, mix };

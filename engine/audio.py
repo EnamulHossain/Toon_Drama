@@ -656,8 +656,46 @@ for ac in cue.get('acoustics', []):
         if i1 > i0 + 64:
             amb[i0:i1] = lowp(amb[i0:i1], 1600) * 0.85
 
+def process_dialogue(x):
+    """Broadcast-tuned dialogue chain: HPF -> de-mud EQ -> presence EQ -> split-band de-esser -> smooth compressor -> soft limiter."""
+    if len(x) < 128 or not np.any(x):
+        return x
+    # 1) High-pass filter (85 Hz) to remove rumble & plosive thumps
+    y = highp(x, 85)
+    # 2) Low-mid mud cut (~180-400 Hz) to remove boxiness
+    y = y - 0.22 * band(y, 180, 400)
+    # 3) Clarity / presence boost (~2.2-4.8 kHz) for crisp Bangla consonants
+    y = y + 0.22 * band(y, 2200, 4800)
+    # 4) Dynamic split-band de-esser (5.2-9.5 kHz) to tame harsh sibilance (স/শ/চ/ছ)
+    sib = band(y, 5200, 9500)
+    win_s = max(1, int(0.006 * SR))
+    sib_env = np.convolve(np.abs(sib), np.ones(win_s) / win_s, mode='same')
+    sib_act = sib_env[sib_env > 1e-4]
+    if len(sib_act) > 64:
+        thr_s = float(np.percentile(sib_act, 78))
+        over = np.maximum(0.0, sib_env - thr_s) / (thr_s + 1e-6)
+        duck_s = np.clip(0.55 * over, 0.0, 0.50)
+        y = y - sib * duck_s
+    # 5) Smooth dialogue RMS compressor (~3:1 above -16 dBFS RMS)
+    r_act = active_rms(y)
+    if r_act > 1e-6:
+        y = y / (r_act / 0.14)
+        win_c = max(1, int(0.035 * SR))
+        env = np.sqrt(np.maximum(1e-12, np.convolve(y * y, np.ones(win_c) / win_c, mode='same')))
+        thr = 0.16
+        ratio = 3.0
+        gain = np.where(env > thr, (thr + (env - thr) / ratio) / (env + 1e-9), 1.0)
+        win_g = max(1, int(0.018 * SR))
+        gain = np.convolve(gain, np.ones(win_g) / win_g, mode='same')
+        y = y * gain
+    # 6) Gentle soft-clip peak limiter for sudden shouts/transients
+    pk = float(np.max(np.abs(y)))
+    if pk > 0.85:
+        y = np.tanh(y / 0.85) * 0.85
+    return y
+
 if HAS_VOICE:
-    voice = highp(voice, 80)
+    voice = highp(voice, 80) if cue.get('rawVoice') else process_dialogue(voice)
     voice = set_level(voice, L.get('voice', -20))
     score = set_level(score, L.get('music', -32))
     amb = set_level(amb, L.get('ambience', -46))
