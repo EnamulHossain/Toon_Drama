@@ -1,7 +1,8 @@
 // Frame renderer (headless Chromium via Playwright -> JPEG frames -> ffmpeg x264)
 //   node render.js <storyboard.js> <out.mp4> <startFrame> <endFrame>
 //   node render.js --stills <storyboard.js> <t1,t2,...> <outDir>
-const fs = require('fs'), path = require('path'), os = require('os'), { spawn } = require('child_process');
+const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto'), { spawn } = require('child_process');
+const { fileURLToPath, pathToFileURL } = require('url');
 const { chromium } = require('playwright');
 const { detectHardware, ffmpegVideoArgs, chromiumLaunchArgs } = require('./gpu');
 const HW = detectHardware(process.argv);
@@ -58,9 +59,67 @@ async function setup(cacheDir, outW = 1920, outH = 1080) {
   const cleanup = () => { try { fs.unlinkSync(f); } catch {} };
   return { browser, page, cleanup };
 }
-async function draw(page, P, T, k) {
-  const svg = P.frame(T);
-  await page.evaluate(async ([s, jx, jy]) => { document.getElementById('s').innerHTML = s; document.getElementById('gr').style.transform = `translate(${jx}px,${jy}px)`; if (window.__waitImgs) await window.__waitImgs(); }, [svg, -((k * 37) % 200), -((k * 53) % 200)]);
+const svgPngCache = new Map();
+/** Pre-rasterize static file://*.svg background <image> layers to cached PNG once per content hash. */
+async function cacheSvgBgsInFrame(browser, svg, cacheDir) {
+  if (!svg || !svg.includes('.svg')) return svg;
+  const re = /href="(file:\/\/[^"]+\.svg)"/gi;
+  const matches = [...new Set([...svg.matchAll(re)].map(m => m[1]))];
+  if (!matches.length) return svg;
+  const bgCacheDir = path.join(cacheDir, 'bgs');
+  fs.mkdirSync(bgCacheDir, { recursive: true });
+  let out = svg;
+  for (const href of matches) {
+    let pngHref = svgPngCache.get(href);
+    if (!pngHref) {
+      let localPath = null;
+      try { localPath = fileURLToPath(href); } catch { continue; }
+      if (!fs.existsSync(localPath)) continue;
+      const hash = crypto.createHash('sha256').update(fs.readFileSync(localPath)).digest('hex').slice(0, 16);
+      const pngPath = path.join(bgCacheDir, `${hash}.png`);
+      if (!fs.existsSync(pngPath) || fs.statSync(pngPath).size < 128) {
+        const tmp = `${pngPath}.${process.pid}.tmp.png`;
+        const rawSvg = fs.readFileSync(localPath, 'utf8');
+        const vb = rawSvg.match(/viewBox="\s*[\d.-]+\s+[\d.-]+\s+([\d.]+)\s+([\d.]+)\s*"/i);
+        const w = Math.max(64, Math.min(3840, Math.round(vb ? +vb[1] : 1920)));
+        const h = Math.max(64, Math.min(2160, Math.round(vb ? +vb[2] : 1080)));
+        const FD = fontDir();
+        const fontsCss = [500, 600, 700].map(wt => ff(FD, 'hind-siliguri', `hind-siliguri-bengali-${wt}-normal.woff2`, 'Hind Siliguri', wt) + ff(FD, 'hind-siliguri', `hind-siliguri-latin-${wt}-normal.woff2`, 'Hind Siliguri', wt)).join('');
+        const htmlFile = path.join(bgCacheDir, `_bg_${process.pid}.html`);
+        const p2 = await browser.newPage({ viewport: { width: w, height: h } });
+        try {
+          fs.writeFileSync(htmlFile, `<!doctype html><html><head><meta charset="utf-8"><style>${fontsCss}html,body{margin:0;overflow:hidden;background:transparent}svg{display:block;width:${w}px;height:${h}px}</style></head><body>${rawSvg}</body></html>`, 'utf8');
+          await p2.goto('file://' + htmlFile);
+          await p2.evaluate(() => document.fonts.ready);
+          await p2.waitForTimeout(80);
+          await p2.screenshot({ path: tmp, omitBackground: true });
+          fs.renameSync(tmp, pngPath);
+        } catch {
+          try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch {}
+        } finally {
+          try { if (fs.existsSync(htmlFile)) fs.unlinkSync(htmlFile); } catch {}
+          await p2.close();
+        }
+      }
+      if (fs.existsSync(pngPath)) {
+        pngHref = pathToFileURL(pngPath).href;
+        svgPngCache.set(href, pngHref);
+      }
+    }
+    if (pngHref) out = out.split(`href="${href}"`).join(`href="${pngHref}"`);
+  }
+  return out;
+}
+async function draw(page, P, T, k, ctx = null) {
+  let svg = P.frame(T);
+  if (ctx?.browser && ctx?.cacheDir) svg = await cacheSvgBgsInFrame(ctx.browser, svg, ctx.cacheDir);
+  const sameDom = ctx && ctx.lastSvg === svg;
+  if (ctx) ctx.lastSvg = svg;
+  await page.evaluate(async ([s, jx, jy, skipDom]) => {
+    if (!skipDom) document.getElementById('s').innerHTML = s;
+    document.getElementById('gr').style.transform = `translate(${jx}px,${jy}px)`;
+    if (!skipDom && window.__waitImgs) await window.__waitImgs();
+  }, [svg, -((k * 37) % 200), -((k * 53) % 200), sameDom]);
 }
 async function renderClip(page, P, out, f0, f1, label, opts = {}) {
   const tmp = `${out}.${process.pid}.tmp.mp4`;
@@ -74,9 +133,10 @@ async function renderClip(page, P, out, f0, f1, label, opts = {}) {
   const totalF = f1 - f0;
   const logEvery = totalF > 600 ? 150 : 50;
   let broken = false;
+  const drawCtx = { browser: opts.browser || page.context().browser(), cacheDir: opts.cacheDir || path.dirname(out), lastSvg: null };
   for (let k = f0; k < f1; k++) {
     if (encErr) { broken = true; break; }
-    await draw(page, P, k / FPS, k);
+    await draw(page, P, k / FPS, k, drawCtx);
     const buf = await page.screenshot(losslessFlag ? { type: 'png' } : { type: 'jpeg', quality: fastFlag ? 78 : 93 });
     if (enc.stdin.destroyed || encErr) { broken = true; break; }
     if (!enc.stdin.write(buf)) await new Promise(r => enc.stdin.once('drain', r));
@@ -118,15 +178,50 @@ async function renderClip(page, P, out, f0, f1, label, opts = {}) {
     const P = require(path.resolve(a[1])); const dir = path.resolve(a[3]); fs.mkdirSync(dir, { recursive: true });
     const [ow, oh] = dims(P);
     const { browser, page, cleanup } = await setup(dir, ow, oh);
-    for (const t of a[2].split(',').map(Number)) { await draw(page, P, t, Math.round(t * FPS)); await page.screenshot({ path: path.join(dir, `still_${t.toFixed(2).padStart(7, '0')}.jpg`), type: 'jpeg', quality: 88 }); }
+    const drawCtx = { browser, cacheDir: dir, lastSvg: null };
+    for (const t of a[2].split(',').map(Number)) { await draw(page, P, t, Math.round(t * FPS), drawCtx); await page.screenshot({ path: path.join(dir, `still_${t.toFixed(2).padStart(7, '0')}.jpg`), type: 'jpeg', quality: 88 }); }
     await browser.close(); cleanup(); console.log('stills ->', dir); return;
   }
   if (a[0] === '--thumb') {
-    const P = require(path.resolve(a[1])); const t = +a[2]; const outJpg = path.resolve(a[3]); const title = a[4] || '';
+    const P = require(path.resolve(a[1])); const t = +a[2]; const outJpg = path.resolve(a[3]); const rawMeta = a[4] || '';
+    let cfg = {};
+    if (rawMeta.startsWith('{')) { try { cfg = JSON.parse(rawMeta); } catch { cfg = { title: rawMeta }; } }
+    else if (rawMeta) cfg = { title: rawMeta };
     const [ow, oh] = dims(P);
+    const vert = oh > ow;
     const { browser, page, cleanup } = await setup(path.dirname(outJpg), ow, oh);
-    const svgBase = P.frame(t);
-    const banner = title ? `<defs><linearGradient id="thG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0906" stop-opacity=".86"/><stop offset="1" stop-color="#0d0906" stop-opacity="0"/></linearGradient></defs><rect x="0" y="0" width="${ow}" height="${oh * 0.28}" fill="url(#thG)"/><text x="${ow / 2}" y="${oh > ow ? 155 : 112}" font-family="'Hind Siliguri'" font-weight="700" font-size="${oh > ow ? 74 : 88}" fill="#ffdf8e" stroke="#24160e" stroke-width="11" paint-order="stroke" text-anchor="middle">${title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>` : '';
+    const svgBase = await cacheSvgBgsInFrame(browser, P.frame(t), path.dirname(outJpg));
+    const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    let banner = '';
+    if (cfg.banner !== false && (cfg.title || cfg.subtitle || cfg.badge)) {
+      const pos = cfg.position ?? (vert ? 'bottom' : 'top');
+      const sz = cfg.fontSize ?? (vert ? 72 : 84);
+      const subSz = Math.round(sz * 0.46);
+      const col = cfg.color ?? '#ffdf8e';
+      const stroke = cfg.stroke ?? '#1a110b';
+      const ty = Number.isFinite(+cfg.y) ? +cfg.y : (pos === 'top' ? (vert ? 160 : 120) : pos === 'center' ? Math.round(oh * 0.5) : (vert ? oh - 255 : oh - 125));
+      if (cfg.backdrop !== false) {
+        if (pos === 'bottom') {
+          banner += `<defs><linearGradient id="thG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a0806" stop-opacity="0"/><stop offset="0.45" stop-color="#0a0806" stop-opacity=".95"/><stop offset="1" stop-color="#0a0806" stop-opacity="1"/></linearGradient></defs><rect x="0" y="${Math.round(oh * 0.72)}" width="${ow}" height="${Math.round(oh * 0.28)}" fill="url(#thG)"/>`;
+        } else if (pos === 'top') {
+          banner += `<defs><linearGradient id="thG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a0806" stop-opacity=".90"/><stop offset="1" stop-color="#0a0806" stop-opacity="0"/></linearGradient></defs><rect x="0" y="0" width="${ow}" height="${Math.round(oh * 0.30)}" fill="url(#thG)"/>`;
+        } else {
+          banner += `<rect x="0" y="${Math.round(ty - sz * 1.6)}" width="${ow}" height="${Math.round(sz * 3.0)}" fill="#0a0806" opacity=".68"/>`;
+        }
+      }
+      if (cfg.badge) {
+        const bSz = Math.round(sz * 0.36);
+        const bw = Math.max(180, Math.round(String(cfg.badge).length * bSz * 0.68 + 48));
+        const by = ty - sz - Math.round(bSz * 0.7);
+        banner += `<rect x="${Math.round(ow / 2 - bw / 2)}" y="${by - Math.round(bSz * 0.85)}" width="${bw}" height="${Math.round(bSz * 1.55)}" rx="${Math.round(bSz * 0.7)}" fill="${cfg.badgeColor ?? '#e63946'}" stroke="#fffdf5" stroke-width="4"/><text x="${ow / 2}" y="${by + Math.round(bSz * 0.25)}" font-family="'Hind Siliguri'" font-weight="700" font-size="${bSz}" fill="#ffffff" text-anchor="middle">${esc(cfg.badge)}</text>`;
+      }
+      if (cfg.title) {
+        banner += `<text x="${ow / 2}" y="${ty}" font-family="'Hind Siliguri'" font-weight="700" font-size="${sz}" fill="${col}" stroke="${stroke}" stroke-width="12" stroke-linejoin="round" paint-order="stroke fill" text-anchor="middle">${esc(cfg.title)}</text>`;
+      }
+      if (cfg.subtitle) {
+        banner += `<text x="${ow / 2}" y="${ty + Math.round(subSz * 1.55)}" font-family="'Hind Siliguri'" font-weight="700" font-size="${subSz}" fill="${cfg.subtitleColor ?? '#ffffff'}" stroke="${stroke}" stroke-width="8" stroke-linejoin="round" paint-order="stroke fill" text-anchor="middle">${esc(cfg.subtitle)}</text>`;
+      }
+    }
     await page.evaluate(async ([s]) => { document.getElementById('s').innerHTML = s; if (window.__waitImgs) await window.__waitImgs(); }, [svgBase + banner]);
     await page.screenshot({ path: outJpg, type: 'jpeg', quality: 92 });
     await browser.close(); cleanup(); console.log('thumb ->', outJpg); return;
@@ -137,7 +232,7 @@ async function renderClip(page, P, out, f0, f1, label, opts = {}) {
     const [ow, oh] = dims(P);
     const cacheDir = jobs.length ? path.dirname(jobs[0].out) : os.tmpdir();
     const { browser, page, cleanup } = await setup(cacheDir, ow, oh);
-    for (const j of jobs) await renderClip(page, P, j.out, +j.f0, +j.f1, j.label);
+    for (const j of jobs) await renderClip(page, P, j.out, +j.f0, +j.f1, j.label, { browser, cacheDir });
     await browser.close(); cleanup();
     return;
   }

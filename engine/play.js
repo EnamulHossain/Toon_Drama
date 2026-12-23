@@ -23,6 +23,7 @@ const TOONFX = require('./toonfx'), DUETS = require('./duets');
 const M = require('./motion');
 const PH = require('./physics');
 const { resolveActions, warn } = require('./actions');
+const { drawOverlays } = require('./ui_overlays');
 const { vehicle } = require('./vehicles');
 const W = 1920, H = 1080;
 
@@ -108,8 +109,15 @@ function build(cfg) {
   }
   // a film may end on a silent beat: the picture then lasts as long as that beat, not only as long as the last line
   const lastB = beats[beats.length - 1], silentEnd = !voice && (!(lastB.say ?? '').trim() || (lastB.pause ?? 0) > (SPraw.tail ?? 1.2));
+  const cardDur = ST.endCard ? 3.6 : (SPraw.endHold !== undefined ? Math.max(0, Number(SPraw.endHold)) : 0.8);
   const P = F.project({ ...(silentEnd ? { audioEnd: lastB.ve2 } : {}), baseDir: base, vertical: !!cfg.vertical, sentences: sentences ?? undefined, transcript: voice ? voice.transcript : undefined, srt: voice?.srt ?? undefined, voice: voice ? voice.audio : undefined,
-    gaps, narrator: 0, dialogue: [], tail: SPraw.tail ?? 1.2, card: ST.endCard ? 3.6 : 0.8, fix: SPraw.fix });
+    gaps, narrator: 0, dialogue: [], tail: SPraw.tail ?? 1.2, card: cardDur, fix: SPraw.fix });
+  if (Number.isFinite(Number(SPraw.exactDuration)) && Number(SPraw.exactDuration) > 0) {
+    const exactDur = Number(SPraw.exactDuration);
+    const delta = exactDur - (P.A(P.AUDIO_END) + P.TAIL);
+    P.CARD = Math.max(0, delta);
+    if (delta < 0) P.TAIL = Math.max(0, P.TAIL + delta);
+  }
   const OUT_W = P.OUT_W, OUT_H = P.OUT_H, VERT = P.vertical;
   const A = P.A;
   if (voice) {
@@ -1069,7 +1077,8 @@ function build(cfg) {
           const ang0 = isShaft ? (s.view === 'side' ? 16 : lk.restTilt) : 0;
           lockTwoHandProp(ov, pName, s, cx0, cy0, ang0);
         } else {
-          ov.poseL = 'hold'; ov.poseR = 'hold'; ov.propHand = 'C'; ov.handL = 'grip'; ov.handR = 'grip';
+          // Single-hand prop: hold cleanly in the right hand out slightly from the torso (never pasted flat over the chest/tie)
+          ov.poseR = [28, -28]; ov.propHand = 'R'; ov.handR = 'grip'; ov.propAngle = -8; ov.propLock = lk;
         }
       }
     }
@@ -1266,7 +1275,31 @@ function build(cfg) {
       for (const x of mine) { const t0 = x.at ?? x.t0 ?? 0; if (lt >= t0) react(x.kind, lt - t0, ov, dir, c.T); }
       if (!mine.length && !isSp && b.speaker && st[b.speaker]?.vis && SPraw.reactions !== false && b.reactions !== false && !s.seg && !s.ride && !s.carried && !s.sleep && !inHand && !a.some(x => x.id === id && !x.expr) && ['stand', 'sit', 'floor'].includes(s.post) && s.view === 'front') listen(b, id, s, ov, lt, dir);
     }
-    if (inHand && ov.propHand === 'C' && !ov.propLock && (ov.poseL === 'hold') !== (ov.poseR === 'hold')) ov.propHand = ov.poseL === 'hold' ? 'L' : 'R';   // one hand gestures, the other keeps the thing
+    if (inHand && ov.propHand === 'C') {
+      // If a gesture moved one or both arms away from holding (e.g. raise_hands, point, wave, gasp, shrug),
+      // NEVER leave a two-hand prop floating at the midpoint between raised hands (which lands on the face!).
+      // Transfer cleanly to the free hand so it stays locked to a visible gripping hand.
+      const actTypes = new Set(a.filter(x => (x.id === id || x.a === id || x.b === id) && lt >= (x.t0 ?? 0) && (x.t1 === undefined || lt <= x.t1)).map(x => x.type));
+      const bothFree = ['raise_hands', 'shrug', 'gasp', 'sigh', 'clap', 'akimbo', 'dance'].some(t => actTypes.has(t));
+      const poseLNum = Array.isArray(ov.poseL) ? ov.poseL[0] : 0;
+      const poseRNum = Array.isArray(ov.poseR) ? ov.poseR[0] : 0;
+      const armsRaised = poseLNum > 90 || poseRNum > 90;
+      const rightGestures = ['point', 'pointing', 'wave', 'count', 'fist', 'thumbs_up', 'wipe', 'salam', 'phone', 'think', 'raise_hand'].some(t => actTypes.has(t));
+      if (bothFree || armsRaised) {
+        delete ov.handToL; delete ov.handToR; delete ov.handToN; delete ov.handToF;
+        ov.propLock = undefined;
+        ov.propHand = 'L'; ov.handL = 'grip';
+        ov.propAngle = s.view === 'side' ? -22 * (s.dir || 1) : (armsRaised ? -14 : -6);
+        if (s.view === 'side' && armsRaised) { ov.poseL = [125, 160]; ov.poseR = [125, 160]; }
+      } else if (rightGestures) {
+        delete ov.handToL; delete ov.handToR; delete ov.handToN; delete ov.handToF;
+        ov.propLock = undefined;
+        ov.poseL = [18, -14];
+        ov.propHand = 'L'; ov.handL = 'grip'; ov.propAngle = 6;
+      } else if (!ov.propLock && (ov.poseL === 'hold') !== (ov.poseR === 'hold')) {
+        ov.propHand = ov.poseL === 'hold' ? 'L' : 'R';
+      }
+    }
     armsToTargets(b, id, st, s, lt, ov, c.T);
     if (s.seg?.act === 'duet') duetArms(b, id, st, s, lt, ov);
     if (o.prop === 'stick' && !ov.poseR && !s.walking) ov.poseR = [14, 4];
@@ -1443,7 +1476,7 @@ function build(cfg) {
     }
     return svg;
   }
-  function bubbleScreen(b, st, cm, c) {
+  function bubbleScreen(b, st, cm, c, rectOut = null) {
     // speech bubble in SCREEN space above the speaker's head, never cut off
     if (!b.speaker || SPraw.bubbles === false) return '';
     const si = voice ? null : b.sentIdx;
@@ -1470,6 +1503,7 @@ function build(cfg) {
       const emo = (b.face && b.face[b.speaker]) ?? b.emotion ?? 'neutral';
       const style = b.bubbleStyle ?? b.style ?? (['angry', 'shocked'].includes(emo) ? 'angry' : b.anim.some(x => x.type === 'think') ? 'thought' : b.anim.some(x => ['phone', 'scroll_phone'].includes(x.type)) ? 'phone' : ['shy', 'scared'].includes(emo) ? 'whisper' : 'normal');
       out += g(F.bub(0, 0, lines, { size, w, tail, style }), `translate(${bx} ${by}) scale(${0.6 + 0.4 * p})`, { op: Math.min(clamp(p * 2), outA) });
+      if (rectOut) rectOut.push([bx - w / 2, by - h, bx + w / 2, by]);
     }
     return out;
   }
@@ -1717,9 +1751,19 @@ function build(cfg) {
       sceneWrap = LT.motionBlurDef(mbId, mbX, mbY) + `<g filter="url(#${mbId})">${scene}</g>`;
     }
     let s = F.cam(sceneWrap, cmLive, shakeAmp, c.T, k.bw, H, OUT_W, OUT_H);
-    s += bubbleScreen(b, st, cmLive, c);
+    const bubbleRects = [];
+    s += bubbleScreen(b, st, cmLive, c, bubbleRects);
     if (fx.includes('lamp_on')) s += `<circle cx="${OUT_W / 2}" cy="${OUT_H * 0.45}" r="${OUT_W * 0.75}" fill="url(#lampWarm)" style="mix-blend-mode:screen" opacity="${(0.24 * sm(lt / 0.45)).toFixed(2)}"/>`;
     s += toonScreen;
+    if (b.overlay) {
+      const headTops = Object.keys(st).filter(id => st[id]?.vis && !chars[id]?.__animal).map(id => {
+        const u1 = unitOf(k, id, st[id]) * cmLive.z;
+        const hx = (headX(k, id, st[id]) - cmLive.x) * cmLive.z + OUT_W / 2;
+        const hy = (headY(k, id, st[id]) - 36 * unitOf(k, id, st[id]) - cmLive.y) * cmLive.z + OUT_H / 2;
+        return [hx - 36 * u1, hy, hx + 36 * u1];
+      });
+      s += drawOverlays(b.overlay, OUT_W, OUT_H, lt, c.T, D(b), { bubbleRects, headTops, hasSubtitles: SPraw.bubbles === false });
+    }
     if (fx.includes('lamp_off')) s += `<rect width="${OUT_W}" height="${OUT_H}" fill="#141c38" opacity="${(0.42 * sm(lt / 0.45)).toFixed(2)}" style="mix-blend-mode:multiply"/>`;
     if (fx.includes('day_to_night')) {
       const u = sm(lt / Math.max(0.5, D(b)));
@@ -1787,7 +1831,7 @@ function build(cfg) {
     P.shot(cutAt[k], k + 1 < beats.length ? cutAt[k + 1] : b.T1, (c) => drawBeat(b, c), tin, (b.insert ? 'insert' : b.shot) + (b.say ? ': ' + b.say.slice(0, 24) : ''));
   });
   if (ST.endCard) P.shot(lastEnd, P.TOTAL, (c) => F.card(c.lt, ST.endCard.text, ST.endCard.sub ?? null, OUT_W, OUT_H), { type: 'dip', d: 1.0 }, 'end');
-  else P.shot(lastEnd, P.TOTAL, () => `<rect width="${OUT_W}" height="${OUT_H}" fill="#000"/>`, { type: 'dip', d: 0.8 }, 'end');
+  else if (P.TOTAL - lastEnd > 0.01) P.shot(lastEnd, P.TOTAL, () => `<rect width="${OUT_W}" height="${OUT_H}" fill="#000"/>`, { type: 'dip', d: Math.min(0.8, P.TOTAL - lastEnd) }, 'end');
   // music: one continuous bed per scene (merged when the mood repeats)
   let mood = null, m0 = 0;
   const scenesT = []; beats.forEach((b) => { if (b.newScene) scenesT.push({ t0: b.T0, mood: b.sc.music ?? b.sc.mood ?? 'theme' }); });
@@ -1950,6 +1994,10 @@ function build(cfg) {
   // every line must be readable: whatever has no bubble (speaker outside the picture, on the phone, voice-over, over an insert) becomes a subtitle
   const beatOfSent = {}; beats.forEach(b => { const [a, z] = voice ? (b.sent ?? [1, 0]) : b.sentIdx === undefined ? [1, 0] : [b.sentIdx, b.sentIdx]; for (let i = a; i <= z; i++) beatOfSent[i] = b; });
   const skipLines = new Set((SPraw.skipLines ?? []).flatMap(x => Array.isArray(x) ? [...Array(x[1] - x[0] + 1)].map((_, i) => x[0] + i) : [x]));
+  const baseSubOpts = typeof SPraw.subtitleStyle === 'string' ? { mode: SPraw.subtitleStyle } : (SPraw.subtitleStyle && typeof SPraw.subtitleStyle === 'object' ? { ...SPraw.subtitleStyle } : {});
+  const sentWordsCache = P.SENTS.map((q) => (P.WORDS || [])
+    .filter(w => w.s >= q.s - 0.03 && w.e <= q.e + 0.05 && w.t)
+    .map(w => ({ t: w.t, s: A(w.s), e: A(w.e), spk: w.spk })));
   const narratorSub = P.subtitle;
   P.subtitle = (T) => {
     const s0 = narratorSub(T); if (s0) return s0;
@@ -1958,7 +2006,16 @@ function build(cfg) {
       const b = beatOfSent[i];
       if (SPraw.bubbles !== false && b?.speaker && !b.insert && T >= b.T0 && T < b.T1 && (Array.isArray(b.split) ? b.split.includes(b.speaker) : stateAt(b, T - b.T0)[b.speaker]?.vis)) continue;
       if (SPraw.bubbles !== false && b?.speaker && !b.insert && (T < b.T0 || T >= b.T1)) continue;
-      return F.subtitleBox(q.t, al, OUT_W, OUT_H);
+      const speakerId = b?.speaker ?? null;
+      const speakerName = speakerId && chars[speakerId]?.name ? chars[speakerId].name : null;
+      return F.subtitleBox(q.t, al, OUT_W, OUT_H, {
+        ...baseSubOpts,
+        T,
+        words: sentWordsCache[i],
+        speakerId,
+        speakerIdx: q.spk,
+        speakerName,
+      });
     }
     return '';
   };

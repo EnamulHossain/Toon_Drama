@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // One-command pipeline.
+//   ALIGN (sync unaligned JSON/SRT with real audio): node make.js --align my_folder [--voice v.wav --json w.json --srt s.srt --target 65.743 --retime --method auto|silence|whisper --out dir]
 //   START (voice + JSON / SRT -> draft screenplay):  node make.js --start my_folder   [--voice v.mp3 --json t.json --srt s.srt --guide guide.md --out dir]
 //   CHECK (find mistakes before rendering):  node make.js --check --play screenplay.json
 //   PLAY  (screenplay -> film, recommended):  node make.js --play screenplay.json --out dir [--stills]   (checks first; --force renders in spite of errors)
@@ -46,6 +47,23 @@ const run = (cmd, args, opts = {}) => new Promise((res, rej) => { const p = spaw
       if (r.scaffoldPath) console.log('draft screenplay ->', r.scaffoldPath);
     }
     catch (e) { console.error('plan: ' + e.message); process.exit(1); }
+    return;
+  }
+  if (arg('align')) { // sync unaligned JSON/SRT with real audio (Whisper if installed, else DP silence-snapping)
+    const f = (k) => typeof arg(k) === 'string' ? path.resolve(arg(k)) : undefined;
+    try {
+      require('./align').align({
+        dir: typeof arg('align') === 'string' ? path.resolve(arg('align')) : undefined,
+        voice: f('voice'), json: f('json'), srt: f('srt'), out: f('out'),
+        target: typeof arg('target') === 'string' ? Number(arg('target')) : undefined,
+        retime: !!arg('retime'),
+        method: typeof arg('method') === 'string' ? String(arg('method')) : 'auto',
+        model: typeof arg('model') === 'string' ? String(arg('model')) : 'small',
+        lang: typeof arg('lang') === 'string' ? String(arg('lang')) : 'bn',
+        prefix: typeof arg('prefix') === 'string' ? String(arg('prefix')) : 'voice',
+        minSilence: typeof arg('min-silence') === 'string' ? Number(arg('min-silence')) : 0.24,
+      });
+    } catch (e) { console.error('align: ' + e.message); process.exit(1); }
     return;
   }
   if (arg('start')) { // voice + JSON / SRT -> a draft screenplay with every line in its place
@@ -147,8 +165,16 @@ if (arg('design')) { // character + environment design sheets from the story bib
   let shotsMeta = [];
   if (!audioOnly) {
     const ow = P.OUT_W ?? (vertical ? 1080 : 1920), oh = P.OUT_H ?? (vertical ? 1920 : 1080);
-    const renderJsHash = crypto.createHash('sha256').update(fs.readFileSync(path.join(ENGINE, 'render.js'))).digest('hex').slice(0, 12);
-    const header = `${renderJsHash}|${ow}x${oh}|${fps}|${fast ? 1 : 0}|${lossless ? 1 : 0}`;
+    // Smart engine-code hash: invalidates shot cache automatically when ANY core engine file changes
+    const ENGINE_HASH_FILES = ['render.js', 'lib.js', 'play.js', 'props.js', 'framework.js', 'ui_overlays.js', 'envs.js', 'lighting.js', 'toonfx.js', 'motion.js', 'actions.js', 'gpu.js'];
+    const engHash = crypto.createHash('sha256');
+    for (const fn of ENGINE_HASH_FILES) {
+      const fp = path.join(ENGINE, fn);
+      if (fs.existsSync(fp)) engHash.update(fn + '\n').update(fs.readFileSync(fp));
+    }
+    const engineDigest = engHash.digest('hex').slice(0, 12);
+    const header = `${engineDigest}|${ow}x${oh}|${fps}|${fast ? 1 : 0}|${lossless ? 1 : 0}`;
+    console.log(`engine hash -> ${engineDigest}`);
     let fCur = 0;
     shotsMeta = P.SH.map((S, idx) => {
       const f0 = fCur;
@@ -236,18 +262,21 @@ if (arg('design')) { // character + environment design sheets from the story bib
   }
   if (arg('thumb')) {
     const thArg = arg('thumb');
-    let tThumb = total * 0.45;
+    const thCfg = (P.story?.raw?.thumb && typeof P.story.raw.thumb === 'object') ? { ...P.story.raw.thumb } : {};
+    let tThumb = Number.isFinite(+thCfg.time) ? +thCfg.time : total * 0.45;
     if (thArg !== true && !isNaN(+thArg)) {
       tThumb = +thArg;
-    } else {
+    } else if (!Number.isFinite(+thCfg.time)) {
       const { pickBestThumb } = require(path.join(ENGINE, 'thumb'));
       const pick = pickBestThumb(P);
       tThumb = pick.t;
       if (pick.beat) console.log(`thumb auto-pick: scene ${pick.beat.si} beat ${pick.beat.bi} (t=${tThumb.toFixed(2)}s, score=${pick.score}: ${pick.tags.join(' + ')})`);
     }
-    const titleStr = (P.story?.titleCard?.text || P.story?.raw?.title || '').trim();
+    if (!thCfg.title && thCfg.banner !== false) {
+      thCfg.title = (P.story?.titleCard?.text || P.story?.raw?.title || '').trim();
+    }
     const thOut = final.replace(/\.mp4$/, '_thumb.jpg');
-    await run('node', [path.join(ENGINE, 'render.js'), '--thumb', sb, tThumb.toFixed(2), thOut, titleStr, ...(vertical ? ['--vertical'] : [])], { env: renderEnv });
+    await run('node', [path.join(ENGINE, 'render.js'), '--thumb', sb, tThumb.toFixed(2), thOut, JSON.stringify(thCfg), ...(vertical ? ['--vertical'] : [])], { env: renderEnv });
   }
   if (arg('preview')) {
     const pvArgs = ffmpegVideoArgs(hw.encoder, { preview: true });

@@ -375,11 +375,14 @@ function parse(md) {
   let cur = null, title = null;
   const hasH2 = rows.some(l => /^#{2,6}\s/.test(l));
   for (const raw of rows) {
-    const h = raw.match(/^(#{1,6})\s*(.*)$/);
+    const rawUnesc = raw.replace(/^((?:\\#)+)/, m => m.replace(/\\#/g, '#'));
+    const h = rawUnesc.match(/^(#{1,6})\s*(.*)$/);
     if (h && !(hasH2 && h[1].length === 1)) {
-      let rest = h[2].trim(), t0 = null, t1 = null;
-      const tm = rest.match(/^(\d+(?::\d+){0,2}(?:[.,]\d+)?)\s*(?:[-–—~]+|থেকে|to)\s*(\d+(?::\d+){0,2}(?:[.,]\d+)?)\s*/);
-      if (tm) { t0 = secOf(tm[1]); t1 = secOf(tm[2]); rest = rest.slice(tm[0].length).trim(); }
+      let rest = h[2].trim().replace(/\\([\-–—|.`\[\]])/g, '$1'), t0 = null, t1 = null;
+      // Strip optional surrounding backticks around timestamp range (e.g. ### `00:00–00:03` | Title)
+      const restClean = rest.replace(/^`\s*/, '');
+      const tm = restClean.match(/^(\d+(?::\d+){0,2}(?:[.,]\d+)?)\s*(?:[-–—~]+|থেকে|to)\s*(\d+(?::\d+){0,2}(?:[.,]\d+)?)\s*`?\s*(?:\||—|-)?\s*/);
+      if (tm) { t0 = secOf(tm[1]); t1 = secOf(tm[2]); rest = restClean.slice(tm[0].length).trim(); }
       const bm = rest.match(/\[([^\]]*)\]/); const place = bm ? bm[1] : ''; rest = rest.replace(/\[[^\]]*\]/, '').trim();
       cur = { n: segs.length, t0, t1, place, title: rest, body: [], heading: raw.trim() }; segs.push(cur); continue;
     }

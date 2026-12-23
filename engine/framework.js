@@ -208,16 +208,92 @@ function textWidthUnits(s) {
   const extra = (str.match(/\u09CD/g) || []).length * 0.45 + (str.match(/[\u09BE\u09C0\u09C7\u09C8\u09CB\u09CC]/g) || []).length * 0.25;
   return gLen + extra;
 }
-function subtitleBox(t, a = 1, outW = 1920, outH = 1080) {
+const SPEAKER_PALETTE = ['#ffd166', '#00f5d4', '#ff758f', '#a8dadc', '#f4a261', '#c77dff'];
+function escapeXml(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function subtitleBox(t, a = 1, outW = 1920, outH = 1080, opts = {}) {
   const vert = outH > outW;
-  const maxC = vert ? 28 : 54, maxW = vert ? outW - 80 : 1760;
+  const o = typeof opts === 'string' ? { mode: opts } : (opts || {});
+  const isReels = o.mode === 'reels' || o.mode === 'karaoke' || !!o.wordHighlight;
+  const noBox = o.box === false || o.mode === 'outline' || isReels;
+  const maxC = o.maxC ?? (vert ? 28 : 54), maxW = vert ? outW - 80 : 1760;
   const lines = wrap(t, maxC);
-  const baseSize = lines.length === 1 ? (vert ? 36 : 40) : (vert ? (lines.length > 2 ? 30 : 34) : (lines.length > 2 ? 34 : 38));
+  const bubbleSize = vert ? 34 : 36;
+  const baseSize = o.size ?? (noBox ? bubbleSize : (lines.length === 1 ? (vert ? 36 : 40) : (vert ? (lines.length > 2 ? 30 : 34) : (lines.length > 2 ? 34 : 38))));
   const maxUnits = Math.max(1, ...lines.map(textWidthUnits));
-  const innerMax = maxW - 84;
+  const innerMax = maxW - (noBox ? 24 : 84);
   const estW = maxUnits * (baseSize * 0.68);
   const size = estW > innerMax ? Math.max(22, Math.floor(baseSize * innerMax / estW)) : baseSize;
   const w = Math.min(maxW, Math.round(maxUnits * (size * 0.68) + 84));
+
+  // Per-speaker style lookup (by character id, numeric speaker index, or speaker name)
+  const spkMap = o.speakers && typeof o.speakers === 'object' ? o.speakers : {};
+  const spkStyle = spkMap[o.speakerId] ?? spkMap[String(o.speakerIdx ?? '')] ?? spkMap[o.speakerName] ?? {};
+  const spkIdxNum = Number.isFinite(Number(o.speakerIdx)) ? Math.abs(Math.floor(Number(o.speakerIdx))) : 0;
+  const fill = spkStyle.fill ?? o.fill ?? '#ffffff';
+  const stroke = spkStyle.stroke ?? o.stroke ?? '#0e0b08';
+  const hiColor = spkStyle.highlight ?? o.highlight ?? (o.speakerColors === false ? '#ffd166' : SPEAKER_PALETTE[spkIdxNum % SPEAKER_PALETTE.length]);
+  const upcomingOpacity = o.upcomingOpacity ?? 0.90;
+
+  // Map wrapped line words to real timed word entries for word-by-word highlight
+  const timedWords = Array.isArray(o.words) ? o.words : [];
+  const T = Number.isFinite(o.T) ? o.T : null;
+  let activeWordIdx = -1;
+  if (isReels && timedWords.length && T !== null) {
+    for (let i = 0; i < timedWords.length; i++) {
+      const wd = timedWords[i];
+      if (T >= wd.s - 0.02 && T <= wd.e + 0.04) { activeWordIdx = i; break; }
+    }
+    if (activeWordIdx < 0) {
+      // During tiny inter-word pauses, keep the most recently spoken word glowing
+      for (let i = timedWords.length - 1; i >= 0; i--) {
+        if (T >= timedWords[i].s) { activeWordIdx = i; break; }
+      }
+      if (activeWordIdx < 0) activeWordIdx = 0;
+    }
+  }
+
+  let globalWordPtr = 0;
+  const drawOutlinedLine = (x, y, lineStr) => {
+    const sw = Math.max(5, Math.round(size * 0.24));
+    const fontAttr = `text-anchor="middle" font-family="Noto Sans Bengali, Hind Siliguri, sans-serif" font-size="${size}" font-weight="700" stroke-linejoin="round" stroke-linecap="round"`;
+    const plainSafe = escapeXml(lineStr);
+
+    if (!isReels || !timedWords.length || T === null) {
+      return `<text x="${x}" y="${y + 3}" ${fontAttr} fill="#000" opacity="0.65" stroke="#000" stroke-width="${sw + 2}">${plainSafe}</text>`
+        + `<text x="${x}" y="${y}" ${fontAttr} fill="${fill}" stroke="${stroke}" stroke-width="${sw}" style="paint-order:stroke fill">${plainSafe}</text>`;
+    }
+
+    const toks = String(lineStr).split(/\s+/).filter(Boolean);
+    const tspansFill = toks.map((tok, ti) => {
+      const wi = globalWordPtr++;
+      const isActive = wi === activeWordIdx;
+      const isPast = wi < activeWordIdx;
+      const col = isActive ? hiColor : fill;
+      const op = isActive || isPast ? '1' : String(upcomingOpacity);
+      const sep = ti > 0 ? ' ' : '';
+      return `${sep}<tspan fill="${col}" fill-opacity="${op}">${escapeXml(tok)}</tspan>`;
+    }).join('');
+    // Dual-pass: thick dark shadow + crisp dark stroke behind, then color-highlighted tspans on top
+    return `<text x="${x}" y="${y + 3}" ${fontAttr} fill="#000" opacity="0.68" stroke="#000" stroke-width="${sw + 2}">${plainSafe}</text>`
+      + `<text x="${x}" y="${y}" ${fontAttr} fill="${stroke}" stroke="${stroke}" stroke-width="${sw}" style="paint-order:stroke fill">${plainSafe}</text>`
+      + `<text x="${x}" y="${y}" ${fontAttr} stroke="none">${tspansFill}</text>`;
+  };
+
+  if (noBox) {
+    const lh = size * 1.34;
+    const by = o.y ?? (vert ? outH - 135 : 1020);
+    let body = lines.map((l, idx) => drawOutlinedLine(0, Math.round(-(lines.length - 1 - idx) * lh), l)).join('');
+    if (o.showSpeaker && o.speakerName) {
+      const tagY = Math.round(-(lines.length - 1) * lh - size * 1.35);
+      const tagSz = Math.round(size * 0.62);
+      const tagW = Math.max(88, Math.round(visualLen(o.speakerName) * tagSz * 0.72 + 30));
+      body = g(rect(-tagW / 2, -tagSz * 0.95, tagW, tagSz * 1.35, hiColor, { rx: tagSz * 0.5, sw: 3, stroke: '#0e0b08' })
+        + text(0, tagSz * 0.02, o.speakerName, { size: tagSz, fill: '#0e0b08' }), `translate(0 ${tagY})`) + body;
+    }
+    return g(body, `translate(${outW / 2} ${by})`, { op: a });
+  }
   if (lines.length === 1) {
     const h = Math.round(size * 1.6), cy = vert ? outH - 140 : 1010;
     return g(rect(-w / 2, -h * 0.62, w, h, '#140e0a', { rx: 14, sw: 0, stroke: 'none', op: 0.55 }) + text(0, Math.round(size * 0.1), lines[0], { size, fill: '#f8f1e2', w: 600 }), `translate(${outW / 2} ${cy})`, { op: a });

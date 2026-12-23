@@ -734,7 +734,19 @@ function drawHand(hx, hy, side, shape, skin, ang = 0) {
   return g(F || shape === 'fist' || shape === 'grip' || shape === 'flat' || shape === 'pinch' ? g(h, `scale(${F ? 1.28 : 1.16})`) : h, at(ang));
 }
 /** thumb and fingertips that close over a thing held in one hand */
-const gripOver = (hand, side, skin, ang) => g(limbs([[[[side * -5, 2], [side * -1.5, 5.5]], skin, 2.6]]) + [0, 1, 2].map(i => ell(side * 5, 2 + i * 3, 2.3, 1.5, skin, { sw: 1.3 })).join(''), `translate(${r(hand[0])} ${r(hand[1])}) rotate(${r(ang)})`);
+const gripOver = (hand, side, skin, ang) => g(limbs([[[[side * -5.2, 1.5], [side * -1.4, 5.2]], skin, 3.0]]) + [0, 1, 2].map(i => ell(side * 5.2, 1.8 + i * 3.1, 2.7, 1.75, skin, { sw: 1.55 })).join(''), `translate(${r(hand[0])} ${r(hand[1])}) rotate(${r(ang)})`);
+/** visible curled fingers wrapping INWARD onto the left/right edges of a two-hand cradled prop */
+const edgeGripOver = (hand, side, skin) => {
+  // side = -1 for LEFT edge (fingers curl RIGHTWARD +x onto front), +1 for RIGHT edge (fingers curl LEFTWARD -x)
+  const dir = -side;
+  return g(
+    ell(dir * 3.4, -4.4, 3.1, 2.0, skin, { sw: 1.65 }) +
+    ell(dir * 4.0,  0.0, 3.3, 2.0, skin, { sw: 1.65 }) +
+    ell(dir * 3.4,  4.4, 3.0, 1.9, skin, { sw: 1.65 }) +
+    ell(dir * 0.6, -7.8, 2.4, 3.0, skin, { sw: 1.55 }),
+    `translate(${r(hand[0])} ${r(hand[1])})`
+  );
+};
 
 function arm(side, pose, sx, sy, o) {
   const [b1, b2] = Array.isArray(pose) ? pose : (POSES[pose] ?? POSES.down), rs = pose === 'down' ? (o.restSpread ?? [0, 0]) : [0, 0];
@@ -1098,11 +1110,15 @@ function characterSvg(o) {
       const cs = Math.cos(rot), sn = Math.sin(rot);
       const ox = hc[0] - (gMidX * cs - gMidY * sn), oy = hc[1] - (gMidX * sn + gMidY * cs);
       props += g(o.propSvg, `translate(${r(ox)} ${r(oy)}) rotate(${r(rot * 180 / Math.PI)})`);
-      if (!o.noGrip) props += gripOver(aL.hand, -1, o.skin, aL.ang) + gripOver(aR.hand, 1, o.skin, aR.ang);
+      if (!o.noGrip) {
+        if (lk.mode === 'cradle') props += edgeGripOver(aL.hand, -1, o.skin) + edgeGripOver(aR.hand, 1, o.skin);
+        else props += gripOver(aL.hand, -1, o.skin, aL.ang) + gripOver(aR.hand, 1, o.skin, aR.ang);
+      }
     } else {
       const A1 = o.propHand === 'L' ? aL : aR, hp = o.propHand === 'C' ? hc : A1.hand;
       const pRot = o.propAngle ? ` rotate(${r(o.propAngle)})` : '';
-      props += g(o.propSvg, `translate(${r(hp[0])} ${r(hp[1])})${pRot}`);
+      const gOff = (!o.propLock?.twoHand && o.propLock?.g1 && o.propHand !== 'C') ? ` translate(${r(-o.propLock.g1[0])} ${r(-o.propLock.g1[1])})` : '';
+      props += g(o.propSvg, `translate(${r(hp[0])} ${r(hp[1])})${pRot}${gOff}`);
       if (o.propHand !== 'C' && !o.noGrip) props += gripOver(A1.hand, o.propHand === 'L' ? -1 : 1, o.skin, A1.ang);
     }
   }
@@ -1328,7 +1344,8 @@ function characterSideSvg(o, dir) {
   if (o.propSvg && !two) {
     const far = o.handToN && o.propHand !== 'N' && !o.handToF && ['L', 'R'].includes(o.propHand) && (o.propHand === 'R') !== (sd > 0), q = far ? aF : aN;
     const pRot = o.propAngle ? ` rotate(${r(o.propAngle)})` : '';
-    up += g(o.propSvg, `translate(${r(q.hand[0])} ${r(q.hand[1])}) rotate(${r(-rig.torso * sd)})${pRot}`) + (far || o.noGrip ? '' : gripOver(q.hand, sd, o.skin, q.ang));
+    const gOff = (!o.propLock?.twoHand && o.propLock?.g1) ? ` translate(${r(-o.propLock.g1[0])} ${r(-o.propLock.g1[1])})` : '';
+    up += g(o.propSvg, `translate(${r(q.hand[0])} ${r(q.hand[1])}) rotate(${r(-rig.torso * sd)})${pRot}${gOff}`) + (far || o.noGrip ? '' : gripOver(q.hand, sd, o.skin, q.ang));
   }
   s += g(up, tf);
   if (o.only === 'armN') return g(g(aN.svg, tf), rig.y ? `translate(0 ${r(rig.y)})` : null);      // the near arm once more, to lie over another person

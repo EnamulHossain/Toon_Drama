@@ -58,8 +58,11 @@ function qa(P) {
       const edges = [];
       if (c.x - hw < -2) edges.push('left');
       if (c.x + hw > bgW + 2) edges.push('right');
-      if (c.y - hh < -2) edges.push('top');
-      if (c.y + hh > bgH + 2) edges.push('bottom');
+      // In 9:16 vertical mode, play.js fills top/bottom extension bands for 16:9 locations
+      if (outH <= outW) {
+        if (c.y - hh < -2) edges.push('top');
+        if (c.y + hh > bgH + 2) edges.push('bottom');
+      }
       if (edges.length) {
         out.push(`${where(b)}: camera ${phase} exposes blank background edge (${edges.join('/')}). Zoom in slightly, clamp camera, or use a wider location`);
         break;
@@ -90,8 +93,9 @@ function qa(P) {
     }
   }
 
-  // 6. speech bubble clamped too low and overlapping a visible character's face
-  for (const b of B) {
+  // 6. speech bubble clamped too low and overlapping a visible character's face (skip when bubbles are disabled)
+  const bubblesOn = P.story?.raw?.bubbles !== false && P.opts?.bubbles !== false;
+  if (bubblesOn) for (const b of B) {
     if (!b.speaker || b.shot === 'insert' || !b.camStart) continue;
     const hasDialogue = !!(b.say || b.text || b.lines) && b.vo !== true && b.sub !== true && b.bubble !== false;
     if (!hasDialogue) continue;

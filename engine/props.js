@@ -1789,11 +1789,65 @@ const PROPS = {
   log: () => g(cel('M -92 -15 Q 0 -19 118 -14 L 118 15 Q 0 19 -92 15 Z', '#8a5f3c', { sw: 2.9, inner: path('M -76 -5 Q -20 -9 30 -4 M -50 6 Q 10 3 70 7 M 52 -8 Q 80 -9 104 -5 M -14 0 q 9 -5 16 0 q -7 6 -16 0', 'none', { sw: 1.6, op: 0.55 }) }) + ell(118, 0, 7, 15, '#d9b482', { sw: 2.4 }) + ell(118, 0, 3.4, 8, 'none', { sw: 1.4, op: 0.6 }) + path('M 12 -17 L 20 -32 L 29 -30 L 26 -16', '#8a5f3c', { sw: 2.3 })),
   slingshot: () => g(path('M 0 32 L 0 4 M 0 6 Q -15 -4 -15 -24 M 0 6 Q 15 -4 15 -24', 'none', { sw: 10.5 }) + path('M 0 32 L 0 4 M 0 6 Q -15 -4 -15 -24 M 0 6 Q 15 -4 15 -24', 'none', { stroke: '#9a6a3f', sw: 6.4 }) + path('M -15 -21 Q -8 -8 0 -9 Q 8 -8 15 -21', 'none', { stroke: '#b5482f', sw: 2.8 }) + rect(-4.5, -12.5, 9, 6, '#5a3a26', { rx: 2, sw: 1.5 })),
   spoon: () => g(line(-24, 0, 4, 0, { sw: 6 }) + line(-24, 0, 4, 0, { stroke: '#c3cad0', sw: 3 }) + ell(11, 0.5, 9, 5, '#d7dde2', { sw: 2 }) + ell(11, -2, 6.4, 3.4, '#f6efe0', { sw: 1.2 })),
+  // ------------------------------------------------------------ custom IT/grammar satire props
+  grammar_book: () => g(
+    cel('M -32 -40 L 28 -40 Q 34 -40 34 -34 L 34 34 Q 34 40 28 40 L -32 40 Z', '#e63946', { sw: 2.8, inner: rect(-32, -40, 11, 80, '#9d0208', { sw: 2 }) + rect(-14, -26, 40, 52, '#fffdf5', { rx: 3, sw: 1.8 }) })
+    + line(-9, -15, 21, -15, { stroke: '#e63946', sw: 2.4 })
+    + line(-9, -4, 18, -4, { stroke: '#2b211b', sw: 2 })
+    + line(-9, 7, 20, 7, { stroke: '#e63946', sw: 2.2 })
+    + line(-9, 17, 11, 17, { stroke: '#2b211b', sw: 2 })
+    + path('M 14 26 L 28 14 L 28 28 Z', '#ffd166', { sw: 1.4 })
+    + rect(30, -24, 12, 18, '#ffd166', { rx: 2, sw: 1.5 })
+    + rect(30, 2, 12, 16, '#00f5d4', { rx: 2, sw: 1.5 })
+  ),
+  calculator: () => g(
+    cel('M -22 -34 L 22 -34 Q 26 -34 26 -30 L 26 30 Q 26 34 22 34 L -22 34 Q -26 34 -26 30 L -26 -30 Q -26 -34 -22 -34 Z', '#2b3440', { sw: 2.6 })
+    + rect(-19, -27, 38, 16, '#b7e4c7', { rx: 3, sw: 1.8 })
+    + line(-12, -19, 12, -19, { stroke: '#1b4332', sw: 2.2 })
+    + [0, 1, 2].map(r => [0, 1, 2].map(c => rect(-18 + c * 13, -5 + r * 12, 10, 9, (r === 2 && c === 2) ? '#e63946' : '#6c757d', { rx: 2, sw: 1.2 })).join('')).join('')
+  ),
+  lan_cable: () => g(
+    path('M -32 28 C -22 2 -8 42 4 8 C 12 -16 24 0 18 -20', 'none', { stroke: '#2b211b', sw: 8.5 })
+    + path('M -32 28 C -22 2 -8 42 4 8 C 12 -16 24 0 18 -20', 'none', { stroke: '#4ea8de', sw: 4.5 })
+    + g(
+      rect(-10, -24, 20, 20, '#d8f3dc', { rx: 3, sw: 2.2 })
+      + rect(-8, -32, 16, 10, '#ffd166', { rx: 2, sw: 1.8 })
+      + line(-4, -31, -4, -24, { stroke: '#2b211b', sw: 1.3 })
+      + line(0, -31, 0, -24, { stroke: '#2b211b', sw: 1.3 })
+      + line(4, -31, 4, -24, { stroke: '#2b211b', sw: 1.3 }),
+      'translate(18 -20) rotate(-18)'
+    )
+    + path('M 22 -52 L 32 -60 M 10 -54 L 4 -64 M 30 -44 L 40 -42', 'none', { stroke: '#ffd166', sw: 2.8 })
+  ),
+  id_card: () => g(
+    path('M -18 -46 L 0 -18 L 18 -46', 'none', { stroke: '#e63946', sw: 4.5 })
+    + rect(-24, -18, 48, 34, '#fffdf5', { rx: 5, sw: 2.5 })
+    + rect(-24, -18, 48, 10, '#4ea8de', { rx: 4, sw: 0 })
+    + circ(-11, 2, 7, '#1d3557', { sw: 1.4 })
+    + line(0, -1, 18, -1, { stroke: '#2b211b', sw: 2 })
+    + line(0, 6, 14, 6, { stroke: '#e63946', sw: 2 })
+  ),
+  pencil: () => g(
+    g(
+      rect(-5, -36, 10, 56, '#ffd166', { sw: 2.2 })
+      + rect(-5, -44, 10, 9, '#ff758f', { rx: 2, sw: 2 })
+      + rect(-5, -38, 10, 5, '#ced4da', { sw: 1.6 })
+      + path('M -5 20 L 5 20 L 0 34 Z', '#f4d3b0', { sw: 2 })
+      + path('M -2 28 L 2 28 L 0 34 Z', '#2b211b', { sw: 1 }),
+      'rotate(28)'
+    )
+  ),
+  ledger_pen: () => g(
+    rect(-26, -32, 52, 64, '#1d3557', { rx: 4, sw: 2.6 })
+    + rect(-20, -26, 40, 52, '#fbf8f0', { rx: 2, sw: 1.6 })
+    + [0, 1, 2, 3].map(i => line(-14, -16 + i * 10, 14, -16 + i * 10, { stroke: '#90a4ae', sw: 1.5 })).join('')
+    + g(rect(-4, -22, 8, 44, '#d62828', { rx: 2, sw: 1.8 }) + path('M -4 22 L 4 22 L 0 30 Z', '#f4d3b0', { sw: 1.6 }), 'translate(14 -4) rotate(22)')
+  ),
 };
 /** framed portrait of a character head; deceased:true adds a flower garland and dark frame */
 // Props are drawn at icon size (for inserts). In a character's hand they need human scale: adult = 261 units ≈ 160 cm,
 // slightly enlarged so they stay readable. Anything not listed keeps its drawn size.
-const HELD_SCALE = {tea_cup: 0.48, porcelain_cup: 0.48, clay_cup: 0.51, green_tea: 0.5, hot_chocolate: 0.51, iced_coffee: 0.53, iced_tea: 0.64, juice_glass: 0.59, milk_biscuit: 0.72, soup_bowl: 0.57, noodles: 0.57, money: 0.64, invoice: 0.68, flower: 0.85, popcorn: 0.72, headphones: 0.55, headset: 0.62, checklist: 0.64, smartphone: 0.43, smartphone_charging: 0.36, smartphone_call: 0.41, smartphone_camera: 0.41, smartphone_map: 0.41, pill_box: 0.41, button_phone: 0.43, sunglasses: 0.45, eyeglasses: 0.39, alarm_clock: 0.63, phone: 0.69, coins: 0.64, fountain_pen: 0.51, blister_pack: 0.6, wristwatch: 0.27, smartwatch: 0.3, inhaler: 0.38, dropper_bottle: 0.42, capsules: 0.39, keys: 0.52, earbuds: 0.5, perfume: 0.39, medicine_bottle: 0.47, highlighter: 0.4, mango: 0.47, glass: 0.64, crystal: 0.5, syrup_bottle: 0.52, wallet: 0.48, chocolate_bar: 0.5, butterfly: 0.52, needle: 0.47, sticky_notes: 0.59, book: 0.7, diary: 0.53, notebook: 0.62, water_bottle: 0.57, ice_cream: 0.49, pizza_slice: 0.7, candle: 0.43, coconut_drink: 0.57, honey_jar: 0.58, letter: 0.62, cleaning_spray: 0.72, water_jug: 0.64, open_book: 0.65, kids_book: 0.67, magic_book: 0.7, book_stack: 0.74, plate: 0.67, tea_pot: 0.55, brass_kettle: 0.61, pot: 0.77, biryani_pot: 0.63, breakfast_tea: 0.57, lantern: 0.65, fruit_basket: 0.91, egg_pan: 0.67, roti_tawa: 0.65, watermelon: 0.86, samosa_plate: 0.67, sweets: 0.7, cake: 0.67, pancakes: 0.74, file: 0.86, tablet_stylus: 0.78, kitchen_knife: 0.78, gift_box: 0.88, trophy: 0.92, magic_lantern: 0.82, globe: 0.81, roti_plate: 0.67, laptop: 0.62, laptop_code: 0.62, laptop_closed: 0.62, kantha_folded: 0.75, kantha: 0.73, mortar_pestle: 0.87, lab_flask: 0.81, potted_plant: 0.68, flower_vase: 0.68, paint_palette: 0.81, spade: 1.15};
+const HELD_SCALE = {grammar_book: 0.56, calculator: 0.46, lan_cable: 0.78, id_card: 0.56, pencil: 0.62, ledger_pen: 0.56, magnifying_glass: 0.72, tea_cup: 0.48, porcelain_cup: 0.48, clay_cup: 0.51, green_tea: 0.5, hot_chocolate: 0.51, iced_coffee: 0.53, iced_tea: 0.64, juice_glass: 0.59, milk_biscuit: 0.72, soup_bowl: 0.57, noodles: 0.57, money: 0.64, invoice: 0.68, flower: 0.85, popcorn: 0.72, headphones: 0.55, headset: 0.62, checklist: 0.64, smartphone: 0.43, smartphone_charging: 0.36, smartphone_call: 0.41, smartphone_camera: 0.41, smartphone_map: 0.41, pill_box: 0.41, button_phone: 0.43, sunglasses: 0.45, eyeglasses: 0.39, alarm_clock: 0.63, phone: 0.69, coins: 0.64, fountain_pen: 0.51, blister_pack: 0.6, wristwatch: 0.27, smartwatch: 0.3, inhaler: 0.38, dropper_bottle: 0.42, capsules: 0.39, keys: 0.52, earbuds: 0.5, perfume: 0.39, medicine_bottle: 0.47, highlighter: 0.4, mango: 0.47, glass: 0.64, crystal: 0.5, syrup_bottle: 0.52, wallet: 0.48, chocolate_bar: 0.5, butterfly: 0.52, needle: 0.47, sticky_notes: 0.59, book: 0.7, diary: 0.53, notebook: 0.62, water_bottle: 0.57, ice_cream: 0.49, pizza_slice: 0.7, candle: 0.43, coconut_drink: 0.57, honey_jar: 0.58, letter: 0.62, cleaning_spray: 0.72, water_jug: 0.64, open_book: 0.65, kids_book: 0.67, magic_book: 0.7, book_stack: 0.74, plate: 0.67, tea_pot: 0.55, brass_kettle: 0.61, pot: 0.77, biryani_pot: 0.63, breakfast_tea: 0.57, lantern: 0.65, fruit_basket: 0.91, egg_pan: 0.67, roti_tawa: 0.65, watermelon: 0.86, samosa_plate: 0.67, sweets: 0.7, cake: 0.67, pancakes: 0.74, file: 0.86, tablet_stylus: 0.78, kitchen_knife: 0.78, gift_box: 0.88, trophy: 0.92, magic_lantern: 0.82, globe: 0.81, roti_plate: 0.67, laptop: 0.62, laptop_code: 0.62, laptop_closed: 0.62, kantha_folded: 0.75, kantha: 0.73, mortar_pestle: 0.87, lab_flask: 0.81, potted_plant: 0.68, flower_vase: 0.68, paint_palette: 0.81, spade: 1.15, bag: 0.86, baby: 0.82, umbrella: 0.92, claw_plate: 0.95, floating_roti: 0.7, flashlight: 0.72, torch: 0.72, tea_leaf: 0.57, monitor: 0.74, desk_lamp: 0.78, first_aid_kit: 0.91, backpack: 0.68, spice_pot: 0.81, sneakers: 0.74, sunrise_card: 0.88, rain_window: 0.81, dew_leaf: 0.78, night_sky: 0.95, spice_jars: 0.95, suitcase: 0.72, traffic_light: 0.5, street_sign: 0.58, boat_oar: 0.88, motorcycle: 0.88, airplane: 0.49, train_window: 0.91, cardboard_box: 0.95, keyboard_mouse: 0.74, shopping_bag: 0.78, desk_calendar: 0.95, coffee_maker: 0.83, water_lily: 0.88, planet: 0.95, prism: 0.5, robot_hand: 0.75, hologram: 0.72, microscope: 0.85, guitar: 0.76, watering_can: 0.72, toy_blocks: 0.95, pc_tower_old: 0.44, ram_stick: 0.36, futuristic_pc: 0.44, graphics_card: 0.44, old_pc_tower: 0.46, old_ram_stick: 0.42, pc_compare: 0.36, empty_wallet_moth: 0.4, gta_trio_sunset: 0.38, gta_gorib_cover: 0.36, stick_car_monitor: 0.38, skull: 0.66, bone: 0.57, tasbih: 0.48, amulets_tabij: 0.61, blood_stain: 0.62, broken_mirror: 0.6, red_cloth_bundle: 0.66, incense_burner: 0.95, black_cat: 0.78, hanging_noose: 0.45, spider_web: 0.66, grave_stone: 0.65, plough: 0.62, sickle: 0.65, fishing_net: 0.74, bamboo_basket: 0.78, winnowing_fan: 0.83, clay_pitcher: 0.78, hand_fan: 0.64, hurricane_lamp_rusty: 0.47, firewood_bundle: 0.76, betel_leaf_box: 0.81, hookah: 0.68, bamboo_stick: 0.95, sewing_machine: 0.67, hanging_clothes: 0.47, broom: 0.85, bucket_mug: 0.53, plate_rice: 0.71, tea_kettle_tin: 0.56, framed_photo: 0.66, wall_clock_vintage: 0.83, wooden_box: 0.73, mosquito_coil: 0.65, matchbox: 0.55, newspaper: 0.83, crowbar: 0.68, hammer: 0.65, axe: 0.68, rope_coil: 0.87, handcuffs: 0.95, cash_bundle: 0.72, gold_ornaments: 0.92, locked_padlock: 0.61, broken_glass: 0.57, tin_shard: 0.48, police_whistle: 0.53, bouquet: 0.71, sword: 0.72, crown: 0.95, contract: 0.95, log: 0.56, slingshot: 0.68, spoon: 0.62};
 /** a prop at the size it has in someone's hand */
 const held = (name, o = {}) => { const s = PROPS[name](o), k = HELD_SCALE[name]; return k ? g(s, `scale(${k})`) : s; };
 /** Grip anchor metadata in UN-SCALED prop SVG coordinates (multiplied by HELD_SCALE[name] in gripOf).
@@ -1810,6 +1864,12 @@ const PROP_GRIP = {
   kantha_folded: { twoHand: true, mode: 'cradle', g1: [-30, 0],   g2: [30, 0] },
   kantha:        { twoHand: true, mode: 'cradle', g1: [-32, 0],   g2: [32, 0] },
   book_stack:    { twoHand: true, mode: 'cradle', g1: [-24, 0],   g2: [24, 0] },
+  grammar_book:  { twoHand: true, mode: 'cradle', g1: [-28, 2],   g2: [28, 2] },
+  ledger_pen:    { twoHand: true, mode: 'cradle', g1: [-23, 2],   g2: [23, 2] },
+  calculator:    { twoHand: false, mode: 'single', g1: [14, 10] },
+  pencil:        { twoHand: false, mode: 'single', g1: [0, 4] },
+  lan_cable:     { twoHand: false, mode: 'single', g1: [-6, 10] },
+  magnifying_glass: { twoHand: false, mode: 'single', g1: [26, 26] },
   open_book:     { twoHand: true, mode: 'cradle', g1: [-26, 2],   g2: [26, 2] },
   kids_book:     { twoHand: true, mode: 'cradle', g1: [-24, 2],   g2: [24, 2] },
   magic_book:    { twoHand: true, mode: 'cradle', g1: [-26, 2],   g2: [26, 2] },
@@ -1829,6 +1889,187 @@ const PROP_GRIP = {
   magic_lantern: { twoHand: false, mode: 'hang', g1: [0, -30] },
   flashlight:    { twoHand: false, mode: 'single', g1: [0, 0] },
   torch:         { twoHand: false, mode: 'single', g1: [0, 0] },
+  // Auto-audited complete grip table (all remaining props)
+  money: { twoHand: false, mode: 'single', g1: [-25, 9] },
+  letter: { twoHand: false, mode: 'single', g1: [0, 6] },
+  phone: { twoHand: false, mode: 'single', g1: [-3, 6] },
+  file: { twoHand: true, mode: 'cradle', g1: [-32, 0], g2: [32, 0] },
+  baby: { twoHand: true, mode: 'cradle', g1: [-1, -1], g2: [23, -1] },
+  needle: { twoHand: false, mode: 'single', g1: [11, 7] },
+  sweets: { twoHand: false, mode: 'single', g1: [-17, 6] },
+  flower: { twoHand: false, mode: 'single', g1: [1, 22] },
+  book: { twoHand: true, mode: 'cradle', g1: [-28, 0], g2: [2, 0] },
+  glass: { twoHand: false, mode: 'single', g1: [0, 3] },
+  claw_plate: { twoHand: true, mode: 'cradle', g1: [-23, 1], g2: [23, 1] },
+  floating_roti: { twoHand: false, mode: 'single', g1: [0, -7] },
+  tea_cup: { twoHand: false, mode: 'single', g1: [7, -8] },
+  tea_pot: { twoHand: true, mode: 'cradle', g1: [-39, -17], g2: [37, -17] },
+  clay_cup: { twoHand: false, mode: 'single', g1: [0, -4] },
+  porcelain_cup: { twoHand: false, mode: 'single', g1: [7, -8] },
+  brass_kettle: { twoHand: false, mode: 'hang', g1: [14, -45] },
+  iced_coffee: { twoHand: false, mode: 'single', g1: [0, 3] },
+  green_tea: { twoHand: false, mode: 'single', g1: [0, -5] },
+  iced_tea: { twoHand: false, mode: 'single', g1: [0, 13] },
+  breakfast_tea: { twoHand: false, mode: 'single', g1: [7, -6] },
+  tea_leaf: { twoHand: false, mode: 'single', g1: [1, 6] },
+  smartphone: { twoHand: false, mode: 'single', g1: [-6, 10] },
+  smartphone_charging: { twoHand: false, mode: 'single', g1: [-6, 13] },
+  smartphone_call: { twoHand: false, mode: 'single', g1: [-5, 11] },
+  smartphone_camera: { twoHand: false, mode: 'single', g1: [-7, 11] },
+  smartphone_map: { twoHand: false, mode: 'single', g1: [-3, 11] },
+  button_phone: { twoHand: false, mode: 'single', g1: [-4, 10] },
+  earbuds: { twoHand: false, mode: 'single', g1: [-6, 6] },
+  monitor: { twoHand: true, mode: 'cradle', g1: [-48, -3], g2: [4, -3] },
+  headphones: { twoHand: true, mode: 'cradle', g1: [-32, -12], g2: [28, -12] },
+  desk_lamp: { twoHand: true, mode: 'cradle', g1: [-22, 6], g2: [44, 6] },
+  fountain_pen: { twoHand: false, mode: 'single', g1: [-1, 7] },
+  highlighter: { twoHand: false, mode: 'single', g1: [0, 2] },
+  diary: { twoHand: true, mode: 'cradle', g1: [-23, 6], g2: [13, 6] },
+  medicine_bottle: { twoHand: false, mode: 'single', g1: [-6, 11] },
+  capsules: { twoHand: false, mode: 'single', g1: [2, 8] },
+  pill_box: { twoHand: false, mode: 'single', g1: [-5, 4] },
+  dropper_bottle: { twoHand: false, mode: 'single', g1: [6, 9] },
+  syrup_bottle: { twoHand: false, mode: 'single', g1: [3, 12] },
+  first_aid_kit: { twoHand: true, mode: 'cradle', g1: [-32, -4], g2: [12, -4] },
+  inhaler: { twoHand: false, mode: 'single', g1: [10, 2] },
+  blister_pack: { twoHand: false, mode: 'single', g1: [-7, 5] },
+  keys: { twoHand: false, mode: 'single', g1: [0, 10] },
+  eyeglasses: { twoHand: false, mode: 'single', g1: [0, -6] },
+  sunglasses: { twoHand: false, mode: 'single', g1: [0, 8] },
+  wristwatch: { twoHand: false, mode: 'single', g1: [0, 11] },
+  candle: { twoHand: false, mode: 'single', g1: [-3, 13] },
+  water_bottle: { twoHand: false, mode: 'single', g1: [-3, 6] },
+  backpack: { twoHand: false, mode: 'hang', g1: [-5, -30] },
+  spice_pot: { twoHand: true, mode: 'cradle', g1: [-32, -4], g2: [32, -4] },
+  flower_vase: { twoHand: true, mode: 'cradle', g1: [-10, -4], g2: [20, -4] },
+  wallet: { twoHand: false, mode: 'single', g1: [-7, 7] },
+  sneakers: { twoHand: true, mode: 'cradle', g1: [-33, 4], g2: [35, 4] },
+  perfume: { twoHand: false, mode: 'single', g1: [-5, 6] },
+  sunrise_card: { twoHand: true, mode: 'cradle', g1: [-32, 9], g2: [26, 9] },
+  rain_window: { twoHand: true, mode: 'cradle', g1: [-32, 0], g2: [32, 0] },
+  dew_leaf: { twoHand: false, mode: 'single', g1: [-5, 6] },
+  night_sky: { twoHand: true, mode: 'cradle', g1: [-18, 0], g2: [14, 0] },
+  mango: { twoHand: false, mode: 'single', g1: [3, 9] },
+  pizza_slice: { twoHand: false, mode: 'single', g1: [-2, 8] },
+  milk_biscuit: { twoHand: false, mode: 'single', g1: [0, 8] },
+  roti_tawa: { twoHand: true, mode: 'cradle', g1: [-12, -12], g2: [48, -12] },
+  ice_cream: { twoHand: false, mode: 'single', g1: [0, 12] },
+  honey_jar: { twoHand: false, mode: 'single', g1: [7, 7] },
+  egg_pan: { twoHand: true, mode: 'cradle', g1: [-18, -13], g2: [48, -13] },
+  soup_bowl: { twoHand: true, mode: 'cradle', g1: [-32, -11], g2: [32, -11] },
+  noodles: { twoHand: true, mode: 'cradle', g1: [-30, -11], g2: [30, -11] },
+  pancakes: { twoHand: true, mode: 'cradle', g1: [-16, 3], g2: [12, 3] },
+  juice_glass: { twoHand: false, mode: 'single', g1: [0, 4] },
+  chocolate_bar: { twoHand: false, mode: 'single', g1: [-1, 8] },
+  popcorn: { twoHand: true, mode: 'cradle', g1: [-21, 5], g2: [21, 5] },
+  mortar_pestle: { twoHand: true, mode: 'cradle', g1: [-26, -5], g2: [26, -5] },
+  coconut_drink: { twoHand: false, mode: 'single', g1: [0, -3] },
+  hot_chocolate: { twoHand: false, mode: 'single', g1: [6, -7] },
+  kitchen_knife: { twoHand: false, mode: 'single', g1: [-4, 11] },
+  spice_jars: { twoHand: true, mode: 'cradle', g1: [-31, -1], g2: [15, -1] },
+  suitcase: { twoHand: false, mode: 'hang', g1: [-4, -30] },
+  traffic_light: { twoHand: false, mode: 'single', g1: [-4, 12] },
+  street_sign: { twoHand: false, mode: 'single', g1: [0, 13] },
+  boat_oar: { twoHand: true, mode: 'shaft', g1: [0, -11], g2: [0, 10], restTilt: -10 },
+  motorcycle: { twoHand: false, mode: 'single', g1: [0, 0] },
+  airplane: { twoHand: false, mode: 'single', g1: [1, -3] },
+  train_window: { twoHand: true, mode: 'cradle', g1: [-32, 0], g2: [24, 0] },
+  cardboard_box: { twoHand: true, mode: 'cradle', g1: [-26, -3], g2: [26, -3] },
+  smartwatch: { twoHand: false, mode: 'single', g1: [-4, 10] },
+  keyboard_mouse: { twoHand: true, mode: 'cradle', g1: [-39, 0], g2: [29, 0] },
+  invoice: { twoHand: true, mode: 'cradle', g1: [-23, 0], g2: [13, 0] },
+  tablet_stylus: { twoHand: false, mode: 'single', g1: [0, 6] },
+  desk_calendar: { twoHand: true, mode: 'cradle', g1: [-23, 2], g2: [23, 2] },
+  sticky_notes: { twoHand: false, mode: 'single', g1: [-10, 9] },
+  potted_plant: { twoHand: true, mode: 'cradle', g1: [-21, -3], g2: [21, -3] },
+  headset: { twoHand: true, mode: 'cradle', g1: [-27, -2], g2: [25, -2] },
+  coffee_maker: { twoHand: true, mode: 'cradle', g1: [-26, -1], g2: [8, -1] },
+  coins: { twoHand: false, mode: 'single', g1: [2, 11] },
+  butterfly: { twoHand: false, mode: 'single', g1: [0, -1] },
+  water_lily: { twoHand: false, mode: 'single', g1: [0, -1] },
+  planet: { twoHand: false, mode: 'single', g1: [19, 2] },
+  prism: { twoHand: false, mode: 'single', g1: [0, 5] },
+  crystal: { twoHand: false, mode: 'single', g1: [0, 3] },
+  robot_hand: { twoHand: false, mode: 'single', g1: [-1, 11] },
+  hologram: { twoHand: false, mode: 'single', g1: [0, 4] },
+  globe: { twoHand: true, mode: 'cradle', g1: [-25, 6], g2: [15, 6] },
+  microscope: { twoHand: true, mode: 'cradle', g1: [-19, 2], g2: [25, 2] },
+  lab_flask: { twoHand: false, mode: 'single', g1: [0, 8] },
+  cleaning_spray: { twoHand: false, mode: 'single', g1: [0, 12] },
+  checklist: { twoHand: true, mode: 'cradle', g1: [-24, 0], g2: [12, 0] },
+  paint_palette: { twoHand: false, mode: 'single', g1: [2, 4] },
+  guitar: { twoHand: true, mode: 'shaft', g1: [0, -27], g2: [0, 0], restTilt: -10 },
+  watering_can: { twoHand: false, mode: 'hang', g1: [-17, -18] },
+  water_jug: { twoHand: true, mode: 'cradle', g1: [-24, 2], g2: [34, 2] },
+  alarm_clock: { twoHand: false, mode: 'single', g1: [0, -6] },
+  trophy: { twoHand: false, mode: 'single', g1: [0, 10] },
+  toy_blocks: { twoHand: true, mode: 'cradle', g1: [-25, 1], g2: [11, 1] },
+  pc_tower_old: { twoHand: true, mode: 'cradle', g1: [-41, 0], g2: [35, 0] },
+  ram_stick: { twoHand: true, mode: 'cradle', g1: [-44, 6], g2: [32, 6] },
+  futuristic_pc: { twoHand: true, mode: 'cradle', g1: [-41, 0], g2: [29, 0] },
+  graphics_card: { twoHand: true, mode: 'cradle', g1: [-34, 10], g2: [42, 10] },
+  old_pc_tower: { twoHand: true, mode: 'cradle', g1: [-40, 0], g2: [36, 0] },
+  old_ram_stick: { twoHand: true, mode: 'cradle', g1: [-29, -9], g2: [37, -9] },
+  pc_compare: { twoHand: true, mode: 'cradle', g1: [-64, 0], g2: [12, 0] },
+  empty_wallet_moth: { twoHand: false, mode: 'single', g1: [0, 2] },
+  gta_trio_sunset: { twoHand: true, mode: 'cradle', g1: [-59, 0], g2: [17, 0] },
+  gta_gorib_cover: { twoHand: true, mode: 'cradle', g1: [-45, 0], g2: [31, 0] },
+  stick_car_monitor: { twoHand: true, mode: 'cradle', g1: [-47, 6], g2: [29, 6] },
+  skull: { twoHand: true, mode: 'cradle', g1: [-32, -3], g2: [32, -3] },
+  bone: { twoHand: true, mode: 'cradle', g1: [-38, 0], g2: [38, 0] },
+  tasbih: { twoHand: false, mode: 'hang', g1: [-1, -12] },
+  amulets_tabij: { twoHand: false, mode: 'hang', g1: [-3, -14] },
+  blood_stain: { twoHand: true, mode: 'cradle', g1: [-38, 1], g2: [38, 1] },
+  broken_mirror: { twoHand: true, mode: 'cradle', g1: [-42, 0], g2: [32, 0] },
+  red_cloth_bundle: { twoHand: true, mode: 'cradle', g1: [-38, -8], g2: [38, -8] },
+  incense_burner: { twoHand: true, mode: 'cradle', g1: [-25, 11], g2: [25, 11] },
+  black_cat: { twoHand: true, mode: 'cradle', g1: [-30, 0], g2: [36, 0] },
+  hanging_noose: { twoHand: false, mode: 'hang', g1: [0, -38] },
+  spider_web: { twoHand: true, mode: 'cradle', g1: [-36, 3], g2: [40, 3] },
+  grave_stone: { twoHand: true, mode: 'cradle', g1: [-35, 0], g2: [35, 0] },
+  plough: { twoHand: true, mode: 'shaft', g1: [33, 9], g2: [33, 26], restTilt: -10 },
+  sickle: { twoHand: false, mode: 'single', g1: [8, 1] },
+  fishing_net: { twoHand: true, mode: 'cradle', g1: [-30, -3], g2: [32, -3] },
+  bamboo_basket: { twoHand: true, mode: 'cradle', g1: [-33, 5], g2: [33, 5] },
+  winnowing_fan: { twoHand: true, mode: 'cradle', g1: [-31, 7], g2: [31, 7] },
+  clay_pitcher: { twoHand: true, mode: 'cradle', g1: [-33, 6], g2: [33, 6] },
+  hand_fan: { twoHand: false, mode: 'single', g1: [0, 3] },
+  hurricane_lamp_rusty: { twoHand: false, mode: 'hang', g1: [0, -32] },
+  firewood_bundle: { twoHand: true, mode: 'cradle', g1: [-32, 1], g2: [34, 1] },
+  betel_leaf_box: { twoHand: true, mode: 'cradle', g1: [-32, 9], g2: [32, 9] },
+  hookah: { twoHand: true, mode: 'cradle', g1: [-20, -5], g2: [28, -5] },
+  bamboo_stick: { twoHand: true, mode: 'shaft', g1: [39, -15], g2: [39, 4], restTilt: -10 },
+  sewing_machine: { twoHand: true, mode: 'cradle', g1: [-38, -1], g2: [38, -1] },
+  hanging_clothes: { twoHand: false, mode: 'hang', g1: [-5, -18] },
+  broom: { twoHand: true, mode: 'shaft', g1: [11, -23], g2: [11, 17], restTilt: -10 },
+  bucket_mug: { twoHand: false, mode: 'hang', g1: [12, -26] },
+  plate_rice: { twoHand: true, mode: 'cradle', g1: [-36, 2], g2: [36, 2] },
+  tea_kettle_tin: { twoHand: false, mode: 'hang', g1: [7, -24] },
+  framed_photo: { twoHand: true, mode: 'cradle', g1: [-33, -5], g2: [27, -5] },
+  wall_clock_vintage: { twoHand: true, mode: 'cradle', g1: [-31, 0], g2: [31, 0] },
+  wooden_box: { twoHand: true, mode: 'cradle', g1: [-35, 5], g2: [35, 5] },
+  mosquito_coil: { twoHand: false, mode: 'single', g1: [-2, 7] },
+  matchbox: { twoHand: false, mode: 'single', g1: [9, 5] },
+  newspaper: { twoHand: true, mode: 'cradle', g1: [-32, 0], g2: [30, 0] },
+  crowbar: { twoHand: true, mode: 'shaft', g1: [-2, -11], g2: [-2, 18], restTilt: -10 },
+  hammer: { twoHand: false, mode: 'single', g1: [22, -10] },
+  axe: { twoHand: true, mode: 'shaft', g1: [26, -23], g2: [26, 9], restTilt: -10 },
+  rope_coil: { twoHand: true, mode: 'cradle', g1: [-24, 11], g2: [34, 11] },
+  handcuffs: { twoHand: false, mode: 'hang', g1: [-18, -6] },
+  cash_bundle: { twoHand: true, mode: 'cradle', g1: [-30, 5], g2: [42, 5] },
+  gold_ornaments: { twoHand: true, mode: 'cradle', g1: [-27, 5], g2: [29, 5] },
+  locked_padlock: { twoHand: false, mode: 'hang', g1: [0, -25] },
+  broken_glass: { twoHand: false, mode: 'single', g1: [1, 7] },
+  tin_shard: { twoHand: false, mode: 'single', g1: [9, 7] },
+  police_whistle: { twoHand: false, mode: 'hang', g1: [-4, -6] },
+  bouquet: { twoHand: true, mode: 'cradle', g1: [-27, -3], g2: [27, -3] },
+  sword: { twoHand: false, mode: 'single', g1: [-4, -22] },
+  crown: { twoHand: true, mode: 'cradle', g1: [-26, -6], g2: [26, -6] },
+  contract: { twoHand: true, mode: 'cradle', g1: [-18, 0], g2: [12, 0] },
+  log: { twoHand: true, mode: 'shaft', g1: [13, -16], g2: [13, 5], restTilt: -10 },
+  slingshot: { twoHand: false, mode: 'single', g1: [0, 12] },
+  spoon: { twoHand: false, mode: 'single', g1: [-6, 4] },
+  id_card: { twoHand: false, mode: 'hang', g1: [-3, -34] },
 };
 /** Scaled grip descriptor in figure-space coordinates for a held prop */
 function gripOf(name) {
