@@ -1317,6 +1317,263 @@ const PROPS = {
       text(0, 34, 'Graphics: Imagination Only', { size: 12, fill: '#e0e0e0' })
     );
   },
+
+  // --- Horror & Occult (12) ---
+  skull: () => g(
+    path('M -32 -12 C -34 -44 34 -44 32 -12 C 32 4 22 14 18 20 L 18 32 L -18 32 L -18 20 C -22 14 -32 4 -32 -12 Z', '#e8e0d0', { sw: 2.6 }) +
+    circ(-12, -8, 8, '#1b1817', { sw: 1.5 }) + circ(12, -8, 8, '#1b1817', { sw: 1.5 }) +
+    path('M 0 2 L -5 12 L 5 12 Z', '#1b1817', { sw: 1.2 }) +
+    line(-10, 22, -10, 32, { sw: 1.6 }) + line(0, 22, 0, 32, { sw: 1.6 }) + line(10, 22, 10, 32, { sw: 1.6 })
+  ),
+  bone: () => g(
+    path('M -38 -8 C -46 -16 -52 -6 -44 0 C -52 6 -46 16 -38 8 L 38 8 C 46 16 52 6 44 0 C 52 -6 46 -16 38 -8 Z', '#eae2d3', { sw: 2.4 })
+  ),
+  tasbih: () => {
+    let s = circ(0, 0, 28, 'none', { stroke: '#2b211b', sw: 2 });
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      s += circ(Math.cos(a) * 28, Math.sin(a) * 28, 4.5, '#1e1918', { sw: 1.4 });
+    }
+    return g(s + path('M 0 28 L -4 44 L 4 44 Z', '#4a2c2a', { sw: 1.6 }));
+  },
+  amulets_tabij: () => g(
+    path('M -36 -18 Q 0 12 36 -18', 'none', { stroke: '#1a1a1a', sw: 2.5 }) +
+    rect(-12, -4, 24, 12, '#8b6f47', { sw: 2.2, rx: 4 }) +
+    rect(-5, -4, 10, 12, '#c8a96e', { sw: 1.4 })
+  ),
+  blood_stain: () => g(
+    path('M -34 6 C -42 -14 -14 -28 8 -18 C 30 -24 44 -4 32 14 C 24 28 -18 26 -34 6 Z', '#7a0a0a', { sw: 0, op: 0.9 }) +
+    circ(38, 18, 6, '#7a0a0a', { sw: 0, op: 0.85 }) + circ(-38, -12, 4, '#7a0a0a', { sw: 0, op: 0.8 })
+  ),
+  broken_mirror: () => g(
+    rect(-34, -46, 68, 92, '#5a402c', { sw: 3, rx: 4 }) +
+    rect(-26, -38, 52, 76, '#b8c8d4', { sw: 2 }) +
+    line(-26, -12, 14, 16, { stroke: '#2b211b', sw: 2 }) +
+    line(14, 16, 26, -24, { stroke: '#2b211b', sw: 1.8 }) +
+    line(14, 16, -6, 38, { stroke: '#2b211b', sw: 1.8 })
+  ),
+  red_cloth_bundle: () => g(
+    path('M -36 22 C -40 -10 -16 -22 0 -18 C 16 -22 40 -10 36 22 Z', '#8f1d1d', { sw: 2.6 }) +
+    path('M -10 -18 L -18 -34 L 0 -26 L 18 -34 L 10 -18 Z', '#a82424', { sw: 2.2 }) +
+    rect(-12, -20, 24, 6, '#d9b44a', { sw: 1.6, rx: 2 })
+  ),
+  incense_burner: () => g(
+    path('M -24 6 L 24 6 L 16 26 L -16 26 Z', '#6b4b32', { sw: 2.4 }) +
+    rect(-10, 26, 20, 10, '#4a3322', { sw: 2 }) +
+    path('M -6 4 Q -14 -16 -4 -34', 'none', { stroke: '#cfcfcf', sw: 2.4, op: 0.7 }) +
+    path('M 6 4 Q 14 -14 4 -32', 'none', { stroke: '#cfcfcf', sw: 2, op: 0.6 })
+  ),
+  black_cat: () => g(
+    ell(0, 14, 24, 16, '#141418', { sw: 2.2 }) +
+    circ(-14, -8, 14, '#141418', { sw: 2.2 }) +
+    path('M -24 -16 L -20 -32 L -10 -20 Z', '#141418', { sw: 2 }) +
+    path('M -8 -20 L -2 -32 L 0 -16 Z', '#141418', { sw: 2 }) +
+    circ(-19, -9, 2.5, '#f2d03b', { sw: 0 }) + circ(-9, -9, 2.5, '#f2d03b', { sw: 0 }) +
+    path('M 22 14 Q 42 4 36 -14', 'none', { stroke: '#141418', sw: 5 })
+  ),
+  hanging_noose: () => g(
+    line(0, -56, 0, -4, { stroke: '#9c7a4c', sw: 5 }) +
+    ell(0, 16, 16, 22, 'none', { stroke: '#9c7a4c', sw: 5 }) +
+    rect(-5, -8, 10, 12, '#7d5e36', { sw: 1.6, rx: 2 })
+  ),
+  spider_web: () => g(
+    line(-40, -40, 40, 40, { stroke: '#d8d8d8', sw: 1.4 }) +
+    line(40, -40, -40, 40, { stroke: '#d8d8d8', sw: 1.4 }) +
+    line(0, -48, 0, 48, { stroke: '#d8d8d8', sw: 1.4 }) +
+    line(-48, 0, 48, 0, { stroke: '#d8d8d8', sw: 1.4 }) +
+    circ(0, 0, 16, 'none', { stroke: '#d8d8d8', sw: 1.2 }) +
+    circ(0, 0, 32, 'none', { stroke: '#d8d8d8', sw: 1.2 })
+  ),
+  grave_stone: () => g(
+    path('M -28 32 L -28 -18 C -28 -42 28 -42 28 -18 L 28 32 Z', '#8a8984', { sw: 2.6 }) +
+    rect(-36, 30, 72, 12, '#696864', { sw: 2.4, rx: 2 }) +
+    line(-14, -10, 14, -10, { stroke: '#555450', sw: 2 }) +
+    line(-10, 2, 10, 2, { stroke: '#555450', sw: 2 })
+  ),
+
+  // --- Village & Rural Life (12) ---
+  plough: () => g(
+    line(-42, 18, 42, -14, { stroke: '#7a5230', sw: 5 }) +
+    path('M -10 8 L -22 32 L 4 24 Z', '#5c5e61', { sw: 2.2 }) +
+    line(22, -6, 32, -28, { stroke: '#7a5230', sw: 4 })
+  ),
+  sickle: () => g(
+    path('M -18 28 L -4 8', 'none', { stroke: '#7a4b2a', sw: 6 }) +
+    path('M -4 8 C -16 -24 26 -34 32 -6 C 18 -18 -2 -10 -4 8 Z', '#b8bec4', { sw: 2.2 })
+  ),
+  fishing_net: () => g(
+    path('M -32 28 L 0 -32 L 32 28 Q 0 38 -32 28 Z', '#c9b79c', { sw: 2.2, op: 0.85 }) +
+    line(-16, 0, 16, 0, { stroke: '#8c7a60', sw: 1.2 }) +
+    line(-24, 14, 24, 14, { stroke: '#8c7a60', sw: 1.2 })
+  ),
+  bamboo_basket: () => g(
+    path('M -36 -14 L 36 -14 L 24 24 L -24 24 Z', '#c79c5e', { sw: 2.4 }) +
+    ell(0, -14, 36, 8, '#dfc08d', { sw: 2.2 }) +
+    line(-28, 4, 28, 4, { stroke: '#96703b', sw: 1.6 })
+  ),
+  winnowing_fan: () => g(
+    path('M -32 -20 L 32 -20 L 26 24 Q 0 32 -26 24 Z', '#d4ad72', { sw: 2.4 }) +
+    line(-20, -18, -16, 24, { stroke: '#a37e47', sw: 1.4 }) +
+    line(0, -18, 0, 26, { stroke: '#a37e47', sw: 1.4 }) +
+    line(20, -18, 16, 24, { stroke: '#a37e47', sw: 1.4 })
+  ),
+  clay_pitcher: () => g(
+    ell(0, 10, 28, 26, '#a65738', { sw: 2.6 }) +
+    rect(-12, -24, 24, 12, '#a65738', { sw: 2.4 }) +
+    ell(0, -24, 16, 5, '#7a3c24', { sw: 2 })
+  ),
+  hand_fan: () => g(
+    line(0, 14, 0, 42, { stroke: '#8c6239', sw: 4 }) +
+    path('M 0 -32 C 28 -32 34 4 0 18 C -34 4 -28 -32 0 -32 Z', '#d9b578', { sw: 2.4 })
+  ),
+  hurricane_lamp_rusty: () => g(
+    rect(-20, 18, 40, 16, '#5c4338', { sw: 2.4, rx: 4 }) +
+    ell(0, 0, 14, 18, '#d9c59a', { sw: 2, op: 0.7 }) +
+    path('M -18 18 L -18 -24 Q 0 -38 18 -24 L 18 18', 'none', { stroke: '#5c4338', sw: 2.4 })
+  ),
+  firewood_bundle: () => g(
+    rect(-36, -12, 72, 12, '#7d5432', { sw: 2, rx: 4 }) +
+    rect(-32, 0, 68, 12, '#694426', { sw: 2, rx: 4 }) +
+    rect(-34, 12, 70, 12, '#8a5e39', { sw: 2, rx: 4 }) +
+    rect(-6, -14, 12, 40, '#c4a46c', { sw: 1.8 })
+  ),
+  betel_leaf_box: () => g(
+    ell(0, 8, 34, 18, '#b58d3d', { sw: 2.4 }) +
+    ell(0, 0, 34, 14, '#cfa853', { sw: 2.2 }) +
+    circ(-10, -2, 6, '#3d7a36', { sw: 1.4 }) + circ(8, -2, 6, '#3d7a36', { sw: 1.4 })
+  ),
+  hookah: () => g(
+    path('M -18 32 L 18 32 L 10 4 L -10 4 Z', '#7a5230', { sw: 2.4 }) +
+    line(0, 4, 0, -26, { stroke: '#5c3c22', sw: 4 }) +
+    rect(-8, -34, 16, 10, '#8f4b32', { sw: 2 }) +
+    path('M 6 -6 Q 32 -14 36 10', 'none', { stroke: '#4a3220', sw: 3 })
+  ),
+  bamboo_stick: () => g(
+    line(-40, 28, 40, -28, { stroke: '#9c8a47', sw: 6 }) +
+    line(-14, 10, -10, 14, { stroke: '#695c2d', sw: 2 }) +
+    line(14, -10, 18, -6, { stroke: '#695c2d', sw: 2 })
+  ),
+
+  // --- Family & Domestic (12) ---
+  sewing_machine: () => g(
+    rect(-38, 18, 76, 14, '#6e472b', { sw: 2.4, rx: 3 }) +
+    path('M 28 18 L 28 -18 L -22 -18 L -22 4', 'none', { stroke: '#1e2226', sw: 12 }) +
+    line(-22, 4, -22, 16, { stroke: '#b8bec4', sw: 2.4 }) +
+    circ(30, -10, 10, '#363b40', { sw: 2 })
+  ),
+  hanging_clothes: () => g(
+    line(-46, -24, 46, -24, { stroke: '#4a3a2c', sw: 2 }) +
+    rect(-32, -24, 24, 38, '#5c8ab5', { sw: 2, rx: 2 }) +
+    rect(8, -24, 26, 44, '#c7697a', { sw: 2, rx: 2 })
+  ),
+  broom: () => g(
+    line(0, -40, 0, 2, { stroke: '#8c6239', sw: 5 }) +
+    path('M -6 2 L 6 2 L 18 38 L -18 38 Z', '#d4b26a', { sw: 2.2 })
+  ),
+  bucket_mug: () => g(
+    path('M -24 -12 L 24 -12 L 18 30 L -18 30 Z', '#3e78a8', { sw: 2.4 }) +
+    rect(26, 8, 16, 20, '#d9534f', { sw: 2, rx: 2 })
+  ),
+  plate_rice: () => g(
+    ell(0, 6, 38, 16, '#e6e8eb', { sw: 2.4 }) +
+    path('M -24 4 Q 0 -18 24 4 Z', '#f7f7f2', { sw: 1.8 }) +
+    circ(12, 6, 7, '#c44d29', { sw: 1.4 })
+  ),
+  tea_kettle_tin: () => g(
+    ell(0, 8, 24, 20, '#9aa1a8', { sw: 2.4 }) +
+    path('M 22 4 L 38 -8', 'none', { stroke: '#9aa1a8', sw: 5 }) +
+    path('M -18 -6 Q 0 -28 18 -6', 'none', { stroke: '#333', sw: 3 })
+  ),
+  framed_photo: () => g(
+    rect(-28, -36, 56, 72, '#5c3c24', { sw: 3, rx: 3 }) +
+    rect(-20, -28, 40, 56, '#d9ceb8', { sw: 1.8 }) +
+    circ(0, -6, 10, '#7a6f62', { sw: 1.6 }) +
+    path('M -14 24 C -14 10 14 10 14 24 Z', '#5c5349', { sw: 1.6 })
+  ),
+  wall_clock_vintage: () => g(
+    circ(0, 0, 32, '#694426', { sw: 3 }) +
+    circ(0, 0, 24, '#f2ead8', { sw: 2 }) +
+    line(0, 0, 0, -14, { stroke: '#1b1817', sw: 2.4 }) +
+    line(0, 0, 12, 4, { stroke: '#1b1817', sw: 2 })
+  ),
+  wooden_box: () => g(
+    rect(-36, -16, 72, 44, '#6e472b', { sw: 2.6, rx: 3 }) +
+    line(-36, -4, 36, -4, { stroke: '#3b2414', sw: 2.4 }) +
+    rect(-6, -10, 12, 12, '#c8a96e', { sw: 1.8 })
+  ),
+  mosquito_coil: () => g(
+    circ(0, 4, 24, 'none', { stroke: '#3e5c3a', sw: 3.5 }) +
+    circ(0, 4, 14, 'none', { stroke: '#3e5c3a', sw: 3.5 }) +
+    circ(24, 4, 3, '#e85d22', { sw: 0 })
+  ),
+  matchbox: () => g(
+    rect(-24, -14, 48, 28, '#d9a441', { sw: 2.2, rx: 2 }) +
+    rect(-16, -8, 32, 16, '#8f2424', { sw: 1.4 }) +
+    line(26, 6, 44, -10, { stroke: '#d4b483', sw: 2.4 }) +
+    circ(44, -10, 3.5, '#8f2424', { sw: 0 })
+  ),
+  newspaper: () => g(
+    rect(-32, -24, 64, 48, '#e3dfd3', { sw: 2.2, rx: 2 }) +
+    rect(-24, -16, 22, 16, '#8a857b', { sw: 1.2 }) +
+    line(4, -14, 24, -14, { stroke: '#4a4742', sw: 2 }) +
+    line(4, -6, 24, -6, { stroke: '#4a4742', sw: 2 }) +
+    line(-24, 8, 24, 8, { stroke: '#4a4742', sw: 2 }) +
+    line(-24, 16, 18, 16, { stroke: '#4a4742', sw: 2 })
+  ),
+
+  // --- Thriller, Crime & Action (12) ---
+  crowbar: () => g(
+    line(-36, 28, 28, -24, { stroke: '#4b5054', sw: 6 }) +
+    path('M 28 -24 C 36 -32 44 -22 36 -14', 'none', { stroke: '#4b5054', sw: 5 })
+  ),
+  hammer: () => g(
+    line(-24, 32, 12, -16, { stroke: '#7a5230', sw: 6 }) +
+    rect(-4, -28, 36, 16, '#5c6066', { sw: 2.4, rx: 2 })
+  ),
+  axe: () => g(
+    line(-26, 34, 16, -24, { stroke: '#7a5230', sw: 6 }) +
+    path('M 8 -28 L 34 -34 L 28 -6 L 6 -12 Z', '#9aa1a8', { sw: 2.4 })
+  ),
+  rope_coil: () => g(
+    ell(0, 12, 28, 12, 'none', { stroke: '#b5925b', sw: 5 }) +
+    ell(0, 4, 26, 11, 'none', { stroke: '#a3804b', sw: 5 }) +
+    ell(0, -4, 24, 10, 'none', { stroke: '#b5925b', sw: 5 })
+  ),
+  handcuffs: () => g(
+    circ(-20, 4, 14, 'none', { stroke: '#7f868c', sw: 4.5 }) +
+    circ(20, 4, 14, 'none', { stroke: '#7f868c', sw: 4.5 }) +
+    line(-6, 4, 6, 4, { stroke: '#7f868c', sw: 3.5 })
+  ),
+  magnifying_glass: () => g(
+    line(12, 12, 36, 36, { stroke: '#5c3c24', sw: 6 }) +
+    circ(-6, -6, 22, '#cfe4f0', { stroke: '#4a4e54', sw: 4, op: 0.75 })
+  ),
+  cash_bundle: () => g(
+    rect(-32, -14, 64, 28, '#538a4e', { sw: 2.2, rx: 2 }) +
+    rect(-8, -14, 16, 28, '#e8dfc5', { sw: 1.6 })
+  ),
+  gold_ornaments: () => g(
+    path('M -24 -12 Q 0 28 24 -12', 'none', { stroke: '#e6b835', sw: 5 }) +
+    circ(0, 14, 6, '#d9483b', { sw: 1.4 })
+  ),
+  locked_padlock: () => g(
+    path('M -14 -8 L -14 -24 C -14 -38 14 -38 14 -24 L 14 -8', 'none', { stroke: '#7f868c', sw: 5 }) +
+    rect(-22, -8, 44, 34, '#c89d3c', { sw: 2.4, rx: 4 }) +
+    circ(0, 8, 4, '#2b211b', { sw: 0 })
+  ),
+  broken_glass: () => g(
+    path('M -24 18 L -8 -24 L 14 -6 Z', '#b8d8e8', { sw: 2, op: 0.85 }) +
+    path('M 4 22 L 26 -14 L 34 16 Z', '#a2c8db', { sw: 2, op: 0.85 })
+  ),
+  tin_shard: () => g(
+    path('M -32 16 L -12 -24 L 36 -8 L 12 22 Z', '#6b7278', { sw: 2.4 }) +
+    path('M 12 22 L 36 -8 L 28 10 Z', '#8a1414', { sw: 0, op: 0.85 })
+  ),
+  police_whistle: () => g(
+    ell(-6, 4, 18, 14, '#8c949c', { sw: 2.4 }) +
+    rect(8, -6, 22, 10, '#8c949c', { sw: 2.2 }) +
+    circ(-24, 4, 5, 'none', { stroke: '#555', sw: 2 })
+  ),
 };
 /** framed portrait of a character head; deceased:true adds a flower garland and dark frame */
 // Props are drawn at icon size (for inserts). In a character's hand they need human scale: adult = 261 units ≈ 160 cm,
