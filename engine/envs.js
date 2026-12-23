@@ -1137,6 +1137,99 @@ B.tong_tea_stall = (sp) => {
   };
 };
 
+B.kobiraj_hut = (sp) => {
+  const slots = [720, 1180, 950, 520];
+  return {
+    floor: 985, sc: 1.5, slots, indoor: true,
+    draw: (c) => {
+      const T = ctxNow(c).T ?? 0;
+      const es = c?.envState ?? {};
+      const eerie = !!(es.eerie || sp.eerie);
+      const flicker = !!(es.flicker || sp.flicker);
+      const lampOff = !!(es.lampOff || sp.lampOff);
+      const doorShut = es.doorOpen === false || sp.doorOpen === false;
+      // Floor mat seat anchors for Hekmat (left) and Stranger/Jinn (right)
+      L.ANCHOR.add('seat', { type: 'mat', x: 720, y: 985, h: 12 });
+      L.ANCHOR.add('seat', { type: 'mat', x: 1180, y: 985, h: 12 });
+      // Mud & bamboo-woven hut walls + dark earth floor
+      const wallCol = eerie ? '#1a2230' : '#4a3528', wallDark = eerie ? '#101620' : '#2f2017';
+      const floorCol = eerie ? '#181c24' : '#523c2c', floorDark = eerie ? '#0e1118' : '#3a291d';
+      let s = roomShell(W, wallCol, wallDark, floorCol, floorDark, 825);
+      // Bamboo-mat wall texture lines & tin roof rafters
+      for (let x = 80; x < W; x += 120) s += line(x, 60, x, 825, { stroke: C.ink, sw: 1.4, op: 0.22 });
+      s += box(0, 0, W, 86, eerie ? '#141a24' : '#2e2118', { sw: 3 }) +
+        box(0, 72, W, 22, eerie ? '#263042' : '#5e422e', { sw: 2.4, grain: 'h' });
+      // Left wooden door (slightly ajar with moonlight bamboo outside, or slammed shut!)
+      L.ANCHOR.add('door', { x: 290, y: 825, w: 220, h: 520, open: !doorShut });
+      s += rect(170, 295, 240, 530, '#141824', { sw: 3 });
+      if (!doorShut) {
+        s += rect(174, 299, 232, 522, eerie ? '#1b2d44' : '#243044', { stroke: 'none' });
+        for (const bx of [210, 255, 315]) s += line(bx, 305, bx + 12, 820, { stroke: '#101a16', sw: 10, op: 0.7 });
+        s += path('M 170 295 L 330 315 L 330 805 L 170 825 Z', '#4d3524', { sw: 2.8, grain: 'v' });
+      } else {
+        s += box(170, 295, 240, 530, '#4a3222', { sw: 3, grain: 'v' }) +
+          box(366, 540, 14, 42, '#8c7a62', { sw: 1.8 });
+      }
+      // Back wall wooden shelf with red-cloth wrapped punthi & brass ghoti
+      s += box(620, 420, 680, 18, '#5c3f2b', { sw: 2.4, grain: 'h' });
+      s += rect(665, 358, 120, 62, '#7d1818', { sw: 2.4, rx: 6 }) +
+        line(700, 358, 700, 420, { stroke: '#d4a24c', sw: 3 }) +
+        line(750, 358, 750, 420, { stroke: '#d4a24c', sw: 3 });
+      s += path('M 840 420 Q 828 386 846 370 L 866 370 Q 884 386 872 420 Z', '#b88b3a', { sw: 2.2 }) +
+        rect(846, 358, 20, 12, '#cfa14a', { sw: 1.8, rx: 2 });
+      for (let k = 0; k < 4; k++) s += rect(930 + k * 54, 376, 32, 44, ['#4b5e4d', '#6e3a32', '#3a4b63', '#5c4e38'][k], { sw: 1.8, rx: 5 });
+      // Hanging fake amulets, black threads & dried roots on back wall
+      s += line(580, 220, 1340, 220, { stroke: '#231b16', sw: 3 });
+      for (let i = 0; i < 9; i++) {
+        const ax = 610 + i * 86;
+        const sway = Math.sin(T * (eerie ? 4.2 : 1.6) + i * 0.9) * (eerie ? 6 : 2);
+        s += g(
+          line(0, 0, 0, 48 + (i % 3) * 14, { stroke: '#1c1816', sw: 2 }) +
+          (i % 2 === 0
+            ? rect(-6, 48 + (i % 3) * 14, 12, 24, '#b88a38', { sw: 1.6, rx: 3 })
+            : path(`M 0 ${48 + (i % 3) * 14} q -8 18 -4 34 m 4 -34 q 8 16 6 30`, 'none', { stroke: '#6b4e34', sw: 3.5, cap: 'round' })),
+          `translate(${ax} 220) rotate(${sway.toFixed(2)})`
+        );
+      }
+      // Woven shitalpati floor mat
+      s += shadowEll(950, 992, 460, 28, 0.28) +
+        path('M 520 936 L 1380 936 L 1430 1012 L 470 1012 Z', eerie ? '#4c524a' : '#b89a64', { sw: 2.6 });
+      for (let x = 540; x < 1380; x += 44) s += line(x, 938, x + (x - 950) * 0.08, 1010, { stroke: C.ink, sw: 1.1, op: 0.22 });
+      s += line(498, 974, 1402, 974, { stroke: '#7a3428', sw: 3.5, op: 0.65 });
+      // Center clay oil lamp + incense burner
+      s += path('M 922 968 Q 950 982 978 968 L 968 954 L 932 954 Z', '#8c4e32', { sw: 2.2 });
+      if (!lampOff) {
+        const flH = (flicker ? 26 + Math.sin(T * 19) * 9 : 20 + Math.sin(T * 7) * 3);
+        const flX = flicker ? Math.sin(T * 14) * 5 : Math.sin(T * 5) * 1.5;
+        s += path(`M 944 954 Q ${(940 + flX).toFixed(1)} ${(954 - flH * 0.6).toFixed(1)} ${(950 + flX).toFixed(1)} ${(954 - flH).toFixed(1)} Q ${(960 + flX).toFixed(1)} ${(954 - flH * 0.6).toFixed(1)} 956 954 Z`, '#ff9e2c', { sw: 1.4 }) +
+          circ(950 + flX * 0.5, 948, 5, '#fff3b0', { stroke: 'none' });
+      }
+      s += box(1002, 956, 28, 14, '#705848', { sw: 1.8, rx: 3 });
+      for (let i = 0; i < 3; i++) {
+        const ph = (T * 0.5 + i * 0.33) % 1;
+        const drift = (eerie || flicker) ? ph * 48 : Math.sin(T * 2.5 + i) * 8;
+        const sx = 1016 + drift, sy = 950 - ph * 76;
+        s += path(`M ${sx.toFixed(1)} ${sy.toFixed(1)} q 6 -12 0 -22`, 'none', { stroke: eerie ? '#8ecae6' : '#e6dfd3', sw: 2.4 - ph, op: 0.45 * (1 - ph), cap: 'round' });
+      }
+      return s;
+    },
+    post: (c) => {
+      const es = c?.envState ?? {};
+      const eerie = !!(es.eerie || sp.eerie);
+      const flicker = !!(es.flicker || sp.flicker);
+      const lampOff = !!(es.lampOff || sp.lampOff);
+      if (lampOff) return `<rect width="${W}" height="${H}" fill="#05060a" opacity="0.88"/>`;
+      if (eerie) {
+        return `<rect width="${W}" height="${H}" fill="#091628" opacity="0.34" style="mix-blend-mode:multiply"/>` +
+          softGlow(1180, 620, 460, '#4cc9f0', 0.24, { mid: '#235a8c' }) +
+          softGlow(1180, 520, 140, '#ff003c', 0.18, { mid: '#8b0020' });
+      }
+      const pulse = flicker ? 0.36 + 0.14 * Math.sin((c?.T ?? 0) * 16) : 0.48;
+      return softGlow(950, 910, 480, '#ffae42', pulse, { mid: '#d96b27' });
+    }
+  };
+};
+
 B.fine_dining = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], (sp) => {
   const nt = isNight(sp);
   let s = roomShell(3840, '#4a322e', '#34221e', '#5a3a2c', '#442a1e', 795);

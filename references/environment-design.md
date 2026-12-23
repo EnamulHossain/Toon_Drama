@@ -1,7 +1,7 @@
 # Environment design (`engine/envs.js`)
 
 <!-- AUTO:counts -->
-215 location types · 213 props · 42 moving stage props · 114 animal species · 60 ready characters · 21 outfits
+216 location types · 222 props · 42 moving stage props · 114 animal species · 60 ready characters · 21 outfits
 <!-- /AUTO:counts -->
 
 **Choosing a place:** pick the type from the story (lists below), then look in [§9](#9-what-each-location-offers) whether it has the door or seat your acting needs.
@@ -242,7 +242,7 @@ All location types in `engine/envs.js` automatically render multi-layer flat-2D 
 ## 9. What each location offers
 
 <!-- AUTO:anchors -->
-**Doors** (`enter:a:door>x`, `exit:a:door`, `open_door:a`): `village_home` `tin_house` `courtyard` `room` `north_room` `corridor` `hospital` `school` `dining_room` `home_hallway` `village_yard` `garden_villa` `atm_booth` `hospital_corridor` `police_station` `narrow_alley` `veranda_90s` `tulsi_courtyard` `courtyard_bloom` `pond_ghat_home` `dawn_banyan_mud_house` `haunted_tea_estate_bungalow`
+**Doors** (`enter:a:door>x`, `exit:a:door`, `open_door:a`): `village_home` `tin_house` `courtyard` `room` `north_room` `corridor` `hospital` `school` `dining_room` `home_hallway` `village_yard` `garden_villa` `kobiraj_hut` `atm_booth` `hospital_corridor` `police_station` `narrow_alley` `veranda_90s` `tulsi_courtyard` `courtyard_bloom` `pond_ghat_home` `dawn_banyan_mud_house` `haunted_tea_estate_bungalow`
 
 **Bed to lie on** (`lie:a`, `lie_down:a`, `sleep:a` lock to it): `room` `minimal_bedroom` `guest_room` `hospital_ward` `bedroom_village` `bedroom_city` `bedroom_90s` `old_partition_room_mirror`
 
@@ -314,6 +314,7 @@ Plain `sit:a` uses a seat that is close by, otherwise a stool; `floor:a` sits on
 | `modern_cafe` | 3840 | in |  | chair |  |
 | `roadside_tea_stall` | 1920 | out |  | bench |  |
 | `tong_tea_stall` | 1920 | out |  | counter bench | yes |
+| `kobiraj_hut` | 1920 | in | yes | mat |  |
 | `fine_dining` | 3840 | in |  | chair |  |
 | `fast_food` | 1920 | in |  | sofa |  |
 | `bakery` | 1920 | in |  |  |  |

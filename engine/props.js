@@ -1936,11 +1936,59 @@ const PROPS = {
     line(-42, 8, 52, 8, { stroke: '#8c7d6b', sw: 1.2 }) +
     text(6, 26, '= ৫০ টাকা বাকি!', { size: 13, fill: '#b8251e' })
   ),
+
+  // ---------- Custom Kobiraj Horror Props ----------
+  punthi_red: () => g( // Red-cloth wrapped ancient mantra manuscript
+    rect(-48, -30, 96, 60, '#7d1818', { sw: 2.6, rx: 6 }) +
+    rect(-42, -24, 84, 48, '#a02622', { sw: 1.6, rx: 4 }) +
+    line(-18, -30, -18, 30, { stroke: '#d4a24c', sw: 4 }) +
+    line(18, -30, 18, 30, { stroke: '#d4a24c', sw: 4 }) +
+    text(0, 6, 'মহামন্ত্র', { size: 13, fill: '#f8e6b8' })
+  ),
+
+  widow_flashback: () => g( // Flashback vignette: crying widow handing ৳10,000 to Hekmat
+    rect(-82, -46, 164, 92, '#2a2420', { sw: 2.4, rx: 6 }) +
+    // Widow in white saree on left
+    circ(-42, -16, 14, '#c89b78', { sw: 2 }) +
+    path('M -58 28 Q -42 -2 -26 28 Z', '#ece8df', { sw: 2 }) +
+    circ(-46, -15, 2, '#4cc9f0', { stroke: 'none' }) +
+    // Money bundle in middle
+    rect(-12, 2, 28, 16, '#6e9a62', { sw: 1.8, rx: 2 }) +
+    text(2, 14, '১০,০০০৳', { size: 8, fill: '#fff' }) +
+    // Hekmat silhouette on right
+    circ(44, -16, 14, '#b8825a', { sw: 2 }) +
+    path('M 26 28 Q 44 -2 62 28 Z', '#6a040f', { sw: 2 }) +
+    text(0, 40, 'গত সপ্তাহ: বিধবার শেষ সম্বল', { size: 10, fill: '#f4d35e' })
+  ),
+
+  reversed_feet: () => g( // Dark robe hem + two backwards-turned feet with long black claws
+    rect(-82, -46, 164, 92, '#0d1320', { sw: 2.4, rx: 6 }) +
+    path('M -56 -44 L 56 -44 L 68 8 Q 0 18 -68 8 Z', '#14161e', { sw: 2.4 }) +
+    // Reversed feet (toes pointing backward/away from viewer)
+    path('M -34 10 L -34 26 Q -54 30 -52 20 Q -48 10 -34 10 Z', '#8a99a8', { sw: 2 }) +
+    path('M 34 10 L 34 26 Q 54 30 52 20 Q 48 10 34 10 Z', '#8a99a8', { sw: 2 }) +
+    // Long black claws
+    path('M -52 22 L -62 26 M -50 26 L -60 30 M 52 22 L 62 26 M 50 26 L 60 30', 'none', { stroke: '#050507', sw: 2.4, cap: 'round' }) +
+    text(0, 40, 'পা দুইটা উল্টানো!', { size: 12, fill: '#ff4d6d' })
+  ),
+
+  cash_to_ash: (o = {}) => { // ৳1,00,000 bundle crumbling into dry cremation leaves & ash
+    const t = o.t ?? 0.65;
+    return g(
+      rect(-78, -44, 156, 88, '#1a1414', { sw: 2.2, rx: 6 }) +
+      (t < 0.45 ? rect(-42, -24, 60, 32, '#6c9a5e', { sw: 2, rx: 3 }) + text(-12, -4, '১,০০,০০০৳', { size: 10, fill: '#fff' }) : '') +
+      // Dry burnt leaves & falling ash
+      path('M -24 -12 Q 0 -28 24 -8 Q 4 12 -24 -12 Z', '#5c4028', { sw: 2 }) +
+      path('M 8 -4 Q 34 -18 48 6 Q 22 18 8 -4 Z', '#4a321e', { sw: 2 }) +
+      [-28, -8, 14, 34].map((x, i) => circ(x, 14 + ((t * 32 + i * 9) % 18), 2.8, '#8c837a', { stroke: 'none' })).join('') +
+      text(0, 38, 'শ্মশানের শুকনো পাতা ও ছাই!', { size: 11, fill: '#e07a5f' })
+    );
+  },
 };
 /** framed portrait of a character head; deceased:true adds a flower garland and dark frame */
 // Props are drawn at icon size (for inserts). In a character's hand they need human scale: adult = 261 units ≈ 160 cm,
 // slightly enlarged so they stay readable. Anything not listed keeps its drawn size.
-const HELD_SCALE = {baki_khata: 0.56, grammar_book: 0.56, calculator: 0.46, lan_cable: 0.78, id_card: 0.56, pencil: 0.62, ledger_pen: 0.56, magnifying_glass: 0.72, tea_cup: 0.48, porcelain_cup: 0.48, clay_cup: 0.51, green_tea: 0.5, hot_chocolate: 0.51, iced_coffee: 0.53, iced_tea: 0.64, juice_glass: 0.59, milk_biscuit: 0.72, soup_bowl: 0.57, noodles: 0.57, money: 0.64, invoice: 0.68, flower: 0.85, popcorn: 0.72, headphones: 0.55, headset: 0.62, checklist: 0.64, smartphone: 0.43, smartphone_charging: 0.36, smartphone_call: 0.41, smartphone_camera: 0.41, smartphone_map: 0.41, pill_box: 0.41, button_phone: 0.43, sunglasses: 0.45, eyeglasses: 0.39, alarm_clock: 0.63, phone: 0.69, coins: 0.64, fountain_pen: 0.51, blister_pack: 0.6, wristwatch: 0.27, smartwatch: 0.3, inhaler: 0.38, dropper_bottle: 0.42, capsules: 0.39, keys: 0.52, earbuds: 0.5, perfume: 0.39, medicine_bottle: 0.47, highlighter: 0.4, mango: 0.47, glass: 0.64, crystal: 0.5, syrup_bottle: 0.52, wallet: 0.48, chocolate_bar: 0.5, butterfly: 0.52, needle: 0.47, sticky_notes: 0.59, book: 0.7, diary: 0.53, notebook: 0.62, water_bottle: 0.57, ice_cream: 0.49, pizza_slice: 0.7, candle: 0.43, coconut_drink: 0.57, honey_jar: 0.58, letter: 0.62, cleaning_spray: 0.72, water_jug: 0.64, open_book: 0.65, kids_book: 0.67, magic_book: 0.7, book_stack: 0.74, plate: 0.67, tea_pot: 0.55, brass_kettle: 0.61, pot: 0.77, biryani_pot: 0.63, breakfast_tea: 0.57, lantern: 0.65, fruit_basket: 0.91, egg_pan: 0.67, roti_tawa: 0.65, watermelon: 0.86, samosa_plate: 0.67, sweets: 0.7, cake: 0.67, pancakes: 0.74, file: 0.86, tablet_stylus: 0.78, kitchen_knife: 0.78, gift_box: 0.88, trophy: 0.92, magic_lantern: 0.82, globe: 0.81, roti_plate: 0.67, laptop: 0.62, laptop_code: 0.62, laptop_closed: 0.62, kantha_folded: 0.75, kantha: 0.73, mortar_pestle: 0.87, lab_flask: 0.81, potted_plant: 0.68, flower_vase: 0.68, paint_palette: 0.81, spade: 1.15, bag: 0.86, baby: 0.82, umbrella: 0.92, claw_plate: 0.95, floating_roti: 0.7, flashlight: 0.72, torch: 0.72, tea_leaf: 0.57, monitor: 0.74, desk_lamp: 0.78, first_aid_kit: 0.91, backpack: 0.68, spice_pot: 0.81, sneakers: 0.74, sunrise_card: 0.88, rain_window: 0.81, dew_leaf: 0.78, night_sky: 0.95, spice_jars: 0.95, suitcase: 0.72, traffic_light: 0.5, street_sign: 0.58, boat_oar: 0.88, motorcycle: 0.88, airplane: 0.49, train_window: 0.91, cardboard_box: 0.95, keyboard_mouse: 0.74, shopping_bag: 0.78, desk_calendar: 0.95, coffee_maker: 0.83, water_lily: 0.88, planet: 0.95, prism: 0.5, robot_hand: 0.75, hologram: 0.72, microscope: 0.85, guitar: 0.76, watering_can: 0.72, toy_blocks: 0.95, pc_tower_old: 0.44, ram_stick: 0.36, futuristic_pc: 0.44, graphics_card: 0.44, old_pc_tower: 0.46, old_ram_stick: 0.42, pc_compare: 0.36, empty_wallet_moth: 0.4, gta_trio_sunset: 0.38, gta_gorib_cover: 0.36, stick_car_monitor: 0.38, skull: 0.66, bone: 0.57, tasbih: 0.48, amulets_tabij: 0.61, blood_stain: 0.62, broken_mirror: 0.6, red_cloth_bundle: 0.66, incense_burner: 0.95, black_cat: 0.78, hanging_noose: 0.45, spider_web: 0.66, grave_stone: 0.65, plough: 0.62, sickle: 0.65, fishing_net: 0.74, bamboo_basket: 0.78, winnowing_fan: 0.83, clay_pitcher: 0.78, hand_fan: 0.64, hurricane_lamp_rusty: 0.47, firewood_bundle: 0.76, betel_leaf_box: 0.81, hookah: 0.68, bamboo_stick: 0.95, sewing_machine: 0.67, hanging_clothes: 0.47, broom: 0.85, bucket_mug: 0.53, plate_rice: 0.71, tea_kettle_tin: 0.56, framed_photo: 0.66, wall_clock_vintage: 0.83, wooden_box: 0.73, mosquito_coil: 0.65, matchbox: 0.55, newspaper: 0.83, crowbar: 0.68, hammer: 0.65, axe: 0.68, rope_coil: 0.87, handcuffs: 0.95, cash_bundle: 0.72, gold_ornaments: 0.92, locked_padlock: 0.61, broken_glass: 0.57, tin_shard: 0.48, police_whistle: 0.53, bouquet: 0.71, sword: 0.72, crown: 0.95, contract: 0.95, log: 0.56, slingshot: 0.68, spoon: 0.62};
+const HELD_SCALE = {punthi_red: 0.58, cash_to_ash: 0.45, baki_khata: 0.56, grammar_book: 0.56, calculator: 0.46, lan_cable: 0.78, id_card: 0.56, pencil: 0.62, ledger_pen: 0.56, magnifying_glass: 0.72, tea_cup: 0.48, porcelain_cup: 0.48, clay_cup: 0.51, green_tea: 0.5, hot_chocolate: 0.51, iced_coffee: 0.53, iced_tea: 0.64, juice_glass: 0.59, milk_biscuit: 0.72, soup_bowl: 0.57, noodles: 0.57, money: 0.64, invoice: 0.68, flower: 0.85, popcorn: 0.72, headphones: 0.55, headset: 0.62, checklist: 0.64, smartphone: 0.43, smartphone_charging: 0.36, smartphone_call: 0.41, smartphone_camera: 0.41, smartphone_map: 0.41, pill_box: 0.41, button_phone: 0.43, sunglasses: 0.45, eyeglasses: 0.39, alarm_clock: 0.63, phone: 0.69, coins: 0.64, fountain_pen: 0.51, blister_pack: 0.6, wristwatch: 0.27, smartwatch: 0.3, inhaler: 0.38, dropper_bottle: 0.42, capsules: 0.39, keys: 0.52, earbuds: 0.5, perfume: 0.39, medicine_bottle: 0.47, highlighter: 0.4, mango: 0.47, glass: 0.64, crystal: 0.5, syrup_bottle: 0.52, wallet: 0.48, chocolate_bar: 0.5, butterfly: 0.52, needle: 0.47, sticky_notes: 0.59, book: 0.7, diary: 0.53, notebook: 0.62, water_bottle: 0.57, ice_cream: 0.49, pizza_slice: 0.7, candle: 0.43, coconut_drink: 0.57, honey_jar: 0.58, letter: 0.62, cleaning_spray: 0.72, water_jug: 0.64, open_book: 0.65, kids_book: 0.67, magic_book: 0.7, book_stack: 0.74, plate: 0.67, tea_pot: 0.55, brass_kettle: 0.61, pot: 0.77, biryani_pot: 0.63, breakfast_tea: 0.57, lantern: 0.65, fruit_basket: 0.91, egg_pan: 0.67, roti_tawa: 0.65, watermelon: 0.86, samosa_plate: 0.67, sweets: 0.7, cake: 0.67, pancakes: 0.74, file: 0.86, tablet_stylus: 0.78, kitchen_knife: 0.78, gift_box: 0.88, trophy: 0.92, magic_lantern: 0.82, globe: 0.81, roti_plate: 0.67, laptop: 0.62, laptop_code: 0.62, laptop_closed: 0.62, kantha_folded: 0.75, kantha: 0.73, mortar_pestle: 0.87, lab_flask: 0.81, potted_plant: 0.68, flower_vase: 0.68, paint_palette: 0.81, spade: 1.15, bag: 0.86, baby: 0.82, umbrella: 0.92, claw_plate: 0.95, floating_roti: 0.7, flashlight: 0.72, torch: 0.72, tea_leaf: 0.57, monitor: 0.74, desk_lamp: 0.78, first_aid_kit: 0.91, backpack: 0.68, spice_pot: 0.81, sneakers: 0.74, sunrise_card: 0.88, rain_window: 0.81, dew_leaf: 0.78, night_sky: 0.95, spice_jars: 0.95, suitcase: 0.72, traffic_light: 0.5, street_sign: 0.58, boat_oar: 0.88, motorcycle: 0.88, airplane: 0.49, train_window: 0.91, cardboard_box: 0.95, keyboard_mouse: 0.74, shopping_bag: 0.78, desk_calendar: 0.95, coffee_maker: 0.83, water_lily: 0.88, planet: 0.95, prism: 0.5, robot_hand: 0.75, hologram: 0.72, microscope: 0.85, guitar: 0.76, watering_can: 0.72, toy_blocks: 0.95, pc_tower_old: 0.44, ram_stick: 0.36, futuristic_pc: 0.44, graphics_card: 0.44, old_pc_tower: 0.46, old_ram_stick: 0.42, pc_compare: 0.36, empty_wallet_moth: 0.4, gta_trio_sunset: 0.38, gta_gorib_cover: 0.36, stick_car_monitor: 0.38, skull: 0.66, bone: 0.57, tasbih: 0.48, amulets_tabij: 0.61, blood_stain: 0.62, broken_mirror: 0.6, red_cloth_bundle: 0.66, incense_burner: 0.95, black_cat: 0.78, hanging_noose: 0.45, spider_web: 0.66, grave_stone: 0.65, plough: 0.62, sickle: 0.65, fishing_net: 0.74, bamboo_basket: 0.78, winnowing_fan: 0.83, clay_pitcher: 0.78, hand_fan: 0.64, hurricane_lamp_rusty: 0.47, firewood_bundle: 0.76, betel_leaf_box: 0.81, hookah: 0.68, bamboo_stick: 0.95, sewing_machine: 0.67, hanging_clothes: 0.47, broom: 0.85, bucket_mug: 0.53, plate_rice: 0.71, tea_kettle_tin: 0.56, framed_photo: 0.66, wall_clock_vintage: 0.83, wooden_box: 0.73, mosquito_coil: 0.65, matchbox: 0.55, newspaper: 0.83, crowbar: 0.68, hammer: 0.65, axe: 0.68, rope_coil: 0.87, handcuffs: 0.95, cash_bundle: 0.72, gold_ornaments: 0.92, locked_padlock: 0.61, broken_glass: 0.57, tin_shard: 0.48, police_whistle: 0.53, bouquet: 0.71, sword: 0.72, crown: 0.95, contract: 0.95, log: 0.56, slingshot: 0.68, spoon: 0.62};
 /** a prop at the size it has in someone's hand */
 const held = (name, o = {}) => { const s = PROPS[name](o), k = HELD_SCALE[name]; return k ? g(s, `scale(${k})`) : s; };
 /** Grip anchor metadata in UN-SCALED prop SVG coordinates (multiplied by HELD_SCALE[name] in gripOf).

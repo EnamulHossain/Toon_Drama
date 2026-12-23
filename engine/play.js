@@ -1510,7 +1510,7 @@ function build(cfg) {
       const p = back((c.T - A(S1.s) + 0.05) / 0.22), outA = al;
       const emo = (b.face && b.face[b.speaker]) ?? b.emotion ?? 'neutral';
       const style = b.bubbleStyle ?? b.style ?? (['angry', 'shocked'].includes(emo) ? 'angry' : b.anim.some(x => x.type === 'think') ? 'thought' : b.anim.some(x => ['phone', 'scroll_phone'].includes(x.type)) ? 'phone' : ['shy', 'scared'].includes(emo) ? 'whisper' : 'normal');
-      out += g(F.bub(0, 0, lines, { size, w, tail, style, ...(noBg ? { bg: 'rgba(255,252,244,0.62)' } : {}) }), `translate(${bx} ${by}) scale(${0.6 + 0.4 * p})`, { op: Math.min(clamp(p * 2), outA) });
+      out += g(F.bub(0, 0, lines, { size, w, tail, style, ...(noBg ? { bg: 'rgba(255,252,244,0.82)' } : {}) }), `translate(${bx} ${by}) scale(${0.6 + 0.4 * p})`, { op: Math.min(clamp(p * 2), outA) });
       if (rectOut) rectOut.push([bx - w / 2, by - h, bx + w / 2, by]);
     }
     return out;
@@ -1524,6 +1524,10 @@ function build(cfg) {
     else if (ins.type === 'text' || ins.type === 'letter') s += g(rect(-420, -260, 840, 520, '#fbf8f0', { sw: 3, rx: 6 }) + F.wrap(String(ins.value ?? ''), 24).map((l, i, arr) => text(0, -20 * arr.length + i * 74 + 20, l, { size: 54 })).join(''), `translate(${cx} ${cy}) scale(${scF}) rotate(-1.5)`);
     else if (ins.type === 'clock') s = `<rect width="${OUT_W}" height="${OUT_H}" fill="#d9c6a0"/>` + S.wallClock(cx, cy, 320 * scF, (ins.from ?? 9) + lt * (ins.speed ?? 1.5), (lt * (ins.speed ?? 1.5) * 60) % 60);
     else if (ins.type === 'object') s += g((PROPS[ins.prop] ?? PROPS.money)({ value: ins.value, color: ins.color, full: ins.full, empty: ins.empty, off: ins.off, wedding: ins.wedding, t: clamp(lt / Math.max(0.1, D(b))) }), `translate(${cx} ${cy + 40}) scale(${(ins.scale ?? 4) * scF})`);
+    else if (ins.type === 'image') {
+      const href = E.resolveImage(ins.src ?? ins.image, base).href;
+      s = `<rect width="${OUT_W}" height="${OUT_H}" fill="#0f0b08"/>` + (href ? `<image href="${href}" x="0" y="0" width="${OUT_W}" height="${OUT_H}" preserveAspectRatio="xMidYMid slice"/>` : '');
+    }
     else if (ins.type === 'card') {
       const lines = F.wrap(String(ins.value ?? ''), VERT ? 20 : 34), sz = VERT ? 52 : 64, lh = sz * 1.35;
       s = `<rect width="${OUT_W}" height="${OUT_H}" fill="#0f0b08"/>` + g(lines.map((l, i) => text(cx, cy - ((lines.length - 1) * lh) / 2 + i * lh + 16, l, { size: sz, fill: '#e9dcc0' })).join(''), null, { op: Math.min(sm(lt / 0.4), sm((D(b) - lt) / 0.35)) });
