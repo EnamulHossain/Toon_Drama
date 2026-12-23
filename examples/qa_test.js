@@ -20,4 +20,23 @@ const covered = mk([beat(0, { speaker: 'a', on: ['a', 'b'] })], { all: { a: pers
 check('a speaker with somebody in front is flagged', qa(covered).some(m => m.includes('covers the face')));
 const apart = mk([beat(0, { speaker: 'a', on: ['a', 'b'] })], { all: { a: person(400, 0.9), b: person(1200, 1.2) } });
 check('people far apart are fine', !qa(apart).some(m => m.includes('covers the face')));
+
+// 4. blank background edge exposed during pan/zoom
+const edgeGap = mk([beat(0, { kit: { sc: 1, bw: 1920, bh: 1080 }, camStart: { x: 960, y: 540, z: 1 }, camEnd: { x: 1200, y: 540, z: 1 } })], { all: { a: person(960) } });
+check('pan exposing blank right edge is flagged', qa(edgeGap).some(m => m.includes('blank background edge')));
+const edgeOk = mk([beat(0, { kit: { sc: 1, bw: 3840, bh: 1080 }, camStart: { x: 960, y: 540, z: 1 }, camEnd: { x: 1800, y: 540, z: 1 } })], { all: { a: person(1200) } });
+check('wide panorama pan inside bounds is fine', !qa(edgeOk).some(m => m.includes('blank background edge')));
+
+// 5. character cut off at screen edge / head clipped
+const cutRight = mk([beat(0, { on: ['a'], camStart: { x: 960, y: 540, z: 1 } })], { all: { a: person(1910) } });
+check('character cut off at right edge is flagged', qa(cutRight).some(m => m.includes('cut off at the right edge')));
+const headClip = mk([beat(0, { shot: 'medium', on: ['a'], kit: { sc: 1.5, floor: 965 }, camStart: { x: 960, y: 1050, z: 1.45 } })], { all: { a: person(960) } });
+check('head clipped at top edge is flagged', qa(headClip).some(m => m.includes('head is cut off')));
+
+// 6. speech bubble overlapping face
+const bubHit = mk([beat(0, { say: 'হ্যালো!', on: ['a'], kit: { sc: 1.5, floor: 965 }, camStart: { x: 960, y: 980, z: 1.45 } })], { all: { a: person(960) } });
+check('speech bubble overlapping face is flagged', qa(bubHit).some(m => m.includes('speech bubble')));
+const bubOk = mk([beat(0, { say: 'হ্যালো!', on: ['a'], kit: { sc: 1.0, floor: 965 }, camStart: { x: 960, y: 540, z: 1.0 } })], { all: { a: person(960) } });
+check('well-framed speech bubble with headroom is fine', !qa(bubOk).some(m => m.includes('speech bubble')));
+
 console.log(`\n${ok} ok, ${bad} failed`); process.exit(bad ? 1 : 0);

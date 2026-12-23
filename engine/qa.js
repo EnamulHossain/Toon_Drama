@@ -46,6 +46,81 @@ function qa(P) {
       if ((o.zScale ?? 1) > (me.zScale ?? 1) + 0.02 && Math.abs(o.x - me.x) < 62 * k * (o.zScale ?? 1)) out.push(`${where(b)}: "${b.speaker}" speaks but ${id} stands in front and covers the face. Move one of them`);
     }
   }
+
+  // 4. panning / zoom exposes blank edge outside background bounds
+  const outW = P.OUT_W ?? 1920, outH = P.OUT_H ?? 1080;
+  for (const b of B) {
+    if (b.shot === 'insert') continue;
+    const bgW = b.kit?.bw ?? 1920, bgH = b.kit?.bh ?? 1080;
+    const cams = [['start', b.camStart], ['end', b.camEnd]].filter(([, c]) => c && c.z > 0);
+    for (const [phase, c] of cams) {
+      const hw = (outW / 2) / c.z, hh = (outH / 2) / c.z;
+      const edges = [];
+      if (c.x - hw < -2) edges.push('left');
+      if (c.x + hw > bgW + 2) edges.push('right');
+      if (c.y - hh < -2) edges.push('top');
+      if (c.y + hh > bgH + 2) edges.push('bottom');
+      if (edges.length) {
+        out.push(`${where(b)}: camera ${phase} exposes blank background edge (${edges.join('/')}). Zoom in slightly, clamp camera, or use a wider location`);
+        break;
+      }
+    }
+  }
+
+  // 5. focused / speaking character cut off at screen edge or head clipped
+  for (const b of B) {
+    if (b.shot === 'insert' || !b.camStart) continue;
+    const s = st(b, (b.T1 - b.T0) * 0.5); if (!s) continue;
+    const c = b.camEnd ? { x: (b.camStart.x + b.camEnd.x) / 2, y: (b.camStart.y + b.camEnd.y) / 2, z: (b.camStart.z + b.camEnd.z) / 2 } : b.camStart;
+    if (!(c?.z > 0)) continue;
+    const k = b.kit?.sc ?? 1, floor = b.kit?.floor ?? 965;
+    const targets = new Set([].concat(b.on ?? [], b.speaker ? [b.speaker] : []));
+    for (const id of targets) {
+      const p = s[id];
+      if (!p || !p.vis || p.dist > 0) continue;
+      const zs = p.zScale ?? 1;
+      const sx = outW / 2 + (p.x - c.x) * c.z;
+      const headY = floor - 195 * k * zs;
+      const syHead = outH / 2 + (headY - c.y) * c.z;
+      if (sx < 40 || sx > outW - 40) {
+        out.push(`${where(b)}: "${id}" is cut off at the ${sx < 40 ? 'left' : 'right'} edge of the frame. Widen shot or shift position/camera`);
+      } else if (b.shot !== 'extreme' && syHead < 24) {
+        out.push(`${where(b)}: "${id}"'s head is cut off at the top edge of the frame. Widen shot or lower camera`);
+      }
+    }
+  }
+
+  // 6. speech bubble clamped too low and overlapping a visible character's face
+  for (const b of B) {
+    if (!b.speaker || b.shot === 'insert' || !b.camStart) continue;
+    const hasDialogue = !!(b.say || b.text || b.lines) && b.vo !== true && b.sub !== true && b.bubble !== false;
+    if (!hasDialogue) continue;
+    const s = st(b, (b.T1 - b.T0) * 0.5); if (!s || !s[b.speaker]?.vis) continue;
+    const c = b.camStart;
+    if (!(c?.z > 0)) continue;
+    const k = b.kit?.sc ?? 1, floor = b.kit?.floor ?? 965;
+    const sp = s[b.speaker], spZs = sp.zScale ?? 1;
+    const bx = Math.max(210, Math.min(outW - 210, outW / 2 + (sp.x - c.x) * c.z));
+    const headTopY = outH / 2 + ((floor - 220 * k * spZs) - c.y) * c.z;
+    const bh = 90, bw = 360;
+    // Bubble sits above speaker head, but is clamped inside the top margin (~26px)
+    const bTop = Math.max(26, headTopY - bh - 26);
+    const bBot = bTop + bh;
+    const bLeft = bx - bw / 2, bRight = bx + bw / 2;
+    for (const id of Object.keys(s)) {
+      const o = s[id];
+      if (!o || !o.vis || o.dist > 0) continue;
+      const fx = outW / 2 + (o.x - c.x) * c.z;
+      const fy = outH / 2 + ((floor - 185 * k * (o.zScale ?? 1)) - c.y) * c.z;
+      const fr = 40 * k * (o.zScale ?? 1) * c.z;
+      const overlapX = fx + fr > bLeft && fx - fr < bRight;
+      const overlapY = fy + fr > bTop && fy - fr < bBot;
+      if (overlapX && overlapY) {
+        out.push(`${where(b)}: speech bubble for "${b.speaker}" may cover "${id}"'s face. Widen shot, add headroom, or move speaker`);
+        break;
+      }
+    }
+  }
   return out;
 }
 module.exports = { qa };
