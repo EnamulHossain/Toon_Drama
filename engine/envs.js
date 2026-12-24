@@ -2637,6 +2637,72 @@ Object.assign(B, {
       },
     };
   },
+  bachelor_bedroom: (spec) => {
+    const fl = 840, sc = 1.55;
+    return {
+      floor: fl, sc, bw: W, indoor: true,
+      slots: { left: 540, mid: 960, right: 1420 },
+      draw: (c) => {
+        const ng = spec.time === 'night';
+        let s = roomShell(W, '#efe6d5', '#dcd0ba', '#c4b296', '#9e8b6e', fl);
+        // Window with night sky & curtains
+        s += rect(1160, 180, 320, 300, ng ? '#162238' : '#9ed0f0', { sw: 3, rx: 6 });
+        s += line(1320, 180, 1320, 480, { sw: 3 }) + line(1160, 330, 1480, 330, { sw: 3 });
+        if (ng) s += circ(1240, 250, 24, '#fff2b8', { stroke: 'none', op: 0.9 }) + circ(1252, 244, 20, '#162238', { stroke: 'none' });
+        s += rect(1140, 175, 56, 325, '#2a9d8f', { sw: 2.2, rx: 4 }) + rect(1444, 175, 56, 325, '#2a9d8f', { sw: 2.2, rx: 4 });
+        // Cozy bachelor bed + headboard + fluffy pillows
+        s += rect(340, fl - 310, 40, 310, '#6b482e', { sw: 2.4, rx: 6 });
+        s += rect(360, fl - 210, 680, 160, '#264653', { sw: 2.4, rx: 10 });
+        s += rect(375, fl - 245, 650, 56, '#f4f1de', { sw: 2, rx: 10 });
+        s += rect(395, fl - 282, 155, 46, '#ffffff', { sw: 2, rx: 14 }) + rect(510, fl - 268, 120, 36, '#e0e7ef', { sw: 1.8, rx: 12 });
+        // Side table with warm glowing table lamp + steaming tea mug
+        s += rect(1060, fl - 190, 210, 190, '#785032', { sw: 2.2, rx: 6 }) + rect(1050, fl - 204, 230, 20, '#8f613e', { sw: 2.2, rx: 4 });
+        // Lamp
+        s += rect(1100, fl - 220, 48, 16, '#3a2c22', { sw: 2, rx: 3 }) + rect(1118, fl - 280, 12, 60, '#d4a373', { sw: 2 });
+        s += path('M 1084 -280 L 1164 -280 L 1146 -340 L 1102 -340 Z'.replace(/-(\d+)/g, (_, n) => String(fl - +n)), '#ffd166', { sw: 2.2 });
+        // Tea mug on side table
+        s += rect(1195, fl - 244, 34, 40, '#e9f5f3', { sw: 2, rx: 5 }) + path(`M 1229 ${fl - 236} C 1244 ${fl - 236} 1244 ${fl - 214} 1229 ${fl - 214}`, 'none', { sw: 2.2 });
+        s += path(`M 1206 ${fl - 252} Q 1200 ${fl - 268} 1210 ${fl - 282} M 1218 ${fl - 250} Q 1224 ${fl - 266} 1215 ${fl - 280}`, 'none', { stroke: '#ffffff', sw: 2.2, op: 0.7 });
+        if (ng) s += indoorNight(W, [[1124, fl - 310, 480, '#ffd884', 0.62]]);
+        return s;
+      },
+    };
+  },
+  scammer_den: (spec) => {
+    const fl = 840, sc = 1.55;
+    return {
+      floor: fl, sc, bw: W, indoor: true,
+      slots: { left: 540, mid: 960, right: 1420 },
+      draw: (c) => {
+        const ng = spec.time === 'night';
+        let s = roomShell(W, '#4a453f', '#38342f', '#2e2a26', '#211e1b', fl);
+        // Cramped dark walls + ceiling fan shadow on back wall
+        const ang = (c.T ?? 0) * 4.5;
+        s += g(
+          ell(0, 0, 140, 28, '#1d1b18', { stroke: 'none', op: 0.25 }) +
+          ell(0, 0, 28, 140, '#1d1b18', { stroke: 'none', op: 0.25 }),
+          `translate(520 260) rotate(${((ang * 57.3) % 360).toFixed(1)})`
+        );
+        // Grimy wall poster / sticky notes
+        s += rect(1280, 240, 180, 130, '#d8cfb8', { sw: 2, rx: 3 }) + line(1300, 275, 1430, 275, { sw: 2 }) + line(1300, 305, 1400, 305, { sw: 2 });
+        s += rect(1220, 220, 46, 46, '#ffd166', { sw: 1.6, rx: 2 }) + rect(1480, 270, 46, 46, '#ff8b8b', { sw: 1.6, rx: 2 });
+        // Cluttered desk/table with phones, SIM packs, tangled chargers, notebook
+        s += rect(740, fl - 210, 560, 24, '#5a3d28', { sw: 2.4, rx: 4 });
+        s += rect(770, fl - 186, 24, 186, '#452e1e', { sw: 2.2 }) + rect(1245, fl - 186, 24, 186, '#452e1e', { sw: 2.2 });
+        // Wooden chair
+        s += rect(900, fl - 160, 130, 20, '#6a4830', { sw: 2.2, rx: 4 }) + rect(912, fl - 140, 18, 140, '#543824', { sw: 2 }) + rect(1000, fl - 140, 18, 140, '#543824', { sw: 2 });
+        // Phones, SIM packets, notebook & tangled charger wires on desk
+        s += rect(780, fl - 224, 62, 14, '#242933', { sw: 1.8, rx: 3 }) + rect(855, fl - 226, 56, 16, '#1f2937', { sw: 1.8, rx: 3 });
+        s += rect(1060, fl - 222, 84, 12, '#f5efe0', { sw: 1.8, rx: 2 }); // notebook
+        s += rect(1165, fl - 228, 42, 18, '#e63946', { sw: 1.8, rx: 2 }) + rect(1215, fl - 226, 42, 16, '#f4a261', { sw: 1.8, rx: 2 }); // SIM packs
+        s += path(`M 810 ${fl - 210} C 830 ${fl - 150} 890 ${fl - 170} 875 ${fl - 120}`, 'none', { stroke: '#11141a', sw: 3 });
+        // Dim hanging bulb
+        s += line(960, 0, 960, 140, { stroke: '#1a1a1a', sw: 3 }) + circ(960, 152, 14, '#ffe599', { sw: 2 });
+        if (ng) s += indoorNight(W, [[960, 170, 520, '#ffcf70', 0.55]]);
+        return s;
+      },
+    };
+  },
   bedroom_90s: (spec) => {
     const fl = 840, sc = 1.55;
     return {
@@ -2807,6 +2873,8 @@ const EXTRA = {
   train_cabin: { seats: [['sofa', 400, 795, 84], ['sofa', 1520, 795, 84]] }, bus_interior: { seats: [['chair', 360, 795, 84], ['chair', 760, 795, 84], ['chair', 1160, 795, 84], ['chair', 1560, 795, 84]] },
   winter_pitha_hearth: { seats: [['chair', 657, 732, 62], ['chair', 1157, 732, 62]] }, living_city: { seats: [['sofa', 400, 790, 104], ['sofa', 680, 790, 104]] }, living_90s: { seats: [['sofa', 380, 790, 104], ['sofa', 660, 790, 104]] },
   bedroom_village: { seats: [['bed', 640, 790, 126]] }, bedroom_city: { seats: [['bed', 640, 800, 134]] }, bedroom_90s: { seats: [['bed', 620, 790, 130]] },
+  bachelor_bedroom: { seats: [['bed', 700, 740, 120]] },
+  scammer_den: { seats: [['chair', 965, 840, 126]] },
   personal_gaming_room: { seats: [['chair', 960, 955, 118]] },
   personal_gaming_room_side: { seats: [['chair', 1290, 955, 118]] },
   // Multi-level elevation zones: { id, x, x2, elev (+ = up, - = down), yOff, kind, occlude, rimY, clipBottom }

@@ -12,8 +12,8 @@
 const L = require('./lib');
 const { g, ell, circ, path } = L;
 const INK = '#2b211b';
-const KINDS = ['dust', 'speedlines', 'stars', 'impact', 'pop'];
-const DUR = { dust: 0.75, speedlines: 1.0, stars: 1.5, impact: 0.45, pop: 1.1 };
+const KINDS = ['dust', 'speedlines', 'stars', 'impact', 'pop', 'taka_eyes', 'ear_steam', 'censored'];
+const DUR = { dust: 0.75, speedlines: 1.0, stars: 1.5, impact: 0.45, pop: 1.1, taka_eyes: 3.5, ear_steam: 4.0, censored: 1.8 };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const back = (t) => { const c = 1.9, k = clamp(t); return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };       // overshoots a little, then settles
 const rnd = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -60,6 +60,40 @@ const ONE = {
     const x = p.x + p.dir * 90 * p.u, y = p.head - 52 * p.u - 22 * p.u * clamp(a * 2);
     return g(`<text text-anchor="middle" font-family="'Hind Siliguri'" font-weight="800" font-size="${r1(sz)}" fill="#ffe14a" stroke="${INK}" stroke-width="${r1(Math.max(5, sz * 0.12))}" stroke-linejoin="round" paint-order="stroke">${e.text ?? 'ধুম!'}</text>`, `translate(${r1(x)} ${r1(y)}) rotate(${tilt})`, { op: +fade.toFixed(2) });
   },
+  taka_eyes(e, a, p, T) {                                      // glowing ৳ (Taka) signs in front of the eyes
+    const fade = Math.min(clamp(a / 0.15), 1 - clamp((a - 0.85) / 0.15)), pulse = 1 + 0.14 * Math.sin(T * 10);
+    const sz = 26 * p.u * pulse, xOff = p.dir * 6 * p.u, y = p.head - 3 * p.u;
+    return g(
+      `<text x="${r1(-11 * p.u)}" y="${r1(sz * 0.35)}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="900" font-size="${r1(sz)}" fill="#38d364" stroke="${INK}" stroke-width="${r1(3 * p.u)}" paint-order="stroke">৳</text>` +
+      `<text x="${r1(11 * p.u)}" y="${r1(sz * 0.35)}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="900" font-size="${r1(sz)}" fill="#38d364" stroke="${INK}" stroke-width="${r1(3 * p.u)}" paint-order="stroke">৳</text>`,
+      `translate(${r1(p.x + xOff)} ${r1(y)})`, { op: +fade.toFixed(2) }
+    );
+  },
+  ear_steam(e, a, p, T) {                                      // red angry face flush + cartoon steam puffs from both ears
+    const fade = Math.min(clamp(a / 0.12), 1 - clamp((a - 0.88) / 0.12));
+    let s = circ(p.x, p.head, 34 * p.u, '#e63946', { stroke: 'none', op: +(0.32 * fade).toFixed(2) });
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const ph = (T * 2.2 + i * 0.33) % 1;
+        const px = p.x + side * (38 + ph * 56) * p.u;
+        const py = p.head - (2 + ph * 22 + Math.sin(ph * 6) * 4) * p.u;
+        const rad = (8 + ph * 12) * p.u;
+        s += circ(px, py, rad, '#f1f5f9', { stroke: INK, sw: 2.2 * p.u, op: +(fade * (1 - ph) * 0.92).toFixed(2) });
+      }
+    }
+    return s;
+  },
+  censored(e, a, p, T) {                                       // shaking red [BEEP!] / CENSORED sticker over the mouth
+    const k = back(clamp(a / 0.14)), fade = 1 - clamp((a - 0.84) / 0.16);
+    const jx = Math.sin(T * 48) * 3 * p.u, jy = Math.cos(T * 41) * 2 * p.u;
+    const x = p.x + p.dir * 6 * p.u + jx, y = p.head + 18 * p.u + jy;
+    const w = 82 * p.u * k, h = 28 * p.u * k, sz = 14 * p.u * k;
+    return g(
+      `<rect x="${r1(-w / 2)}" y="${r1(-h / 2)}" width="${r1(w)}" height="${r1(h)}" rx="${r1(7 * p.u)}" fill="#d62828" stroke="${INK}" stroke-width="${r1(3 * p.u)}"/>` +
+      `<text x="0" y="${r1(sz * 0.35)}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="900" font-size="${r1(sz)}" fill="#ffffff">🤬 [BEEP!]</text>`,
+      `translate(${r1(x)} ${r1(y)}) rotate(${r1(Math.sin(T * 32) * 5)})`, { op: +fade.toFixed(2) }
+    );
+  },
 };
 
 /** effects of one beat at time lt (seconds into the beat). geom(id, t) -> { x, y (feet), u, dir, head } at beat time t, or null */
@@ -69,7 +103,8 @@ function draw(list, lt, T, geom) {
     const dur = e.dur ?? DUR[e.kind], age = lt - e.at;
     if (age < 0 || age > dur) continue;
     const here = geom(e.id, lt); if (!here) continue;
-    const p = e.kind === 'speedlines' || e.kind === 'stars' ? here : (geom(e.id, e.at) ?? here);     // a puff, a burst and a word stay where they began; lines and stars go with the person
+    const follow = e.kind === 'speedlines' || e.kind === 'stars' || e.kind === 'taka_eyes' || e.kind === 'ear_steam' || e.kind === 'censored';
+    const p = follow ? here : (geom(e.id, e.at) ?? here);     // a puff, a burst and a word stay where they began; lines, stars, eyes, steam & censored follow the person
     scene += ONE[e.kind](e, age / dur, p, T);
     if (e.kind === 'impact' && age < 0.14) screen += `<rect width="100%" height="100%" fill="#ffffff" opacity="${(0.85 * (1 - age / 0.14)).toFixed(2)}"/>`;
   }

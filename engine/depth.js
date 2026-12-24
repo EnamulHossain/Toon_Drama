@@ -40,7 +40,8 @@ function foreground(spec, k, c) {
     const jit = (R() - 0.5) * step * 0.5, xs = X + jit - (cx - bw / 2) * f;
     if (xs < left - 260 || xs > right + 260) continue;
     const sw = Math.sin(T * 1.3 + X * 0.01) * 5;
-    if (k.indoor) {                                                                 // dark soft shapes: a chair back, a plant, a curtain edge
+    if (k.indoor) {                                                                 // dark soft shapes only near outer room edges (never blocking beds/chairs/actors in center)
+      if (xs > 160 && xs < bw - 160) continue;
       const kind = Math.floor(R() * 3), col = night ? '#05060c' : '#2b211b';
       s += kind === 0 ? rect(xs - 40, fl + 40, 80, 190, col, { stroke: 'none', rx: 12, op: 0.4 })
         : kind === 1 ? path(`M ${xs} ${fl + 230} q ${-70} ${-130 + sw} ${-110} ${-250} q ${60} ${70} ${110} ${250} q ${30} ${-130 + sw} ${120} ${-270} q ${-10} ${150} ${-120} ${270} Z`, col, { stroke: 'none', op: 0.38 })

@@ -74,7 +74,7 @@ function build(cfg) {
   const introCard = SPraw.intro ? (typeof SPraw.intro === 'string' ? { text: SPraw.intro } : SPraw.intro) : null;
   const recapLines = SPraw.recap ? [].concat(SPraw.recap.lines ?? SPraw.recap) : [], recapEach = SPraw.recap?.each ?? 2.2, recapTitle = SPraw.recap?.title ?? 'আগের পর্বে';
   const introDur = introCard ? (introCard.dur ?? 2.6) : 0, recapDur = recapLines.length ? recapLines.length * recapEach + 0.4 : 0;
-  const lead = (ST.titleCard ? 3 : 0.5) + introDur + recapDur;
+  const lead = (ST.titleCard ? (ST.titleCard.dur ?? 3) : 0.5) + introDur + recapDur;
   if (voice) {
     probe = F.project({ transcript: voice.transcript, srt: voice.srt ?? undefined, baseDir: base, gaps: [[0, 0]] });
     let cursor = 0;
@@ -109,7 +109,7 @@ function build(cfg) {
   }
   // a film may end on a silent beat: the picture then lasts as long as that beat, not only as long as the last line
   const lastB = beats[beats.length - 1], silentEnd = !voice && (!(lastB.say ?? '').trim() || (lastB.pause ?? 0) > (SPraw.tail ?? 1.2));
-  const cardDur = ST.endCard ? 3.6 : (SPraw.endHold !== undefined ? Math.max(0, Number(SPraw.endHold)) : 0.8);
+  const cardDur = ST.endCard ? (ST.endCard.dur ?? 3.6) : (SPraw.endHold !== undefined ? Math.max(0, Number(SPraw.endHold)) : 0.8);
   const P = F.project({ ...(silentEnd ? { audioEnd: lastB.ve2 } : {}), baseDir: base, vertical: !!cfg.vertical, sentences: sentences ?? undefined, transcript: voice ? voice.transcript : undefined, srt: voice?.srt ?? undefined, voice: voice ? voice.audio : undefined,
     gaps, narrator: 0, dialogue: [], tail: SPraw.tail ?? 1.2, card: cardDur, fix: SPraw.fix });
   if (Number.isFinite(Number(SPraw.exactDuration)) && Number(SPraw.exactDuration) > 0) {
@@ -1077,8 +1077,9 @@ function build(cfg) {
           const ang0 = isShaft ? (s.view === 'side' ? 16 : lk.restTilt) : 0;
           lockTwoHandProp(ov, pName, s, cx0, cy0, ang0);
         } else {
-          // Single-hand prop: hold cleanly in the right hand out slightly from the torso (never pasted flat over the chest/tie)
-          ov.poseR = [28, -28]; ov.propHand = 'R'; ov.handR = 'grip'; ov.propAngle = -8; ov.propLock = lk;
+          // Single-hand prop: upright items (cups/phones) stay chest/waist level upright; other props hang cleanly out from torso
+          if (lk?.upright) { ov.poseR = [16, -76]; ov.propHand = 'R'; ov.handR = 'grip'; ov.propAngle = 0; ov.propLock = lk; }
+          else { ov.poseR = [28, -28]; ov.propHand = 'R'; ov.handR = 'grip'; ov.propAngle = -8; ov.propLock = lk; }
         }
       }
     }
@@ -1107,8 +1108,19 @@ function build(cfg) {
         ov.poseL = mixP(0); ov.poseR = mixP(1); ov.handL = ov.handR = mv === 3 ? 'flat' : 'open_palm'; ov.sitLift = (s.lift || 0) + 7 * up * gw; ov.yaw = 0.34 * Math.sin(p / 2) * gw; ov.faceTurn = 0.3 * Math.sin(p / 2) * gw; ov.look = 0; ov.headTilt = 6 * sw; ov.lean = 4.5 * sw * gw; ov.swing = 0.9 * Math.cos(p) * gw;
       }
       if (x.type === 'pray') { ov.poseL = 'pray'; ov.poseR = 'pray'; ov.handL = ov.handR = 'flat'; ov.lookY = -0.6; }
-      if (x.type === 'phone') { ov.poseR = 'phone'; ov.propHand = 'R'; ov.propSvg = held('phone'); }
-      if (x.type === 'scroll_phone') { ov.poseL = 'hold'; ov.poseR = [20, -90 + 6 * Math.sin(c.T * 6)]; ov.propHand = 'C'; ov.propSvg = held('smartphone', { lit: true }); ov.lookY = 0.55; }
+      if (x.type === 'phone') {
+        if (s.view === 'side') { ov.poseN = 'phone'; ov.handN = 'grip'; ov.propHand = 'N'; ov.propAngle = -10 * (s.dir || 1); }
+        else { ov.poseR = 'phone'; ov.handR = 'grip'; ov.propHand = 'R'; ov.propAngle = -14; }
+        ov.propLock = gripOf('smartphone_ear'); ov.propSvg = held('smartphone_ear');
+      }
+      if (x.type === 'scroll_phone') {
+        const bob = Math.sin(c.T * 5) * 1.2;
+        ov.propSvg = held('smartphone_back', { t: c.T });
+        if (!lockTwoHandProp(ov, 'smartphone_back', s, s.view === 'side' ? 22 : 0, -112 + bob, 0)) {
+          ov.poseL = 'hold'; ov.poseR = [20, -90]; ov.propHand = 'C';
+        }
+        ov.lookY = 0.78; ov.headDy = 4.5; ov.headTilt = 5 * (st[id]?.dir ?? 1);
+      }
       if (x.type === 'read') {
         const pr = x.arg && PROPS[x.arg] ? x.arg : 'open_book';
         ov.propSvg = held(pr, propOpts(pr));
@@ -1225,7 +1237,7 @@ function build(cfg) {
         ov.lookY = 0.65;
       }
       if (x.type === 'sew') { ov.poseL = [10, -75]; ov.poseR = [14, -70 + 14 * Math.sin(c.T * 6)]; ov.lookY = 0.9; ov.propHand = 'R'; ov.propSvg = held('needle'); }
-      if (x.type === 'sip') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'tea_cup'; ov.poseR = [18, -148 + 10 * Math.sin(c.T * 3.5)]; ov.propHand = 'R'; ov.propSvg = held(pr, propOpts(pr)); ov.headTilt = -4; }
+      if (x.type === 'sip') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'tea_cup'; ov.poseR = [74, -146 + 8 * Math.sin(c.T * 3.5)]; ov.propHand = 'R'; ov.handR = 'grip'; ov.propAngle = 0; ov.propSvg = held(pr, propOpts(pr)); ov.headTilt = -4; }
       if (x.type === 'pour') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'brass_kettle'; ov.poseR = [44, -40 + 14 * Math.sin(c.T * 4)]; ov.propHand = 'R'; ov.propSvg = g(held(pr, propOpts(pr)), 'rotate(-24)'); }
       if (x.type === 'stir') { const pr = x.arg && PROPS[x.arg] ? x.arg : 'porcelain_cup'; ov.poseL = 'hold'; ov.poseR = [18 + 8 * Math.sin(c.T * 7), -78 + 8 * Math.cos(c.T * 7)]; ov.propHand = 'C'; ov.propSvg = held(pr, propOpts(pr)); ov.lookY = 0.5; }
       if (x.type === 'laptop') { ov.poseR = [18, -78 + 6 * Math.sin(c.T * 11)]; ov.poseL = [18, -78 - 6 * Math.sin(c.T * 11)]; ov.propHand = 'C'; ov.propSvg = held('laptop_code'); ov.lookY = 0.45; }
@@ -1528,6 +1540,49 @@ function build(cfg) {
       const href = E.resolveImage(ins.src ?? ins.image, base).href;
       s = `<rect width="${OUT_W}" height="${OUT_H}" fill="#0f0b08"/>` + (href ? `<image href="${href}" x="0" y="0" width="${OUT_W}" height="${OUT_H}" preserveAspectRatio="xMidYMid slice"/>` : '');
     }
+    else if (ins.type === 'sms_scam' || ins.type === 'sms_edit' || ins.type === 'sms_trap') {
+      const pW = VERT ? 640 : 480, pH = VERT ? 1040 : 780, pX = -pW / 2, pY = -pH / 2;
+      const isEdit = ins.type === 'sms_edit', isTrap = ins.type === 'sms_trap';
+      const sender = ins.from ?? (isTrap ? '017YY-YYYYYY' : '017XX-XXXXXX');
+      const amt = ins.amount ?? (isTrap || isEdit ? 'Tk 1,00,000.00' : 'Tk 50,000.00');
+      const flash = isEdit ? Math.max(0, Math.sin(lt * 8)) : 0;
+      let ui = rect(pX - 10, pY - 10, pW + 20, pH + 20, '#181c24', { rx: 46, sw: 6 }) +
+        rect(pX, pY, pW, pH, '#f8fafc', { rx: 36, sw: 3 }) +
+        rect(pX, pY, pW, 110, isEdit ? '#1d3557' : '#e2136e', { rx: 28, sw: 0 }) +
+        rect(-70, pY + 14, 140, 14, '#0f172a', { rx: 7, stroke: 'none' }) +
+        `<text x="0" y="${pY + 76}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="800" font-size="36" fill="#ffffff">${isEdit ? '✏️ Edit &amp; Forward SMS' : '📩 Messages'}</text>`;
+      // Sender pill + red highlight arrow
+      ui += rect(pX + 36, pY + 145, pW - 72, 92, '#fee2e2', { rx: 16, stroke: '#d62828', sw: 3.5 });
+      ui += `<text x="0" y="${pY + 185}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="700" font-size="24" fill="#991b1b">From (নরমাল নাম্বার!):</text>`;
+      ui += `<text x="0" y="${pY + 222}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="900" font-size="32" fill="#d62828">${sender}</text>`;
+      // Red arrow pointing to sender
+      ui += L.path(`M ${pX - 55} ${pY + 190} L ${pX + 20} ${pY + 190}`, 'none', { stroke: '#d62828', sw: 10 }) +
+        L.path(`M ${pX + 5} ${pY + 172} L ${pX + 30} ${pY + 190} L ${pX + 5} ${pY + 208} Z`, '#d62828', { stroke: 'none' });
+      // Message bubble
+      ui += rect(pX + 36, pY + 275, pW - 72, isEdit ? 340 : 320, '#ffffff', { rx: 20, stroke: '#cbd5e1', sw: 3 });
+      if (isEdit) {
+        ui += `<text x="0" y="${pY + 340}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="700" font-size="28" fill="#94a3b8" text-decoration="line-through">Tk 50,000.00</text>`;
+        ui += `<text x="0" y="${pY + 415}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="900" font-size="44" fill="#2a9d8f">Tk 1,00,000.00</text>`;
+        ui += `<text x="0" y="${pY + 475}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="600" font-size="26" fill="#334155">You have received ${amt}</text>`;
+        ui += `<text x="0" y="${pY + 515}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="600" font-size="24" fill="#64748b">Ref: ভুল করে ১ লাখ!</text>`;
+        // SEND button
+        ui += rect(-130, pY + 670, 260, 88, flash > 0.4 ? '#38d364' : '#2a9d8f', { rx: 22, sw: 4 });
+        ui += `<text x="0" y="${pY + 728}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="900" font-size="38" fill="#ffffff">SEND ➤</text>`;
+      } else {
+        ui += `<text x="0" y="${pY + 350}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="700" font-size="30" fill="#1e293b">You have received</text>`;
+        ui += `<text x="0" y="${pY + 425}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="900" font-size="46" fill="${isTrap ? '#d62828' : '#15803d'}">${amt}</text>`;
+        ui += `<text x="0" y="${pY + 485}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="600" font-size="26" fill="#475569">from ${sender}</text>`;
+        ui += `<text x="0" y="${pY + 545}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="700" font-size="24" fill="#d62828">⚠️ bKash থেকে আসেনি!</text>`;
+      }
+      s = `<rect width="${OUT_W}" height="${OUT_H}" fill="${ins.bg ?? '#1d232a'}"/>` + g(ui, `translate(${cx} ${cy})`);
+    }
+    else if (ins.type === 'punchline_card' || ins.type === 'warning_outro') {
+      const isWarn = ins.type === 'warning_outro';
+      const lines = F.wrap(String(ins.value ?? ''), VERT ? 18 : 28), sz = VERT ? 56 : 62, lh = sz * 1.38;
+      s = `<rect width="${OUT_W}" height="${OUT_H}" fill="${isWarn ? '#1d232a' : '#264653'}"/>` +
+        rect(60, cy - 260, OUT_W - 120, 520, isWarn ? '#d62828' : '#f4f1de', { rx: 28, sw: 6 }) +
+        lines.map((l, i) => `<text x="${cx}" y="${cy - ((lines.length - 1) * lh) / 2 + i * lh + 20}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="900" font-size="${sz}" fill="${isWarn ? '#ffffff' : '#2b211b'}">${l}</text>`).join('');
+    }
     else if (ins.type === 'card') {
       const lines = F.wrap(String(ins.value ?? ''), VERT ? 20 : 34), sz = VERT ? 52 : 64, lh = sz * 1.35;
       s = `<rect width="${OUT_W}" height="${OUT_H}" fill="#0f0b08"/>` + g(lines.map((l, i) => text(cx, cy - ((lines.length - 1) * lh) / 2 + i * lh + 16, l, { size: sz, fill: '#e9dcc0' })).join(''), null, { op: Math.min(sm(lt / 0.4), sm((D(b) - lt) / 0.35)) });
@@ -1551,10 +1606,10 @@ function build(cfg) {
         const charObj = { ...(st[id] || {}), x: lk.bw / 2, vis: true, ...(sitting ? { post: 'stand', sit: false, floor: false, lie: false, seatOn: null, bed: null, bedK: 0, elev: 0, rig: undefined, seg: null, view: 'front', squash: 1, lift: 0, hu: 238, hx: 0 } : {}), yOff: 0, zScale: 1 };
         const fakeSt = { [id]: charObj };
         const cmH = { x: lk.bw / 2, y: headY(lk, id, charObj) + 120, z: (VERT ? 1.55 : 1.75) * (1.5 / lk.sc) };
-        const halfSvg = lk.draw({ ...c, cx: cmH.x, cz: cmH.z }) + drawChar({ ...b, kit: lk, speaker: id, listener: null }, id, fakeSt, c, lt);
+        const active = !b.speaker || b.speaker === id;
+        const halfSvg = lk.draw({ ...c, cx: cmH.x, cz: cmH.z }) + drawChar({ ...b, kit: lk, speaker: active ? id : null, listener: active ? null : (b.speaker ?? null) }, id, fakeSt, c, lt);
         const pw = VERT ? OUT_W : OUT_W / 2, ph = VERT ? OUT_H / 2 : OUT_H;
         const x0 = VERT ? 0 : sideIdx * pw, y0 = VERT ? sideIdx * ph : 0;
-        const active = b.speaker === id;
         const dim = b.speaker && !active ? `<rect x="${x0}" y="${y0}" width="${pw}" height="${ph}" fill="#0a0e16" opacity=".28"/>` : '';
         return { svg: F.panel(halfSvg, cmH, x0, pw, y0, ph) + dim, lk, charObj, cmH, x0, y0, pw, ph };
       };
@@ -1691,7 +1746,7 @@ function build(cfg) {
       const on = b.toon ?? b.sc.toon ?? SPraw.toon;
       b._toon = b._toon ?? [...(b.toonFx ?? []), ...(on ? TOONFX.autoFx(b, M, Object.keys(b.tl).filter(i => !chars[i].__animal), D(b)) : [])];
       if (b._toon.length) {
-        const geom = (id, t) => { const q = stateAt(b, clamp(t ?? lt, 0, D(b) - 0.001))[id]; if (!q?.vis) return null; const u = k.sc * (q.zScale ?? 1) * (chars[id]?.__scale ?? 1), y = groundY(k, q); return { x: q.x, y, u, dir: q.dir || 1, head: y - 238 * u }; };
+        const geom = (id, t) => { const q = stateAt(b, clamp(t ?? lt, 0, D(b) - 0.001))[id]; if (!q?.vis) return null; const u = k.sc * (q.zScale ?? 1) * (chars[id]?.__scale ?? 1), y = groundY(k, q); return { x: q.x, y, u, dir: q.dir || 1, head: headY(k, id, q) }; };
         const fxo = TOONFX.draw(b._toon, lt, c.T, geom); scene += fxo.scene; toonScreen = fxo.screen;
       }
     }
@@ -1812,6 +1867,28 @@ function build(cfg) {
   }
 
   // ---------------------------------------------------------------- shots, transitions, sound
+  function drawCharCard(card, t, isEnd) {
+    if (!card.chars || !card.chars.length) return F.card(t, card.text, card.sub ?? null, OUT_W, OUT_H);
+    const idA = card.chars[0], idB = card.chars[1];
+    const cA = chars[idA], cB = chars[idB];
+    const bg = isEnd ? '#1d232a' : '#264653';
+    const burst = isEnd ? '#2a9d8f' : '#e76f51';
+    let s = `<rect width="${OUT_W}" height="${OUT_H}" fill="${bg}"/>`;
+    s += `<circle cx="${OUT_W / 2}" cy="${OUT_H * 0.56}" r="${VERT ? 520 : 460}" fill="${burst}" opacity="0.24"/>`;
+    s += `<circle cx="${OUT_W / 2}" cy="${OUT_H * 0.56}" r="${VERT ? 380 : 340}" fill="#ffd166" opacity="0.14"/>`;
+    const uScale = VERT ? 2.45 : 2.15;
+    const baseY = VERT ? OUT_H * 0.84 : OUT_H * 0.90;
+    if (cA) s += g(F.character({ ...F.K.clean(cA), t, dir: 1, expr: isEnd ? 'happy' : 'smug', mouth: isEnd ? 'wide' : 'smile', handR: 'hold', prop: 'tea_cup' }), `translate(${OUT_W * 0.28} ${baseY}) scale(${uScale})`);
+    if (cB) s += g(F.character({ ...F.K.clean(cB), t, dir: -1, expr: 'angry', mouth: 'open', handL: 'fist', handR: 'hold', prop: 'smartphone' }), `translate(${OUT_W * 0.72} ${baseY}) scale(${uScale})`);
+    const lines = F.wrap(String(card.text ?? ''), VERT ? 14 : 24), sz = VERT ? 68 : 60, lh = sz * 1.24;
+    const subLines = card.sub ? F.wrap(String(card.sub), VERT ? 30 : 44) : [], subSz = VERT ? 30 : 28, subLh = subSz * 1.3;
+    const ty = VERT ? 230 : 140;
+    const boxH = lines.length * lh + (subLines.length ? subLines.length * subLh + 46 : 24);
+    s += rect(48, ty - 78, OUT_W - 96, boxH + 40, '#f4f1de', { rx: 28, sw: 6 });
+    s += lines.map((l, i) => `<text x="${OUT_W / 2}" y="${ty + i * lh}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="900" font-size="${sz}" fill="#d62828" stroke="#2b211b" stroke-width="2" paint-order="stroke">${l}</text>`).join('');
+    if (subLines.length) s += subLines.map((l, i) => `<text x="${OUT_W / 2}" y="${ty + lines.length * lh + 20 + i * subLh}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="700" font-size="${subSz}" fill="#264653">${l}</text>`).join('');
+    return s;
+  }
   const openT = beats[0].T0;
   if (ST.titleCard || introDur || recapDur) {
     P.shot(0, openT, (c) => {
@@ -1819,7 +1896,7 @@ function build(cfg) {
       if (t < introDur) return F.card(t, introCard.text, introCard.sub ?? null, OUT_W, OUT_H);
       const t2 = t - introDur;
       if (t2 < recapDur) { const i = Math.min(recapLines.length - 1, Math.floor(t2 / recapEach)); return F.card(t2 - i * recapEach, recapTitle, recapLines[i], OUT_W, OUT_H); }
-      return ST.titleCard ? F.card(t2 - recapDur, ST.titleCard.text, ST.titleCard.sub, OUT_W, OUT_H) : `<rect width="${OUT_W}" height="${OUT_H}" fill="#000"/>`;
+      return ST.titleCard ? drawCharCard(ST.titleCard, t2 - recapDur, false) : `<rect width="${OUT_W}" height="${OUT_H}" fill="#000"/>`;
     }, undefined, 'title');
   }
   else P.shot(0, openT, () => `<rect width="${OUT_W}" height="${OUT_H}" fill="#000"/>`, undefined, 'lead');
@@ -1842,7 +1919,7 @@ function build(cfg) {
     } else if (b.transition) tin = b.transition === 'cut' ? undefined : { type: b.transition, d: 0.5 };
     P.shot(cutAt[k], k + 1 < beats.length ? cutAt[k + 1] : b.T1, (c) => drawBeat(b, c), tin, (b.insert ? 'insert' : b.shot) + (b.say ? ': ' + b.say.slice(0, 24) : ''));
   });
-  if (ST.endCard) P.shot(lastEnd, P.TOTAL, (c) => F.card(c.lt, ST.endCard.text, ST.endCard.sub ?? null, OUT_W, OUT_H), { type: 'dip', d: 1.0 }, 'end');
+  if (ST.endCard) P.shot(lastEnd, P.TOTAL, (c) => drawCharCard(ST.endCard, c.lt, true), { type: 'dip', d: 0.7 }, 'end');
   else if (P.TOTAL - lastEnd > 0.01) P.shot(lastEnd, P.TOTAL, () => `<rect width="${OUT_W}" height="${OUT_H}" fill="#000"/>`, { type: 'dip', d: Math.min(0.8, P.TOTAL - lastEnd) }, 'end');
   // music: one continuous bed per scene (merged when the mood repeats)
   let mood = null, m0 = 0;
@@ -2012,7 +2089,7 @@ function build(cfg) {
     .map(w => ({ t: w.t, s: A(w.s), e: A(w.e), spk: w.spk })));
   const narratorSub = P.subtitle;
   P.subtitle = (T) => {
-    const s0 = narratorSub(T); if (s0) return s0;
+    if (SPraw.bubbles !== false && !SPraw.subtitleStyle) { const s0 = narratorSub(T); if (s0) return s0; }
     for (let i = 0; i < P.SENTS.length; i++) {
       const q = P.SENTS[i], al = q.tag || skipLines.has(i) ? 0 : P.sentAlpha(i, T); if (!(al > 0)) continue;
       const b = beatOfSent[i];

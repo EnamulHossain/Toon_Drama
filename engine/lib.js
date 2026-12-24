@@ -696,7 +696,7 @@ function head(o, R, ex) {
 
 // -------------------------------------------------------------- the body ---
 const POSES = {
-  down: [8, 4], hold: [14, -70], point: [78, 88], pointing: [78, 88], wave: [140, 168], phone: [22, 168],
+  down: [8, 4], hold: [14, -70], point: [78, 88], pointing: [78, 88], wave: [140, 168], phone: [108, -134],
   akimbo: [40, -45], chin: [14, -150], pray: [18, -60], shrug: [55, 140], fold: [10, -80],
   crossed_arms: [16, -78], stretch: [152, 168], rub_eyes: [20, -155], present: [68, 74],
   watch: [26, -110], write: [24, -68], laptop: [18, -78],
@@ -1254,9 +1254,11 @@ function characterSideSvg(o, dir) {
   const shadow = lying ? groundShadowSvg({ ...o, shDx: -20 * sd + (o.shDx ?? 0) }, 120, 7, 0) : groundShadowSvg(o, 36 + Math.abs(rig.nx - rig.fx) * 0.12, 7, rig.jx * 0.5 * sd);
   let s = '';
   // ---- arms
-  const poseN = sd > 0 ? o.poseR : o.poseL, poseF = sd > 0 ? o.poseL : o.poseR, wN = o.rigArms ? 0 : 1;
+  const poseN = sd > 0 ? (o.poseR !== 'down' ? o.poseR : (o.poseN ?? o.poseR)) : (o.poseL !== 'down' ? o.poseL : (o.poseN ?? o.poseL));
+  const poseF = sd > 0 ? o.poseL : o.poseR, wN = o.rigArms ? 0 : 1;
   const angles = (pose, a1, a2) => {
     if (pose === 'down' || pose === undefined || !wN) return [a1, a2];
+    if (pose === 'phone') return [44, -158];
     const p = Array.isArray(pose) ? pose : (POSES[pose] ?? POSES.down);
     return [Math.abs(p[0]), Math.abs(p[1])];
   };

@@ -555,6 +555,19 @@ def F_dig(e):  # spade slicing damp soil + dirt clod thud + metallic scrape over
     scrape = np.sin(2 * np.pi * 1100 * tt + 2.5 * np.sin(2 * np.pi * 85 * tt)) * np.exp(-tt * 26.0) * 0.1
     add(fx, (soil + thud + scrape) * e.get('vol', 1) * 0.9, e['t0'])
 
+def F_beep(e):  # crisp 1000 Hz TV censor beep
+    d = float(e.get('dur', 0.38)); n = int(d * SR); tt = np.arange(n) / SR
+    ev = np.minimum(1.0, tt / 0.012) * np.minimum(1.0, (d - tt) / 0.02)
+    tone = (np.sin(2 * np.pi * 1000 * tt) * 0.75 + np.sin(2 * np.pi * 2000 * tt) * 0.12) * ev
+    add(fx, tone * e.get('vol', 1) * 0.95, e['t0'])
+
+def F_sms(e):  # bright double-chime SMS notification ("ting!")
+    d = 0.42; n = int(d * SR); tt = np.arange(n) / SR
+    c1 = np.sin(2 * np.pi * 1318.5 * tt) * np.exp(-tt * 14.0)
+    t2 = np.maximum(0.0, tt - 0.11)
+    c2 = np.where(tt >= 0.11, np.sin(2 * np.pi * 1760.0 * t2) * np.exp(-t2 * 11.0), 0.0)
+    add(fx, (c1 * 0.6 + c2 * 0.8) * e.get('vol', 1) * 0.9, e['t0'])
+
 FX = {'moo': F_moo, 'bleat': F_bleat, 'rooster': F_rooster, 'cluck': F_cluck, 'bark': F_bark, 'caw': F_caw, 'crow': F_caw, 'quack': F_quack,
       'meow': F_meow, 'roar': F_roar, 'howl': F_howl, 'neigh': F_neigh, 'bray': F_bray, 'trumpet': F_trumpet, 'oink': F_oink,
       'chirp_song': F_chirp_song, 'squawk': F_squawk, 'cuckoo': F_cuckoo, 'hoot': F_hoot, 'coo': F_coo, 'eagle_cry': F_eagle_cry,
@@ -564,7 +577,7 @@ FX = {'moo': F_moo, 'bleat': F_bleat, 'rooster': F_rooster, 'cluck': F_cluck, 'b
       'horn': F_horn, 'bell': F_bell, 'rickshaw_bell': F_bell, 'steps': F_steps, 'step_hit': F_step_hit, 'coins': F_coins, 'knock': F_knock, 'phone': F_phone,
       'heartbeat': F_heartbeat, 'click': F_click, 'pop': F_pop, 'stamp': F_stamp, 'stinger': F_stinger, 'slip': F_slip, 'brake_screech': F_slip, 'whoosh': F_whoosh,
       'bonk': F_bonk, 'thud': F_thud, 'thud_heavy': F_thud_heavy, 'dig': F_dig, 'zip': F_zip, 'twinkle': F_twinkle, 'boing': F_boing,
-      'bus_rev': F_bus_rev, 'door_creak': F_door_creak, 'crowd_gasp': F_crowd_gasp, 'crowd_laugh': F_crowd_laugh}
+      'bus_rev': F_bus_rev, 'door_creak': F_door_creak, 'crowd_gasp': F_crowd_gasp, 'crowd_laugh': F_crowd_laugh, 'beep': F_beep, 'sms': F_sms}
 
 for e in cue.get('sfx', []):
     typ = e['type']; layer = amb if typ in AMB else fx

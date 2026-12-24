@@ -14,7 +14,7 @@ const STAGE = ['cam_zoom_in', 'cam_zoom_out', 'cam_pan_left', 'cam_pan_right', '
 const POSTURE = { sit: 'sit', sit_down: 'sit', floor: 'floor', stand: 'stand', stand_up: 'stand', lie: 'lie', sleep: 'lie', wake: 'sit_up', sit_up: 'sit_up', kneel: 'kneel', kneel_one: 'kneel_one', kneel_sit: 'kneel_sit', squat: 'squat', sajda: 'sajda', ruku: 'ruku' };
 const BODY = ['enter', 'enter_left', 'enter_right', 'exit', 'exit_left', 'exit_right', 'walk', 'run', 'run_left', 'run_right', 'stagger', 'pace', 'come', 'away', 'backstep', 'walk_with', 'walk_hand', 'climb', 'descend', 'ascend', 'climb_out', 'step_up', 'push', 'pull', 'jump', 'fall', 'faint', 'lie_down', 'kneel_dig', 'grab_shoulder', 'pick', 'put', 'give', 'snatch', 'throw', 'hug', 'open_door', 'face', 'headload', 'unload', 'hold', 'carry', 'drop', 'look', 'turn', 'prop', 'then', 'wait',
   'ride', 'get_off', 'hold_child', 'put_down', 'shove', 'slap', 'fight', 'console', 'support', 'close_door'];
-const TOONFX = ['dust', 'speedlines', 'stars', 'impact', 'pop'];
+const TOONFX = ['dust', 'speedlines', 'stars', 'impact', 'pop', 'taka_eyes', 'ear_steam', 'censored'];
 const COMBO = ['bonk', 'crash', 'slip', 'chase', 'zip_out', 'chase_crowd', 'turn_away'];                                     // several verbs and effects in one word                                    // see toonfx.js
 const { DUETS, realTime } = require('./duets');                                                     // what two people do together: engine/duets.js
 const VERBS = new Set([...Object.keys(DUETS), ...EXPRS, ...GESTURES, ...STAGE, ...TOONFX, ...COMBO, ...Object.keys(POSTURE), ...BODY]);
