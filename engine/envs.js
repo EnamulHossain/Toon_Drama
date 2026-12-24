@@ -4646,6 +4646,182 @@ Object.assign(B, {
       },
     };
   },
+  // 22. কর্পোরেট ইন্টারভিউ বোর্ড রুম (৯:১৬ রিলস-অপ্টিমাইজড: ২-৩ জনের বোর্ড টেবিল, কাঁচের পার্টিশন, পলায়নরত/ক্লান্ত এমপ্লয়ি, "WE ARE A FAMILY" পোস্টার, ৯টার ঘড়ি ও ধোঁয়া ওঠা প্রিন্টার)
+  interview_board_room: (spec) => {
+    const fl = 990, sc = 1.52;
+    return {
+      floor: fl, sc, bw: W, indoor: true,
+      slots: [1280, 520, 1020, 1540],
+      draw: (c) => {
+        const T = c?.T ?? 0, lt = c?.lt ?? 0;
+        const es = c?.envState ?? {};
+        const panicRun = !!es.panicRun;
+        const familyGlow = !!es.familyGlow;
+        const familyBroken = !!es.familyBroken;
+        // Seats: Siam on left (520), 3-seat Interview Board behind long desk on right (1020, 1280, 1540)
+        L.ANCHOR.add('seat', { type: 'chair', x: 520, y: fl, h: 108 });
+        L.ANCHOR.add('seat', { type: 'chair', x: 1020, y: fl, h: 112 });
+        L.ANCHOR.add('seat', { type: 'chair', x: 1280, y: fl, h: 114 });
+        L.ANCHOR.add('seat', { type: 'chair', x: 1540, y: fl, h: 112 });
+        L.ANCHOR.add('door', { x: 175, y: fl, w: 165, h: 390, col: '#4a5568', leaves: 1 });
+
+        let s = roomShell(W, '#e2e6ec', '#ccd3dc', '#c9b394', '#a89070', 790);
+        // Overscan walls & floor so camera drift/shake never reveals blank edge
+        s = rect(-320, -40, W + 640, 830, '#e2e6ec', { stroke: 'none' })
+          + rect(-320, 790, W + 640, 320, '#c9b394', { stroke: 'none' })
+          + s;
+        // Subtle dado rail & corporate slate lower wall
+        s += rect(-320, 575, W + 640, 215, '#cfd6df', { stroke: 'none' }) + rect(-320, 568, W + 640, 12, '#8d99ae', { sw: 2 });
+
+        // Visual office chairs behind Siam & Board members (drawn behind actors)
+        const drawOfficeChair = (cx, col) => g(
+          shadowEll(0, 8, 56, 12)
+          + line(0, -108, 0, -16, { stroke: '#2b2d42', sw: 11 })
+          + path('M -44 2 L 0 -18 L 44 2', 'none', { stroke: '#2b2d42', sw: 7 })
+          + circ(-44, 5, 6, '#1d232a', { sw: 2 }) + circ(44, 5, 6, '#1d232a', { sw: 2 }) + circ(0, 7, 6, '#1d232a', { sw: 2 })
+          + rect(-48, -225, 96, 122, col, { rx: 18, sw: 3, stroke: '#2b211b' })
+          + rect(-54, -122, 108, 22, '#2b2d42', { rx: 6, sw: 2.6, stroke: '#2b211b' }),
+          `translate(${cx} ${fl})`
+        );
+        s += drawOfficeChair(520, '#3a4a5e');
+        s += drawOfficeChair(1020, '#2b2d42');
+        s += drawOfficeChair(1280, '#1d3557');
+        s += drawOfficeChair(1540, '#2b2d42');
+
+        // Left Office Door (for Siam's exit)
+        s += rect(86, 588, 178, 402, '#2b2d42', { sw: 3 })
+          + rect(96, 600, 158, 390, '#4a5568', { sw: 2.6 })
+          + rect(118, 632, 114, 156, '#b8d8e8', { sw: 2.2 })
+          + line(130, 646, 200, 770, { stroke: '#ffffff', sw: 4, op: 0.35 })
+          + circ(232, 795, 7, '#ffd166', { sw: 2 })
+          + rect(132, 538, 86, 30, '#1d3557', { sw: 2, rx: 4 }) + text(175, 559, 'EXIT', { size: 17, fill: '#f1faee' });
+
+        // Helper: Frosted Glass Partition Bays (left behind Siam: 340..845, right: 1465..1875)
+        const drawGlassBay = (gx, gw, idx) => {
+          let b = rect(gx, 120, gw, 420, '#cbe2ee', { sw: 3.5, stroke: '#2b2d42' });
+          // Blurred office desks & monitors behind glass
+          const desks = idx === 0 ? [gx + 95, gx + 295] : [gx + 90, gx + 260];
+          for (const dx of desks) {
+            b += rect(dx - 55, 430, 110, 108, '#95a7b8', { sw: 1.5, op: 0.55 })
+              + rect(dx - 28, 365, 58, 42, '#5c6b7a', { sw: 1.5, rx: 3, op: 0.65 })
+              + rect(dx - 22, 371, 46, 30, '#a8dadc', { stroke: 'none', op: 0.55 });
+            if (!panicRun) {
+              // Tired slumped employee holding head in frustration
+              const bob = Math.sin(T * 1.8 + dx) * 2.5;
+              b += path(`M ${dx - 22} 430 Q ${dx} 388 ${dx + 22} 430 Z`, '#6c757d', { stroke: 'none', op: 0.55 })
+                + circ(dx, 376 + bob, 16, '#8d99ae', { stroke: 'none', op: 0.62 })
+                + path(`M ${dx - 16} 395 L ${dx - 14} 372 M ${dx + 16} 395 L ${dx + 14} 372`, 'none', { stroke: '#6c757d', sw: 4, op: 0.55 });
+            }
+          }
+          if (panicRun && idx === 0) {
+            // 3 panicked cartoon employees sprinting left toward the exit behind the glass!
+            for (let e = 0; e < 3; e++) {
+              const rx = gx + gw - 55 - ((lt * 210 + e * 145) % (gw - 40));
+              const ry = 430 + Math.abs(Math.sin(T * 14 + e * 1.7)) * -14;
+              const col = ['#e63946', '#1d3557', '#457b9d'][e];
+              b += g(
+                path('M -12 0 L -22 34 M 12 0 L 24 30', 'none', { stroke: '#2b2d42', sw: 5 })
+                + rect(-14, -44, 28, 46, col, { rx: 6, sw: 2, op: 0.82 })
+                + circ(0, -60, 14, '#f0c38e', { sw: 2, op: 0.88 })
+                + path('M -12 -32 L -28 -52 M 12 -32 L 28 -48', 'none', { stroke: '#2b2d42', sw: 4 })
+                + text(0, -82, '!', { size: 22, fill: '#e63946' }),
+                `translate(${rx.toFixed(1)} ${ry.toFixed(1)})`
+              );
+            }
+          }
+          // Glass frosting veil + vertical aluminum mullions + diagonal reflections
+          b += rect(gx, 120, gw, 420, '#e8f4f8', { stroke: 'none', op: 0.28 });
+          for (let mx = gx + Math.round(gw / 3); mx < gx + gw - 30; mx += Math.round(gw / 3)) {
+            b += line(mx, 120, mx, 540, { stroke: '#4a5568', sw: 4 });
+          }
+          b += line(gx + 30, 150, gx + 120, 490, { stroke: '#ffffff', sw: 10, op: 0.22 })
+            + line(gx + 65, 150, gx + 155, 490, { stroke: '#ffffff', sw: 5, op: 0.16 })
+            + rect(gx, 120, gw, 420, 'none', { sw: 5, stroke: '#2b2d42' });
+          return b;
+        };
+        s += drawGlassBay(340, 505, 0);
+        s += drawGlassBay(1465, 410, 1);
+
+        // Center Accent Wall Behind Interview Board (x: 865..1445)
+        s += rect(865, 95, 580, 465, '#d5dce4', { sw: 3, stroke: '#8d99ae' });
+
+        // Wall Clock stuck at 9:00 PM (x: 965, y: 210)
+        s += circ(965, 210, 52, '#2b2d42', { sw: 3 }) + circ(965, 210, 44, '#fffdf7', { sw: 2 })
+          + line(965, 210, 940, 210, { stroke: '#1d3557', sw: 5 })   // hour hand -> 9
+          + line(965, 210, 965, 174, { stroke: '#e63946', sw: 3.2 }) // minute hand -> 12
+          + circ(965, 210, 4, '#2b2d42', { stroke: 'none' })
+          + text(965, 240, '9:00 PM', { size: 13, fill: '#e63946' });
+
+        // Framed Hypocritical Poster: "WE ARE A FAMILY ❤️" (No Overtime) at x: 1085..1410, y: 125..335
+        if (familyGlow) {
+          const gl = 0.55 + 0.35 * Math.sin(T * 7);
+          s += rect(1073, 113, 349, 234, '#ffd166', { rx: 12, stroke: 'none', op: gl * 0.45 });
+        }
+        if (familyBroken) {
+          const st = Math.sin(T * 18) > 0 ? '#e63946' : '#1d3557';
+          s += rect(1073, 113, 349, 234, st, { rx: 12, stroke: 'none', op: 0.45 });
+        }
+        s += rect(1085, 125, 325, 210, '#5a3820', { sw: 4, rx: 6 })
+          + rect(1099, 139, 297, 182, familyBroken ? '#ffe3e3' : '#fffdf5', { sw: 2 })
+          + text(1248, 186, 'WE ARE A', { size: 30, fill: '#1d3557' })
+          + text(1248, 234, 'FAMILY', { size: 42, fill: '#e63946' })
+          + path('M 1248 270 C 1248 260 1234 252 1226 260 C 1218 268 1234 282 1248 292 C 1262 282 1278 268 1270 260 C 1262 252 1248 260 1248 270 Z', familyBroken ? '#5c6b7a' : '#e63946', { sw: 2 })
+          + text(1248, 312, '* No Overtime *', { size: 15, fill: '#6c757d' });
+        if (familyBroken) {
+          s += path('M 1230 142 L 1252 195 L 1222 238 L 1258 318', 'none', { stroke: '#2b211b', sw: 4 });
+        }
+
+        // Tall Office Plant on far right
+        s += rect(1785, 710, 62, 82, '#8d5b3e', { sw: 2.5 })
+          + path('M 1816 710 Q 1775 615 1795 550 Q 1825 615 1816 710 Z M 1816 710 Q 1858 625 1848 560 Q 1818 625 1816 710 Z', '#2d6a4f', { sw: 2 });
+
+        return s + extras(spec.extras, c, { y: 950, xs: [360, 1730], s: 0.9 });
+      },
+      fg: (c) => {
+        const T = c?.T ?? 0;
+        const st = c?.st ?? {};
+        const anyBoardSit = !st || ['hr', 'co1', 'co2'].some(id => st[id]?.vis && st[id]?.sit) || Object.values(st).some(s => s.vis && s.sit && s.x >= 860);
+        if (!anyBoardSit) return '';
+        const dy = fl - 150, dh = 158;
+        let f = shadowEll(1290, fl + 8, 435, 14)
+          + rect(845, dy, 890, 24, '#5a3820', { sw: 2.8, rx: 4 })
+          + rect(860, dy + 24, 860, dh - 24, '#3e2718', { sw: 2.6 })
+          + rect(885, dy + 42, 810, dh - 58, 'none', { stroke: '#2b1a10', sw: 2 });
+
+        // Old Smoking Printer on left corner of board desk ("ERROR: PAPER JAM")
+        const px = 865, py = dy - 66;
+        f += rect(px, py + 16, 104, 50, '#adb5bd', { sw: 2.4, rx: 4 })
+          + rect(px + 12, py, 80, 18, '#ced4da', { sw: 2, rx: 3 })
+          + path(`M ${px + 24} ${py + 16} L ${px + 28} ${py - 14} L ${px + 74} ${py - 8} L ${px + 72} ${py + 16} Z`, '#fffdf7', { sw: 2 }) // crooked jammed paper
+          + rect(px + 14, py + 28, 76, 14, '#1d232a', { sw: 1.5, rx: 2 })
+          + circ(px + 86, py + 52, 4.5, Math.sin(T * 8) > 0 ? '#e63946' : '#7a1c24', { stroke: 'none' })
+          + text(px + 52, py + 39, 'PAPER JAM', { size: 9, fill: '#ff595e' });
+        for (let i = 0; i < 3; i++) {
+          const smY = py - 18 - ((T * 28 + i * 16) % 44);
+          const smX = px + 52 + Math.sin(T * 3 + i * 2) * 8;
+          f += circ(smX, smY, 7 + i * 2, '#9ca3af', { stroke: 'none', op: 0.48 });
+        }
+
+        // Co-interviewer notepads & folders
+        f += rect(990, dy - 8, 64, 10, '#f1faee', { sw: 1.8 })
+          + rect(1505, dy - 8, 68, 10, '#4ea8de', { sw: 1.8 });
+
+        // HR Manager Coffee Mug with gentle steam
+        f += rect(1135, dy - 30, 26, 30, '#e63946', { sw: 2.2, rx: 4 })
+          + path(`M 1161 ${dy - 24} Q 1172 ${dy - 15} 1161 ${dy - 6}`, 'none', { stroke: '#e63946', sw: 3 })
+          + path(`M 1144 ${dy - 36} q 4 -9 0 -18 M 1152 ${dy - 38} q -4 -9 0 -18`, 'none', { stroke: '#f8f9fa', sw: 2.2, op: 0.65 });
+
+        // "HR MANAGER" Nameplate directly in front of HR (x: 1215..1345)
+        f += path(`M 1212 ${dy} L 1222 ${dy - 32} L 1338 ${dy - 32} L 1348 ${dy} Z`, '#1d3557', { sw: 2.4 })
+          + rect(1224, dy - 26, 112, 20, '#ffd166', { sw: 1.2, rx: 2 })
+          + text(1280, dy - 11, 'HR MANAGER', { size: 13, fill: '#1d232a' });
+
+        // Siam's CV folder on desk in front of HR
+        f += rect(1375, dy - 10, 88, 12, '#4ea8de', { sw: 2, rx: 2 }) + rect(1382, dy - 14, 74, 5, '#ffffff', { sw: 1.4 });
+        return f;
+      },
+    };
+  },
   // Pure / hybrid raster image background location (supports PNG/JPG/WebP layers: bg, mid, fg, pitFg)
   image: (spec) => {
     const bw = Number(spec.width ?? spec.bw ?? W);
@@ -4711,6 +4887,7 @@ const DECOR = {
   hospital_ward: () => '',
   pc_hospital_icu: () => '',
   pc_service_center: () => '',
+  interview_board_room: () => '',
 };
 // Generic set dressing for every other indoor location: one framed picture on the back wall and a potted plant on the floor at the edge.
 // Shared set dressing for plain indoor rooms: a framed picture, a potted plant, a woven rug on the floor and a small wall shelf with jars. Drawn behind characters.

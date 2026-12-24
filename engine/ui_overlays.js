@@ -133,6 +133,13 @@ function baseSizeOf(t) {
     case 'symbol': return [104, 104];
     case 'card': return t.fullscreen ? [0, 0] : [t.w ?? 680, t.h ?? 240];
     case 'sticker': return [t.w ?? 400, t.h ?? 280];
+    case 'flashback_bubble': return [t.w ?? 520, t.h ?? 360];
+    case 'skill_pile': return [t.w ?? 640, t.h ?? 420];
+    case 'parachute_money': return [t.w ?? 520, t.h ?? 340];
+    case 'air_dinner': return [t.w ?? 660, t.h ?? 390];
+    case 'family_hearts': return [0, 0];
+    case 'robot_shutdown': return [t.w ?? 620, t.h ?? 420];
+    case 'superman_stamp': return [t.w ?? 640, t.h ?? 340];
     case 'siren': return [0, 0];
     default: return [0, 0];
   }
@@ -338,7 +345,10 @@ function renderTemplate(t, W, H, lt, T, dur, safeCtx) {
       } else {
         const hw = bw / 2, hh = bh / 2;
         o += rect(-hw, -hh, bw, bh, bg, { rx: 24, sw: 6, stroke: border });
-        o += text(0, 12, String(t.text ?? ''), { size: 38, fill: t.textColor ?? '#fff' });
+        o += text(0, 12, String(t.text ?? t.title ?? ''), { size: 36, fill: t.textColor ?? '#fff' });
+        if (t.tag) {
+          o += g(rect(-68, -18, 136, 36, t.tagColor ?? '#e63946', { rx: 12, sw: 3.5, stroke: INK }) + text(0, 8, String(t.tag), { size: 20, fill: '#fff' }), `translate(${hw - 94} ${-hh}) rotate(9)`);
+        }
       }
       svg = g(o, `translate(${x} ${y}) rotate(${tilt.toFixed(1)}) scale(${(ps * sc).toFixed(3)})`, { op });
       break;
@@ -601,6 +611,234 @@ function renderTemplate(t, W, H, lt, T, dur, safeCtx) {
       break;
     }
 
+    case 'flashback_bubble': {
+      // Thought bubble: little school-uniform Siam wearing oversized blazer & tie with briefcase
+      const hw = bw / 2, hh = bh / 2;
+      const step = Math.sin(T * 11) * 10;
+      let o = circ(-hw + 52, hh + 38, 13, '#fffdf5', { sw: 4, stroke: INK })
+        + circ(-hw + 82, hh + 16, 20, '#fffdf5', { sw: 4.5, stroke: INK });
+      o += rect(-hw, -hh, bw, bh, '#fffdf5', { rx: 48, sw: 6, stroke: INK });
+      o += rect(-hw + 20, -hh + 16, bw - 40, 44, '#4ea8de', { rx: 20, sw: 3, stroke: INK })
+        + text(0, -hh + 47, String(t.title ?? 'SSC-র আগেই অফিস?!'), { size: 26, fill: '#fff' });
+      // Mini office building silhouette on right
+      o += rect(86, -42, 92, 128, '#cbd5e1', { sw: 3, rx: 4 }) + rect(102, -24, 24, 22, '#4ea8de', { sw: 2 }) + rect(138, -24, 24, 22, '#4ea8de', { sw: 2 })
+        + rect(102, 10, 24, 22, '#4ea8de', { sw: 2 }) + rect(138, 10, 24, 22, '#4ea8de', { sw: 2 })
+        + rect(116, 52, 34, 34, '#1d3557', { sw: 2 });
+      // Little school-uniform Siam in oversized suit coat + crooked tie + briefcase walking right
+      const walkX = -110 + ((u * 55) % 130);
+      o += g(
+        path(`M -10 42 L ${-18 + step} 82 M 10 42 L ${18 - step} 82`, 'none', { stroke: '#1d232a', sw: 8 })
+        + rect(-26, -6, 52, 54, '#1d3557', { rx: 10, sw: 3.5 }) // oversized blazer
+        + path('M -8 -6 L 8 -6 L 0 18 Z', '#f1faee', { sw: 2 }) // white school shirt collar
+        + path('M -4 4 L 4 4 L 7 34 L 0 42 L -7 34 Z', '#e63946', { sw: 2 }) // big red tie
+        + circ(0, -32, 22, '#f0c38e', { sw: 3.2 }) // kid head
+        + path('M -22 -36 Q 0 -62 22 -36 Q 10 -46 -22 -36 Z', '#1d232a', { sw: 2 }) // hair
+        + circ(-8, -32, 3, INK, { stroke: 'none' }) + circ(8, -32, 3, INK, { stroke: 'none' })
+        + rect(22, 26, 36, 26, '#7f4f24', { rx: 4, sw: 2.8 }) + path('M 33 26 L 33 19 L 47 19 L 47 26', 'none', { stroke: INK, sw: 2.5 }),
+        `translate(${walkX.toFixed(1)} 10)`
+      );
+      o += text(-20, hh - 22, String(t.sub ?? 'বয়স: ১৬  •  অভিজ্ঞতা: ৫ বছর!'), { size: 22, fill: '#d62828' });
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
+    case 'skill_pile': {
+      // Sequential heavy skill icons piling up + office printer slamming down on top!
+      const items = [
+        { tag: 'Ps', label: 'Photoshop', col: '#001e36', fg: '#31a8ff', at: 0.1 },
+        { tag: 'Pr', label: 'Premiere Pro', col: '#1b0030', fg: '#ea77ff', at: 1.3 },
+        { tag: '</>', label: 'React / Web', col: '#0b192c', fg: '#00f5d4', at: 2.5 },
+        { tag: 'AD', label: 'Marketing', col: '#e63946', fg: '#ffd166', at: 3.7 },
+        { tag: 'FIX', label: 'Printer Repair', col: '#4a5568', fg: '#ffffff', at: 4.9 },
+      ];
+      let o = '';
+      const baseY = 128;
+      items.forEach((it, idx) => {
+        if (u < it.at) return;
+        const p = clamp((u - it.at) / 0.24, 0, 1);
+        const dropY = (baseY - idx * 54) - (1 - eio(p)) * 180;
+        const tilt = (idx % 2 ? -1 : 1) * (2.5 + idx * 0.6);
+        o += g(
+          rect(-145, -24, 290, 48, it.col, { rx: 12, sw: 4, stroke: INK })
+          + rect(-134, -17, 56, 34, it.fg, { rx: 7, sw: 2, stroke: INK })
+          + text(-106, 8, it.tag, { size: 20, fill: '#0e0b08' })
+          + text(32, 9, it.label, { size: 24, fill: '#ffffff' }),
+          `translate(0 ${dropY.toFixed(1)}) rotate(${tilt.toFixed(1)})`
+        );
+      });
+      // Heavy Smoking Printer slams onto the top of the stack at t=5.3s
+      const pAt = t.printerAt ?? 5.3;
+      if (u >= pAt) {
+        const pp = clamp((u - pAt) / 0.25, 0, 1);
+        const py = (baseY - items.length * 54 - 16) - (1 - eio(pp)) * 220;
+        const shk = pp >= 1 && (u - pAt) < 0.7 ? Math.sin(T * 45) * 6 : 0;
+        o += g(
+          rect(-110, -40, 220, 74, '#adb5bd', { rx: 10, sw: 5, stroke: INK })
+          + rect(-78, -62, 156, 26, '#ced4da', { rx: 5, sw: 3.5, stroke: INK })
+          + rect(-60, -24, 120, 22, '#1d232a', { rx: 4, sw: 2 })
+          + text(0, -7, 'PAPER JAM!', { size: 15, fill: '#ff4d6d' })
+          + circ(82, 14, 7, Math.sin(T * 12) > 0 ? '#e63946' : '#7a1c24', { stroke: 'none' }),
+          `translate(${shk.toFixed(1)} ${py.toFixed(1)}) rotate(-3)`
+        );
+      }
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
+    case 'parachute_money': {
+      // Big ৳১২,০০০ banner + tiny ৳৫০০ note floating down on a parachute
+      const sway = Math.sin(T * 3.2) * 18;
+      const drop = clamp(u / 3.5, 0, 1) * 70 - 30;
+      let o = rect(-220, -155, 440, 92, '#1d3557', { rx: 22, sw: 6, stroke: '#ffd166' })
+        + text(0, -96, String(t.title ?? 'শুরুতে: ৳১২,০০০'), { size: 42, fill: '#ffd166' });
+      // Parachute + ৳৫০০ note
+      o += g(
+        path('M -56 -20 C -56 -78 56 -78 56 -20 Z', '#e63946', { sw: 4, stroke: INK })
+        + path('M -24 -20 C -24 -70 24 -70 24 -20 Z', '#fffdf5', { sw: 3, stroke: INK })
+        + line(-48, -20, -14, 28, { stroke: INK, sw: 2.5 })
+        + line(48, -20, 14, 28, { stroke: INK, sw: 2.5 })
+        + line(0, -20, 0, 28, { stroke: INK, sw: 2.2 })
+        + rect(-54, 28, 108, 48, '#2a9d8f', { rx: 8, sw: 4, stroke: INK })
+        + text(0, 61, String(t.bonus ?? '+৳৫০০'), { size: 28, fill: '#ffd166' }),
+        `translate(${sway.toFixed(1)} ${(45 + drop).toFixed(1)}) rotate(${(sway * 0.4).toFixed(1)})`
+      );
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
+    case 'air_dinner': {
+      // Salary calculator breakdown + empty plate with spoon scooping invisible air
+      const hw = bw / 2, hh = bh / 2;
+      const scoop = Math.sin(T * 5.2) * 18;
+      let o = rect(-hw, -hh, bw, bh, '#1d232a', { rx: 28, sw: 6, stroke: '#ffd166' })
+        + rect(-hw + 22, -hh + 18, bw - 44, 118, '#0b0f17', { rx: 16, sw: 3, stroke: '#4ea8de' })
+        + text(0, -hh + 58, 'স্যালারি: ৳১২,০০০  −  মেস: ৳১০,০০০', { size: 27, fill: '#f1faee' })
+        + text(0, -hh + 112, '=  বাকি: মাত্র ৳২,০০০!', { size: 38, fill: '#ff4d6d' });
+      // Empty plate + spoon
+      o += g(
+        ell(0, 48, 132, 34, '#e2e8f0', { sw: 5, stroke: INK })
+        + ell(0, 44, 92, 22, '#f8fafc', { sw: 2.5, stroke: '#94a3b8' })
+        + text(0, 50, 'বাতাস (AIR)', { size: 20, fill: '#94a3b8' })
+        + g(
+          line(-34, 0, 12, 0, { stroke: INK, sw: 8 }) + line(-34, 0, 12, 0, { stroke: '#cbd5e1', sw: 4 })
+          + ell(24, 0, 18, 11, '#e2e8f0', { sw: 3, stroke: INK }),
+          `translate(${(-45 + scoop).toFixed(1)} ${(8 - Math.abs(scoop) * 0.6).toFixed(1)}) rotate(${(-18 + scoop * 0.6).toFixed(1)})`
+        )
+        + text(0, 124, String(t.footer ?? '২,০০০ টাকায় কি বাতাস খাবো?!'), { size: 30, fill: '#ffd166' }),
+        'translate(0 36)'
+      );
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
+    case 'family_hearts': {
+      // Fake floating pink hearts OR broken hearts + flashing red siren strobes
+      const isShatter = t.mode === 'shatter';
+      let o = '';
+      if (isShatter) {
+        const pulse = 0.22 + 0.16 * Math.abs(Math.sin(T * 10));
+        o += `<rect x="0" y="0" width="${W}" height="${H}" fill="#e63946" opacity="${pulse.toFixed(3)}" pointer-events="none"/>`;
+      }
+      const spots = [[170, 310], [890, 340], [210, 620], [870, 660], [540, 220]];
+      spots.forEach(([hx, hy], idx) => {
+        const dy = Math.sin(T * 2.8 + idx * 1.4) * 18;
+        const rot = Math.sin(T * 2.2 + idx) * 10;
+        if (!isShatter) {
+          o += g(
+            path('M 0 18 C -28 -2 -32 -28 -12 -32 C -2 -34 0 -18 0 -18 C 0 -18 2 -34 12 -32 C 32 -28 28 -2 0 18 Z', '#ff758f', { sw: 3.5, stroke: INK }),
+            `translate(${hx} ${(hy + dy).toFixed(1)}) rotate(${rot.toFixed(1)}) scale(1.25)`
+          );
+        } else {
+          // Broken heart half + spinning siren beacon
+          const col = idx % 2 === 0 ? '#e63946' : '#ffd166';
+          o += g(
+            rect(-28, -22, 56, 44, col, { rx: 14, sw: 4, stroke: INK })
+            + text(0, 9, '!', { size: 34, fill: INK }),
+            `translate(${hx} ${(hy + dy).toFixed(1)}) scale(${(1 + 0.12 * Math.sin(T * 12 + idx)).toFixed(2)})`
+          );
+        }
+      });
+      if (isShatter) {
+        o += g(
+          rect(-290, -40, 580, 80, '#d62828', { rx: 20, sw: 5, stroke: '#fffdf5' })
+          + text(0, 14, String(t.banner ?? 'শুক্রবারও অফিস! NO OVERTIME!'), { size: 32, fill: '#ffffff' }),
+          `translate(${W / 2} 150)`
+        );
+      }
+      return { svg: o, box: null };
+    }
+
+    case 'robot_shutdown': {
+      // 2D Cartoon Robot receives ৳12,000 electricity bill, pulls its own plug & shuts down!
+      const hw = bw / 2, hh = bh / 2;
+      const pullAt = 1.6;
+      const shut = u >= pullAt;
+      const p = shut ? clamp((u - pullAt) / 0.5, 0, 1) : 0;
+      const slump = p * 26, tilt = p * 14;
+      let o = rect(-hw, -hh, bw, bh, '#0f172a', { rx: 30, sw: 6, stroke: shut ? '#e63946' : '#00f5d4' });
+      // Wall socket on right + cable
+      o += rect(hw - 76, -12, 46, 62, '#e2e8f0', { rx: 8, sw: 3, stroke: INK })
+        + circ(hw - 53, 12, 5, INK, { stroke: 'none' }) + circ(hw - 53, 28, 5, INK, { stroke: 'none' });
+      const plugX = shut ? hw - 135 : hw - 68;
+      const plugY = shut ? 74 : 20;
+      o += path(`M -40 42 Q 40 ${shut ? 105 : 75} ${plugX - 18} ${plugY}`, 'none', { stroke: '#64748b', sw: 7 })
+        + rect(plugX - 18, plugY - 12, 26, 24, '#e63946', { rx: 4, sw: 3, stroke: INK })
+        + line(plugX + 8, plugY - 6, plugX + 20, plugY - 6, { stroke: '#cbd5e1', sw: 4 })
+        + line(plugX + 8, plugY + 6, plugX + 20, plugY + 6, { stroke: '#cbd5e1', sw: 4 });
+      // Cartoon Robot
+      o += g(
+        line(0, -96, 0, -126, { stroke: '#94a3b8', sw: 5 })
+        + circ(0, -132, 9, shut ? '#475569' : '#00f5d4', { sw: 2.5, stroke: INK })
+        + rect(-54, -96, 108, 72, '#94a3b8', { rx: 14, sw: 4, stroke: INK })
+        + rect(-40, -82, 80, 44, '#0b0f17', { rx: 8, sw: 2 })
+        + (shut
+          ? text(-18, -50, 'X', { size: 28, fill: '#e63946' }) + text(18, -50, 'X', { size: 28, fill: '#e63946' })
+          : circ(-18, -60, 8, '#00f5d4', { stroke: 'none' }) + circ(18, -60, 8, '#00f5d4', { stroke: 'none' }))
+        + rect(-64, -18, 128, 96, '#cbd5e1', { rx: 16, sw: 4, stroke: INK })
+        + rect(-42, 4, 84, 48, '#1e293b', { rx: 8, sw: 2.5 })
+        + text(0, 35, shut ? 'OFF' : '100%', { size: 22, fill: shut ? '#e63946' : '#00f5d4' }),
+        `translate(-70 ${(18 + slump).toFixed(1)}) rotate(${tilt.toFixed(1)})`
+      );
+      // ৳12,000 Electricity Bill Card on top-left
+      o += g(
+        rect(-105, -42, 210, 84, '#fffdf5', { rx: 10, sw: 4, stroke: '#e63946' })
+        + text(0, -8, 'কারেন্ট বিল', { size: 22, fill: '#1d232a' })
+        + text(0, 26, '৳১২,০০০!', { size: 32, fill: '#d62828' }),
+        'translate(-185 -112) rotate(-8)'
+      );
+      if (shut) {
+        o += rect(-210, hh - 62, 420, 48, '#e63946', { rx: 24, sw: 4, stroke: '#fffdf5' })
+          + text(0, hh - 28, 'SHUTTING DOWN...', { size: 28, fill: '#ffffff' });
+      }
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
+    case 'superman_stamp': {
+      // Job circular with FRESHER crossed out in red and SUPERMAN stamped on top!
+      const hw = bw / 2, hh = bh / 2;
+      const slashP = clamp((u - 0.3) / 0.35, 0, 1);
+      const stampP = clamp((u - 0.7) / 0.22, 0, 1);
+      let o = rect(-hw, -hh, bw, bh, '#fffdf5', { rx: 24, sw: 6, stroke: INK })
+        + rect(-hw, -hh, bw, 58, '#1d3557', { rx: 20, sw: 0 }) + rect(-hw, -hh + 34, bw, 24, '#1d3557', { sw: 0 })
+        + text(0, -hh + 40, 'JOB CIRCULAR : NEXT TIME', { size: 26, fill: '#ffd166' })
+        + text(0, -18, 'REQUIRED:  FRESHER', { size: 42, fill: '#64748b' });
+      if (slashP > 0) {
+        const x2 = 28 + 185 * slashP;
+        o += line(26, -34, x2, -28, { stroke: '#d62828', sw: 9 });
+      }
+      if (stampP > 0) {
+        const scS = 1.65 - 0.65 * back(stampP);
+        o += g(
+          rect(-195, -42, 390, 84, '#d62828', { rx: 14, sw: 5, stroke: '#ffd166' })
+          + text(0, 18, 'SUPERMAN!', { size: 50, fill: '#ffd166' }),
+          `translate(0 74) rotate(-5) scale(${scS.toFixed(3)})`
+        );
+      }
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
     default: return { svg: '', box: null };
   }
   return { svg, box };
@@ -620,6 +858,6 @@ function drawOverlays(specs, W, H, lt, T, dur, safeCtx = {}) {
   return out;
 }
 
-const TEMPLATES = ['badge', 'meter', 'stamp', 'counter', 'converter', 'radar', 'chat_popup', 'card', 'sticker', 'alert_btn', 'avatar_box', 'symbol', 'siren'];
+const TEMPLATES = ['badge', 'meter', 'stamp', 'counter', 'converter', 'radar', 'chat_popup', 'card', 'sticker', 'alert_btn', 'avatar_box', 'symbol', 'siren', 'flashback_bubble', 'skill_pile', 'parachute_money', 'air_dinner', 'family_hearts', 'robot_shutdown', 'superman_stamp'];
 
 module.exports = { drawOverlays, renderTemplate, resolveSpec, placeSafe, hackerAvatar, iconSvg, PRESETS, TEMPLATES };

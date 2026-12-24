@@ -1251,7 +1251,7 @@ function build(cfg) {
         }
       }
       if (x.type === 'write') { ov.poseL = 'hold'; ov.poseR = [24 + 5 * Math.sin(c.T * 9), -68]; ov.propHand = 'C'; ov.propSvg = held('notebook'); ov.lookY = 0.55; }
-      if (x.type === 'present') { ov[arm] = 'present'; ov[arm === 'poseL' ? 'handL' : 'handR'] = 'open_palm'; }
+      if (x.type === 'present') { ov[gPose] = 'present'; ov[gHand] = 'open_palm'; }
       if (x.type === 'think') { ov.poseR = 'chin'; ov.headTilt = -5; ov.lookY = -0.35; }
       if (x.type === 'rub_eyes') { ov.poseR = [20, -155 + 6 * Math.sin(c.T * 8)]; ov.lidAdd = 0.5; }
       if (x.type === 'stretch') { ov.poseL = 'stretch'; ov.poseR = 'stretch'; ov.headDy = -4; ov.lidAdd = 0.35; }
@@ -1266,14 +1266,14 @@ function build(cfg) {
       if (x.type === 'hand' && x.arg) {
         const hp = x.arg;
         if (hp === 'crossed_arms') { ov.poseL = 'crossed_arms'; ov.poseR = 'crossed_arms'; }
-        else if (hp === 'pointing') { ov[arm] = 'point'; ov[arm === 'poseL' ? 'handL' : 'handR'] = 'pointing'; }
+        else if (hp === 'pointing') { ov[gPose] = 'point'; ov[gHand] = 'pointing'; }
         else if (hp === 'holding_cup') { ov.poseL = 'hold'; ov.poseR = 'hold'; ov.propHand = 'C'; ov.propSvg = ov.propSvg ?? held('tea_cup', propOpts('tea_cup')); }
         else if (hp === 'holding_phone') { ov.poseR = 'hold'; ov.propHand = 'R'; ov.propSvg = ov.propSvg ?? held('smartphone', { lit: true }); }
         else if (hp === 'holding_book') { ov.poseL = 'hold'; ov.poseR = 'hold'; ov.propHand = 'C'; ov.propSvg = ov.propSvg ?? held('open_book'); }
         else { ov.handL = hp; ov.handR = hp; if (hp === 'open_palm') ov.poseR = 'present'; if (hp === 'fist') ov.poseR = [28, -50]; }
       }
       if (x.type === 'clap') { const q = Math.abs(Math.sin(c.T * 11)); ov.poseL = [26 + 14 * q, -84 - 6 * q]; ov.poseR = [26 + 14 * q, -84 - 6 * q]; ov.handL = ov.handR = 'flat'; }
-      if (x.type === 'raise_hand') { ov[arm] = [160, 174]; ov[arm === 'poseL' ? 'handL' : 'handR'] = 'open_palm'; }
+      if (x.type === 'raise_hand') { ov[gPose] = [160, 174]; ov[gHand] = 'open_palm'; }
       if (x.type === 'raise_hands') { ov.poseL = [150, 170]; ov.poseR = [150, 170]; }
       if (x.type === 'akimbo') { ov.poseL = 'akimbo'; ov.poseR = 'akimbo'; }
       if (x.type === 'shrug') { const q = Math.sin(Math.PI * clamp((lt - (x.t0 ?? 0)) / 1.3)); ov.poseL = [12 + 22 * q, 8 + 72 * q]; ov.poseR = [12 + 22 * q, 8 + 72 * q]; ov.headTilt = 6 * q; }
@@ -1603,7 +1603,7 @@ function build(cfg) {
       const drawHalf = (id, locName, sideIdx) => {
         const lk = locName && locs[locName] ? kitFor({ location: locName, time: b.sc.time }) : k;
         const sitting = ['sit', 'floor', 'lie', 'kneel', 'kneel_sit', 'ground_sit', 'squat', 'sit_up'].includes(st[id]?.post);   // on the phone the half picture shows the upper body, standing
-        const charObj = { ...(st[id] || {}), x: lk.bw / 2, vis: true, ...(sitting ? { post: 'stand', sit: false, floor: false, lie: false, seatOn: null, bed: null, bedK: 0, elev: 0, rig: undefined, seg: null, view: 'front', squash: 1, lift: 0, hu: 238, hx: 0 } : {}), yOff: 0, zScale: 1 };
+        const charObj = { ...(st[id] || {}), x: lk.bw / 2 - (VERT && sideIdx === 1 && Array.isArray(b.overlay) && b.overlay.some(o => (o.x ?? 0) > 620) ? 175 : 0), vis: true, ...(sitting ? { post: 'stand', sit: false, floor: false, lie: false, seatOn: null, bed: null, bedK: 0, elev: 0, rig: undefined, seg: null, view: 'front', squash: 1, lift: 0, hu: 238, hx: 0 } : {}), yOff: 0, zScale: 1 };
         const fakeSt = { [id]: charObj };
         const cmH = { x: lk.bw / 2, y: headY(lk, id, charObj) + 120, z: (VERT ? 1.55 : 1.75) * (1.5 / lk.sc) };
         const active = !b.speaker || b.speaker === id;
@@ -1622,6 +1622,9 @@ function build(cfg) {
         const ah = b.speaker === idB ? hB : hA;
         const cmBub = { x: ah.cmH.x - ((ah.x0 + ah.pw / 2) - OUT_W / 2) / ah.cmH.z, y: ah.cmH.y - ((ah.y0 + ah.ph / 2) - OUT_H / 2) / ah.cmH.z, z: ah.cmH.z };
         spOut += bubbleScreen({ ...b, kit: ah.lk }, { [b.speaker]: ah.charObj }, cmBub, c);
+      }
+      if (b.overlay) {
+        spOut += drawOverlays(b.overlay, OUT_W, OUT_H, lt, c.T, D(b), { bubbleRects: [], headTops: [], hasSubtitles: SPraw.bubbles === false });
       }
       const gr = F.gradeFX(b.sc.grade ?? SPraw.grade, OUT_W, OUT_H);
       return spOut + (gr || '');
@@ -1868,25 +1871,54 @@ function build(cfg) {
 
   // ---------------------------------------------------------------- shots, transitions, sound
   function drawCharCard(card, t, isEnd) {
-    if (!card.chars || !card.chars.length) return F.card(t, card.text, card.sub ?? null, OUT_W, OUT_H);
-    const idA = card.chars[0], idB = card.chars[1];
-    const cA = chars[idA], cB = chars[idB];
-    const bg = isEnd ? '#1d232a' : '#264653';
-    const burst = isEnd ? '#2a9d8f' : '#e76f51';
+    if (!card.chars || !card.chars.length) {
+      if (!isEnd && !card.cta && !card.badge) return F.card(t, card.text, card.sub ?? null, OUT_W, OUT_H);
+    }
+    const idA = card.chars?.[0], idB = card.chars?.[1];
+    const cA = idA ? chars[idA] : null, cB = idB ? chars[idB] : null;
+    const bg = card.bg ?? (isEnd ? '#121822' : '#1d3557');
+    const burst = card.burst ?? (isEnd ? '#2a9d8f' : '#e63946');
     let s = `<rect width="${OUT_W}" height="${OUT_H}" fill="${bg}"/>`;
+    // Dynamic comic sunburst rays for thumbnail / card punch
+    for (let i = 0; i < 16; i++) {
+      const a = i * 22.5;
+      s += g(F.path('M 0 0 L -48 -1400 L 48 -1400 Z', burst, { stroke: 'none', op: isEnd ? 0.14 : 0.22 }), `translate(${OUT_W / 2} ${OUT_H * 0.56}) rotate(${a})`);
+    }
     s += `<circle cx="${OUT_W / 2}" cy="${OUT_H * 0.56}" r="${VERT ? 520 : 460}" fill="${burst}" opacity="0.24"/>`;
-    s += `<circle cx="${OUT_W / 2}" cy="${OUT_H * 0.56}" r="${VERT ? 380 : 340}" fill="#ffd166" opacity="0.14"/>`;
-    const uScale = VERT ? 2.45 : 2.15;
-    const baseY = VERT ? OUT_H * 0.84 : OUT_H * 0.90;
-    if (cA) s += g(F.character({ ...F.K.clean(cA), t, dir: 1, expr: isEnd ? 'happy' : 'smug', mouth: isEnd ? 'wide' : 'smile', handR: 'hold', prop: 'tea_cup' }), `translate(${OUT_W * 0.28} ${baseY}) scale(${uScale})`);
-    if (cB) s += g(F.character({ ...F.K.clean(cB), t, dir: -1, expr: 'angry', mouth: 'open', handL: 'fist', handR: 'hold', prop: 'smartphone' }), `translate(${OUT_W * 0.72} ${baseY}) scale(${uScale})`);
-    const lines = F.wrap(String(card.text ?? ''), VERT ? 14 : 24), sz = VERT ? 68 : 60, lh = sz * 1.24;
-    const subLines = card.sub ? F.wrap(String(card.sub), VERT ? 30 : 44) : [], subSz = VERT ? 30 : 28, subLh = subSz * 1.3;
-    const ty = VERT ? 230 : 140;
-    const boxH = lines.length * lh + (subLines.length ? subLines.length * subLh + 46 : 24);
-    s += rect(48, ty - 78, OUT_W - 96, boxH + 40, '#f4f1de', { rx: 28, sw: 6 });
-    s += lines.map((l, i) => `<text x="${OUT_W / 2}" y="${ty + i * lh}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="900" font-size="${sz}" fill="#d62828" stroke="#2b211b" stroke-width="2" paint-order="stroke">${l}</text>`).join('');
-    if (subLines.length) s += subLines.map((l, i) => `<text x="${OUT_W / 2}" y="${ty + lines.length * lh + 20 + i * subLh}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="700" font-size="${subSz}" fill="#264653">${l}</text>`).join('');
+    s += `<circle cx="${OUT_W / 2}" cy="${OUT_H * 0.56}" r="${VERT ? 380 : 340}" fill="#ffd166" opacity="0.16"/>`;
+    const uScale = VERT ? 2.95 : 2.15;
+    const baseY = VERT ? OUT_H * 0.94 : OUT_H * 0.90;
+    const xA = cB ? OUT_W * 0.27 : OUT_W * 0.5;
+    if (cA) {
+      const pA = card.propA ?? (isEnd ? 'file' : 'file');
+      const eA = card.exprA ?? (isEnd ? 'happy' : 'smug');
+      const mA = card.mouthA ?? (isEnd ? 'wide' : 'smile');
+      s += g(F.character({ ...F.K.clean(cA), t, dir: 1, expr: eA, mouth: mA, handR: 'hold', prop: pA }), `translate(${xA} ${baseY}) scale(${uScale})`);
+    }
+    if (cB) {
+      const pB = card.propB ?? 'money';
+      const eB = card.exprB ?? 'angry';
+      const mB = card.mouthB ?? 'open';
+      s += g(F.character({ ...F.K.clean(cB), t, dir: -1, expr: eB, mouth: mB, handL: 'fist', handR: 'hold', prop: pB }), `translate(${OUT_W * 0.73} ${baseY}) scale(${uScale})`);
+    }
+    const lines = F.wrap(String(card.text ?? ''), VERT ? 13 : 24), sz = VERT ? 78 : 64, lh = sz * 1.24;
+    const subLines = card.sub ? F.wrap(String(card.sub), VERT ? 28 : 44) : [], subSz = VERT ? 34 : 28, subLh = subSz * 1.32;
+    const ty = VERT ? (isEnd ? 340 : 280) : 160;
+    if (card.badge) {
+      const bW = Math.min(OUT_W - 120, Math.max(300, String(card.badge).length * 24 + 90));
+      s += rect(OUT_W / 2 - bW / 2, ty - 160, bW, 64, card.badgeColor ?? '#e63946', { rx: 32, sw: 5, stroke: '#fffdf5' });
+      s += `<text x="${OUT_W / 2}" y="${ty - 117}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="900" font-size="32" fill="#ffffff">${String(card.badge)}</text>`;
+    }
+    const boxH = lines.length * lh + (subLines.length ? subLines.length * subLh + 38 : 20);
+    s += rect(44, ty - 84, OUT_W - 88, boxH + 44, isEnd ? '#f8f9fa' : '#ffd166', { rx: 30, sw: 8, stroke: '#2b211b' });
+    s += lines.map((l, i) => `<text x="${OUT_W / 2}" y="${ty + i * lh}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="900" font-size="${sz}" fill="${isEnd ? '#1d3557' : '#d62828'}" stroke="#2b211b" stroke-width="${isEnd ? 3 : 5}" paint-order="stroke">${l}</text>`).join('');
+    if (subLines.length) s += subLines.map((l, i) => `<text x="${OUT_W / 2}" y="${ty + lines.length * lh + 18 + i * subLh}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="700" font-size="${subSz}" fill="#1d232a">${l}</text>`).join('');
+    if (card.cta) {
+      const cy = ty + boxH + 36;
+      const cw = Math.min(OUT_W - 140, Math.max(460, String(card.cta).length * 26 + 110));
+      s += rect(OUT_W / 2 - cw / 2, cy, cw, 86, card.ctaColor ?? '#e63946', { rx: 43, sw: 6, stroke: '#fffdf5' });
+      s += `<text x="${OUT_W / 2}" y="${cy + 56}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="900" font-size="40" fill="#ffffff">${String(card.cta)}</text>`;
+    }
     return s;
   }
   const openT = beats[0].T0;
@@ -1919,7 +1951,10 @@ function build(cfg) {
     } else if (b.transition) tin = b.transition === 'cut' ? undefined : { type: b.transition, d: 0.5 };
     P.shot(cutAt[k], k + 1 < beats.length ? cutAt[k + 1] : b.T1, (c) => drawBeat(b, c), tin, (b.insert ? 'insert' : b.shot) + (b.say ? ': ' + b.say.slice(0, 24) : ''));
   });
-  if (ST.endCard) P.shot(lastEnd, P.TOTAL, (c) => drawCharCard(ST.endCard, c.lt, true), { type: 'dip', d: 0.7 }, 'end');
+  if (ST.endCard) {
+    const endTin = (ST.endCard.transition === 'cut' || (ST.endCard.dur !== undefined && ST.endCard.dur < 0.4)) ? undefined : { type: ST.endCard.transition ?? 'dip', d: 0.7 };
+    P.shot(lastEnd, P.TOTAL, (c) => drawCharCard(ST.endCard, c.lt, true), endTin, 'end');
+  }
   else if (P.TOTAL - lastEnd > 0.01) P.shot(lastEnd, P.TOTAL, () => `<rect width="${OUT_W}" height="${OUT_H}" fill="#000"/>`, { type: 'dip', d: Math.min(0.8, P.TOTAL - lastEnd) }, 'end');
   // music: one continuous bed per scene (merged when the mood repeats)
   let mood = null, m0 = 0;
@@ -2089,6 +2124,7 @@ function build(cfg) {
     .map(w => ({ t: w.t, s: A(w.s), e: A(w.e), spk: w.spk })));
   const narratorSub = P.subtitle;
   P.subtitle = (T) => {
+    if (T < openT || T >= lastEnd) return '';
     if (SPraw.bubbles !== false && !SPraw.subtitleStyle) { const s0 = narratorSub(T); if (s0) return s0; }
     for (let i = 0; i < P.SENTS.length; i++) {
       const q = P.SENTS[i], al = q.tag || skipLines.has(i) ? 0 : P.sentAlpha(i, T); if (!(al > 0)) continue;
