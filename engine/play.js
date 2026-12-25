@@ -31,14 +31,14 @@ const REACT = {
   angry: 'sad', crying: 'sad', sad: 'sad', happy: 'happy', surprised: 'surprised',
   tense: 'worried', worried: 'worried', neutral: 'neutral', smug: 'worried', talking: 'neutral',
   scared: 'worried', laughing: 'happy', shy: 'happy', confused: 'confused', sick: 'worried',
-  love: 'happy', shocked: 'surprised', determined: 'neutral', relieved: 'happy', annoyed: 'worried', excited: 'happy',
+  love: 'happy', shocked: 'surprised', determined: 'neutral', relieved: 'happy', annoyed: 'worried', excited: 'happy', wink: 'confused',
 };
 const SHOTS = ['wide', 'full', 'two', 'ots', 'medium', 'close', 'extreme', 'insert'];
 // names people write for the same framing
 const SHOT_ALIAS = { med: 'medium', mid: 'medium', mcu: 'medium', ms: 'medium', cu: 'close', closeup: 'close', 'close-up': 'close', close_up: 'close', ecu: 'extreme', xcu: 'extreme', extreme_close: 'extreme', ws: 'wide', long: 'wide', establishing: 'wide', fs: 'full', full_body: 'full', two_shot: 'two', twoshot: 'two', '2shot': 'two', over_shoulder: 'ots', over_the_shoulder: 'ots' };
 const shotName = (s) => { const k = String(s).toLowerCase().trim(); return SHOTS.includes(k) ? k : SHOT_ALIAS[k] ?? null; };
 const EXPRS = [
-  'neutral', 'happy', 'sad', 'angry', 'talking', 'surprised', 'crying', 'smug', 'worried', 'sleepy',
+  'neutral', 'happy', 'sad', 'angry', 'talking', 'surprised', 'crying', 'smug', 'wink', 'worried', 'sleepy',
   'scared', 'laughing', 'shy', 'confused', 'sick', 'love', 'shocked', 'determined', 'relieved', 'annoyed', 'excited',
 ];
 
@@ -267,8 +267,8 @@ function build(cfg) {
     const t = tightOf(b, st, shot, one); if (t) return t;
     if (VERT) {
       switch (shot) {
-        case 'wide': { const z = clamp(1020 / (span + 340), 1.24, 1.78); return { x: mid, y: 560, z }; }
-        case 'full': case 'two': { const z = clamp(980 / (span + 320 * k.sc / 1.5), 1.22, 1.88); return { x: mid, y: k.floor - 430 / z, z }; }
+        case 'wide': { const z = clamp(1020 / (span + 280), 1.02, 1.78); return { x: mid, y: 540, z }; }
+        case 'full': case 'two': { const z = clamp(980 / (span + 280 * k.sc / 1.5), 1.04, 1.88); return { x: mid, y: k.floor - 430 / z, z }; }
         case 'medium': { const z = clamp(1.75 / sN * (1.5 / k.sc), 1.45, 2.7); const lk = b.listener && st[b.listener] ? Math.sign(st[b.listener].x - st[one].x) * 80 / z : 0; return { x: headX(k, one, st[one]) + lk, y: headY(k, one, st[one]) + 180 / z, z }; }
         case 'close': { const z = clamp(2.25 / sN * (1.5 / k.sc), 1.85, 3.4); return { x: headX(k, one, st[one]), y: headY(k, one, st[one]) + 100 / z, z }; }
         case 'extreme': { const z = clamp(3.0 / sN * (1.5 / k.sc), 2.5, 4.4); return { x: headX(k, one, st[one]), y: headY(k, one, st[one]) + 50 / z, z }; }
@@ -594,7 +594,7 @@ function build(cfg) {
     angry: [[[8, 4], [24, 44]], [[18, -28], [18, -28]]], sad: [[[8, 4], [14, -36]], [[10, 10], [12, 16]]], crying: [[[8, 4], [16, -42]]], worried: [[[12, -26], [12, -26]], [[8, 4], [14, -34]]],
     surprised: [[[18, 36], [18, 36]]], confused: [[[16, 32], [16, 32]], [[8, 4], [14, -44]]], determined: [[[8, 4], [18, -32]], [[8, 4], [22, 38]]], love: [[[14, -36], [14, -36]]], shy: [[[12, -28], [12, -28]]],
   };
-  TALK.laughing = TALK.happy; TALK.shocked = TALK.surprised; TALK.scared = TALK.worried; TALK.annoyed = TALK.angry; TALK.relieved = TALK.happy; TALK.talking = TALK.neutral; TALK.smug = TALK.determined; TALK.sick = TALK.sad;
+  TALK.laughing = TALK.happy; TALK.shocked = TALK.surprised; TALK.scared = TALK.worried; TALK.annoyed = TALK.angry; TALK.relieved = TALK.happy; TALK.talking = TALK.neutral; TALK.smug = TALK.determined; TALK.wink = TALK.determined; TALK.sick = TALK.sad;
   // -------- expressions in time: what the face shows at any moment, and what it is changing from
   const faceList = (v) => String(v).split('>').map((x, i) => { const [e, at] = x.split('@'); return { e: e === 'cry' ? 'crying' : e === 'smile' ? 'happy' : e, at: at === undefined ? (i ? 0.5 : 0) : +at }; });
   function exprTrack(b, id) {
@@ -1011,12 +1011,14 @@ function build(cfg) {
     const ov = { expr, exprFrom: ex0.from ?? undefined, exprW: ex0.w };
     const lookTo = s.look ?? (b.speaker && !isSp && st[b.speaker]?.vis ? b.speaker : isSp && b.listener ? b.listener : null);
     ov.look = typeof lookTo === 'number' ? lookTo : lookTo && st[lookTo] ? Math.sign(st[lookTo].x - s.x) * 0.9 : (s.walking ? s.dir : 0);
-    if (b.facing && b.facing[id]) ov.facing = b.facing[id];
+    const fc = b.facing?.[id] ?? b.sc.facing?.[id];
+    if (fc) ov.facing = fc;
     let turnArc = 0, headLook = ov.look;                                                           // the eyes get there first, the head follows a moment later
     for (const x of a) if (x.type === 'lookat' && x.id === id && lt >= x.at) { const z = x.look === null ? 0 : typeof x.look === 'number' ? x.look : st[x.look] ? Math.sign(st[x.look].x - s.x) * 0.9 : 0; ov.look = nums(ov.look, z, sm((lt - x.at) / 0.14)); const h0 = headLook, hu = clamp((lt - x.at - 0.09) / 0.42); headLook = nums(headLook, z, sm(hu)); if (Math.abs(z - h0) > 0.5) turnArc = Math.sin(Math.PI * hu); }
     const calm = s.fg ? 1 - s.fg.k : 1, seated = s.post !== 'stand' || s.lift > 8, yaw0 = clamp(headLook * (seated ? 0.3 : 0.46), -0.46, 0.46) * calm, turn0 = clamp(headLook * 0.56, -0.56, 0.56) * calm;   // in talk the whole body opens towards the other: a 3/4 view
     if (!ov.facing) { const fk = s.faceK ?? 0; ov.faceTurn = nums(turn0, s.dir * 0.9, fk); ov.yaw = nums(yaw0, s.dir * 0.65, fk); }
-    else if (ov.facing === '3/4R' || ov.facing === '3/4L') ov.yaw = ov.facing === '3/4R' ? 0.6 : -0.6;
+    else if (ov.facing === '3/4R' || ov.facing === '3/4L') ov.yaw = ov.facing === '3/4R' ? 0.66 : -0.66;
+    else if (ov.facing === 'front') { ov.yaw = 0; ov.faceTurn = 0; if (!s.look && !a.some(x => x.type === 'lookat' && x.id === id)) ov.look = 0; }
     if (s.fg) ov.look *= calm;
     if (turnArc > 0.01) { ov.headDy = 2.6 * turnArc; if (turnArc > 0.8) ov.blink = true; }      // a head turns through a shallow arc, and the eyes blink on the way
     if (s.head34) ov.head34 = s.head34;
@@ -1355,7 +1357,7 @@ function build(cfg) {
     return ov;
   }
   /** the small life of a face: the eyes jump a little from point to point, now and then the brows lift or knit */
-  const MICRO = { neutral: [0.13, 1], talking: [0.13, 1], happy: [0.12, 1], angry: [0.05, -1], determined: [0.05, -1], annoyed: [0.09, -1], sad: [0.07, 0.6], crying: [0.05, 0.6], worried: [0.24, -0.7], scared: [0.3, 0.8], confused: [0.22, -0.8], shy: [0.18, 0.6], sick: [0.05, -0.5], shocked: [0.05, 0], surprised: [0.08, 0.4], smug: [0.08, 0.8] };
+  const MICRO = { neutral: [0.13, 1], talking: [0.13, 1], happy: [0.12, 1], angry: [0.05, -1], determined: [0.05, -1], annoyed: [0.09, -1], sad: [0.07, 0.6], crying: [0.05, 0.6], worried: [0.24, -0.7], scared: [0.3, 0.8], confused: [0.22, -0.8], shy: [0.18, 0.6], sick: [0.05, -0.5], shocked: [0.05, 0], surprised: [0.08, 0.4], smug: [0.08, 0.8], wink: [0.05, 0.9] };
   function microFace(b, id, ov, expr, c, isSp) {
     const [amp, lift] = MICRO[expr] ?? [0.1, 0.8], sd = id.length * 7.1 + id.charCodeAt(0) + id.charCodeAt(id.length - 1) * 3.3, step = 0.92, q = c.T / step + hash(sd), k = Math.floor(q);
     const spot = (n, z) => hash(n * 12.9 + sd + z) < 0.35 ? 0 : (hash(n * 7.7 + sd * 1.3 + z) - 0.5) * 2, j = sm((q - k) * step / 0.06);      // a jump takes 2 frames, then the eyes rest
@@ -1374,7 +1376,7 @@ function build(cfg) {
     normal: { nod: 1.2,  sway: 0.28, tilt: 0.55, low: 0,    lookY: 0 },
     lively: { nod: 2.1,  sway: 0.55, tilt: 1.0,  low: -0.5, lookY: 0 },
   };
-  const HEADTALK_BY_EXPR = { possessed: 'still', sad: 'low', crying: 'low', ashamed: 'low', guilty: 'low', shy: 'low', worried: 'calm', scared: 'calm', confused: 'calm', sleepy: 'calm', sick: 'low', cry: 'low', relieved: 'calm', love: 'calm', smile: 'normal', talking: 'normal', determined: 'normal', annoyed: 'normal', neutral: 'normal', happy: 'normal', smug: 'normal', angry: 'lively', excited: 'lively', laughing: 'lively', surprised: 'lively', shocked: 'lively' };
+  const HEADTALK_BY_EXPR = { possessed: 'still', sad: 'low', crying: 'low', ashamed: 'low', guilty: 'low', shy: 'low', worried: 'calm', scared: 'calm', confused: 'calm', sleepy: 'calm', sick: 'low', cry: 'low', relieved: 'calm', love: 'calm', smile: 'normal', talking: 'normal', determined: 'normal', annoyed: 'normal', neutral: 'normal', happy: 'normal', smug: 'normal', wink: 'calm', angry: 'lively', excited: 'lively', laughing: 'lively', surprised: 'lively', shocked: 'lively' };
   P.talkStyle = (expr, over) => HEADTALK[over] || HEADTALK[HEADTALK_BY_EXPR[expr]] || HEADTALK.normal;
   function drawChar(b, id, st, c, lt) {
     const o = chars[id], k = b.kit, s = st[id];
@@ -1876,6 +1878,68 @@ function build(cfg) {
     }
     const idA = card.chars?.[0], idB = card.chars?.[1];
     const cA = idA ? chars[idA] : null, cB = idB ? chars[idB] : null;
+    if (card.poster) {
+      const pid = 'pst_' + (isEnd ? 'end' : 'tit');
+      const bg0 = card.bg ?? (isEnd ? '#0a1220' : '#0b132b');
+      const bg1 = card.bg2 ?? (isEnd ? '#162c3a' : '#261428');
+      const acc = card.burst ?? (isEnd ? '#2a9d8f' : '#e63946');
+      let s = `<defs>
+        <linearGradient id="${pid}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${bg0}"/><stop offset="0.58" stop-color="${bg1}"/><stop offset="1" stop-color="#070a12"/></linearGradient>
+        <radialGradient id="${pid}s" cx="0.5" cy="0.46" r="0.55"><stop offset="0" stop-color="#ffd166" stop-opacity="0.34"/><stop offset="0.5" stop-color="${acc}" stop-opacity="0.18"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+        <radialGradient id="${pid}v" cx="0.5" cy="0.5" r="0.72"><stop offset="0.52" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.62"/></radialGradient>
+      </defs>`;
+      s += `<rect width="${OUT_W}" height="${OUT_H}" fill="url(#${pid}g)"/>`;
+      s += `<rect width="${OUT_W}" height="${OUT_H}" fill="url(#${pid}s)"/>`;
+      // Subtle dramatic poster light rays & diagonal stage floor
+      for (let i = 0; i < 12; i++) {
+        const a = (i - 5.5) * 14;
+        s += g(F.path('M 0 0 L -36 -1500 L 36 -1500 Z', '#ffd166', { stroke: 'none', op: 0.06 }), `translate(${OUT_W / 2} ${OUT_H * 0.52}) rotate(${a})`);
+      }
+      s += `<ellipse cx="${OUT_W / 2}" cy="${OUT_H * 0.90}" rx="${OUT_W * 0.48}" ry="110" fill="#1d2d44" stroke="#d4a348" stroke-width="3" opacity="0.55"/>`;
+      // Framed poster inner border
+      s += rect(26, 26, OUT_W - 52, OUT_H - 52, 'none', { rx: 22, sw: 3, stroke: '#d4a348', op: 0.52 });
+      const uScale = VERT ? 3.25 : 2.35;
+      const baseY = VERT ? OUT_H * 0.93 : OUT_H * 0.91;
+      const charProp = (pn) => pn && PROPS[pn] ? { propSvg: held(pn, { t }), propLock: gripOf(pn), propHand: gripOf(pn).twoHand ? 'C' : 'R' } : { prop: pn };
+      if (cA) {
+        const pA = card.propA ?? (isEnd ? 'sweets_platter' : 'biodata');
+        const eA = card.exprA ?? (isEnd ? 'shocked' : 'annoyed');
+        const mA = card.mouthA ?? (isEnd ? 'jaw_drop' : 'tight');
+        s += g(F.character({ ...F.K.clean(cA), t, dir: 1, faceTurn: 0.38, yaw: 0.35, look: 0.6, expr: eA, mouth: mA, poseR: 'hold', poseL: isEnd ? 'raise' : 'akimbo', ...charProp(pA) }), `translate(${cB ? OUT_W * 0.27 : OUT_W * 0.5} ${baseY}) scale(${uScale})`);
+      }
+      if (cB) {
+        const pB = card.propB ?? (isEnd ? 'smartwatch' : 'smartphone');
+        const eB = card.exprB ?? (isEnd ? 'happy' : 'determined');
+        const mB = card.mouthB ?? (isEnd ? 'smile' : 'smile');
+        s += g(F.character({ ...F.K.clean(cB), t, dir: -1, faceTurn: -0.38, yaw: -0.35, look: -0.6, expr: eB, mouth: mB, poseL: 'hold', poseR: isEnd ? 'wave' : 'akimbo', ...charProp(pB) }), `translate(${OUT_W * 0.73} ${baseY}) scale(${uScale})`);
+      }
+      if (card.vsText) {
+        s += g(circ(0, 0, 56, '#d62828', { sw: 5, stroke: '#ffd166' }) + text(0, 18, String(card.vsText), { size: 46, fill: '#ffd166' }), `translate(${OUT_W / 2} ${VERT ? OUT_H * 0.66 : OUT_H * 0.58})`);
+      }
+      const lines = F.wrap(String(card.text ?? ''), VERT ? 15 : 26), sz = VERT ? 82 : 66, lh = sz * 1.24;
+      const subLines = card.sub ? F.wrap(String(card.sub), VERT ? 30 : 46) : [], subSz = VERT ? 35 : 28, subLh = subSz * 1.32;
+      const ty = VERT ? (isEnd ? 310 : 265) : 155;
+      if (card.badge) {
+        const bW = Math.min(OUT_W - 120, Math.max(340, F.visualLen(String(card.badge)) * 28 + 110));
+        s += rect(OUT_W / 2 - bW / 2, ty - 165, bW, 56, card.badgeColor ?? '#d62828', { rx: 28, sw: 3.5, stroke: '#ffd166' });
+        s += `<text x="${OUT_W / 2}" y="${ty - 127}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="900" font-size="28" fill="#ffd166">${String(card.badge)}</text>`;
+      }
+      s += line(120, ty - 88, OUT_W - 120, ty - 88, { stroke: '#ffd166', sw: 3, op: 0.75 });
+      s += lines.map((l, i) => `<text x="${OUT_W / 2}" y="${ty + i * lh}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="900" font-size="${sz}" fill="#ffd166" stroke="#090b10" stroke-width="10" paint-order="stroke">${l}</text>`).join('');
+      const afterTitle = ty + (lines.length - 1) * lh + 48;
+      if (subLines.length) {
+        s += rect(84, afterTitle - 30, OUT_W - 168, subLines.length * subLh + 26, 'rgba(12,18,32,0.82)', { rx: 16, sw: 2.5, stroke: '#d4a348' });
+        s += subLines.map((l, i) => `<text x="${OUT_W / 2}" y="${afterTitle + 10 + i * subLh}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="700" font-size="${subSz}" fill="#f8f9fa">${l}</text>`).join('');
+      }
+      if (card.cta) {
+        const cy = afterTitle + (subLines.length ? subLines.length * subLh + 36 : 16);
+        const cw = Math.min(OUT_W - 96, Math.max(520, F.visualLen(String(card.cta)) * 28 + 150));
+        s += rect(OUT_W / 2 - cw / 2, cy, cw, 78, card.ctaColor ?? '#e63946', { rx: 39, sw: 4, stroke: '#ffd166' });
+        s += `<text x="${OUT_W / 2}" y="${cy + 51}" text-anchor="middle" font-family="'Hind Siliguri'" font-weight="900" font-size="35" fill="#ffffff">${String(card.cta)}</text>`;
+      }
+      s += `<rect width="${OUT_W}" height="${OUT_H}" fill="url(#${pid}v)" pointer-events="none"/>`;
+      return s;
+    }
     const bg = card.bg ?? (isEnd ? '#121822' : '#1d3557');
     const burst = card.burst ?? (isEnd ? '#2a9d8f' : '#e63946');
     let s = `<rect width="${OUT_W}" height="${OUT_H}" fill="${bg}"/>`;

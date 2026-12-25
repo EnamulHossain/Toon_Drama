@@ -153,6 +153,12 @@ function design(spec) {
   // outfit
   const ot = spec.outfit?.type ?? (female ? (age === 'child' ? 'frock' : age === 'baby' ? 'baby_wrap' : old ? 'saree' : 'salwar_kameez') : (age === 'child' ? 'boy_kid' : age === 'baby' ? 'baby_wrap' : old ? 'panjabi_lungi' : 'shirt_pants'));
   Object.assign(o, (OUTFIT[ot] ?? OUTFIT.shirt_pants)(spec.outfit?.colors ?? {}));
+  if (spec.outfit?.shawl || spec.outfit?.colors?.shawl) {
+    o.shawl = col(spec.outfit?.shawl ?? spec.outfit?.colors?.shawl, '#5C4033');
+    if (spec.outfit?.shawlBorder ?? spec.outfit?.colors?.shawlBorder ?? spec.outfit?.colors?.accent) {
+      o.shawlBorder = col(spec.outfit?.shawlBorder ?? spec.outfit?.colors?.shawlBorder ?? spec.outfit?.colors?.accent, '#E09F3E');
+    }
+  }
   if (o.pajama === 'skin') o.pajama = o.skin;
   // headwear
   const hw = spec.headwear ?? 'none';

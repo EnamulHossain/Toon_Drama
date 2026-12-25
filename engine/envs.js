@@ -12,6 +12,7 @@ const S = require('./scenes');
 const LT = require('./lighting');
 const DP = require('./depth');
 const PH = require('./physics');
+const { PROPS } = require('./props');
 const { DYN, DYN_NAMES } = require('./anim_props');
 const { animal, SPECIES: ALL_SPECIES } = require('./animals');
 const { C, g, rect, text, line, path, ell, circ, shade, uid, softGlow, softFog, smokePlume, lightCone } = L;
@@ -314,7 +315,7 @@ const REFLECT_TYPES = {
   rainy_pond_lotus: { op: 0.24, water: true }, fish_farming_ghat: { op: 0.22, water: true }, gher_embankment: { op: 0.2, water: true },
   pond_ghat: { op: 0.22, water: true }, lakeside_walkway: { op: 0.2, water: true }, sea_beach: { op: 0.24, water: true },
   rainy_city_street: { op: 0.18, water: true },
-  modern_living_room: { op: 0.12, water: false }, office_lobby: { op: 0.14, water: false },
+  modern_living_room: { op: 0.12, water: false }, patra_dekha_drawing_room: { op: 0.11, water: false }, office_lobby: { op: 0.14, water: false },
   modern_cafe: { op: 0.11, water: false }, fine_dining: { op: 0.13, water: false },
   modern_pharmacy: { op: 0.12, water: false }, airport_terminal: { op: 0.15, water: false },
 };
@@ -4822,6 +4823,217 @@ Object.assign(B, {
       },
     };
   },
+  // 23. পাত্র দেখার সাজানো ড্রয়িং রুম (৯:১৬ ভার্টিক্যাল অপ্টিমাইজড: মুখোমুখি কাঠের সোফা ও ফুলের কুশন, কাঁচের টি-টেবিল, খাবার ও চা-ট্রে, ফ্যামিলি ফটো, দেয়াল ঘড়ি, ভারী পর্দার জানালা ও ২টি দরজা)
+  patra_dekha_drawing_room: (spec) => {
+    const fl = 985, sc = 1.34;
+    const tblX = 875, tblW = 180, tblTopY = fl - 74; // glass tea table in center (x: 875..1055, top: 911)
+    const drawCarvedSofa = (sx, sw, facingRight) => {
+      // 2.5D 45-degree angled carved teak 2-seater sofa facing inward toward the center tea table
+      const dir = facingRight ? 1 : -1;
+      const xL = sx, xR = sx + sw;
+      // Outer end sits slightly higher/further back (fl-90), inner end slightly lower/closer (fl-68)
+      const ySeatL = facingRight ? fl - 90 : fl - 68;
+      const ySeatR = facingRight ? fl - 68 : fl - 90;
+      const yBackL = ySeatL - 156, yBackR = ySeatR - 156;
+      const legBotL = facingRight ? fl - 8 : fl + 12;
+      const legBotR = facingRight ? fl + 12 : fl - 8;
+      const sideW = 28; // visible outer wooden side panel showing 45° rotation!
+
+      let o = g(shadowEll(0, 0, sw * 0.56, 15), `translate(${sx + sw / 2} ${fl + 10}) rotate(${facingRight ? 5 : -5})`);
+      // 4 turned wooden legs (outer-back slightly higher, inner-front slightly lower)
+      o += box(xL + 14, ySeatL + 26, 15, legBotL - (ySeatL + 26), '#4a2e18', { sw: 2.2 })
+        + box(xR - 29, ySeatR + 26, 15, legBotR - (ySeatR + 26), '#4a2e18', { sw: 2.2 });
+
+      // Visible outer wooden side-frame panel (creates unmistakable 45-degree 3D angle!)
+      if (facingRight) {
+        o += path(`M ${xL - sideW} ${yBackL - 12} L ${xL + 8} ${yBackL + 4} L ${xL + 8} ${ySeatL + 38} L ${xL - sideW} ${ySeatL + 22} Z`, '#4d2e16', { sw: 2.6 });
+        o += path(`M ${xL - sideW + 6} ${yBackL + 8} L ${xL + 2} ${yBackL + 20} L ${xL + 2} ${ySeatL + 18} L ${xL - sideW + 6} ${ySeatL + 6} Z`, '#6b4222', { sw: 1.8 });
+      } else {
+        o += path(`M ${xR - 8} ${yBackR + 4} L ${xR + sideW} ${yBackR - 12} L ${xR + sideW} ${ySeatR + 22} L ${xR - 8} ${ySeatR + 38} Z`, '#4d2e16', { sw: 2.6 });
+        o += path(`M ${xR - 2} ${yBackR + 20} L ${xR + sideW - 6} ${yBackR + 8} L ${xR + sideW - 6} ${ySeatR + 6} L ${xR - 2} ${ySeatR + 18} Z`, '#6b4222', { sw: 1.8 });
+      }
+
+      // Angled carved wooden backrest frame
+      o += path(`M ${xL} ${yBackL} L ${xR} ${yBackR} L ${xR} ${ySeatR + 12} L ${xL} ${ySeatL + 12} Z`, '#5c381c', { sw: 2.8 });
+      o += path(`M ${xL + 10} ${yBackL + 10} L ${xR - 10} ${yBackR + 10} L ${xR - 10} ${yBackR + 24} L ${xL + 10} ${yBackL + 24} Z`, '#7a4d28', { sw: 2 });
+
+      // Two angled upholstered tufted back cushions
+      for (let i = 0; i < 2; i++) {
+        const t0 = 0.06 + i * 0.45, t1 = t0 + 0.43;
+        const px0 = xL + sw * t0, px1 = xL + sw * t1;
+        const py0 = yBackL + (yBackR - yBackL) * t0 + 28, py1 = yBackL + (yBackR - yBackL) * t1 + 28;
+        const by0 = ySeatL + (ySeatR - ySeatL) * t0 - 2, by1 = ySeatL + (ySeatR - ySeatL) * t1 - 2;
+        o += path(`M ${px0} ${py0} L ${px1} ${py1} L ${px1} ${by1} L ${px0} ${by0} Z`, '#a69378', { sw: 2.4 });
+        const mx = (px0 + px1) / 2, my = (py0 + by0 + py1 + by1) / 4;
+        o += line(px0 + 16, my - 4, px1 - 16, my + dir * 2, { stroke: '#7a6850', sw: 1.6, op: 0.55 });
+        o += circ(mx, my, 3.2, '#6b4222', { sw: 1.4 });
+      }
+
+      // Angled plush seat cushion deck & carved wooden front apron
+      o += path(`M ${xL + 6} ${ySeatL} L ${xR - 6} ${ySeatR} L ${xR - 6} ${ySeatR + 34} L ${xL + 6} ${ySeatL + 34} Z`, '#8c795e', { sw: 2.5 });
+      o += line((xL + xR) / 2, (ySeatL + ySeatR) / 2, (xL + xR) / 2, (ySeatL + ySeatR) / 2 + 34, { stroke: '#5c4b37', sw: 2, op: 0.7 });
+      o += path(`M ${xL + 4} ${ySeatL + 30} L ${xR - 4} ${ySeatR + 30} L ${xR - 4} ${ySeatR + 48} L ${xL + 4} ${ySeatL + 48} Z`, '#5c381c', { sw: 2.6 });
+
+      // Embroidered floral throw cushions angled along the sofa corners
+      const drawFloralPillow = (px, py, rot, baseCol, petCol) => {
+        let p = rect(-21, -21, 42, 42, baseCol, { sw: 2.2, rx: 10 });
+        for (let a = 0; a < 6; a++) {
+          const th = (a * Math.PI) / 3;
+          p += ell(Math.cos(th) * 8, Math.sin(th) * 8, 5.8, 3.2, petCol, { sw: 1.2, tf: `rotate(${(a * 60).toFixed(0)} ${(Math.cos(th) * 8).toFixed(1)} ${(Math.sin(th) * 8).toFixed(1)})` });
+        }
+        p += circ(0, 0, 3.8, '#f4d35e', { sw: 1.3 });
+        return g(p, `translate(${px} ${py}) rotate(${rot})`);
+      };
+      o += drawFloralPillow(xL + 42, ySeatL - 22, facingRight ? -12 : 8, '#8b2635', '#f2cc8f');
+      o += drawFloralPillow(xR - 42, ySeatR - 22, facingRight ? -8 : 12, '#2a6f68', '#f4d35e');
+
+      // Angled carved armrests (outer back-arm taller, inner front-arm sleek)
+      o += path(`M ${xL - 12} ${ySeatL - 44} L ${xL + 16} ${ySeatL - 36} L ${xL + 16} ${ySeatL + 44} L ${xL - 12} ${ySeatL + 34} Z`, '#6b4222', { sw: 2.6 });
+      o += path(`M ${xR - 16} ${ySeatR - 36} L ${xR + 12} ${ySeatR - 44} L ${xR + 12} ${ySeatR + 34} L ${xR - 16} ${ySeatR + 44} Z`, '#6b4222', { sw: 2.6 });
+      return o;
+    };
+    return {
+      floor: fl, sc, bw: W, indoor: true,
+      slots: [1220, 700, 560, 1360, 385],
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec), es = c?.envState ?? {};
+        // Register 4 diagonal sofa seats (Left sofa angled 45° inward: ma @ 560 [back-left], baba @ 700 [front-right] | Right sofa: sajid @ 1220 [front-left], sajid_ma @ 1360 [back-right])
+        L.ANCHOR.add('seat', { type: 'sofa', x: 568, y: fl, h: 88 });
+        L.ANCHOR.add('seat', { type: 'sofa', x: 700, y: fl, h: 68 });
+        L.ANCHOR.add('seat', { type: 'sofa', x: 1220, y: fl, h: 68 });
+        L.ANCHOR.add('seat', { type: 'sofa', x: 1352, y: fl, h: 88 });
+        // Register 2 doors: Inner hallway door (left: 385) for bride, Main door (right: 1535) for Sajid
+        L.ANCHOR.add('door', { x: 385, y: fl, w: 132, h: 350, col: '#6d4428', leaves: 1 });
+        L.ANCHOR.add('door', { x: 1535, y: fl, w: 142, h: 365, col: '#5a3821', leaves: 1 });
+
+        const wallId = uid('pdrw'), flrId = uid('pdrf'), rugId = uid('pdrr');
+        let s = `<defs>
+          <linearGradient id="${wallId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7f1e3"/><stop offset="1" stop-color="#e8dcc4"/></linearGradient>
+          <linearGradient id="${flrId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9a87c"/><stop offset="1" stop-color="#a88458"/></linearGradient>
+          <linearGradient id="${rugId}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7c222e"/><stop offset="0.5" stop-color="#942b39"/><stop offset="1" stop-color="#7c222e"/></linearGradient>
+        </defs>`;
+        // Generous overscan walls & floor so 9:16 vertical wide/low/high shots never expose blank bars
+        s += rect(-500, -520, W + 1000, 1360, `url(#${wallId})`, { stroke: 'none' });
+        // Subtle architectural wall panel frames for upscale Dhaka apartment depth
+        for (const px of [240, 520, 1180, 1460]) {
+          s += rect(px, 120, 210, 445, 'none', { stroke: '#d6c7ac', sw: 2.5, rx: 6 });
+          s += rect(px + 12, 132, 186, 421, 'none', { stroke: '#e2d6be', sw: 1.4, rx: 4 });
+        }
+        // Subtle dado wood wainscoting along lower wall
+        s += rect(-500, 620, W + 1000, 215, '#dfd3bc', { stroke: 'none' });
+        s += rect(-500, 608, W + 1000, 14, '#7b4d2f', { sw: 2.2 });
+        s += rect(-500, 816, W + 1000, 20, '#623c22', { sw: 2.2 });
+        // Warm ceiling & cornice molding
+        s += rect(-500, -520, W + 1000, 540, '#efe6d5', { stroke: 'none' });
+        s += rect(-500, 14, W + 1000, 16, '#cbbba0', { sw: 2 });
+        // Polished warm parquet/tile floor extending deep below
+        s += rect(-500, 835, W + 1000, 820, `url(#${flrId})`, { stroke: '#2b211b', sw: 3 });
+        for (let fx = -200; fx < W + 240; fx += 240) {
+          s += line(fx, 835, fx + (fx - W / 2) * 0.35, 1620, { stroke: '#7a5938', sw: 1.5, op: 0.2 });
+        }
+
+        // Ceiling fan + warm glowing decorative chandelier/pendant lamps
+        s += P.ceiling_fan(960, 74, 0.94, 390);
+        s += pendantLamp(640, 28, 155, true, '#e8c47a') + pendantLamp(1280, 28, 155, true, '#e8c47a');
+        LT.lamp(640, 225, 380, '#ffd88a', 0.42);
+        LT.lamp(1280, 225, 380, '#ffd88a', 0.42);
+
+        // Center-back tall Dhaka apartment window (805..1115, y: 245..535) positioned right in 9:16 sweet spot
+        s += winBox(805, 245, 310, 290, spec, { curtain: '#7c222e', trees: true, frame: '#5c381c' });
+        // Heavy draped maroon-gold valance & side tie-backs over window
+        s += rect(782, 222, 356, 12, '#4a2e18', { sw: 2.2, rx: 5 });
+        s += circ(782, 228, 9, '#d4a348', { sw: 2 }) + circ(1138, 228, 9, '#d4a348', { sw: 2 });
+        s += path('M 792 234 Q 875 285 960 248 Q 1045 285 1128 234 L 1128 268 Q 1045 310 960 272 Q 875 310 792 268 Z', '#6b1d27', { sw: 2.2 });
+        s += path('M 794 244 L 845 244 Q 828 390 842 548 L 788 548 Q 778 400 794 244 Z', '#7c222e', { sw: 2.4 });
+        s += path('M 1126 244 L 1075 244 Q 1092 390 1078 548 L 1132 548 Q 1142 400 1126 244 Z', '#7c222e', { sw: 2.4 });
+        s += rect(786, 410, 56, 12, '#d4a348', { sw: 1.8, rx: 4 }) + rect(1078, 410, 56, 12, '#d4a348', { sw: 1.8, rx: 4 });
+
+        // Left-center: Old Family Photo Frame (562..708, y: 275..441)
+        s += rect(562, 275, 146, 166, '#5c381c', { sw: 3, rx: 5 })
+          + rect(576, 289, 118, 138, '#f5ecd7', { sw: 2 })
+          + rect(584, 297, 102, 122, '#e2d1b3', { sw: 1.4 });
+        // Warm vintage family portrait silhouettes inside frame
+        s += circ(618, 339, 14, '#8d6b4f', { sw: 1.5 }) + path('M 596 401 Q 618 357 640 401 Z', '#6d4c33', { sw: 1.5 });
+        s += circ(654, 347, 12, '#a37e5e', { sw: 1.5 }) + path('M 636 401 Q 654 363 672 401 Z', '#8c3b3b', { sw: 1.5 });
+        s += circ(636, 375, 9, '#b58d6a', { sw: 1.3 }) + path('M 622 415 Q 636 387 650 415 Z', '#4f7a8a', { sw: 1.3 });
+
+        // Right-center: Antique Round Wall Clock with animated ticking hands (1235, 340)
+        s += circ(1235, 340, 52, '#5c381c', { sw: 3 }) + circ(1235, 340, 42, '#fbf7ec', { sw: 2.2 });
+        for (let k = 0; k < 12; k++) {
+          const a = (k * Math.PI) / 6;
+          s += line(1235 + Math.sin(a) * 32, 340 - Math.cos(a) * 32, 1235 + Math.sin(a) * 38, 340 - Math.cos(a) * 38, { stroke: '#2b211b', sw: k % 3 === 0 ? 2.6 : 1.4 });
+        }
+        const minA = (T * 0.25) % (Math.PI * 2), secA = (T * Math.PI * 2) / 60;
+        s += line(1235, 340, 1235 + Math.sin(minA) * 26, 340 - Math.cos(minA) * 26, { stroke: '#2b211b', sw: 3 });
+        s += line(1235, 340, 1235 + Math.sin(secA) * 32, 340 - Math.cos(secA) * 32, { stroke: '#c9352b', sw: 1.6 });
+        s += circ(1235, 340, 4, '#d4a348', { sw: 1.5 });
+
+        // Crisp solid wooden doors + architrave frames (Left inner door @ 400, Right exit door @ 1520)
+        const drawStaticDoorFrame = (dx, dw, dh, leafCol) => {
+          const x0 = dx - dw / 2, y0 = fl - dh;
+          let o = box(x0 - 12, y0 - 12, dw + 24, dh + 12, '#4a2e18', { sw: 2.6, rx: 4, k: 0.4 });
+          o += rect(x0, y0, dw, dh, leafCol, { sw: 2.4 });
+          const m = dw * 0.16, ph = dh * 0.36;
+          o += rect(x0 + m, y0 + dh * 0.09, dw - m * 2, ph, shade(leafCol, 0.12), { sw: 1.8, rx: 3 });
+          o += rect(x0 + m, y0 + dh * 0.54, dw - m * 2, ph, shade(leafCol, 0.12), { sw: 1.8, rx: 3 });
+          o += circ(x0 + dw * 0.84, y0 + dh * 0.5, 4.5, '#d4a348', { sw: 1.5 });
+          return o;
+        };
+        s += drawStaticDoorFrame(385, 132, 350, '#6d4428');
+        s += drawStaticDoorFrame(1535, 142, 365, '#5a3821');
+        // Brass indoor planter pots flanking the sofas cleanly (zero door overlap)
+        s += plantPot(456, fl - 14, 0.72) + plantPot(1462, fl - 14, 0.72);
+
+        // Woven ornate Bangladeshi center carpet under sofas & tea table
+        s += ell(960, fl + 12, 425, 58, `url(#${rugId})`, { sw: 2.8 });
+        s += ell(960, fl + 12, 375, 44, 'none', { stroke: '#e09f3e', sw: 2.4 });
+        s += ell(960, fl + 12, 295, 30, '#f4d35e', { sw: 1.6, op: 0.22 });
+
+        // Golden Pride Aura behind Baba (when envState.prideAura === true at 0:51-1:10)
+        if (es.prideAura) {
+          const ax = 700, ay = fl - 180;
+          s += softGlow(ax, ay, 290, '#ffd166', 0.65, { core: '#fff3b0', mid: '#f4a261' });
+          for (let r0 = 0; r0 < 12; r0++) {
+            const ang = r0 * 30 + Math.sin(T * 2.4) * 5;
+            s += g(path('M 0 0 L -22 -260 L 22 -260 Z', '#ffd166', { stroke: 'none', op: 0.24 }), `translate(${ax} ${ay}) rotate(${ang.toFixed(1)})`);
+          }
+        }
+
+        // Two heavy carved wooden sofas angled 45° inward (left: 492..768, right: 1152..1428)
+        s += drawCarvedSofa(474, 294, true);
+        s += drawCarvedSofa(1152, 294, false);
+
+        // Back legs & lower shelf of center glass tea table (tabletop + food rendered in fg)
+        s += shadowEll(960, fl + 12, 132, 14);
+        s += box(tblX + 18, tblTopY + 12, 12, fl - tblTopY - 4, '#4a2e18', { sw: 2 })
+          + box(tblX + tblW - 30, tblTopY + 12, 12, fl - tblTopY - 4, '#4a2e18', { sw: 2 });
+        s += rect(tblX + 20, fl - 28, tblW - 40, 8, '#a6cedb', { sw: 1.6, op: 0.55 });
+
+        if (nt) s += indoorNight(W, [[640, 210, 420, '#ffd88a', 0.55], [1280, 210, 420, '#ffd88a', 0.55]]);
+        return s + extras(spec.extras, c, { y: fl, xs: [460, 1460], s: 0.88 });
+      },
+      fg: (c) => {
+        const T = c?.T ?? c?.t ?? 0, es = c?.envState ?? {};
+        // Front legs + translucent tinted glass tea table top (x: 845..1075, top: tblTopY = fl - 78)
+        let f = box(tblX + 10, tblTopY + 14, 14, fl - tblTopY + 2, '#5c381c', { sw: 2.2 })
+          + box(tblX + tblW - 24, tblTopY + 14, 14, fl - tblTopY + 2, '#5c381c', { sw: 2.2 });
+        // Rim & tinted glass tabletop surface
+        f += rect(tblX - 4, tblTopY, tblW + 8, 15, '#5c381c', { sw: 2.4, rx: 4 });
+        f += rect(tblX + 2, tblTopY - 6, tblW - 4, 10, '#cce6f0', { sw: 2, rx: 3, op: 0.82 });
+        f += path(`M ${tblX + 22} ${tblTopY - 4} L ${tblX + 78} ${tblTopY - 4} L ${tblX + 58} ${tblTopY + 3} L ${tblX + 8} ${tblTopY + 3} Z`, '#ffffff', { stroke: 'none', op: 0.55 });
+        // Food already on table: Sweets platter (left), Firni bowl (right), Water glasses
+        f += g(PROPS.sweets_platter(), `translate(${tblX + 34} ${tblTopY - 12}) scale(0.70)`);
+        f += g(PROPS.firni_bowl(), `translate(${tblX + tblW - 34} ${tblTopY - 10}) scale(0.70)`);
+        f += g(PROPS.glass({}), `translate(${tblX + 68} ${tblTopY - 18}) scale(0.50)`);
+        f += g(PROPS.glass({}), `translate(${tblX + tblW - 68} ${tblTopY - 18}) scale(0.50)`);
+        // When Bride puts tea tray onto the table (envState.teaOnTable), render 5-cup steaming tea tray in center!
+        if (es.teaOnTable) {
+          f += g(PROPS.tea_tray({ t: T }), `translate(${tblX + tblW / 2} ${tblTopY - 14}) scale(0.80)`);
+        }
+        return f;
+      },
+    };
+  },
   // Pure / hybrid raster image background location (supports PNG/JPG/WebP layers: bg, mid, fg, pitFg)
   image: (spec) => {
     const bw = Number(spec.width ?? spec.bw ?? W);
@@ -4884,6 +5096,7 @@ const DECOR = {
   ritual_mud_chamber: () => '',
   personal_gaming_room: () => '',
   personal_gaming_room_side: () => '',
+  patra_dekha_drawing_room: () => '',
   hospital_ward: () => '',
   pc_hospital_icu: () => '',
   pc_service_center: () => '',

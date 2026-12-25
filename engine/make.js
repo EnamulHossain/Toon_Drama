@@ -153,7 +153,7 @@ if (arg('design')) { // character + environment design sheets from the story bib
     if (fs.existsSync(visPath)) fs.unlinkSync(visPath);
     const vr = spawnSync(PYTHON, avArgs, { encoding: 'utf8' });
     if (vr.status === 0 && fs.existsSync(visPath)) {
-      renderEnv = { ...process.env, BANGLA_TOON_VISEMES: visPath };
+      renderEnv = { ...renderEnv, BANGLA_TOON_VISEMES: visPath };
       process.env.BANGLA_TOON_VISEMES = visPath;
       delete require.cache[require.resolve(sb)];
       P = require(sb);

@@ -78,9 +78,12 @@ function ffmpegVideoArgs(encoder, { fast = false, lossless = false, preview = fa
 function chromiumLaunchArgs(hw, hasCustomExe) {
   const args = ['--no-sandbox'];
   if (hw && hw.hasGpu && hw.mode !== 'cpu') {
-    args.push('--enable-gpu-rasterization', '--ignore-gpu-blocklist', '--enable-zero-copy', '--use-gl=angle');
+    args.push('--enable-gpu-rasterization', '--ignore-gpu-blocklist', '--use-gl=angle');
     if (process.platform === 'win32') args.push('--use-angle=d3d11');
-    else if (process.platform === 'darwin') args.push('--use-angle=metal');
+    else {
+      args.push('--enable-zero-copy');
+      if (process.platform === 'darwin') args.push('--use-angle=metal');
+    }
     return args;
   }
   return hasCustomExe ? args : [];

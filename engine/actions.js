@@ -7,7 +7,7 @@
 // =====================================================================================
 const M = require('./motion');
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-const EXPRS = ['neutral', 'happy', 'sad', 'angry', 'talking', 'surprised', 'crying', 'smug', 'worried', 'sleepy', 'scared', 'laughing', 'shy', 'confused', 'sick', 'love', 'shocked', 'determined', 'relieved', 'annoyed', 'excited', 'cry', 'smile', 'possessed'];
+const EXPRS = ['neutral', 'happy', 'sad', 'angry', 'talking', 'surprised', 'crying', 'smug', 'wink', 'worried', 'sleepy', 'scared', 'laughing', 'shy', 'confused', 'sick', 'love', 'shocked', 'determined', 'relieved', 'annoyed', 'excited', 'cry', 'smile', 'possessed'];
 const GESTURES = ['point', 'pointing', 'wave', 'pray', 'phone', 'scroll_phone', 'read', 'cook', 'dig', 'lean', 'peek', 'hold_railing', 'sew', 'sip', 'pour', 'stir', 'laptop', 'gaming', 'write', 'present', 'think', 'rub_eyes', 'stretch', 'check_watch', 'take_medicine', 'nod', 'shake', 'shake_head', 'bow', 'shame', 'wipe', 'eat', 'fx', 'hand', 'clap', 'raise_hand', 'raise_hands', 'akimbo', 'shrug', 'salam', 'count', 'fist', 'thumbs_up', 'gasp', 'sigh', 'dance', 'react'];
 const REACTIONS = ['startle', 'flinch', 'eyes_down', 'look_away', 'lean_in', 'gasp', 'sigh', 'freeze', 'recoil'];
 const STAGE = ['cam_zoom_in', 'cam_zoom_out', 'cam_pan_left', 'cam_pan_right', 'cam_shake', 'lamp_on', 'lamp_off', 'day_to_night', 'steam_rise', 'screen_glow', 'page_flip', 'door_open', 'curtain_sway', 'brake', 'bus_depart'];
@@ -724,7 +724,7 @@ function resolveActions({ b, state, k, D, chars, items, posX, depthOf, clone, er
       }
       case 'headload': setAll(id, { headProp: { name: a1 ?? 'fruit_basket', value: a2 } }); for (const s of tl[id] ?? []) if (s.kind === 'move' && !s.G.run) s.G = M.GAITS.load; break;
       case 'unload': push(id, { kind: 'set', d: 0.01 }, { headProp: null }); break;
-      case 'hold': case 'carry': knownProp(a1 ?? 'money'); setHold(id, { name: a1 ?? 'money', value: a2 }); break;
+      case 'hold': case 'carry': if (a1 === 'none' || a1 === 'clear') { setHold(id, null); break; } knownProp(a1 ?? 'money'); setHold(id, { name: a1 ?? 'money', value: a2 }); break;
       case 'throw': {
         const dst = (rhs ?? '').split(':')[0], isActor = !!state[dst];
         const pr = { name: a1 ?? st.prop?.name ?? 'ball', value: a2 ?? st.prop?.value };

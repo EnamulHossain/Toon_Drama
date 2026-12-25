@@ -140,6 +140,14 @@ function baseSizeOf(t) {
     case 'family_hearts': return [0, 0];
     case 'robot_shutdown': return [t.w ?? 620, t.h ?? 420];
     case 'superman_stamp': return [t.w ?? 640, t.h ?? 340];
+    case 'biodata_card': return [t.w ?? 560, t.h ?? 360];
+    case 'globe_income_pop': return [t.w ?? 640, t.h ?? 220];
+    case 'wifi_road_bubble': return [t.w ?? 640, t.h ?? 380];
+    case 'bank_offline_pop': return [t.w ?? 620, t.h ?? 290];
+    case 'makeup_fuchka_receipt': return [t.w ?? 580, t.h ?? 420];
+    case 'extra_income_bribe': return [t.w ?? 540, t.h ?? 300];
+    case 'salary_math_split': return [t.w ?? 720, t.h ?? 390];
+    case 'lungi_recharge_bubble': return [t.w ?? 680, t.h ?? 400];
     case 'siren': return [0, 0];
     default: return [0, 0];
   }
@@ -386,9 +394,11 @@ function renderTemplate(t, W, H, lt, T, dur, safeCtx) {
       const col = t.color ?? '#d62828', ang = t.angle ?? -11;
       const slam = clamp(u / 0.14, 0, 1);
       const s = 2.6 - 1.6 * eio(slam);
+      const txtStr = String(t.text ?? 'STAMP!');
+      const fz = t.fontSize ?? (txtStr.length > 12 ? 48 : 66);
       let o = rect(-310, -82, 620, 164, t.bg ?? 'rgba(214,40,40,0.14)', { rx: 18, sw: 11, stroke: col, dash: '26 10' });
       o += rect(-288, -62, 576, 124, 'none', { rx: 12, sw: 5, stroke: col });
-      o += text(0, 24, String(t.text ?? 'STAMP!'), { size: t.fontSize ?? 68, fill: col });
+      o += text(0, Math.round(fz * 0.34), txtStr, { size: fz, fill: col });
       svg = g(o, `translate(${x} ${y}) rotate(${ang}) scale(${(s * sc).toFixed(3)})`, { op: Math.min(op, slam * 1.4) });
       break;
     }
@@ -839,6 +849,251 @@ function renderTemplate(t, W, H, lt, T, dur, safeCtx) {
       break;
     }
 
+    case 'biodata_card': {
+      // Formal biodata paper close-up highlighting "Software Engineer & Freelancer"
+      const hw = bw / 2, hh = bh / 2;
+      const hiPulse = 0.72 + 0.28 * Math.sin(T * 8);
+      let o = rect(-hw + 10, -hh + 12, bw, bh, 'rgba(20,16,12,0.28)', { rx: 20, stroke: 'none' });
+      o += rect(-hw, -hh, bw, bh, '#fdf9ef', { rx: 18, sw: 6, stroke: INK });
+      o += rect(-hw, -hh, bw, 56, '#1d3557', { rx: 16, sw: 0 }) + rect(-hw, -hh + 34, bw, 22, '#1d3557', { sw: 0 });
+      o += text(0, -hh + 38, 'পাত্রের বায়োডাটা (BIODATA)', { size: 24, fill: '#ffd166' });
+      // Mini passport photo box
+      o += rect(hw - 122, -hh + 74, 96, 114, '#e2e8f0', { rx: 8, sw: 3, stroke: INK });
+      o += circ(hw - 74, -hh + 114, 20, '#ecb886', { sw: 2.2 }) + path(`M ${hw - 104} ${-hh + 182} Q ${hw - 74} ${-hh + 136} ${hw - 44} ${-hh + 182} Z`, '#1d3557', { sw: 2 });
+      // Details
+      o += text(-hw + 28, -hh + 102, 'নাম: সাজিদ হাসান (২৭)', { size: 24, fill: INK, anchor: 'start' });
+      o += text(-hw + 28, -hh + 138, 'শিক্ষা: B.Sc in CSE', { size: 21, fill: '#475569', anchor: 'start' });
+      // Highlighted profession row
+      o += rect(-hw + 22, -hh + 162, bw - 160, 74, '#ffe5e8', { rx: 12, sw: 4, stroke: '#d62828', op: hiPulse });
+      o += text(-hw + 36, -hh + 194, 'পেশা: Software Engineer', { size: 22, fill: '#b91c1c', anchor: 'start' });
+      o += text(-hw + 36, -hh + 222, '& Freelancer', { size: 22, fill: '#1d3557', anchor: 'start' });
+      o += line(-hw + 28, hh - 74, hw - 28, hh - 74, { stroke: '#cbd5e1', sw: 3 });
+      o += text(0, hh - 34, 'সরকারি চাকরি:  নাই  ❌', { size: 25, fill: '#d62828' });
+      // Question badge popping in corner
+      o += g(circ(0, 0, 28, '#ffd166', { sw: 4, stroke: INK }) + text(0, 12, '?', { size: 38, fill: '#d62828' }), `translate(${hw - 20} ${-hh + 14}) rotate(10)`);
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
+    case 'globe_income_pop': {
+      // Spinning globe + $ sign + glowing ৳১,৫০,০০০ – ২,০০,০০০ pop-up
+      const hw = bw / 2, hh = bh / 2;
+      const bob = Math.sin(T * 4.2) * 5;
+      let o = rect(-hw, -hh, bw, bh, '#0f2238', { rx: 28, sw: 6, stroke: '#2a9d8f' });
+      // Vector Globe on left
+      o += g(
+        circ(0, 0, 46, '#1d84b5', { sw: 3.5, stroke: '#fffdf5' })
+        + ell(0, 0, 22 + Math.sin(T * 2.5) * 6, 46, 'none', { sw: 2.2, stroke: '#a8dadc' })
+        + line(-46, 0, 46, 0, { stroke: '#a8dadc', sw: 2.2 })
+        + path('M -24 -18 Q -6 -28 8 -10 Q -8 6 -24 -18 Z', '#52b788', { sw: 1.5 })
+        + path('M 10 4 Q 32 -4 26 22 Q 8 24 10 4 Z', '#52b788', { sw: 1.5 })
+        + g(circ(0, 0, 20, '#ffd166', { sw: 3, stroke: INK }) + text(0, 9, '$', { size: 26, fill: '#1b4332' }), `translate(36 ${-28 + bob})`),
+        `translate(${-hw + 78} -4)`
+      );
+      o += text(58, -42, 'রিমোট জব ও ফ্রিল্যান্সিং (USA/Global)', { size: 22, fill: '#a8dadc' });
+      const glowW = 420 * eio(clamp(u / 0.45, 0, 1));
+      o += rect(-152, -14, Math.max(40, glowW), 76, '#2a9d8f', { rx: 18, sw: 4, stroke: '#ffd166' });
+      o += text(58, 36, '৳১,৫০,০০০ – ২,০০,০০০', { size: 32, fill: '#ffffff' });
+      o += text(58, 86, 'প্রতি মাসে আলহামদুলিল্লাহ ইনকাম!', { size: 21, fill: '#ffd166' });
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
+    case 'wifi_road_bubble': {
+      // Baba's thought bubble: cracking Wi-Fi tower + cartoon Sajid sitting on roadside with laptop
+      const hw = bw / 2, hh = bh / 2;
+      const crackShake = Math.sin(T * 24) * 3;
+      let o = circ(-hw + 56, hh + 38, 12, '#fffdf5', { sw: 4, stroke: INK })
+        + circ(-hw + 92, hh + 14, 19, '#fffdf5', { sw: 4.5, stroke: INK });
+      o += rect(-hw, -hh, bw, bh, '#fffdf5', { rx: 44, sw: 6, stroke: INK });
+      o += rect(-hw + 24, -hh + 16, bw - 48, 46, '#d62828', { rx: 18, sw: 3, stroke: INK })
+        + text(0, -hh + 48, 'ইন্টারনেট বন্ধ হলে রাস্তায় বসবা!', { size: 25, fill: '#ffffff' });
+      // Broken Wi-Fi arcs on left
+      o += g(
+        path('M -52 -16 Q 0 -58 52 -16', 'none', { stroke: '#d62828', sw: 8, cap: 'round' })
+        + path('M -34 2 Q 0 -26 34 2', 'none', { stroke: '#d62828', sw: 8, cap: 'round' })
+        + circ(0, 22, 9, '#d62828', { sw: 2 })
+        + path('M -12 -52 L 6 -12 L -8 0 L 14 34', 'none', { stroke: '#ffd166', sw: 6 }),
+        `translate(${(-168 + crackShake).toFixed(1)} 10) scale(1.22)`
+      );
+      // Curb & little Sajid sitting glumly on the street with laptop
+      o += rect(-30, 96, 310, 34, '#6c757d', { sw: 3, rx: 4 }) + rect(-30, 124, 310, 24, '#343a40', { sw: 2 });
+      o += g(
+        rect(-20, 22, 40, 44, '#1d3557', { rx: 8, sw: 3 }) // blue panjabi
+        + circ(0, -2, 20, '#f0c38e', { sw: 3 }) // head
+        + path('M -20 -6 Q 0 -28 20 -6 Q 8 -14 -20 -6 Z', '#1d232a', { sw: 2 })
+        + path('M -14 66 L 26 76 L 34 92', 'none', { stroke: '#1d232a', sw: 11, cap: 'round' }) // seated legs
+        + path('M 14 48 L 54 48 L 62 24 L 44 24 L 38 48 Z', '#475569', { sw: 2.8 }) // open laptop
+        + text(-44, -18, 'হায় হায়!', { size: 17, fill: '#d62828' }),
+        'translate(105 8) scale(1.22)'
+      );
+      o += text(-168, 108, 'NO WI-FI ❌', { size: 24, fill: '#d62828' });
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
+    case 'bank_offline_pop': {
+      // Bank & Office icons stamped OFFLINE + Sajid's Own Flat & Savings badge
+      const hw = bw / 2, hh = bh / 2;
+      let o = rect(-hw, -hh, bw, bh, '#0f172a', { rx: 26, sw: 6, stroke: '#ffd166' });
+      const drawBldg = (bx, label) => {
+        let b = rect(-78, -56, 156, 112, '#1e293b', { rx: 14, sw: 3, stroke: '#64748b' });
+        b += path('M -46 -12 L 0 -38 L 46 -12 Z', '#cbd5e1', { sw: 2.4 })
+          + rect(-40, -12, 80, 44, '#e2e8f0', { sw: 2.2 })
+          + line(-20, -12, -20, 32, { sw: 3 }) + line(0, -12, 0, 32, { sw: 3 }) + line(20, -12, 20, 32, { sw: 3 });
+        b += text(0, 48, label, { size: 17, fill: '#f1faee' });
+        b += g(rect(-58, -14, 116, 28, '#d62828', { rx: 6, sw: 3, stroke: '#fff' }) + text(0, 7, 'OFFLINE', { size: 18, fill: '#fff' }), 'translate(0 -6) rotate(-10)');
+        return g(b, `translate(${bx} -42)`);
+      };
+      o += drawBldg(-145, 'ব্যাংক (Bank)') + drawBldg(145, 'অফিস (Office)');
+      o += text(0, -42, '+', { size: 38, fill: '#ffd166' });
+      // Bottom Own Flat + Savings pill
+      const pop2 = popScale(lt, at + 1.8, 0.25);
+      if (u > 1.7) {
+        o += g(
+          rect(-270, 36, 540, 74, '#2a9d8f', { rx: 20, sw: 4.5, stroke: '#ffd166' })
+          + g(iconSvg('check'), 'translate(-225 73) scale(1.0)')
+          + text(16, 84, 'ঢাকায় নিজের ফ্ল্যাট + ব্যাংক সেভিংস!', { size: 27, fill: '#ffffff' }),
+          `scale(${pop2.toFixed(2)})`
+        );
+      } else {
+        o += text(0, 78, 'ইন্টারনেট বন্ধে পুরো দেশই থামবে!', { size: 25, fill: '#ffd166' });
+      }
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
+    case 'makeup_fuchka_receipt': {
+      // Cartoon shopping bill receipt: Lipstick + Makeup Kit + Fuchka Plate > ৳16,000!
+      const hw = bw / 2, hh = bh / 2;
+      const roll = clamp(u / 0.35, 0, 1);
+      let o = path(`M ${-hw} ${-hh} L ${hw} ${-hh} L ${hw} ${hh - 16} L ${hw - 28} ${hh} L ${hw - 56} ${hh - 16} L ${hw - 84} ${hh} L 0 ${hh - 14} L -56 ${hh} L -112 ${hh - 16} L ${-hw + 56} ${hh} L ${-hw} ${hh - 16} Z`, '#fffdf5', { sw: 6, stroke: INK });
+      o += rect(-hw + 14, -hh + 14, bw - 28, 52, '#1d3557', { rx: 12, sw: 0 })
+        + text(0, -hh + 49, 'মাসিক খরচ বিল (১৬,০০০৳ বাজেট!)', { size: 25, fill: '#ffd166' });
+      // Lipstick + Makeup Compact vector icon on left row 1
+      o += g(
+        rect(-14, 0, 28, 34, '#2b2d42', { rx: 4, sw: 2.4 })
+        + rect(-10, -18, 20, 20, '#d4a348', { rx: 2, sw: 2 })
+        + path('M -8 -18 L -8 -34 L 8 -28 L 8 -18 Z', '#e63946', { sw: 2 }),
+        `translate(${-hw + 64} -70)`
+      );
+      o += text(-hw + 106, -74, 'লিপস্টিক ও মেকআপ কিট', { size: 25, fill: INK, anchor: 'start' });
+      o += text(hw - 32, -74, '৳১০,৫০০', { size: 27, fill: '#d62828', anchor: 'end' });
+      // Fuchka plate + tamarind bowl vector icon on left row 2
+      o += g(
+        ell(0, 12, 34, 10, '#f1faee', { sw: 2.4 })
+        + circ(-14, 4, 8, '#d49a48', { sw: 2 }) + circ(0, 2, 8.5, '#c88b3a', { sw: 2 }) + circ(14, 4, 8, '#d49a48', { sw: 2 }) + circ(-6, -6, 7.5, '#dfaa52', { sw: 2 }) + circ(8, -6, 7.5, '#c88b3a', { sw: 2 })
+        + path('M 16 14 Q 24 22 34 14 Z', '#7f4f24', { sw: 1.8 }),
+        `translate(${-hw + 64} 10)`
+      );
+      o += text(-hw + 106, 8, 'ফুচকা + টক (প্রতি সপ্তাহ)', { size: 25, fill: INK, anchor: 'start' });
+      o += text(hw - 32, 8, '৳৬,২০০', { size: 27, fill: '#d62828', anchor: 'end' });
+      o += line(-hw + 28, 56, hw - 28, 56, { stroke: INK, sw: 3, dash: '10 6' });
+      o += text(-hw + 32, 96, 'মোট বিল =', { size: 28, fill: '#1d3557', anchor: 'start' });
+      o += text(hw - 32, 96, '৳১৬,৭০০+ ❌', { size: 34, fill: '#d62828', anchor: 'end' });
+      o += rect(-hw + 28, hh - 76, bw - 56, 46, '#ffd166', { rx: 14, sw: 3, stroke: INK })
+        + text(0, hh - 44, 'বাকি মাস চলবে কীভাবে?!', { size: 25, fill: '#b91c1c' });
+      svg = g(o, `translate(${x} ${(y - (1 - eio(roll)) * 90).toFixed(1)}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
+    case 'extra_income_bribe': {
+      // Cartoon table side-view with sneaky hand passing cash bundle underneath!
+      const hw = bw / 2, hh = bh / 2;
+      const slide = Math.sin(T * 4.5) * 16;
+      let o = rect(-hw, -hh, bw, bh, '#fffdf5', { rx: 28, sw: 6, stroke: INK });
+      o += rect(-hw + 20, -hh + 14, bw - 40, 44, '#5c4033', { rx: 14, sw: 3, stroke: INK })
+        + text(0, -hh + 44, 'সরকারি চাকরির “ওপরি / এক্সট্রা ইনকাম” 😉', { size: 22, fill: '#ffd166' });
+      // Table top + legs
+      o += rect(-180, -34, 360, 20, '#8b5e3c', { rx: 4, sw: 3.5, stroke: INK });
+      o += rect(-160, -14, 16, 120, '#6b4222', { sw: 2.8 }) + rect(144, -14, 16, 120, '#6b4222', { sw: 2.8 });
+      // Sneaky hand sliding cash bundle under table
+      o += g(
+        rect(-92, 16, 68, 22, '#ecb886', { rx: 8, sw: 2.8 })
+        + rect(-32, 6, 68, 36, '#2a9d8f', { rx: 6, sw: 3 })
+        + rect(-10, 6, 22, 36, '#ffd166', { sw: 2 })
+        + text(0, 31, '৳৳৳', { size: 20, fill: '#fff' }),
+        `translate(${slide.toFixed(1)} 22)`
+      );
+      o += text(0, hh - 26, 'টেবিলের নিচ দিয়ে লেনদেন!', { size: 23, fill: '#d62828' });
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
+    case 'salary_math_split': {
+      // Split calculation graphic: Left (Govt 2 Lakh/yr) vs Right (Sajid 18 Lakh/yr) + Pension highlight
+      const hw = bw / 2, hh = bh / 2;
+      let o = rect(-hw, -hh, bw, bh, '#0f172a', { rx: 28, sw: 6, stroke: '#ffd166' });
+      o += rect(-hw + 16, -hh + 14, bw - 32, 48, '#1d3557', { rx: 14, sw: 2, stroke: '#4ea8de' })
+        + text(0, -hh + 47, 'সাজিদের ছোট্ট অঙ্ক: কে কত আয় করে?', { size: 26, fill: '#ffd166' });
+      // Left Panel (Govt Peon)
+      o += rect(-hw + 20, -hh + 74, hw - 30, 198, '#3b151e', { rx: 18, sw: 4, stroke: '#e63946' });
+      o += text(-hw / 2 + 4, -hh + 108, 'সরকারি পিয়ন', { size: 24, fill: '#ff8fa3' });
+      o += text(-hw / 2 + 4, -hh + 148, '৳১৬,০০০ × ১২', { size: 26, fill: '#ffffff' });
+      o += text(-hw / 2 + 4, -hh + 202, '= ৳২ লাখ/বছর', { size: 33, fill: '#ff4d6d' });
+      o += text(-hw / 2 + 4, -hh + 244, 'সারা জীবনে পেনশন...', { size: 20, fill: '#fca5a5' });
+      // Right Panel (Sajid)
+      o += rect(10, -hh + 74, hw - 30, 198, '#0b3632', { rx: 18, sw: 4, stroke: '#00f5d4' });
+      o += text(hw / 2 - 4, -hh + 108, 'ফ্রিল্যান্সার সাজিদ', { size: 24, fill: '#99f6e4' });
+      o += text(hw / 2 - 4, -hh + 148, '৳১.৫ লাখ × ১২', { size: 26, fill: '#ffffff' });
+      o += text(hw / 2 - 4, -hh + 202, '= ৳১৮ লাখ/বছর', { size: 33, fill: '#00f5d4' });
+      o += text(hw / 2 - 4, -hh + 244, 'হালাল & ঘরে বসে ✅', { size: 20, fill: '#a7f3d0' });
+      // VS circle
+      o += circ(0, -hh + 172, 26, '#ffd166', { sw: 4, stroke: INK }) + text(0, -hh + 181, 'VS', { size: 22, fill: '#d62828' });
+      // Bottom Pension Punchline Banner
+      const p2 = popScale(lt, at + 2.5, 0.25);
+      o += g(
+        rect(-hw + 22, hh - 94, bw - 44, 70, '#ffd166', { rx: 18, sw: 4.5, stroke: INK })
+        + text(0, hh - 50, 'সারা জীবনের পেনশন = মাত্র ২ বছরেই জমা! 🔥', { size: 27, fill: '#0f172a' }),
+        `scale(${u > 2.4 ? p2.toFixed(2) : '1'})`
+      );
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
+    case 'lungi_recharge_bubble': {
+      // Hilarious cartoon insert: Jamai in Lungi & Genji on laptop + Aunties giving money for flexiload!
+      const hw = bw / 2, hh = bh / 2;
+      const tap = Math.sin(T * 16) * 4;
+      const handWave = Math.sin(T * 5) * 6;
+      let o = circ(-hw + 58, hh + 38, 12, '#fffdf5', { sw: 4, stroke: INK })
+        + circ(-hw + 96, hh + 14, 19, '#fffdf5', { sw: 4.5, stroke: INK });
+      o += rect(-hw, -hh, bw, bh, '#fffdf5', { rx: 44, sw: 6, stroke: INK });
+      o += rect(-hw + 24, -hh + 14, bw - 48, 46, '#2a9d8f', { rx: 18, sw: 3, stroke: INK })
+        + text(0, -hh + 45, '“লুঙ্গি পরে ল্যাপটপ” vs “রিচার্জের দোকান!”', { size: 24, fill: '#ffffff' });
+      // Left: Jamai sitting cross-legged in checked lungi + sleeveless white genji typing on laptop
+      o += g(
+        ell(0, 82, 84, 16, '#e09f3e', { sw: 2.5 }) // mat
+        + path('M -52 76 Q 0 38 52 76 Z', '#3b7a5a', { sw: 3 }) // green checked lungi legs
+        + line(-28, 60, 28, 60, { stroke: '#22543d', sw: 2 }) + line(0, 48, 0, 76, { stroke: '#22543d', sw: 2 })
+        + rect(-24, 2, 48, 48, '#f8f9fa', { rx: 10, sw: 3 }) // white sleeveless genji
+        + circ(0, -24, 22, '#ecb886', { sw: 3 }) // head
+        + path('M -22 -28 Q 0 -52 22 -28 Q 8 -36 -22 -28 Z', '#1d232a', { sw: 2 })
+        + rect(12, 34 + tap * 0.3, 56, 8, '#334155', { sw: 2.2 }) // laptop base
+        + path(`M 64 34 L 78 0 L 84 0 L 70 36 Z`, '#475569', { sw: 2.2 }) // laptop screen
+        + text(-4, -56, 'তুমুল কোডিং!', { size: 16, fill: '#1d3557' }),
+        'translate(-162 42) scale(1.25)'
+      );
+      // Divider arrow
+      o += text(-20, 36, '➜', { size: 46, fill: '#d62828' });
+      // Right: Neighborhood Aunty holding out 50-taka note for Mobile Recharge!
+      o += g(
+        rect(-92, -62, 232, 36, '#ffe5e8', { rx: 12, sw: 2.5, stroke: '#d62828' })
+        + text(24, -37, 'ফ্লেক্সিলোড দোকানদার?!', { size: 19, fill: '#d62828' })
+        // Aunty in bright saree + ghomta holding ৳50 note
+        + path('M -18 86 L -28 12 Q 0 -2 28 12 L 18 86 Z', '#c0396b', { sw: 3 }) // magenta saree
+        + circ(0, -14, 20, '#e3ad78', { sw: 3 })
+        + path('M -22 -8 Q 0 -40 22 -8 Q 16 -24 -22 -8 Z', '#f4d35e', { sw: 2.4 }) // ghomta pallu
+        + circ(10, -14, 3, INK, { stroke: 'none' })
+        + g(rect(-58, -10, 44, 22, '#4ea8de', { rx: 3, sw: 2.2 }) + text(-36, 7, '৳৫০', { size: 14, fill: '#fff' }), `translate(-22 ${(24 + handWave).toFixed(1)}) rotate(-12)`)
+        + rect(52, 10, 82, 56, '#fef3c7', { rx: 10, sw: 2.8, stroke: INK })
+        + text(93, 34, 'বাবা ২০৳', { size: 16, fill: INK }) + text(93, 54, 'রিচার্জ দাও!', { size: 15, fill: '#d62828' }),
+        'translate(128 52) scale(1.25)'
+      );
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
     default: return { svg: '', box: null };
   }
   return { svg, box };
@@ -858,6 +1113,6 @@ function drawOverlays(specs, W, H, lt, T, dur, safeCtx = {}) {
   return out;
 }
 
-const TEMPLATES = ['badge', 'meter', 'stamp', 'counter', 'converter', 'radar', 'chat_popup', 'card', 'sticker', 'alert_btn', 'avatar_box', 'symbol', 'siren', 'flashback_bubble', 'skill_pile', 'parachute_money', 'air_dinner', 'family_hearts', 'robot_shutdown', 'superman_stamp'];
+const TEMPLATES = ['badge', 'meter', 'stamp', 'counter', 'converter', 'radar', 'chat_popup', 'card', 'sticker', 'alert_btn', 'avatar_box', 'symbol', 'siren', 'flashback_bubble', 'skill_pile', 'parachute_money', 'air_dinner', 'family_hearts', 'robot_shutdown', 'superman_stamp', 'biodata_card', 'globe_income_pop', 'wifi_road_bubble', 'bank_offline_pop', 'makeup_fuchka_receipt', 'extra_income_bribe', 'salary_math_split', 'lungi_recharge_bubble'];
 
 module.exports = { drawOverlays, renderTemplate, resolveSpec, placeSafe, hackerAvatar, iconSvg, PRESETS, TEMPLATES };

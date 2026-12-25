@@ -596,6 +596,8 @@ if card and cue.get('endStinger', True): F_stinger({'t0': card - 0.05})
 
 # ================================================================== MIX (fixed gain staging + subtle stereo spatiality)
 def movavg(x, k):   # O(n) moving average (np.convolve with a long kernel is far too slow)
+    if k <= 1 or len(x) == 0: return x.astype(float, copy=True) if len(x) else x
+    if len(x) <= k: return np.full(len(x), float(np.mean(x)))
     c = np.cumsum(np.concatenate([[0.0], x])); y = (c[k:] - c[:-k]) / k
     pad = len(x) - len(y); return np.concatenate([np.full(pad // 2, y[0] if len(y) else 0), y, np.full(pad - pad // 2, y[-1] if len(y) else 0)])
 def active_rms(x):
@@ -682,7 +684,7 @@ def process_dialogue(x):
     # 4) Dynamic split-band de-esser (5.2-9.5 kHz) to tame harsh sibilance (স/শ/চ/ছ)
     sib = band(y, 5200, 9500)
     win_s = max(1, int(0.006 * SR))
-    sib_env = np.convolve(np.abs(sib), np.ones(win_s) / win_s, mode='same')
+    sib_env = movavg(np.abs(sib), win_s)
     sib_act = sib_env[sib_env > 1e-4]
     if len(sib_act) > 64:
         thr_s = float(np.percentile(sib_act, 78))
@@ -694,12 +696,12 @@ def process_dialogue(x):
     if r_act > 1e-6:
         y = y / (r_act / 0.14)
         win_c = max(1, int(0.035 * SR))
-        env = np.sqrt(np.maximum(1e-12, np.convolve(y * y, np.ones(win_c) / win_c, mode='same')))
+        env = np.sqrt(np.maximum(1e-12, movavg(y * y, win_c)))
         thr = 0.16
         ratio = 3.0
         gain = np.where(env > thr, (thr + (env - thr) / ratio) / (env + 1e-9), 1.0)
         win_g = max(1, int(0.018 * SR))
-        gain = np.convolve(gain, np.ones(win_g) / win_g, mode='same')
+        gain = movavg(gain, win_g)
         y = y * gain
     # 6) Gentle soft-clip peak limiter for sudden shouts/transients
     pk = float(np.max(np.abs(y)))
@@ -714,7 +716,7 @@ if HAS_VOICE:
     amb = set_level(amb, L.get('ambience', -46))
     # Smooth auto-ducking: ambience dips gently (-5 dB) under active speech and blooms in silent pauses
     win = max(1, int(0.25 * SR))
-    v_env = np.convolve(np.abs(voice), np.ones(win) / win, mode='same')
+    v_env = movavg(np.abs(voice), win)
     v_norm = np.clip(v_env / (np.max(v_env) * 0.25 + 1e-6), 0.0, 1.0)
     amb *= (1.0 - 0.44 * v_norm)
     fxL, fxR = scale_fx(L.get('effects', -48))

@@ -18,36 +18,64 @@ function fontDir() { // Hind Siliguri (OFL) is bundled in engine/fonts
 }
 const ff = (FD, pkg, file, fam, wt) => `@font-face{font-family:'${fam}';font-weight:${wt};src:url('file://${FD}/${file}') format('woff2');}`;
 
-async function launch() { // set CHROMIUM_PATH to use a specific Chrome/Chromium binary
+async function launch(forceCpu = false) { // set CHROMIUM_PATH to use a specific Chrome/Chromium binary
   let exe = process.env.CHROMIUM_PATH;
   if (!exe && !fs.existsSync(chromium.executablePath())) { // Playwright's own browser is not installed: use the system one
     exe = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/snap/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find(p => fs.existsSync(p));
     if (!exe) throw new Error('no browser found: run "npx playwright install chromium" in engine/, or set CHROMIUM_PATH');
   }
-  const args = chromiumLaunchArgs(HW, !!exe);
+  const args = forceCpu ? ['--no-sandbox'] : chromiumLaunchArgs(HW, !!exe);
   try {
     return await chromium.launch({ ...(exe ? { executablePath: exe } : {}), ...(args.length ? { args } : {}) });
   } catch (e) {
-    if (HW.hasGpu) {
+    if (!forceCpu && HW.hasGpu) {
       console.warn('GPU browser launch failed, falling back to CPU:', e.message);
       return chromium.launch(exe ? { executablePath: exe, args: ['--no-sandbox'] } : {});
     }
     throw e;
   }
 }
-async function setup(cacheDir, outW = 1920, outH = 1080) {
+async function ensureGrain(page, GRAIN, gw, gh) {
+  if (fs.existsSync(GRAIN)) return;
+  const lock = GRAIN + '.lock';
+  let lockFd = null;
+  try {
+    lockFd = fs.openSync(lock, 'wx');
+  } catch {
+    for (let w = 0; w < 150 && !fs.existsSync(GRAIN) && fs.existsSync(lock); w++) {
+      await new Promise(r => setTimeout(r, 100));
+    }
+    if (fs.existsSync(GRAIN)) return;
+    try { lockFd = fs.openSync(lock, 'wx'); } catch {}
+  }
+  try {
+    if (!fs.existsSync(GRAIN)) {
+      const tmpG = GRAIN + '.' + process.pid + '.tmp.png';
+      await page.setContent(`<html><body style="margin:0;background:transparent"><svg width="${gw}" height="${gh}"><filter id="g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4" stitchTiles="stitch"/><feColorMatrix type="matrix" values="0 0 0 0 .25  0 0 0 0 .18  0 0 0 0 .1  0 0 0 .5 0"/></filter><filter id="p" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".012 .02" numOctaves="3" seed="9"/><feColorMatrix type="matrix" values="0 0 0 0 .45  0 0 0 0 .32  0 0 0 0 .18  0 0 0 .3 0"/></filter><rect width="${gw}" height="${gh}" filter="url(#p)" opacity=".5"/><rect width="${gw}" height="${gh}" filter="url(#g)" opacity=".42"/></svg></body></html>`);
+      await page.screenshot({ path: tmpG, omitBackground: true });
+      try { fs.renameSync(tmpG, GRAIN); } catch { if (fs.existsSync(tmpG)) fs.unlinkSync(tmpG); }
+    }
+  } finally {
+    if (lockFd !== null) { try { fs.closeSync(lockFd); } catch {} try { fs.unlinkSync(lock); } catch {} }
+  }
+}
+async function setup(cacheDir, outW = 1920, outH = 1080, forceCpu = false) {
   const FD = fontDir();
   const gw = outW + 200, gh = outH + 200;
   const GRAIN = path.join(cacheDir, `grain_${outW}x${outH}.png`);
-  const browser = await launch();
+  const browser = await launch(forceCpu);
   const page = await browser.newPage({ viewport: { width: gw, height: gh } });
-  if (!fs.existsSync(GRAIN)) {
-    const tmpG = GRAIN + '.' + process.pid + '.tmp.png';
-    await page.setContent(`<html><body style="margin:0;background:transparent"><svg width="${gw}" height="${gh}"><filter id="g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4" stitchTiles="stitch"/><feColorMatrix type="matrix" values="0 0 0 0 .25  0 0 0 0 .18  0 0 0 0 .1  0 0 0 .5 0"/></filter><filter id="p" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".012 .02" numOctaves="3" seed="9"/><feColorMatrix type="matrix" values="0 0 0 0 .45  0 0 0 0 .32  0 0 0 0 .18  0 0 0 .3 0"/></filter><rect width="${gw}" height="${gh}" filter="url(#p)" opacity=".5"/><rect width="${gw}" height="${gh}" filter="url(#g)" opacity=".42"/></svg></body></html>`);
-    await page.screenshot({ path: tmpG, omitBackground: true });
-    try { fs.renameSync(tmpG, GRAIN); } catch { if (fs.existsSync(tmpG)) fs.unlinkSync(tmpG); }
+  try {
+    await ensureGrain(page, GRAIN, gw, gh);
+    await page.setViewportSize({ width: outW, height: outH });
+  } catch (e) {
+    try { await browser.close(); } catch {}
+    if (!forceCpu && HW.hasGpu) {
+      console.warn('GPU setup screenshot failed, retrying browser on CPU:', e.message);
+      return setup(cacheDir, outW, outH, true);
+    }
+    throw e;
   }
-  await page.setViewportSize({ width: outW, height: outH });
   const fonts = [500, 600, 700].map(w => ff(FD, 'hind-siliguri', `hind-siliguri-bengali-${w}-normal.woff2`, 'Hind Siliguri', w) + ff(FD, 'hind-siliguri', `hind-siliguri-latin-${w}-normal.woff2`, 'Hind Siliguri', w)).join('');
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>${fonts}
   html,body{margin:0;overflow:hidden;background:#000}#w{position:relative;width:${outW}px;height:${outH}px;overflow:hidden}svg{display:block}#gr{position:absolute;left:0;top:0;mix-blend-mode:multiply;opacity:.45;pointer-events:none}</style></head>
@@ -134,20 +162,27 @@ async function renderClip(page, P, out, f0, f1, label, opts = {}) {
   const logEvery = totalF > 600 ? 150 : 50;
   let broken = false;
   const drawCtx = { browser: opts.browser || page.context().browser(), cacheDir: opts.cacheDir || path.dirname(out), lastSvg: null };
-  for (let k = f0; k < f1; k++) {
-    if (encErr) { broken = true; break; }
-    await draw(page, P, k / FPS, k, drawCtx);
-    const buf = await page.screenshot(losslessFlag ? { type: 'png' } : { type: 'jpeg', quality: fastFlag ? 78 : 93 });
-    if (enc.stdin.destroyed || encErr) { broken = true; break; }
-    if (!enc.stdin.write(buf)) await new Promise(r => enc.stdin.once('drain', r));
-    const done = k - f0;
-    if (done % logEvery === 0) {
-      const el = (Date.now() - t0) / 1000;
-      const pct = totalF ? Math.round((done / totalF) * 100) : 0;
-      const eta = done > 0 ? Math.max(0, Math.round((el / done) * (totalF - done))) : null;
-      const etaStr = eta !== null ? `  ETA ~${eta >= 60 ? `${Math.floor(eta / 60)}m ${eta % 60}s` : `${eta}s`}` : '';
-      console.log(`[${label ?? path.basename(out)}] ${done}/${totalF} frames (${pct}%)  ${el.toFixed(0)}s${etaStr}`);
+  try {
+    for (let k = f0; k < f1; k++) {
+      if (encErr) { broken = true; break; }
+      await draw(page, P, k / FPS, k, drawCtx);
+      const buf = await page.screenshot(losslessFlag ? { type: 'png' } : { type: 'jpeg', quality: fastFlag ? 78 : 93 });
+      if (enc.stdin.destroyed || encErr) { broken = true; break; }
+      if (!enc.stdin.write(buf)) await new Promise(r => enc.stdin.once('drain', r));
+      const done = k - f0;
+      if (done % logEvery === 0) {
+        const el = (Date.now() - t0) / 1000;
+        const pct = totalF ? Math.round((done / totalF) * 100) : 0;
+        const eta = done > 0 ? Math.max(0, Math.round((el / done) * (totalF - done))) : null;
+        const etaStr = eta !== null ? `  ETA ~${eta >= 60 ? `${Math.floor(eta / 60)}m ${eta % 60}s` : `${eta}s`}` : '';
+        console.log(`[${label ?? path.basename(out)}] ${done}/${totalF} frames (${pct}%)  ${el.toFixed(0)}s${etaStr}`);
+      }
     }
+  } catch (e) {
+    if (!enc.stdin.destroyed) enc.stdin.end();
+    try { await encDone; } catch {}
+    try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch {}
+    throw e;
   }
   if (!enc.stdin.destroyed) enc.stdin.end();
   try {
@@ -231,9 +266,25 @@ async function renderClip(page, P, out, f0, f1, label, opts = {}) {
     const jobs = JSON.parse(fs.readFileSync(path.resolve(a[2]), 'utf8'));
     const [ow, oh] = dims(P);
     const cacheDir = jobs.length ? path.dirname(jobs[0].out) : os.tmpdir();
-    const { browser, page, cleanup } = await setup(cacheDir, ow, oh);
-    for (const j of jobs) await renderClip(page, P, j.out, +j.f0, +j.f1, j.label, { browser, cacheDir });
-    await browser.close(); cleanup();
+    let cpuMode = false;
+    let ctx = await setup(cacheDir, ow, oh, cpuMode);
+    for (const j of jobs) {
+      try {
+        await renderClip(ctx.page, P, j.out, +j.f0, +j.f1, j.label, { browser: ctx.browser, cacheDir });
+      } catch (e) {
+        if (!cpuMode && HW.hasGpu && /captureScreenshot|Target closed|crashed/i.test(String(e?.message || e))) {
+          console.warn(`${j.label ?? path.basename(j.out)}: GPU browser error (${e.message}), switching batch worker to CPU`);
+          try { await ctx.browser.close(); } catch {}
+          ctx.cleanup();
+          cpuMode = true;
+          ctx = await setup(cacheDir, ow, oh, true);
+          await renderClip(ctx.page, P, j.out, +j.f0, +j.f1, j.label, { browser: ctx.browser, cacheDir });
+        } else {
+          throw e;
+        }
+      }
+    }
+    await ctx.browser.close(); ctx.cleanup();
     return;
   }
   const P = require(path.resolve(a[0])); const out = path.resolve(a[1]); const f0 = +a[2], f1 = +a[3];
