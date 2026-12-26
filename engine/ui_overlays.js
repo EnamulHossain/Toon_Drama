@@ -159,6 +159,14 @@ function baseSizeOf(t) {
     case 'koy_ki_pop': return [t.w ?? 460, t.h ?? 140];
     case 'messi_gf_pop': return [t.w ?? 520, t.h ?? 330];
     case 'three_kids_pop': return [t.w ?? 540, t.h ?? 330];
+    case 'diamond_glow': return [t.w ?? 360, t.h ?? 220];
+    case 'midnight_office_bubble': return [t.w ?? 580, t.h ?? 370];
+    case 'dream_bubble_pop': return [t.w ?? 540, t.h ?? 280];
+    case 'market_downfall': return [t.w ?? 540, t.h ?? 310];
+    case 'burger_700': return [t.w ?? 540, t.h ?? 280];
+    case 'rent_vs_increment': return [t.w ?? 640, t.h ?? 310];
+    case 'showroom_call': return [t.w ?? 560, t.h ?? 260];
+    case 'luxury_suv_iphone': return [t.w ?? 680, t.h ?? 330];
     case 'siren': return [0, 0];
     default: return [0, 0];
   }
@@ -1418,6 +1426,222 @@ function renderTemplate(t, W, H, lt, T, dur, safeCtx) {
       break;
     }
 
+    case 'diamond_glow': {
+      const hw = bw / 2, hh = bh / 2;
+      const pulse = 1 + 0.08 * Math.sin(T * 7);
+      let o = rect(-hw + 6, -hh + 8, bw, bh, '#0f172a', { rx: 28, sw: 0, op: 0.28 });
+      o += rect(-hw, -hh, bw, bh, '#0b132b', { rx: 28, sw: 5, stroke: '#4ea8de' });
+      // Sparkle rays around faceted cyan diamond
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4 + T * 1.4;
+        const r1 = 56, r2 = 76 + (i % 2) * 12;
+        o += line(Math.cos(a) * r1, -24 + Math.sin(a) * r1, Math.cos(a) * r2, -24 + Math.sin(a) * r2, { stroke: '#ffd166', sw: 3.5, cap: 'round' });
+      }
+      o += g(
+        path('M -38 -16 L -22 -42 L 22 -42 L 38 -16 L 0 32 Z', '#4ea8de', { sw: 3.5, stroke: '#0f172a' })
+        + path('M -22 -42 L -10 -16 L 10 -16 L 22 -42 Z', '#90e0ef', { sw: 2, stroke: '#0f172a' })
+        + path('M -38 -16 L -10 -16 L 0 32 Z', '#00b4d8', { sw: 1.8, stroke: '#0f172a' })
+        + path('M 38 -16 L 10 -16 L 0 32 Z', '#0077b6', { sw: 1.8, stroke: '#0f172a' })
+        + line(-38, -16, 38, -16, { stroke: '#caf0f8', sw: 2.2 }),
+        `translate(0 -20) scale(${pulse.toFixed(3)})`
+      );
+      o += rect(-142, hh - 56, 284, 42, '#ffd166', { rx: 20, sw: 3, stroke: INK });
+      o += text(0, hh - 28, String(t.title ?? 'কোম্পানির ডায়মন্ড!'), { size: 23, fill: '#0b132b' });
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
+    case 'midnight_office_bubble': {
+      const hw = bw / 2, hh = bh / 2;
+      let o = rect(-hw + 8, -hh + 10, bw, bh, '#0f172a', { rx: 32, sw: 0, op: 0.34 });
+      o += rect(-hw, -hh, bw, bh, '#111827', { rx: 32, sw: 5, stroke: '#4ea8de' });
+      o += circ(hw - 42, hh + 18, 12, '#111827', { sw: 4, stroke: '#4ea8de' });
+      o += circ(hw - 16, hh + 40, 7, '#111827', { sw: 3.5, stroke: '#4ea8de' });
+      o += rect(-hw + 22, -hh + 16, bw - 44, 42, '#1d3557', { rx: 16, sw: 2.8, stroke: '#4ea8de' });
+      o += text(0, -hh + 44, String(t.title ?? 'শুক্রবার-শনিবার · রাত ১২:০০'), { size: 23, fill: '#ffd166' });
+      // Dark empty office scene inside bubble
+      o += rect(-hw + 24, -hh + 68, bw - 48, bh - 92, '#1e293b', { rx: 18, sw: 2.5, stroke: '#334155' });
+      // Window showing night moon + stars
+      o += rect(-hw + 44, -hh + 86, 130, 120, '#0f172a', { rx: 8, sw: 2.5, stroke: '#475569' });
+      o += circ(-hw + 82, -hh + 116, 16, '#fef08a', { stroke: 'none' });
+      o += circ(-hw + 145, -hh + 104, 2.5, '#fff', { stroke: 'none' }) + circ(-hw + 125, -hh + 132, 2, '#fff', { stroke: 'none' });
+      // Wall clock showing exact 12:00 AM
+      o += circ(160, -28, 38, '#f8fafc', { sw: 3.5, stroke: INK });
+      o += line(160, -28, 160, -54, { stroke: '#d62828', sw: 3.5, cap: 'round' });
+      o += line(160, -28, 160, -46, { stroke: INK, sw: 4.5, cap: 'round' });
+      o += rect(114, 18, 92, 28, '#0f172a', { rx: 6, sw: 2, stroke: '#4ea8de' });
+      o += text(160, 38, '12:00 AM', { size: 17, fill: '#00f5d4' });
+      // Tired employee silhouette at desk with glowing laptop & coffee mug
+      o += rect(-60, 74, 220, 48, '#5a3824', { rx: 6, sw: 2.6, stroke: INK });
+      o += circ(10, 16, 22, '#f0c38e', { sw: 2.6, stroke: INK });
+      o += path('M -12 8 Q 10 -14 32 8 Z', '#1e242b', { stroke: INK, sw: 2 });
+      o += rect(-18, 38, 56, 36, '#4ea8de', { rx: 8, sw: 2.6, stroke: INK });
+      // Glowing laptop
+      o += path('M 48 74 L 96 74 L 114 36 L 66 36 Z', '#38bdf8', { sw: 2.6, stroke: INK });
+      o += ell(22, 46, 86, 48, '#38bdf8', { stroke: 'none', op: 0.14 });
+      // Steaming coffee mug
+      o += rect(-42, 48, 20, 26, '#f8fafc', { rx: 3, sw: 2.2, stroke: INK });
+      const syM = (T * 18) % 14;
+      o += path(`M -32 ${44 - syM} q 4 -8 0 -14`, 'none', { stroke: '#e2e8f0', sw: 2.2, op: 0.7 });
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
+    case 'dream_bubble_pop': {
+      const hw = bw / 2, hh = bh / 2;
+      const popAt = t.popAt ?? 99;
+      const popped = lt >= popAt;
+      let o = '';
+      if (!popped) {
+        const floatY = Math.sin(T * 3.5) * 6;
+        o += rect(-hw + 8, -hh + 10 + floatY, bw, bh, '#0f172a', { rx: 36, sw: 0, op: 0.25 });
+        o += rect(-hw, -hh + floatY, bw, bh, '#fffdf7', { rx: 36, sw: 5, stroke: '#1d3557' });
+        o += circ(hw - 48, hh + 18 + floatY, 12, '#fffdf7', { sw: 3.8, stroke: '#1d3557' });
+        o += circ(hw - 20, hh + 38 + floatY, 7, '#fffdf7', { sw: 3.2, stroke: '#1d3557' });
+        o += rect(-hw + 22, -hh + 16 + floatY, bw - 44, 40, '#2a9d8f', { rx: 14, sw: 2.6, stroke: INK });
+        o += text(0, -hh + 44 + floatY, String(t.header ?? 'রাফির স্বপ্ন ✨'), { size: 22, fill: '#ffffff' });
+        o += text(-58, 24 + floatY, String(t.amount ?? '+৳১০,০০০'), { size: 46, fill: '#15803d' });
+        // New smartphone dream icon on right
+        o += rect(108, -28 + floatY, 64, 108, '#1e293b', { rx: 12, sw: 3.5, stroke: INK });
+        o += rect(115, -16 + floatY, 50, 84, '#38bdf8', { rx: 6, sw: 1.8, stroke: INK });
+        o += circ(128, -4 + floatY, 6, '#0f172a', { stroke: 'none' }) + circ(142, -4 + floatY, 6, '#0f172a', { stroke: 'none' });
+        o += text(140, 48 + floatY, 'NEW', { size: 15, fill: '#ffffff' });
+      } else {
+        const dt = lt - popAt;
+        const burst = clamp(dt / 0.45, 0, 1);
+        const fade = clamp(1 - (dt - 0.35) / 0.4, 0, 1);
+        for (let i = 0; i < 10; i++) {
+          const a = (i * Math.PI * 2) / 10;
+          const r1 = 30 + burst * 90, r2 = r1 + 36;
+          o += line(Math.cos(a) * r1, Math.sin(a) * r1, Math.cos(a) * r2, Math.sin(a) * r2, { stroke: '#e63946', sw: 6, cap: 'round', op: fade });
+        }
+        o += g(path('M -120 -34 L -30 -54 L 0 -86 L 36 -50 L 122 -36 L 78 12 L 116 58 L 24 44 L -12 80 L -44 42 L -116 56 L -74 8 Z', '#ffd166', { sw: 4.5, stroke: '#d62828' })
+          + text(0, 16, String(t.popText ?? 'পট! ৳৭০০?!'), { size: 36, fill: '#d62828' }), `scale(${(0.85 + 0.25 * (1 - burst)).toFixed(3)})`, { op: fade });
+      }
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
+    case 'market_downfall': {
+      const hw = bw / 2, hh = bh / 2;
+      let o = rect(-hw + 8, -hh + 10, bw, bh, '#0f172a', { rx: 28, sw: 0, op: 0.32 });
+      o += rect(-hw, -hh, bw, bh, '#fff8f6', { rx: 28, sw: 5, stroke: '#991b1b' });
+      o += rect(-hw + 20, -hh + 16, bw - 40, 44, '#991b1b', { rx: 14, sw: 2.5, stroke: INK });
+      o += text(0, -hh + 46, String(t.title ?? 'মার্কেটে ডাউনফল!'), { size: 25, fill: '#ffd166' });
+      // Chart grid + animated crashing red line
+      o += rect(-hw + 26, -hh + 72, bw - 52, bh - 98, '#ffffff', { rx: 14, sw: 2.5, stroke: '#cbd5e1' });
+      for (let gy = -40; gy <= 80; gy += 40) o += line(-hw + 40, gy, hw - 40, gy, { stroke: '#e2e8f0', sw: 2 });
+      const prog = clamp(lt / 1.4, 0.15, 1);
+      const pts = [[-190, -44], [-115, -24], [-65, -48], [0, 8], [72, -10], [156, 78]];
+      const nPts = Math.max(2, Math.round(pts.length * prog));
+      const dStr = 'M ' + pts.slice(0, nPts).map(p => p.join(' ')).join(' L ');
+      o += path(dStr, 'none', { stroke: '#dc2626', sw: 8, cap: 'round', join: 'round' });
+      const last = pts[nPts - 1];
+      o += path(`M ${last[0] - 18} ${last[1] - 4} L ${last[0] + 6} ${last[1] + 8} L ${last[0] - 6} ${last[1] - 18} Z`, '#dc2626', { stroke: INK, sw: 2 });
+      if (t.amount) {
+        o += g(rect(-88, -28, 176, 56, '#ffd166', { rx: 12, sw: 3.5, stroke: '#991b1b' }) + text(0, 12, String(t.amount), { size: 34, fill: '#991b1b' }), 'translate(104 68) rotate(-8)');
+      }
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
+    case 'burger_700': {
+      const hw = bw / 2, hh = bh / 2;
+      let o = rect(-hw + 8, -hh + 10, bw, bh, '#0f172a', { rx: 28, sw: 0, op: 0.30 });
+      o += rect(-hw, -hh, bw, bh, '#fffbeb', { rx: 28, sw: 5, stroke: INK });
+      o += rect(-hw + 20, -hh + 16, bw - 40, 44, '#d97706', { rx: 14, sw: 2.5, stroke: INK });
+      o += text(0, -hh + 46, String(t.title ?? 'মাসে দুইটা বার্গার আরামসে!'), { size: 24, fill: '#ffffff' });
+      const drawBurger = (bx, by) => {
+        let b = path('M -46 -8 C -46 -38 46 -38 46 -8 Z', '#f59e0b', { sw: 3, stroke: INK });
+        for (const sx of [-20, 0, 22]) b += ell(sx, -22, 3, 1.8, '#fef3c7', { stroke: 'none' });
+        b += path('M -50 -6 Q -25 4 0 -6 Q 25 4 50 -6 L 48 4 L -48 4 Z', '#22c55e', { sw: 2.4, stroke: INK });
+        b += rect(-46, 3, 92, 14, '#78350f', { rx: 6, sw: 2.6, stroke: INK });
+        b += path('M -32 3 L -14 14 L 4 3 L 24 14 L 40 3 Z', '#facc15', { sw: 1.8, stroke: INK });
+        b += rect(-44, 17, 88, 16, '#fbbf24', { rx: 7, sw: 2.8, stroke: INK });
+        return g(b, `translate(${bx} ${by})`);
+      };
+      o += drawBurger(-150, 28) + drawBurger(-22, 28);
+      o += text(58, 40, '=', { size: 44, fill: INK });
+      o += rect(88, -4, 148, 66, '#dc2626', { rx: 16, sw: 3.5, stroke: INK });
+      o += text(162, 41, '৳৭০০', { size: 36, fill: '#ffd166' });
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
+    case 'rent_vs_increment': {
+      const hw = bw / 2, hh = bh / 2;
+      let o = rect(-hw + 8, -hh + 10, bw, bh, '#0f172a', { rx: 28, sw: 0, op: 0.34 });
+      o += rect(-hw, -hh, bw, bh, '#0f172a', { rx: 28, sw: 5, stroke: '#ffd166' });
+      o += text(0, -hh + 44, String(t.title ?? 'বাস্তব হিসাব বনাম ইনক্রিমেন্ট'), { size: 24, fill: '#ffd166' });
+      // Left card: House Rent +2000
+      o += rect(-hw + 22, -hh + 66, bw / 2 - 34, bh - 88, '#7f1d1d', { rx: 18, sw: 3, stroke: '#ef4444' });
+      o += text(-hw / 2 - 4, -14, 'বাসা ভাড়া', { size: 26, fill: '#fecaca' });
+      o += text(-hw / 2 - 4, 42, '+৳২,০০০', { size: 40, fill: '#ffffff' });
+      o += path('M -150 66 L -150 96 M -162 78 L -150 64 L -138 78', 'none', { stroke: '#ef4444', sw: 5, cap: 'round' });
+      // VS badge
+      o += circ(0, 26, 26, '#ffd166', { sw: 3.5, stroke: INK }) + text(0, 35, 'VS', { size: 22, fill: '#0f172a' });
+      // Right card: Increment +700
+      o += rect(12, -hh + 66, bw / 2 - 34, bh - 88, '#1e293b', { rx: 18, sw: 3, stroke: '#64748b' });
+      o += text(hw / 2 + 4, -14, 'ইনক্রিমেন্ট', { size: 26, fill: '#cbd5e1' });
+      o += text(hw / 2 + 4, 42, '+৳৭০০', { size: 40, fill: '#94a3b8' });
+      o += text(hw / 2 + 4, 86, '(৩ জনের কাজ একা!)', { size: 19, fill: '#fca5a5' });
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
+    case 'showroom_call': {
+      const hw = bw / 2, hh = bh / 2;
+      const vib = Math.sin(T * 42) * 4;
+      let o = rect(-hw + 8, -hh + 10, bw, bh, '#0f172a', { rx: 30, sw: 0, op: 0.35 });
+      o += rect(-hw, -hh, bw, bh, '#0f172a', { rx: 30, sw: 5, stroke: '#22c55e' });
+      o += rect(-hw + 22, -hh + 18, bw - 44, 38, '#14532d', { rx: 14, stroke: '#22c55e', sw: 2 });
+      o += text(0, -hh + 44, 'INCOMING CALL...', { size: 21, fill: '#4ade80' });
+      // Pulsing green phone button on left
+      const pR = 38 + 5 * Math.sin(T * 10);
+      o += circ(-170, 24, pR + 10, '#22c55e', { stroke: 'none', op: 0.25 });
+      o += circ(-170, 24, pR, '#16a34a', { sw: 3.5, stroke: '#ffffff' });
+      o += path('M -184 12 C -186 24 -176 38 -160 40 L -154 32 L -162 24 L -168 28 C -172 24 -174 20 -170 16 L -176 8 Z', '#ffffff', { stroke: 'none' });
+      o += text(48, 12, String(t.caller ?? 'Luxury Car Showroom'), { size: 30, fill: '#ffffff' });
+      o += text(48, 52, String(t.sub ?? 'বসের আর্জেন্ট কল!'), { size: 22, fill: '#ffd166' });
+      svg = g(o, `translate(${(x + vib).toFixed(1)} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
+    case 'luxury_suv_iphone': {
+      const hw = bw / 2, hh = bh / 2;
+      const shine = (T * 60) % 120;
+      let o = rect(-hw + 8, -hh + 10, bw, bh, '#0f172a', { rx: 30, sw: 0, op: 0.36 });
+      o += rect(-hw, -hh, bw, bh, '#0f172a', { rx: 30, sw: 5, stroke: '#ffd166' });
+      o += rect(-hw + 20, -hh + 16, bw - 40, 44, '#1e293b', { rx: 14, sw: 2.4, stroke: '#d4af37' });
+      o += text(0, -hh + 46, String(t.title ?? 'বসের শোরুম শপিং!'), { size: 24, fill: '#ffd166' });
+      // Left: White Luxury SUV
+      o += rect(-hw + 22, -hh + 70, 390, bh - 92, '#1e293b', { rx: 18, sw: 2.5, stroke: '#334155' });
+      o += g(
+        path('M -125 22 L -110 -22 L -38 -42 L 64 -42 L 116 -12 L 136 22 Z', '#f8fafc', { sw: 3.5, stroke: INK })
+        + path('M -88 -14 L -34 -34 L 18 -34 L 18 -14 Z', '#38bdf8', { sw: 2, stroke: INK })
+        + path('M 28 -34 L 62 -34 L 96 -14 L 28 -14 Z', '#38bdf8', { sw: 2, stroke: INK })
+        + rect(-132, 16, 264, 14, '#cbd5e1', { rx: 5, sw: 2.5, stroke: INK })
+        + circ(-78, 30, 22, '#1e242b', { sw: 3, stroke: INK }) + circ(-78, 30, 10, '#cbd5e1', { sw: 2 })
+        + circ(82, 30, 22, '#1e242b', { sw: 3, stroke: INK }) + circ(82, 30, 10, '#cbd5e1', { sw: 2 })
+        + rect(120, -2, 16, 10, '#fef08a', { rx: 3, sw: 1.8 }),
+        'translate(-124 -8)'
+      );
+      o += rect(-292, 62, 336, 42, '#16a34a', { rx: 12, sw: 2.8, stroke: '#ffffff' });
+      o += text(-124, 91, '৳৬৫,০০,০০০ CASH', { size: 25, fill: '#ffffff' });
+      // Right: New iPhone Booked
+      o += rect(88, -hh + 70, 230, bh - 92, '#1e293b', { rx: 18, sw: 2.5, stroke: '#334155' });
+      o += rect(166, -74, 74, 126, '#0f172a', { rx: 12, sw: 3.5, stroke: '#e2e8f0' });
+      o += rect(173, -64, 60, 106, '#38bdf8', { rx: 6, stroke: 'none' });
+      o += rect(174, -62, 24, 30, '#1e293b', { rx: 5, stroke: '#94a3b8', sw: 1.5 });
+      o += circ(181, -54, 4, '#0f172a', { stroke: '#e2e8f0', sw: 1.2 }) + circ(191, -42, 4, '#0f172a', { stroke: '#e2e8f0', sw: 1.2 });
+      o += rect(116, 62, 174, 42, '#2563eb', { rx: 12, sw: 2.8, stroke: '#ffffff' });
+      o += text(203, 91, 'iPHONE BOOKED', { size: 19, fill: '#ffd166' });
+      // Subtle sparkle star
+      o += g(iconSvg('spark', { color: '#ffd166', scale: 1.1 }), `translate(${-270 + shine * 0.2} -56)`);
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
     default: return { svg: '', box: null };
   }
   return { svg, box };
@@ -1437,6 +1661,6 @@ function drawOverlays(specs, W, H, lt, T, dur, safeCtx = {}) {
   return out;
 }
 
-const TEMPLATES = ['badge', 'meter', 'stamp', 'counter', 'converter', 'radar', 'chat_popup', 'card', 'sticker', 'alert_btn', 'avatar_box', 'symbol', 'siren', 'flashback_bubble', 'skill_pile', 'parachute_money', 'air_dinner', 'family_hearts', 'robot_shutdown', 'superman_stamp', 'biodata_card', 'globe_income_pop', 'wifi_road_bubble', 'bank_offline_pop', 'makeup_fuchka_receipt', 'extra_income_bribe', 'salary_math_split', 'lungi_recharge_bubble', 'clock_taka_pop', 'ear_hold_bubble', 'seen_chat_pop', 'fb_story_phone', 'order_menu_pop', 'bill_math_pop', 'fare_popup', 'missed_call_clock', 'koy_ki_pop', 'messi_gf_pop', 'three_kids_pop'];
+const TEMPLATES = ['badge', 'meter', 'stamp', 'counter', 'converter', 'radar', 'chat_popup', 'card', 'sticker', 'alert_btn', 'avatar_box', 'symbol', 'siren', 'flashback_bubble', 'skill_pile', 'parachute_money', 'air_dinner', 'family_hearts', 'robot_shutdown', 'superman_stamp', 'biodata_card', 'globe_income_pop', 'wifi_road_bubble', 'bank_offline_pop', 'makeup_fuchka_receipt', 'extra_income_bribe', 'salary_math_split', 'lungi_recharge_bubble', 'clock_taka_pop', 'ear_hold_bubble', 'seen_chat_pop', 'fb_story_phone', 'order_menu_pop', 'bill_math_pop', 'fare_popup', 'missed_call_clock', 'koy_ki_pop', 'messi_gf_pop', 'three_kids_pop', 'diamond_glow', 'midnight_office_bubble', 'dream_bubble_pop', 'market_downfall', 'burger_700', 'rent_vs_increment', 'showroom_call', 'luxury_suv_iphone'];
 
 module.exports = { drawOverlays, renderTemplate, resolveSpec, placeSafe, hackerAvatar, iconSvg, PRESETS, TEMPLATES };

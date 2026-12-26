@@ -1386,6 +1386,249 @@ B.boss_cabin = inScene(W, 1000, 1.55, [760, 1180, 500, 1440], (sp) => {
   return s;
 }, () => [[1180, 610, 460, '#ffd478', 0.75]]);
 
+// Luxury Gulshan/Banani Corporate Boss Cabin (3-layer bg/mid/fg, full y=-680..1720 for 9:16 Podcast Two-Shot)
+B.boss_cabin_podcast = (sp) => {
+  const fl = 1000, sc = 1.48;
+  return {
+    floor: fl, sc, bw: W, indoor: true,
+    slots: { left: 755, mid: 960, right: 1165, door: 1350 },
+    draw: (c) => {
+      const T = c?.T ?? c?.t ?? 0;
+      const es = c?.envState ?? {};
+      const nt = isNight(sp);
+      const posterGlow = !!es.posterGlow;
+      const doorOpen = es.doorOpen === true || sp.doorOpen === true;
+      // Register seats & glass door anchors cleanly
+      L.ANCHOR.add('seat', { type: 'chair', x: 755, y: fl, h: 98 });
+      L.ANCHOR.add('seat', { type: 'chair', x: 1165, y: fl, h: 90 });
+      L.ANCHOR.add('door', { x: 1345, y: 860, w: 175, h: 460, open: doorOpen });
+
+      const gid = uid('bcp');
+      let s = `<defs>
+        <linearGradient id="${gid}_wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c3340"/><stop offset="0.35" stop-color="#dcd5c9"/><stop offset="1" stop-color="#c4baaa"/></linearGradient>
+        <linearGradient id="${gid}_sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${nt ? '#0f172a' : '#8ecae6'}"/><stop offset="0.55" stop-color="${nt ? '#1e293b' : '#fde2b8'}"/><stop offset="1" stop-color="${nt ? '#334155' : '#f4a261'}"/></linearGradient>
+        <linearGradient id="${gid}_flr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfd7ca"/><stop offset="0.45" stop-color="#cbbba4"/><stop offset="1" stop-color="#9e8b74"/></linearGradient>
+        <linearGradient id="${gid}_glz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.24"/><stop offset="0.5" stop-color="#e0f2fe" stop-opacity="0.06"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.18"/></linearGradient>
+        <radialGradient id="${gid}_spot" cx="0.5" cy="0" r="0.85"><stop offset="0" stop-color="#fff3c4" stop-opacity="0.45"/><stop offset="0.6" stop-color="#ffe8a3" stop-opacity="0.12"/><stop offset="1" stop-color="#ffe8a3" stop-opacity="0"/></radialGradient>
+      </defs>`;
+
+      // Full vertical wall + glossy marble/tile floor (covers y=-680..1720 for 9:16)
+      s += rect(-240, -680, W + 480, 1540, `url(#${gid}_wall)`, { stroke: 'none' });
+      s += rect(-240, 860, W + 480, 880, `url(#${gid}_flr)`, { sw: 3 });
+      // Subtle floor tile grid perspective
+      for (let fx = 280; fx <= 1640; fx += 220) {
+        s += line(fx, 860, fx + (fx - 960) * 0.45, 1720, { stroke: '#8d7a64', sw: 1.6, op: 0.28 });
+      }
+      s += line(-240, 960, W + 240, 960, { stroke: '#8d7a64', sw: 1.5, op: 0.22 });
+      s += line(-240, 1120, W + 240, 1120, { stroke: '#8d7a64', sw: 1.5, op: 0.18 });
+      // Baseboard trim
+      s += rect(-240, 842, W + 480, 18, '#4a3525', { sw: 2.2 });
+
+      // Architectural ceiling soffit & warm-white LED recessed spotlights (y=-680..220)
+      s += rect(-240, -680, W + 480, 840, '#242a34', { sw: 2.5 });
+      s += rect(360, 132, 1200, 34, '#363f4d', { rx: 4, sw: 2.4 });
+      // Linear LED strip
+      s += rect(460, 158, 1000, 8, '#fff7dc', { rx: 4, stroke: 'none' });
+      for (const lx of [580, 780, 960, 1140, 1340]) {
+        s += ell(lx, 150, 24, 6, '#fff3c4', { sw: 1.6, stroke: '#1e242b' });
+        s += path(`M ${lx - 22} 156 L ${lx + 22} 156 L ${lx + 115} 860 L ${lx - 115} 860 Z`, `url(#${gid}_spot)`, { stroke: 'none' });
+      }
+
+      // 1. Background: Floor-to-ceiling Glass Wall + Dhaka Gulshan/Banani Skyline (x=470..1240, y=172..842)
+      s += rect(470, 172, 770, 670, `url(#${gid}_sky)`, { sw: 3.5, stroke: '#1e242b' });
+      if (!nt) {
+        s += circ(1040, 295, 48, '#fff3b0', { stroke: 'none', op: 0.85 });
+        s += circ(1040, 295, 86, '#ffd166', { stroke: 'none', op: 0.25 });
+      }
+      // Dhaka high-rise towers in skyline
+      const towers = [
+        [490, 390, 68, 452, '#5c6b7a'], [550, 320, 78, 522, '#495867'], [622, 430, 60, 412, '#6c7a89'],
+        [676, 275, 86, 567, '#3d4d5c'], [758, 355, 74, 487, '#526373'], [826, 300, 92, 542, '#415161'],
+        [914, 380, 68, 462, '#5c6c7c'], [978, 258, 84, 584, '#364654'], [1058, 345, 76, 497, '#4c5d6d'],
+        [1130, 410, 96, 432, '#5e6f80'],
+      ];
+      for (const [tx, ty, tw, th, tc] of towers) {
+        s += rect(tx, ty, tw, th, tc, { sw: 1.8, stroke: '#2c3844', op: 0.88 });
+        // Glass window grid lines on towers
+        for (let wy = ty + 18; wy < 832; wy += 24) {
+          s += line(tx + 8, wy, tx + tw - 8, wy, { stroke: nt ? '#ffd166' : '#dbeafe', sw: 2.2, op: nt ? 0.45 : 0.32 });
+        }
+      }
+      // Diagonal glass glare & sleek dark-bronze window mullions
+      s += path('M 520 172 L 660 172 L 540 842 L 470 842 Z', `url(#${gid}_glz)`, { stroke: 'none' });
+      s += path('M 900 172 L 1010 172 L 870 842 L 770 842 Z', `url(#${gid}_glz)`, { stroke: 'none' });
+      for (const mx of [470, 725, 980, 1240]) {
+        s += rect(mx - 6, 172, 12, 670, '#1e242b', { sw: 1.5 });
+      }
+      s += rect(470, 172, 770, 14, '#1e242b', { stroke: 'none' });
+
+      // 2. Frosted Glass Partition & Cabin Glass Door on Right (x=1240..1680)
+      s += rect(1240, 172, 440, 670, '#cfd8e3', { sw: 3, stroke: '#1e242b' });
+      // Blurred silhouettes of outside office employees at desks
+      for (const sx of [1480, 1605]) {
+        s += rect(sx - 34, 595, 68, 42, '#94a3b8', { rx: 4, stroke: 'none', op: 0.42 });
+        s += circ(sx, 535, 22, '#94a3b8', { stroke: 'none', op: 0.42 });
+        s += rect(sx - 26, 560, 52, 58, '#94a3b8', { rx: 12, stroke: 'none', op: 0.42 });
+      }
+      // Frosted horizontal privacy band
+      s += rect(1242, 430, 436, 150, '#e2e8f0', { stroke: 'none', op: 0.45 });
+      // Cabin Glass Door (x=1260..1430, y=380..860)
+      s += rect(1260, 380, 170, 480, doorOpen ? '#bfe0f2' : '#dbe7f0', { sw: 4, stroke: '#1e242b', op: doorOpen ? 0.55 : 0.85 });
+      if (doorOpen) {
+        s += path('M 1260 380 L 1375 405 L 1375 835 L 1260 860 Z', '#e2eff7', { sw: 3.5, stroke: '#1e242b', op: 0.72 });
+        s += rect(1354, 600, 8, 52, '#d4af37', { rx: 3, sw: 1.8 });
+      } else {
+        s += rect(1276, 595, 8, 62, '#d4af37', { rx: 3, sw: 1.8 });
+      }
+
+      // 3. Midground: Walnut Accent Pillar + "WE ARE A FAMILY" Poster + Bookshelf + Awards + Monstera Plant
+      // Left walnut wall panel & modern bookshelf (x=470..715)
+      s += rect(470, 172, 245, 670, '#5a3824', { sw: 3 });
+      // Shelf tiers
+      for (const sy of [330, 470, 610, 750]) {
+        s += rect(484, sy, 215, 14, '#3d2415', { sw: 2.2 });
+      }
+      // Business books on top & third shelves
+      const bkCols = ['#1d3557', '#6a040f', '#2a9d8f', '#d4af37', '#334155', '#8a5a3a'];
+      for (let i = 0; i < 6; i++) {
+        s += rect(496 + i * 24, 266 + (i % 2) * 8, 20, 64 - (i % 2) * 8, bkCols[i], { rx: 2, sw: 1.8 });
+      }
+      for (let i = 0; i < 5; i++) {
+        s += rect(545 + i * 24, 548 + (i % 2) * 6, 20, 62 - (i % 2) * 6, bkCols[(i + 2) % 6], { rx: 2, sw: 1.8 });
+      }
+      // Golden/Crystal "Best Corporate Leader" trophies on middle shelf (y=470)
+      for (const tx of [520, 595]) {
+        s += rect(tx - 16, 456, 32, 14, '#1e242b', { rx: 2, sw: 1.8 });
+        s += path(`M ${tx - 12} 418 L ${tx + 12} 418 L ${tx + 6} 444 L ${tx - 6} 444 Z`, '#d4af37', { sw: 2 });
+        s += rect(tx - 4, 444, 8, 12, '#d4af37', { sw: 1.6 });
+        s += circ(tx, 418, 8, '#ffd166', { sw: 1.8 });
+      }
+      // Framed Certificate on shelf
+      s += rect(630, 396, 56, 72, '#fbf8f0', { rx: 2, sw: 3, stroke: '#d4af37' })
+        + line(642, 416, 674, 416, { stroke: '#1e242b', sw: 2 })
+        + line(642, 428, 674, 428, { stroke: '#64748b', sw: 1.5 })
+        + circ(658, 448, 7, '#d4af37', { sw: 1.5 });
+
+      // Center accent wood panel & satirical "WE ARE A FAMILY" framed poster (x=865..1055, y=240..390)
+      s += rect(846, 172, 228, 320, '#6a422b', { sw: 3, op: 0.95 });
+      if (posterGlow) {
+        s += rect(862, 218, 196, 168, '#ffd166', { rx: 10, stroke: 'none', op: 0.48 + 0.16 * Math.sin(T * 6) });
+      }
+      s += rect(872, 228, 176, 148, '#fbf8ef', { rx: 4, sw: 5, stroke: posterGlow ? '#d4af37' : '#2b211b' });
+      s += rect(882, 238, 156, 128, 'none', { rx: 2, sw: 1.8, stroke: '#d4af37' });
+      s += path('M 960 278 C 948 264 938 274 948 286 L 960 296 L 972 286 C 982 274 972 264 960 278 Z', '#6a040f', { sw: 1.8 });
+      s += text(960, 322, 'WE ARE', { size: 22, fill: '#1e242b' });
+      s += text(960, 350, 'A FAMILY', { size: 25, fill: '#6a040f' });
+
+      // Large Ceramic Pot with Monstera Plant in corner (x=1180..1265, y=580..875)
+      const swP = Math.sin(T * 1.4) * 2.5;
+      s += ell(1222, 878, 42, 10, '#2b211b', { stroke: 'none', op: 0.22 });
+      s += path(`M 1192 786 L 1252 786 L 1244 872 L 1200 872 Z`, '#f3ede2', { sw: 2.8 });
+      s += rect(1188, 774, 68, 14, '#e5dccb', { rx: 4, sw: 2.6 });
+      const leaves = [[1205, 725, -28], [1238, 718, 26], [1222, 680, 4], [1192, 665, -36], [1248, 662, 38]];
+      for (const [lx, ly, rot] of leaves) {
+        s += path(`M 1222 774 Q ${(1222 + lx) / 2} ${(774 + ly) / 2} ${lx + swP} ${ly}`, 'none', { stroke: '#2d6a4f', sw: 4 });
+        s += g(path('M 0 0 C -26 -14 -28 -52 0 -64 C 28 -52 26 -14 0 0 Z', '#40916c', { sw: 2.4 })
+          + line(0, -6, 0, -56, { stroke: '#2d6a4f', sw: 1.8 })
+          + line(-16, -28, -5, -24, { stroke: '#fbf8f0', sw: 3 })
+          + line(16, -34, 5, -30, { stroke: '#fbf8f0', sw: 3 }), `translate(${lx + swP} ${ly}) rotate(${rot})`);
+      }
+
+      // 4. Podcast Chairs (Power Dynamic: Plush High-Back Leather Boss Chair vs Simple Visitor Chair)
+      // Boss's Plush High-Back Black Leather Executive Chair (x=755, y=1000)
+      s += ell(755, 1004, 72, 14, '#2b211b', { stroke: 'none', op: 0.25 });
+      s += rect(746, 916, 18, 72, '#9ca3af', { sw: 2.2 })
+        + path('M 704 994 L 806 994 M 720 986 L 790 986', 'none', { stroke: '#64748b', sw: 7, cap: 'round' })
+        + circ(704, 998, 7, '#1e242b', { sw: 1.6 }) + circ(755, 998, 7, '#1e242b', { sw: 1.6 }) + circ(806, 998, 7, '#1e242b', { sw: 1.6 });
+      // High tufted leather backrest behind Boss
+      s += rect(692, 622, 118, 290, '#1a1e24', { rx: 24, sw: 3.4 });
+      s += rect(704, 636, 94, 240, '#262b33', { rx: 16, sw: 2 });
+      s += line(714, 700, 788, 700, { stroke: '#111418', sw: 2.2 }) + line(714, 765, 788, 765, { stroke: '#111418', sw: 2.2 });
+      // Leather seat cushion & armrest
+      s += rect(696, 892, 118, 30, '#1e242b', { rx: 10, sw: 3 });
+
+      // Rafi's Simpler Metal-Frame Grey Visitor Chair (x=1165, y=1000)
+      s += ell(1165, 1004, 56, 12, '#2b211b', { stroke: 'none', op: 0.2 });
+      s += line(1128, 914, 1124, 996, { stroke: '#64748b', sw: 6.5 }) + line(1204, 914, 1208, 996, { stroke: '#64748b', sw: 6.5 });
+      s += line(1142, 860, 1142, 898, { stroke: '#64748b', sw: 7 }) + line(1196, 860, 1196, 898, { stroke: '#64748b', sw: 7 });
+      s += rect(1126, 735, 86, 130, '#6c757d', { rx: 12, sw: 3 });
+      s += rect(1116, 896, 96, 22, '#495057', { rx: 7, sw: 2.8 });
+
+      // Ambient indoor floor reflection tint
+      if (nt) s += rect(-240, -680, W + 480, 2400, '#091326', { stroke: 'none', op: 0.35 });
+      return s;
+    },
+    fg: (c) => {
+      const T = c?.T ?? c?.t ?? 0;
+      const es = c?.envState ?? {};
+      const st = c?.st ?? {};
+      // Glossy Dark Walnut Executive Podcast Desk between Boss (755) and Rafi (1165)
+      // Covers seated laps/legs cleanly like a podcast table while upper torsos & faces remain fully visible
+      const dx = 716, dw = 488, topY = 848, botY = 1010;
+      let f = '';
+      f += ell(960, 1014, 260, 16, '#2b211b', { stroke: 'none', op: 0.28 });
+      // Desk front panel + walnut grain + base plinth
+      f += rect(dx + 14, topY + 20, dw - 28, botY - topY - 20, '#432515', { sw: 3 });
+      f += rect(dx + 34, topY + 42, dw - 68, botY - topY - 56, '#58311d', { rx: 4, sw: 2.2, stroke: '#2c170b' });
+      f += rect(dx + 14, botY - 14, dw - 28, 14, '#2c170b', { sw: 2.2 });
+      // Glossy Dark Walnut Tabletop with specular highlight
+      f += rect(dx - 8, topY, dw + 16, 24, '#6b3e26', { rx: 5, sw: 3.2 });
+      f += rect(dx + 6, topY + 3, dw - 12, 6, '#9c6644', { rx: 3, stroke: 'none', op: 0.55 });
+
+      // Desk Items on top (y = topY = 848):
+      // 1. Silver MacBook (Boss's side, left)
+      f += path('M 762 848 L 814 848 L 802 804 L 752 804 Z', '#cbd5e1', { sw: 2.2 });
+      f += rect(762, 844, 66, 6, '#94a3b8', { rx: 2, sw: 1.8 });
+      f += circ(783, 826, 4, '#f8fafc', { stroke: 'none', op: 0.7 });
+
+      // 2. Pen Holder & Crystal Paperweight
+      f += rect(846, 820, 22, 28, '#1e242b', { rx: 3, sw: 2 })
+        + line(852, 806, 854, 820, { stroke: '#d4af37', sw: 2.5 })
+        + line(860, 808, 859, 820, { stroke: '#4ea8de', sw: 2.5 });
+      f += path('M 884 848 L 896 830 L 908 848 Z', '#bae6fd', { sw: 2, op: 0.85 });
+
+      // 3. Golden "MANAGING DIRECTOR" Nameplate (wide plaque with clean padding)
+      f += rect(872, topY + 46, 176, 36, '#1e242b', { rx: 4, sw: 2.4, stroke: '#d4af37' });
+      f += rect(878, topY + 51, 164, 26, '#d4af37', { rx: 2, sw: 1.4 });
+      f += text(960, topY + 68, 'MANAGING DIRECTOR', { size: 11, fill: '#1e242b' });
+
+      // 4. Boss's Smartphone on Desk (vibrates & glows during incoming showroom call!)
+      const ring = !!es.phoneRing;
+      const vibX = ring ? Math.sin(T * 52) * 3 : 0;
+      const vibY = ring ? Math.cos(T * 46) * 2 : 0;
+      if (ring) {
+        const pulse = 0.55 + 0.35 * Math.sin(T * 12);
+        f += ell(948 + vibX, 838 + vibY, 34, 16, '#22c55e', { stroke: '#16a34a', sw: 2.2, op: pulse });
+        f += path(`M 924 820 Q 914 810 924 800 M 972 820 Q 982 810 972 800`, 'none', { stroke: '#22c55e', sw: 3, cap: 'round', op: pulse });
+      }
+      f += rect(932 + vibX, 840 + vibY, 32, 9, ring ? '#4ade80' : '#1e293b', { rx: 3, sw: 2 });
+
+      // 5. Rafi's Performance Report File on desk
+      const rafiHolding = !!(st.rafi?.prop?.name === 'file');
+      if (es.reportOnDesk && !rafiHolding) {
+        f += path('M 984 848 L 1046 848 L 1036 836 L 978 836 Z', '#f8fafc', { sw: 2 });
+        f += path('M 982 843 L 1044 843 L 1034 833 L 976 833 Z', '#3b82f6', { sw: 2.2 });
+      }
+
+      // 6. Rafi's Office ID Card placed beside MANAGING DIRECTOR nameplate (at 2:20!)
+      if (es.idCardOnDesk) {
+        f += path('M 1054 846 Q 1084 858 1110 846', 'none', { stroke: '#1d3557', sw: 3.5 });
+        f += rect(1058, 834, 34, 22, '#f8fafc', { rx: 3, sw: 2 });
+        f += rect(1058, 834, 34, 6, '#4ea8de', { stroke: 'none' });
+      }
+
+      // 7. Premium Coffee Mug (right side of desk)
+      f += rect(1134, 818, 24, 30, '#1e242b', { rx: 4, sw: 2.2 })
+        + path('M 1158 824 Q 1168 824 1168 833 Q 1168 842 1158 842', 'none', { stroke: '#1e242b', sw: 3 });
+      // Subtle coffee steam
+      const stY = (T * 18) % 14;
+      f += path(`M 1144 ${812 - stY} q 4 -8 0 -14`, 'none', { stroke: '#f8fafc', sw: 2, op: 0.45 });
+
+      return f;
+    },
+  };
+};
+
 B.office_lobby = inScene(3840, 1000, 1.52, [1900, 2240, 1560, 2580], (sp) => {
   let s = roomShell(3840, '#dce2e8', '#c6ced6', '#b8c0c8', '#9ea6ae', 795);
   s += rect(1440, 540, 960, 255, '#3a4a5a', { sw: 3 }) + rect(1580, 220, 680, 140, '#222834', { sw: 2.8, rx: 8 }) + text(1920, 304, sp.sign ?? 'COMPANY LOBBY', { size: 34, fill: '#f6d24c' });
@@ -6220,6 +6463,7 @@ const DECOR = {
   interview_board_room: () => '',
   bachelor_mess_room: () => '',
   lively_restaurant: () => '',
+  boss_cabin_podcast: () => '',
 };
 // Generic set dressing for every other indoor location: one framed picture on the back wall and a potted plant on the floor at the edge.
 // Shared set dressing for plain indoor rooms: a framed picture, a potted plant, a woven rug on the floor and a small wall shelf with jars. Drawn behind characters.

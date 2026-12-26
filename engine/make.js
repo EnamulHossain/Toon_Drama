@@ -125,11 +125,12 @@ if (arg('design')) { // character + environment design sheets from the story bib
   let P = require(sb);
   const errs = validate(P); if (errs.length) { console.error('STORYBOARD ERRORS:\n - ' + errs.join('\n - ')); process.exit(1); }
   const total = P.TOTAL, NF = Math.ceil(total * fps);
+  const isVert = vertical || !!P.vertical;
   console.log(`storyboard ok: ${P.SH.length} shots, ${total.toFixed(2)} s, ${NF} frames (${P.OUT_W ?? 1920}x${P.OUT_H ?? 1080} @ ${fps}fps${fast ? ' fast' : ''})`);
 
   if (arg('stills')) { // review mode
     const ts = P.SH.map(s => ((s.s + s.e) / 2).toFixed(2)).join(',');
-    await run('node', [path.join(ENGINE, 'render.js'), '--stills', sb, ts, path.join(out, 'stills'), ...(vertical ? ['--vertical'] : [])]);
+    await run('node', [path.join(ENGINE, 'render.js'), '--stills', sb, ts, path.join(out, 'stills'), ...(isVert ? ['--vertical'] : [])]);
     return;
   }
   // 1) video via shot-level content-addressed render cache
@@ -161,10 +162,10 @@ if (arg('design')) { // character + environment design sheets from the story bib
     } else console.warn('WARNING: the voice could not be analysed, mouths move by word timing only. ' + (vr.error?.message ?? String(vr.stderr ?? '').trim().split('\n').pop()));
   }
   const jobs = [];
-  const rFlags = [...(vertical ? ['--vertical'] : []), ...(fast ? ['--fast'] : []), ...(lossless ? ['--lossless'] : []), ...(arg('cpu') ? ['--cpu'] : []), ...(arg('gpu') ? ['--gpu'] : []), '--fps', String(fps)];
+  const rFlags = [...(isVert ? ['--vertical'] : []), ...(fast ? ['--fast'] : []), ...(lossless ? ['--lossless'] : []), ...(arg('cpu') ? ['--cpu'] : []), ...(arg('gpu') ? ['--gpu'] : []), '--fps', String(fps)];
   let shotsMeta = [];
   if (!audioOnly) {
-    const ow = P.OUT_W ?? (vertical ? 1080 : 1920), oh = P.OUT_H ?? (vertical ? 1920 : 1080);
+    const ow = P.OUT_W ?? (isVert ? 1080 : 1920), oh = P.OUT_H ?? (isVert ? 1920 : 1080);
     // Smart engine-code hash: invalidates shot cache automatically when ANY core engine file changes
     const ENGINE_HASH_FILES = ['render.js', 'lib.js', 'play.js', 'props.js', 'framework.js', 'ui_overlays.js', 'envs.js', 'lighting.js', 'toonfx.js', 'motion.js', 'actions.js', 'gpu.js'];
     const engHash = crypto.createHash('sha256');
@@ -276,7 +277,7 @@ if (arg('design')) { // character + environment design sheets from the story bib
       thCfg.title = (P.story?.titleCard?.text || P.story?.raw?.title || '').trim();
     }
     const thOut = final.replace(/\.mp4$/, '_thumb.jpg');
-    await run('node', [path.join(ENGINE, 'render.js'), '--thumb', sb, tThumb.toFixed(2), thOut, JSON.stringify(thCfg), ...(vertical ? ['--vertical'] : [])], { env: renderEnv });
+    await run('node', [path.join(ENGINE, 'render.js'), '--thumb', sb, tThumb.toFixed(2), thOut, JSON.stringify(thCfg), ...(isVert ? ['--vertical'] : [])], { env: renderEnv });
   }
   if (arg('preview')) {
     const pvArgs = ffmpegVideoArgs(hw.encoder, { preview: true });

@@ -1,7 +1,7 @@
 # Environment design (`engine/envs.js`)
 
 <!-- AUTO:counts -->
-225 location types · 235 props · 42 moving stage props · 114 animal species · 60 ready characters · 24 outfits
+226 location types · 235 props · 42 moving stage props · 114 animal species · 60 ready characters · 24 outfits
 <!-- /AUTO:counts -->
 
 **Choosing a place:** pick the type from the story (lists below), then look in [§9](#9-what-each-location-offers) whether it has the door or seat your acting needs.
@@ -242,7 +242,7 @@ All location types in `engine/envs.js` automatically render multi-layer flat-2D 
 ## 9. What each location offers
 
 <!-- AUTO:anchors -->
-**Doors** (`enter:a:door>x`, `exit:a:door`, `open_door:a`): `village_home` `tin_house` `courtyard` `room` `north_room` `corridor` `hospital` `school` `dining_room` `home_hallway` `village_yard` `garden_villa` `kobiraj_hut` `atm_booth` `hospital_corridor` `police_station` `narrow_alley` `veranda_90s` `tulsi_courtyard` `courtyard_bloom` `pond_ghat_home` `dawn_banyan_mud_house` `haunted_tea_estate_bungalow` `interview_board_room` `patra_dekha_drawing_room` `bachelor_mess_room`
+**Doors** (`enter:a:door>x`, `exit:a:door`, `open_door:a`): `village_home` `tin_house` `courtyard` `room` `north_room` `corridor` `hospital` `school` `dining_room` `home_hallway` `village_yard` `garden_villa` `kobiraj_hut` `boss_cabin_podcast` `atm_booth` `hospital_corridor` `police_station` `narrow_alley` `veranda_90s` `tulsi_courtyard` `courtyard_bloom` `pond_ghat_home` `dawn_banyan_mud_house` `haunted_tea_estate_bungalow` `interview_board_room` `patra_dekha_drawing_room` `bachelor_mess_room`
 
 **Bed to lie on** (`lie:a`, `lie_down:a`, `sleep:a` lock to it): `room` `minimal_bedroom` `guest_room` `hospital_ward` `bedroom_village` `bedroom_city` `bedroom_90s` `old_partition_room_mirror` `bachelor_mess_room`
 
@@ -252,7 +252,7 @@ All location types in `engine/envs.js` automatically render multi-layer flat-2D 
 
 **Ledges / Railings** (`hold_railing:a` IK-lock): `balcony` `rooftop_terrace`
 
-**`sit:a:chair`**: `minimal_bedroom` `dining_room` `balcony` `study_room` `kids_playroom` `modern_cafe` `fine_dining` `ice_cream_parlor` `food_court` `rooftop_restaurant` `local_hotel` `sidewalk_cafe` `conference_room` `boss_cabin` `coworking_space` `salon` `doctor_chamber` `bus_interior` `winter_pitha_hearth` `scammer_den` `personal_gaming_room` `personal_gaming_room_side` `interview_board_room` `bachelor_mess_room` `lively_restaurant` `waj_mahfil`
+**`sit:a:chair`**: `minimal_bedroom` `dining_room` `balcony` `study_room` `kids_playroom` `modern_cafe` `fine_dining` `ice_cream_parlor` `food_court` `rooftop_restaurant` `local_hotel` `sidewalk_cafe` `conference_room` `boss_cabin` `boss_cabin_podcast` `coworking_space` `salon` `doctor_chamber` `bus_interior` `winter_pitha_hearth` `scammer_den` `personal_gaming_room` `personal_gaming_room_side` `interview_board_room` `bachelor_mess_room` `lively_restaurant` `waj_mahfil`
 
 **`sit:a:sofa`**: `modern_living_room` `guest_room` `fast_food` `office_lobby` `train_cabin` `living_city` `living_90s` `patra_dekha_drawing_room`
 
@@ -331,6 +331,7 @@ Plain `sit:a` uses a seat that is close by, otherwise a stool; `floor:a` sits on
 | `open_office` | 3840 | in |  |  |  |
 | `conference_room` | 1920 | in |  | chair |  |
 | `boss_cabin` | 1920 | in |  | chair |  |
+| `boss_cabin_podcast` | 1920 | in | yes | chair |  |
 | `office_lobby` | 3840 | in |  | sofa |  |
 | `coworking_space` | 3840 | in |  | chair |  |
 | `bank_interior` | 3840 | in |  |  |  |

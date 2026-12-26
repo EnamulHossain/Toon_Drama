@@ -210,12 +210,14 @@ module.exports = ({ path, circ, ell, line, rect, g, uid, r, clamp, mixHex, celSh
     if (o.earrings && !cover) s += circ(-12, 21, 3.4, '#e3b23c', { sw: 1.2 });
     // eye, brow
     s += eye(o, ex, (o.look ?? 0) + (o.eyeDx ?? 0), (o.lookY ?? 0) + (o.eyeDy ?? 0));
+    if (o.darkCircles) s += path(`M 24 ${(o.eyeY ?? 2) + 11} Q 33 ${(o.eyeY ?? 2) + 14.5} 41 ${(o.eyeY ?? 2) + 11}`, 'none', { stroke: '#5d4a66', sw: 2.6, op: 0.30 });
     const by = (o.eyeY ?? 2) - 17 - ((ex.eye ?? 1) - 1) * 8, bm = o.browMicro ?? [0, 0], bi = (ex.asymBrow ? [ex.brow[0] * 0.6, ex.brow[1]] : ex.brow).map((v, i) => v + bm[i]);
     if (!o.noBrows) s += path(`M 43 ${r(by + 2 - bi[0])} Q 33 ${r(by - 4 - Math.max(bi[0], bi[1]) * 0.8)} 21 ${r(by + 2 - bi[1])}`, 'none', { stroke: o.browColor ?? (o.old ? C.greyDark : C.hair), sw: o.browW ?? 4.4 });
     if (o.bindi) s += ell(45.4, -24, 2, 3.6, o.bindi === true ? '#c0262d' : o.bindi, { stroke: 'none' });
     if (o.freckles) for (let k = 0; k < 3; k++) s += circ(28 + k * 5, 17 + (k % 2) * 4, 1.4, '#b77a52', { stroke: 'none', op: 0.8 });
     if (ex.tears) s += path('M 35 11 Q 40 23 35 31 Q 30 23 35 11 Z', C.tear, { sw: 1.35, stroke: '#4d86b5' });
-    if (o.glasses) s += ell(37, o.eyeY ?? 2, 8.5, 13, 'rgba(255,255,255,0.14)', { stroke: '#3a2c22', sw: 1.9 }) + path(`M 28.5 0 L ${cover ? 4 : -8} -3 M 44 -2 Q 48 -4 47 2`, 'none', { stroke: '#3a2c22', sw: 1.7 });
+    if (o.glasses === 'frameless') s += rect(29, (o.eyeY ?? 2) - 9, 15, 18, 'rgba(225,242,255,0.20)', { rx: 3, stroke: o.glassesColor ?? '#9ca3af', sw: 1.2 }) + path(`M 29 ${(o.eyeY ?? 2) - 2} L ${cover ? 4 : -8} -3`, 'none', { stroke: o.glassesColor ?? '#9ca3af', sw: 1.5 });
+    else if (o.glasses) s += ell(37, o.eyeY ?? 2, 8.5, 13, 'rgba(255,255,255,0.14)', { stroke: '#3a2c22', sw: 1.9 }) + path(`M 28.5 0 L ${cover ? 4 : -8} -3 M 44 -2 Q 48 -4 47 2`, 'none', { stroke: '#3a2c22', sw: 1.7 });
     return s + wear(o, sw, sway, mwG, mwH);
   }
   return { head, MOUTH };

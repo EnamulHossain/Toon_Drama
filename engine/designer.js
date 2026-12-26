@@ -147,7 +147,8 @@ function design(spec) {
   if (f.beard === 'stubble') o.stubble = true; else if (f.beard === 'grey' || (f.beard === 'long' && old)) o.beard = 'grey'; else if (f.beard === 'black' || f.beard === 'long') { o.beard = 'black'; o.beardLen = f.beardLen ?? 24; } else if (f.beard === 'short') { o.beard = 'black'; o.beardLen = 8; }
   if (f.beard && f.beardColor === 'grey') o.beard = 'grey';
   if (f.mustache && f.mustache !== 'none') o.mustache = f.mustache === 'grey' || (old && f.mustache === true) ? 'grey' : f.mustache === true ? 'thin' : f.mustache;
-  for (const k of ['glasses', 'blush', 'freckles', 'nosePin', 'earrings', 'eyeShape', 'nose', 'browShape', 'tilak', 'eyeGlow', 'mala', 'kori', 'belly']) if (f[k] !== undefined && f[k] !== false) o[k] = f[k];
+  for (const k of ['glasses', 'blush', 'freckles', 'nosePin', 'earrings', 'eyeShape', 'nose', 'browShape', 'tilak', 'eyeGlow', 'mala', 'kori', 'belly', 'darkCircles']) if (f[k] !== undefined && f[k] !== false) o[k] = f[k];
+  if (spec.darkCircles !== undefined) o.darkCircles = spec.darkCircles;
   if (spec.belly && !o.belly) o.belly = spec.belly;
   if (female && f.lashes !== false) o.lashes = true;
   if (female && f.lips !== false && age !== 'baby' && age !== 'child') o.lips = typeof f.lips === 'string' ? f.lips : '#9e3b43';
@@ -184,6 +185,8 @@ function design(spec) {
   if (spec.shoulderGamchha) o.shoulderGamchha = spec.shoulderGamchha === true ? '#c9352b' : col(spec.shoulderGamchha, '#c9352b');
   if (spec.waistPouch) o.waistPouch = spec.waistPouch === true ? '#6f4529' : col(spec.waistPouch, '#6f4529');
   if (spec.sweatStains) o.sweatStains = true;
+  if (spec.rolledSleeves || spec.outfit?.rolledSleeves) o.rolledSleeves = true;
+  if (spec.idCard) o.idCard = spec.idCard;
   o.__scale = (spec.scale ?? 1) * A.sc * (o.heightJit ?? 1);
   o.__desc = spec.description ?? `${spec.name ?? spec.id}: ${age} ${spec.gender ?? ''} ${ot}`;
   o.__name = spec.name ?? spec.id; o.__id = spec.id; o.__female = female; o.__age = age;

@@ -317,6 +317,7 @@ function face(o, R, ex) {
         const upperShade = ell(cx, eyeY - ry * 0.55, rx * 1.1, ry * 0.55, '#6a5b73', { stroke: 'none', op: 0.14 });
         const upperArc = path(`M ${r(cx - rx * 0.95)} ${r(eyeY - ry * 0.15)} Q ${r(cx)} ${r(eyeY - ry * 1.18)} ${r(cx + rx * 0.95)} ${r(eyeY - ry * 0.15)}`, 'none', { sw: 2.8 });
         const ball = ell(cx, eyeY, rx, ry, '#fbf8f1', { stroke: 'none' }) + g(upperShade + circ(px, py, 4.4 * es, C.ink, { stroke: 'none' }) + circ(px + 1.35, py - 1.45, 1.35, '#fff', { stroke: 'none' }), null, { clip: `url(#${clipId})` }) + ell(cx, eyeY, rx, ry, 'none', { sw: 1.45 }) + upperArc;
+        if (o.darkCircles) s += path(`M ${r(cx - rx * 0.85)} ${r(eyeY + ry + 2.5)} Q ${r(cx)} ${r(eyeY + ry + 6.5)} ${r(cx + rx * 0.85)} ${r(eyeY + ry + 2.5)}`, 'none', { stroke: '#5d4a66', sw: 2.8, op: 0.32 });
         if (lid > 0.02) s += g(ball, null, { clip: `url(#${openId})` }) + g(line(x0, yL, x1, yR, { sw: 3.4 }), null, { clip: `url(#${clipId})` });
         else s += ball;
       }
@@ -341,7 +342,18 @@ function face(o, R, ex) {
     const gc = o.glassesColor ?? '#3a2c22';
     const lxL = fx - ex0 * (turn < 0 ? 0.84 : 0.96), lxR = fx + ex0 * (turn > 0 ? 0.84 : 0.96);
     const tLim = (R * hairCapW(o) - 3);
-    if (o.glasses === 'square') {
+    if (o.glasses === 'frameless') {
+      const gw = 26 * es, gh = 18 * es;
+      const gwL = gw * (turn < 0 ? 1 - Math.abs(turn) * 0.16 : 1), gwR = gw * (turn > 0 ? 1 - Math.abs(turn) * 0.16 : 1);
+      const fc = o.glassesColor ?? '#9ca3af';
+      s += rect(lxL - gwL / 2, eyeY - gh / 2, gwL, gh, 'rgba(225,242,255,0.20)', { rx: 4, stroke: fc, sw: 1.1 });
+      s += rect(lxR - gwR / 2, eyeY - gh / 2, gwR, gh, 'rgba(225,242,255,0.20)', { rx: 4, stroke: fc, sw: 1.1 });
+      s += line(lxL - gwL * 0.25, eyeY - gh * 0.3, lxL + gwL * 0.15, eyeY + gh * 0.2, { stroke: '#ffffff', sw: 1.2, op: 0.45 });
+      s += line(lxR - gwR * 0.25, eyeY - gh * 0.3, lxR + gwR * 0.15, eyeY + gh * 0.2, { stroke: '#ffffff', sw: 1.2, op: 0.45 });
+      s += line(lxL + gwL / 2, eyeY - 2, lxR - gwR / 2, eyeY - 2, { stroke: fc, sw: 1.7 });
+      if (turn >= -0.62) s += line(lxL - gwL / 2, eyeY - 3, -tLim, eyeY - 6, { stroke: fc, sw: 1.5 });
+      if (turn <= 0.62) s += line(lxR + gwR / 2, eyeY - 3, tLim, eyeY - 6, { stroke: fc, sw: 1.5 });
+    } else if (o.glasses === 'square') {
       const gw = 26 * es, gh = 19 * es;
       const gwL = gw * (turn < 0 ? 1 - Math.abs(turn) * 0.16 : 1), gwR = gw * (turn > 0 ? 1 - Math.abs(turn) * 0.16 : 1);
       s += rect(lxL - gwL / 2, eyeY - gh / 2, gwL, gh, 'rgba(255,255,255,0.12)', { rx: 5, stroke: gc, sw: 2.0 });
@@ -729,7 +741,7 @@ function head(o, R, ex) {
   if (!['hijab', 'hijabOld', 'keffiyeh'].includes(o.headwear)) {
     for (const sd of [-1, 1]) {
       if (sd * turn > 0.55) continue;
-      const exE = sd * R * 0.98;
+      const exE = sd * R * (Math.abs(turn) > 0.25 ? 0.93 : 0.98);
       const ed = `M ${r(exE - 8.5)} 6 A 8.5 11 0 1 0 ${r(exE + 8.5)} 6 A 8.5 11 0 1 0 ${r(exE - 8.5)} 6 Z`;
       s += celShape(ed, o.skin, { sw: 3.1, light: L, shDepth: 5, rimW: 2.2, inner: path(`M ${r(exE)} 1 Q ${r(exE + sd * 4)} 6 ${r(exE)} 11`, 'none', { sw: 1.2, op: 0.65 }) });
     }
@@ -825,6 +837,11 @@ function arm(side, pose, sx, sy, o) {
   if (o.sleeveShort) {
     const mx = sx + (ex - sx) * 0.55, my = sy + (ey - sy) * 0.55;
     s += limbs([[[[sx, sy], [ex, ey]], o.skin, 8.6], [[[ex, ey], [hx, hy]], o.skin, 7]]) + limb([[sx, sy], [mx, my]], sleeve, 12, { light: Lt });
+  } else if (o.rolledSleeves) {
+    const cxR = ex + (hx - ex) * 0.22, cyR = ey + (hy - ey) * 0.22;
+    const dx = cxR - ex, dy = cyR - ey, angC = (Math.atan2(dy, dx) * 180) / Math.PI;
+    s += limb([[ex, ey], [hx, hy]], o.skin, 6.6, { light: Lt }) + limbs([[[[sx, sy], [ex, ey]], sleeve, 10.5], [[[ex, ey], [cxR, cyR]], sleeve, 9.6]]);
+    s += g(rect(-4.2, -5.8, 8.4, 11.6, shade(sleeve, 0.16), { rx: 2, sw: 1.7 }), `translate(${r(cxR)} ${r(cyR)}) rotate(${r(angC)})`);
   } else if (o.sleeve === 'skin') {
     s += limbs([[[[sx, sy], [ex, ey]], o.skin, 9], [[[ex, ey], [hx, hy]], o.skin, 7]]);
   } else {
@@ -1116,8 +1133,9 @@ function characterSvg(o) {
   }
   if (o.belly) {
     const bw = o.belly * 0.35;
+    const bCol = o.vest ?? o.top;
     const bellyD = `M ${r(xSL)} ${r(syL + 12)} Q ${r(xHL - bw * (yaw < 0 ? 1.1 : 0.7))} ${hipY - 32} ${r(xHL)} ${tb} L ${r(xHR)} ${tb} Q ${r(xHR + bw * (yaw > 0 ? 1.1 : 0.7))} ${hipY - 32} ${r(xSR)} ${r(syR + 12)} Z`;
-    torso += celShape(bellyD, o.top, { sw: SW.outer, light: Lt, shDepth: 11, rimW: 2.8, inner: path(`M ${r(hx - tw2 * 0.32)} ${hipY - 6} Q ${r(hx + yaw * 8)} ${hipY + 8} ${r(hx + tw2 * 0.32)} ${hipY - 6}`, 'none', { stroke: '#000', sw: SW.detail, op: 0.22 }) });
+    torso += celShape(bellyD, bCol, { sw: SW.outer, light: Lt, shDepth: 11, rimW: 2.8, inner: path(`M ${r(hx - tw2 * 0.32)} ${hipY - 6} Q ${r(hx + yaw * 8)} ${hipY + 8} ${r(hx + tw2 * 0.32)} ${hipY - 6}`, 'none', { stroke: '#000', sw: SW.detail, op: 0.22 }) });
   }
   const torso0 = torso; torso = '';
   if (o.topDetail === 'buttons') for (let i = 0; i < 3; i++) torso += circ(0, syTop + 18 + i * 18, 1.8, C.ink, { stroke: 'none', op: 0.68 });
@@ -1168,7 +1186,8 @@ function characterSvg(o) {
   }
   if (o.vest) for (const sd of [-1, 1]) {
     const shEdge = sd < 0 ? xSL : xSR, sY = sd < 0 ? syL : syR;
-    const vd = `M ${r(shEdge - sd)} ${r(sY + 6)} Q ${r(shEdge - sd * 2)} ${r(sY - 1)} ${r(shEdge - sd * 9)} ${r(sY)} L ${r(mx + sd * 9)} ${syTop} L ${r(mx + sd * 6)} ${syTop + 82} L ${r(shEdge - sd)} ${r(sY + 82)} Z`;
+    const vBot = sit ? Math.min(tb, syTop + 88) : tb;
+    const vd = `M ${r(shEdge - sd)} ${r(sY + 6)} Q ${r(shEdge - sd * 2)} ${r(sY - 1)} ${r(shEdge - sd * 9)} ${r(sY)} L ${r(mx + sd * 9)} ${syTop} L ${r(mx + sd * 6)} ${vBot} L ${r(shEdge - sd)} ${vBot} Z`;
     torso += celShape(vd, o.vest, { sw: SW.outer * 0.9, light: Lt, shDepth: 8, rimW: 2.5 });
   }
   if (o.shawl && !o.__back) {
@@ -1227,6 +1246,14 @@ function characterSvg(o) {
     }
   }
   if (o.badge) torso += rect(mx - 9, syTop + 22, 18, 22, '#2f7a4a', { sw: SW.mid * 0.8 }) + circ(mx, syTop + 33, 5, 'none', { stroke: '#e6d27a', sw: 1.6 });
+  if (o.idCard && !o.__back) {
+    const lanCol = typeof o.idCard === 'string' ? o.idCard : '#1d3557';
+    torso += path(`M ${r(mx - 8)} ${syTop + 2} Q ${r(mx - 3)} ${syTop + 24} ${r(mx)} ${syTop + 38} Q ${r(mx + 3)} ${syTop + 24} ${r(mx + 8)} ${syTop + 2}`, 'none', { stroke: lanCol, sw: 3.2 });
+    torso += rect(mx - 9.5, syTop + 38, 19, 24, '#f8fafc', { rx: 2.5, sw: 1.8 })
+      + rect(mx - 9.5, syTop + 38, 19, 6.5, lanCol, { rx: 1.5, stroke: 'none' })
+      + rect(mx - 5.5, syTop + 47, 11, 6.5, '#93c5fd', { rx: 1.2, sw: 1 })
+      + line(mx - 6, syTop + 57, mx + 6, syTop + 57, { stroke: '#475569', sw: 1.4 });
+  }
   if (o.mala === 'rudraksha' && !o.__back) {
     for (let k = -6; k <= 6; k++) torso += circ(mx + k * 5.0, syTop + 56 - k * k * 1.15, 4.8, '#8a4220', { sw: 1.35, stroke: '#2b160d' });
   }
@@ -1535,6 +1562,12 @@ function characterSideSvg(o, dir) {
     const flap = Math.sin((o.t ?? 0) * 14) * 14 * kW;
     const wd = `M ${-sd * 10} ${shoulderY + 14} Q ${-sd * 46} ${shoulderY - 26 - flap} ${-sd * 78} ${shoulderY - 6 - flap} Q ${-sd * 62} ${shoulderY + 22 - flap * 0.4} ${-sd * 54} ${shoulderY + 38} Q ${-sd * 36} ${shoulderY + 20} ${-sd * 28} ${shoulderY + 40} Z`;
     s += g(celShape(wd, '#2d283e', { sw: 3.0, light: Lt, shDepth: 6, rimW: 1.8 }), tf);
+  }
+  if (o.idCard) {
+    const lanCol = typeof o.idCard === 'string' ? o.idCard : '#1d3557';
+    up += path(`M ${sd * 2} ${shoulderY + 3} L ${sd * (tw / 2 + 1)} ${shoulderY + 34}`, 'none', { stroke: lanCol, sw: 3.0 })
+      + rect(sd * (tw / 2 + 1) - 3.5, shoulderY + 34, 7, 18, '#f8fafc', { rx: 2, sw: 1.6 })
+      + rect(sd * (tw / 2 + 1) - 3.5, shoulderY + 34, 7, 5, lanCol, { rx: 1, stroke: 'none' });
   }
   // ---- head
   up += g(prof ? headProfile({ ...o, look: (o.look ?? 0) * sd }, R, ex, sd) : head({ ...o, facing: dir, faceTurn: sd * o.head34, look: o.look ?? sd * 0.35 }, R, ex), `translate(${r(hx)} ${r(headY)}) ${hRot}`);

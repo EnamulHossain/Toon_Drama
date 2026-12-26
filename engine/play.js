@@ -110,7 +110,7 @@ function build(cfg) {
   // a film may end on a silent beat: the picture then lasts as long as that beat, not only as long as the last line
   const lastB = beats[beats.length - 1], silentEnd = !voice && (!(lastB.say ?? '').trim() || (lastB.pause ?? 0) > (SPraw.tail ?? 1.2));
   const cardDur = ST.endCard ? (ST.endCard.dur ?? 3.6) : (SPraw.endHold !== undefined ? Math.max(0, Number(SPraw.endHold)) : 0.8);
-  const P = F.project({ ...(silentEnd ? { audioEnd: lastB.ve2 } : {}), baseDir: base, vertical: !!cfg.vertical, sentences: sentences ?? undefined, transcript: voice ? voice.transcript : undefined, srt: voice?.srt ?? undefined, voice: voice ? voice.audio : undefined,
+  const P = F.project({ ...(silentEnd ? { audioEnd: lastB.ve2 } : {}), baseDir: base, vertical: !!(cfg.vertical ?? SPraw.vertical), sentences: sentences ?? undefined, transcript: voice ? voice.transcript : undefined, srt: voice?.srt ?? undefined, voice: voice ? voice.audio : undefined,
     gaps, narrator: 0, dialogue: [], tail: SPraw.tail ?? 1.2, card: cardDur, fix: SPraw.fix });
   if (Number.isFinite(Number(SPraw.exactDuration)) && Number(SPraw.exactDuration) > 0) {
     const exactDur = Number(SPraw.exactDuration);
@@ -183,8 +183,9 @@ function build(cfg) {
     (sc.cast || []).forEach((c, i) => {
       const toks = c.split('@'), id = toks[0];
       if (!chars[id]) err(`scene ${sc.location}: unknown cast "${id}"`);
-      let p, dl = {}, zone = null, elev = 0;
+      let p, dl = {}, zone = null, elev = 0, startSit = false;
       for (const tk of toks.slice(1)) {
+        if (tk === 'sit') { startSit = true; continue; }
         const d = depthOf(tk);
         if (d) { dl = d; continue; }
         const zName = tk.startsWith('zone:') ? tk.slice(5) : tk;
@@ -195,7 +196,10 @@ function build(cfg) {
       }
       const { depth = 1, zScale = 1, yOff = 0 } = dl;
       const pos = p === undefined ? undefined : isNaN(+p) ? p : +p;
-      st[id] = { x: pos === 'off' ? -400 : posX(k, pos, i), vis: pos !== 'off', post: 'stand', sit: false, floor: false, lie: false, fdir: null, vset: null, elev, zone, bed: null, headProp: null, prop: null, look: null, ride: null, on: null, kid: null, seatOn: null, back: null, layer: { depth, zScale, yOff }, depth, zScale, yOff, home: posX(k, pos === 'off' ? undefined : pos, i) };
+      const sx0 = pos === 'off' ? -400 : posX(k, pos, i);
+      const seatMatch = startSit ? (k.anchors?.().seats ?? []).slice().sort((a, b) => Math.abs(a.x - sx0) - Math.abs(b.x - sx0))[0] : null;
+      const sitX = seatMatch && Math.abs(seatMatch.x - sx0) < 120 ? seatMatch.x : sx0;
+      st[id] = { x: sitX, vis: pos !== 'off', post: startSit ? 'sit' : 'stand', sit: startSit, floor: false, lie: false, fdir: null, vset: null, elev, zone, bed: null, headProp: null, prop: null, look: null, ride: null, on: null, kid: null, seatOn: seatMatch ? { type: seatMatch.type ?? 'chair', x: seatMatch.x, y: seatMatch.y ?? k.floor, h: seatMatch.h ?? 78 } : null, back: null, layer: { depth, zScale, yOff }, depth, zScale, yOff, home: posX(k, pos === 'off' ? undefined : pos, i) };
     });
     return st;
   };
@@ -1021,7 +1025,12 @@ function build(cfg) {
     for (const x of a) if (x.type === 'lookat' && x.id === id && lt >= x.at) { const z = x.look === null ? 0 : typeof x.look === 'number' ? x.look : st[x.look] ? Math.sign(st[x.look].x - s.x) * 0.9 : 0; ov.look = nums(ov.look, z, sm((lt - x.at) / 0.14)); const h0 = headLook, hu = clamp((lt - x.at - 0.09) / 0.42); headLook = nums(headLook, z, sm(hu)); if (Math.abs(z - h0) > 0.5) turnArc = Math.sin(Math.PI * hu); }
     const calm = s.fg ? 1 - s.fg.k : 1, seated = s.post !== 'stand' || s.lift > 8, yaw0 = clamp(headLook * (seated ? 0.3 : 0.46), -0.46, 0.46) * calm, turn0 = clamp(headLook * 0.56, -0.56, 0.56) * calm;   // in talk the whole body opens towards the other: a 3/4 view
     if (!ov.facing) { const fk = s.faceK ?? 0; ov.faceTurn = nums(turn0, s.dir * 0.9, fk); ov.yaw = nums(yaw0, s.dir * 0.65, fk); }
-    else if (ov.facing === '3/4R' || ov.facing === '3/4L') ov.yaw = ov.facing === '3/4R' ? 0.66 : -0.66;
+    else if (ov.facing === '3/4R' || ov.facing === '3/4L') {
+      const fDir = ov.facing === '3/4R' ? 1 : -1;
+      ov.yaw = fDir * 0.66;
+      ov.faceTurn = fDir * 0.60;
+      if (!lookTo && !a.some(x => x.type === 'lookat' && x.id === id)) ov.look = fDir * 0.65;
+    }
     else if (ov.facing === 'front') { ov.yaw = 0; ov.faceTurn = 0; if (!s.look && !a.some(x => x.type === 'lookat' && x.id === id)) ov.look = 0; }
     if (s.fg) ov.look *= calm;
     if (turnArc > 0.01) { ov.headDy = 2.6 * turnArc; if (turnArc > 0.8) ov.blink = true; }      // a head turns through a shallow arc, and the eyes blink on the way
@@ -1121,6 +1130,7 @@ function build(cfg) {
       if (x.type === 'pray') { ov.poseL = 'pray'; ov.poseR = 'pray'; ov.handL = ov.handR = 'flat'; ov.lookY = -0.6; }
       if (x.type === 'phone') {
         if (s.view === 'side') { ov.poseN = 'phone'; ov.handN = 'grip'; ov.propHand = 'N'; ov.propAngle = -10 * (s.dir || 1); }
+        else if ((ov.yaw ?? 0) > 0.25) { ov.poseL = 'phone'; ov.handL = 'grip'; ov.propHand = 'L'; ov.propAngle = 14; }
         else { ov.poseR = 'phone'; ov.handR = 'grip'; ov.propHand = 'R'; ov.propAngle = -14; }
         ov.propLock = gripOf('smartphone_ear'); ov.propSvg = held('smartphone_ear');
       }
@@ -1283,7 +1293,21 @@ function build(cfg) {
         else if (hp === 'holding_book') { ov.poseL = 'hold'; ov.poseR = 'hold'; ov.propHand = 'C'; ov.propSvg = ov.propSvg ?? held('open_book'); }
         else { ov.handL = hp; ov.handR = hp; if (hp === 'open_palm') ov.poseR = 'present'; if (hp === 'fist') ov.poseR = [28, -50]; }
       }
-      if (x.type === 'clap') { const q = Math.abs(Math.sin(c.T * 11)); ov.poseL = [26 + 14 * q, -84 - 6 * q]; ov.poseR = [26 + 14 * q, -84 - 6 * q]; ov.handL = ov.handR = 'flat'; }
+      if (x.type === 'clap') {
+        const q = Math.abs(Math.sin(c.T * 11));
+        const yw = ov.yaw ?? 0;
+        if (yw < -0.25) {
+          ov.poseL = [18 + 10 * q, -76 - 6 * q];
+          ov.poseR = [30 + 12 * q, -96 - 6 * q];
+        } else if (yw > 0.25) {
+          ov.poseL = [30 + 12 * q, -96 - 6 * q];
+          ov.poseR = [18 + 10 * q, -76 - 6 * q];
+        } else {
+          ov.poseL = [26 + 14 * q, -84 - 6 * q];
+          ov.poseR = [26 + 14 * q, -84 - 6 * q];
+        }
+        ov.handL = ov.handR = 'flat';
+      }
       if (x.type === 'raise_hand') { ov[gPose] = [160, 174]; ov[gHand] = 'open_palm'; }
       if (x.type === 'raise_hands') { ov.poseL = [150, 170]; ov.poseR = [150, 170]; }
       if (x.type === 'door_hang') {
@@ -1547,6 +1571,7 @@ function build(cfg) {
     }
     const activeZ = (k.anchors?.().zones ?? []).find(z => z.id === s.zone || ((s.elev ?? 0) < -12 && z.elev < 0 && s.x >= z.x - 24 && s.x <= z.x2 + 24));
     const pitClip = activeZ && activeZ.clipBottom && (s.elev ?? 0) < -8;
+    if (b.envState?.idCardOnDesk) ov.idCard = false;
     const actorOpts = { ...ov, __draw: drawFn, light: cLight, wind: cWind, seed: (id.length * 7.3 + (id.charCodeAt(0) || 0) * 0.41), ...(lit ? {} : { noCel: true, noRim: true }), shDx: shV.dx, shSc: shV.sc, shOp: shV.op, noShadow: s.floor || s.sit || s.seat || s.bedK > 0 || !!s.ride || !!s.mounting || s.carried > 0.1 || !!activeZ?.occlude };
     if (c.only) actorOpts.only = c.only;
     const actorSvg = LT.wrap(sq(P.actor(o, actorOpts, c, 0, 0, sc * ageScale / (o.__scale ?? 1), (id.length * 7) % 11), cx, y), lit, cx, 9 * sc * ageScale, L.uid, { skipCel: !!cLight });
@@ -2119,13 +2144,13 @@ function build(cfg) {
         const pA = card.propA ?? (isEnd ? 'sweets_platter' : 'biodata');
         const eA = card.exprA ?? (isEnd ? 'shocked' : 'annoyed');
         const mA = card.mouthA ?? (isEnd ? 'jaw_drop' : 'tight');
-        s += g(F.character({ ...F.K.clean(cA), t, dir: 1, faceTurn: 0.38, yaw: 0.35, look: 0.6, expr: eA, mouth: mA, poseR: 'hold', poseL: isEnd ? 'raise' : 'akimbo', ...charProp(pA) }), `translate(${cB ? OUT_W * 0.27 : OUT_W * 0.5} ${baseY}) scale(${uScale})`);
+        s += g(F.character({ ...F.K.clean(cA), t, dir: 1, faceTurn: 0.38, yaw: 0.35, look: 0.6, expr: eA, mouth: mA, poseR: 'hold', poseL: card.poseA ?? (isEnd ? 'raise' : 'down'), ...charProp(pA) }), `translate(${cB ? OUT_W * 0.27 : OUT_W * 0.5} ${baseY}) scale(${uScale})`);
       }
       if (cB) {
         const pB = card.propB ?? (isEnd ? 'smartwatch' : 'smartphone');
         const eB = card.exprB ?? (isEnd ? 'happy' : 'determined');
         const mB = card.mouthB ?? (isEnd ? 'smile' : 'smile');
-        s += g(F.character({ ...F.K.clean(cB), t, dir: -1, faceTurn: -0.38, yaw: -0.35, look: -0.6, expr: eB, mouth: mB, poseL: 'hold', poseR: isEnd ? 'wave' : 'akimbo', ...charProp(pB) }), `translate(${OUT_W * 0.73} ${baseY}) scale(${uScale})`);
+        s += g(F.character({ ...F.K.clean(cB), ...(card.noIdCardB ? { idCard: false } : {}), t, dir: -1, faceTurn: -0.38, yaw: -0.35, look: -0.6, expr: eB, mouth: mB, poseL: 'hold', poseR: card.poseB ?? (isEnd ? 'wave' : 'down'), ...charProp(pB) }), `translate(${OUT_W * 0.73} ${baseY}) scale(${uScale})`);
       }
       if (card.vsText) {
         s += g(circ(0, 0, 56, '#d62828', { sw: 5, stroke: '#ffd166' }) + text(0, 18, String(card.vsText), { size: 46, fill: '#ffd166' }), `translate(${OUT_W / 2} ${VERT ? OUT_H * 0.66 : OUT_H * 0.58})`);
