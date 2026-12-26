@@ -5034,6 +5034,207 @@ Object.assign(B, {
       },
     };
   },
+  bachelor_mess_room: (spec) => {
+    const fl = 995, sc = 1.55;
+    return {
+      floor: fl, sc, bw: W, indoor: true, slots: [740, 1180, 480, 1440],
+      draw: (c) => {
+        const nt = isNight(spec), T = c?.T ?? c?.t ?? 0;
+        let s = roomShell(W, '#dfd8c8', '#c8bfa9', '#9b7b56', '#7e603f', 795);
+        // Right wooden mess door
+        s += box(1690, 290, 130, 505, '#5a3a22', { sw: 2.6, rx: 4 }) + rect(1706, 308, 98, 485, '#764d2d', { sw: 2.2 }) + circ(1786, 560, 5, '#d4a348', { sw: 1.4 });
+        L.ANCHOR.add('door', { x: 1755, y: 795, w: 120, h: 500 });
+        // Center-left Dhaka grilled window with soft natural daylight beam
+        s += winBox(520, 150, 320, 270, spec, { grill: true, trees: true, curtain: '#8fa9b8' });
+        if (!nt) {
+          s += path('M 520 420 L 840 420 L 1060 995 L 380 995 Z', '#fff8d6', { stroke: 'none', op: 0.14 });
+        }
+        // Old Bangladeshi hanging wall calendar on center-right wall
+        s += rect(960, 200, 140, 190, '#fbf8ef', { sw: 2.4, rx: 4 }) + rect(960, 200, 140, 48, '#c9352b', { sw: 2.2, rx: 4 })
+          + text(1030, 232, '২০২৬', { size: 22, fill: '#fffdf5' });
+        for (let r = 0; r < 4; r++) for (let col = 0; col < 5; col++) {
+          s += rect(976 + col * 23, 268 + r * 26, 16, 16, col === 4 ? '#f4b8b8' : '#e6dfd0', { sw: 1, rx: 2 });
+        }
+        s += circ(1030, 192, 4, '#2b211b', { stroke: 'none' });
+        // Wall hooks with hanging towel & shirt
+        s += rect(1160, 290, 120, 16, '#5c3d24', { sw: 2, rx: 3 });
+        s += path('M 1185 306 L 1222 306 L 1218 415 L 1189 415 Z', '#2a9d8f', { sw: 2 });
+        // Left: Wooden bachelor single bed + messy pillow & blanket
+        s += bed(110, 845, 420, '#4f6d8a');
+        // Center seats for sitting conversation (left stool & right chair)
+        s += chair(720, 840, '#6a4428', 1);
+        s += chair(1235, 840, '#6a4428', -1);
+        // Right study/mess table with water jug, book stack, and animated spinning table fan (tabletop at y = 700)
+        s += table(1285, 830, 350, 130, '#7b5234');
+        s += g(PROPS.water_jug(), 'translate(1355 676) scale(0.68)');
+        s += g(PROPS.book_stack(), 'translate(1455 684) scale(0.72)');
+        // Animated spinning table fan on right edge of tabletop
+        const fanSpin = (T * 720) % 360;
+        const fanOsc = Math.sin(T * 1.4) * 8;
+        s += g(
+          rect(-24, 34, 48, 10, '#264653', { sw: 2, rx: 4 }) +
+          rect(-6, 8, 12, 28, '#3a5a6a', { sw: 2 }) +
+          g(
+            circ(0, -14, 30, '#d8eef2', { sw: 2.2, op: 0.45 }) +
+            g(
+              ell(0, -14, 24, 6, '#2a9d8f', { sw: 1.4 }) +
+              ell(0, -14, 6, 24, '#2a9d8f', { sw: 1.4 }),
+              `translate(0 -14) rotate(${fanSpin.toFixed(1)}) translate(0 14)`
+            ) +
+            circ(0, -14, 7, '#264653', { sw: 1.8 }),
+            `translate(${fanOsc.toFixed(1)} 0)`
+          ),
+          'translate(1570 656)'
+        );
+        if (nt) s += indoorNight(W, [[680, 260, 420, '#ffd478', 0.6]]);
+        return s + extras(spec.extras, c, { y: fl, xs: [460, 1440], s: 0.9 });
+      },
+    };
+  },
+
+  lively_restaurant: (spec) => {
+    const fl = 995, sc = 1.48;
+    const drawBgWaiter = (wx, wy, T) => {
+      const walk = Math.sin(T * 3.4) * 5;
+      return g(
+        rect(-9, 10, 8, 28, '#1a1a1a', { sw: 1.6 }) + rect(1, 10, 8, 28, '#1a1a1a', { sw: 1.6 }) +
+        rect(-12, -16, 24, 28, '#ffffff', { sw: 1.8, rx: 4 }) +
+        rect(-12, -4, 24, 20, '#1a1a1a', { sw: 1.6, rx: 2 }) +
+        circ(0, -28, 11, '#e3ad78', { sw: 1.8 }) +
+        path('M -11 -31 Q 0 -43 11 -31 Z', '#1a1a1a', { sw: 1.4 }) +
+        ell(18, -14 + walk * 0.2, 16, 4, '#5a3a24', { sw: 1.6 }) +
+        rect(12, -23 + walk * 0.2, 10, 8, '#e9c46a', { sw: 1.2, rx: 2 }),
+        `translate(${(wx + Math.sin(T * 0.55) * 42).toFixed(1)} ${wy})`
+      );
+    };
+    return {
+      floor: fl, sc, bw: W, indoor: true, slots: [600, 1340, 880, 1080],
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0;
+        const nt = spec.time !== 'day' && spec.time !== 'morning';
+        let s = `<defs><filter id="restMidBlur" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2.6"/></filter></defs>`;
+        // Layer 1 (Background): Exposed Brick Wall + Dark Restaurant Floor
+        s += roomShell(W, '#5c2c22', '#441f18', '#5c3c2a', '#442b1d', 795);
+        for (let r = 0; r < 14; r++) {
+          const y = 30 + r * 54, off = (r % 2) * 58;
+          for (let x = -40 + off; x < W; x += 116) {
+            if ((x + r * 37) % 3 === 0) s += rect(x, y, 106, 44, '#6d3629', { sw: 1.1, stroke: '#3a1b14', op: 0.42, rx: 3 });
+          }
+        }
+        // Large glass windows (left & right) showing Dhaka evening traffic bokeh lights outside
+        const drawBokehWindow = (wx, wy, ww, wh, seedOff) => {
+          let w = rect(wx, wy, ww, wh, '#121829', { sw: 4, stroke: '#2b211b', rx: 6 });
+          for (let i = 0; i < 12; i++) {
+            const bx = wx + 28 + ((i * 67 + T * (18 + (i % 3) * 11) + seedOff) % (ww - 56));
+            const by = wy + wh * 0.45 + ((i * 29) % (wh * 0.45));
+            const bc = ['#ff4d6d', '#ffd166', '#ff9f1c', '#f8f9fa', '#00f5d4'][i % 5];
+            const br = 8 + (i % 4) * 5 + Math.sin(T * 2.5 + i) * 2;
+            w += circ(bx, by, Math.max(4, br), bc, { stroke: 'none', op: 0.45 });
+          }
+          w += line(wx + ww / 2, wy, wx + ww / 2, wy + wh, { stroke: '#2b211b', sw: 5 });
+          w += line(wx, wy + wh * 0.55, wx + ww, wy + wh * 0.55, { stroke: '#2b211b', sw: 4 });
+          w += path(`M ${wx + 14} ${wy + 14} L ${wx + 80} ${wy + 14} L ${wx + 32} ${wy + wh - 14} L ${wx + 14} ${wy + wh - 14} Z`, '#ffffff', { stroke: 'none', op: 0.08 });
+          return w;
+        };
+        s += drawBokehWindow(70, 145, 360, 360, 10) + drawBokehWindow(1490, 145, 360, 360, 90);
+        // Warm Neon Sign: GOOD FOOD, GOOD MOOD (right-center wall)
+        const pulse = 0.85 + 0.15 * Math.sin(T * 3.5);
+        s += g(
+          rect(-195, -42, 390, 84, '#241418', { rx: 14, sw: 3, stroke: '#2b211b' }) +
+          rect(-187, -34, 374, 68, 'none', { rx: 10, sw: 3.2, stroke: '#ff758f', op: pulse }) +
+          text(0, 10, 'GOOD FOOD, GOOD MOOD', { size: 22, fill: '#ffd166' }),
+          'translate(1220 205)'
+        );
+        // Center-Back: Modern Cash & Coffee Counter + Chalkboard Menu (BBQ | STEAK | PASTA | COFFEE)
+        s += rect(560, 120, 440, 165, '#1e2824', { sw: 5, stroke: '#5a3a22', rx: 6 }) +
+          text(780, 168, 'MENU', { size: 22, fill: '#ffd166' }) +
+          line(610, 184, 950, 184, { stroke: '#e9c46a', sw: 1.8, op: 0.65 }) +
+          text(780, 224, 'BBQ | STEAK | PASTA | COFFEE', { size: 22, fill: '#f8f9fa' }) +
+          text(780, 258, 'Freshly Grilled & Brewed Daily', { size: 15, fill: '#a8dadc' });
+        // Background Cashier & Barista working behind counter
+        const barBob = Math.sin(T * 3.2) * 3;
+        s += g(rect(-14, -20, 28, 36, '#264653', { sw: 2, rx: 4 }) + circ(0, -34, 13, '#ecb886', { sw: 2 }) + path('M -13 -37 Q 0 -52 13 -37 Z', '#1a1a1a', { sw: 1.4 }), `translate(660 ${(500 + barBob).toFixed(1)})`);
+        s += g(rect(-14, -20, 28, 36, '#2a9d8f', { sw: 2, rx: 4 }) + circ(0, -34, 13, '#e3ad78', { sw: 2 }) + path('M -13 -37 Q 0 -52 13 -37 Z', '#2b211b', { sw: 1.4 }), `translate(1060 ${(502 - barBob).toFixed(1)})`);
+        // Counter base, Espresso Machine, Glass Pastry Display & Cash Register
+        s += rect(520, 520, 760, 275, '#4a2e1d', { sw: 3 }) + rect(505, 505, 790, 22, '#7b4d2f', { sw: 2.6, rx: 3 });
+        // Espresso machine
+        s += rect(605, 420, 96, 85, '#6c757d', { sw: 2.4, rx: 5 }) + rect(622, 444, 62, 34, '#343a40', { sw: 1.8 }) + circ(653, 434, 6, '#e63946', { sw: 1.4 });
+        // Glass pastry/cake display case
+        s += rect(770, 405, 210, 100, '#d8eff6', { sw: 2.4, rx: 5, op: 0.72 }) +
+          line(772, 456, 978, 456, { stroke: '#8fa9b8', sw: 2 }) +
+          rect(795, 474, 42, 24, '#f4a261', { sw: 1.6, rx: 3 }) + rect(856, 474, 42, 24, '#e76f51', { sw: 1.6, rx: 3 }) + rect(916, 474, 42, 24, '#e9c46a', { sw: 1.6, rx: 3 }) +
+          rect(805, 426, 44, 24, '#ff758f', { sw: 1.6, rx: 3 }) + rect(876, 426, 44, 24, '#ffd166', { sw: 1.6, rx: 3 });
+        // Cash register
+        s += rect(1035, 448, 72, 57, '#2b2d42', { sw: 2.2, rx: 4 }) + rect(1048, 422, 46, 26, '#4cc9f0', { sw: 2, rx: 3 });
+        // Hanging warm amber pendant lights
+        for (const px of [310, 720, 1140, 1590]) s += pendantLamp(px, 0, 155, true, '#e9c46a');
+
+        // Layer 2 (Midground, softly blurred): Couple talking, Friends eating pizza/burger, Mid Waiter, Partitions & Plants
+        let mid = '';
+        // Mid-left table: Couple chatting
+        mid += rect(180, 745, 220, 16, '#5c3820', { sw: 2.2, rx: 4 }) + rect(282, 761, 16, 74, '#3d2414', { sw: 2 });
+        const nodA = Math.sin(T * 2.6) * 3, nodB = Math.cos(T * 2.4) * 3;
+        mid += g(rect(-14, -22, 28, 36, '#457b9d', { sw: 2, rx: 5 }) + circ(0, -34, 13, '#e3ad78', { sw: 2 }), `translate(215 ${(755 + nodA).toFixed(1)})`);
+        mid += g(rect(-14, -22, 28, 36, '#e76f51', { sw: 2, rx: 5 }) + circ(0, -34, 13, '#f0c38e', { sw: 2 }), `translate(365 ${(755 + nodB).toFixed(1)})`);
+        mid += rect(255, 724, 18, 22, '#e63946', { sw: 1.5, rx: 3 }) + rect(308, 724, 18, 22, '#2a9d8f', { sw: 1.5, rx: 3 });
+        // Mid-center-right table: Friends eating pizza/burgers
+        mid += rect(860, 745, 260, 16, '#5c3820', { sw: 2.2, rx: 4 }) + rect(982, 761, 16, 74, '#3d2414', { sw: 2 });
+        mid += g(rect(-14, -22, 28, 36, '#e9c46a', { sw: 2, rx: 5 }) + circ(0, -34, 13, '#ecb886', { sw: 2 }), `translate(895 ${(755 + nodB).toFixed(1)})`);
+        mid += g(rect(-14, -22, 28, 36, '#264653', { sw: 2, rx: 5 }) + circ(0, -34, 13, '#d39c68', { sw: 2 }), `translate(990 ${(755 + nodA).toFixed(1)})`);
+        mid += g(rect(-14, -22, 28, 36, '#2a9d8f', { sw: 2, rx: 5 }) + circ(0, -34, 13, '#f0c38e', { sw: 2 }), `translate(1085 ${(755 - nodA).toFixed(1)})`);
+        mid += ell(990, 738, 36, 8, '#f4d35e', { sw: 1.8 }); // pizza platter
+        // Background waiter serving with tray
+        mid += drawBgWaiter(1290, 795, T);
+        // Wooden partitions & indoor snake/money plants
+        mid += rect(435, 700, 16, 135, '#5a3a22', { sw: 2 }) + plantPot(452, 835, 0.85);
+        mid += rect(1425, 700, 16, 135, '#5a3a22', { sw: 2 }) + plantPot(1442, 835, 0.85);
+        s += g(mid, null, { filter: 'url(#restMidBlur)', op: 0.88 });
+
+        // Seat anchors for Sajib (left table: 600), Nabil opposite Sajib (880), and Nabil corner table (1340)
+        L.ANCHOR.add('seat', { type: 'chair', x: 600, y: fl, h: 86 });
+        L.ANCHOR.add('seat', { type: 'chair', x: 880, y: fl, h: 86 });
+        L.ANCHOR.add('seat', { type: 'chair', x: 1340, y: fl, h: 86 });
+        if (nt) s += indoorNight(W, [[310, 195, 420, '#ffd478', 0.55], [720, 195, 460, '#ffd478', 0.65], [1140, 195, 460, '#ffd478', 0.65], [1590, 195, 420, '#ffd478', 0.55]], { tint: '#1b110d', op: 0.34 });
+        return s;
+      },
+      fg: (c) => {
+        const T = c?.T ?? c?.t ?? 0, es = c?.envState ?? {};
+        const tblTopY = fl - 102;
+        const rusticTable = (tx, tw) => {
+          let t = box(tx + 18, tblTopY + 14, 16, fl - tblTopY - 12, '#3d2414', { sw: 2.2 })
+            + box(tx + tw - 34, tblTopY + 14, 16, fl - tblTopY - 12, '#3d2414', { sw: 2.2 });
+          t += box(tx, tblTopY, tw, 18, '#6a4024', { sw: 2.6, rx: 4, grain: 'h' });
+          t += rect(tx + 4, tblTopY + 2, tw - 8, 5, '#8a5836', { stroke: 'none', op: 0.45 });
+          return t;
+        };
+        let f = '';
+        // Left Foreground Table (Sajib's Table: x = 440..840)
+        f += rusticTable(440, 400);
+        // Tissue box, sauce bottle, fork & plate
+        f += rect(462, tblTopY - 24, 34, 24, '#f8f9fa', { sw: 2, rx: 3 }) + path('M 472 -24 Q 479 -34 486 -24', '#ffffff', { sw: 1.4 });
+        f += g(rect(-5, -24, 10, 24, '#d62828', { sw: 1.8, rx: 3 }) + path('M -2 -24 L 0 -32 L 2 -24 Z', '#d62828', { sw: 1.4 }), `translate(514 ${tblTopY})`);
+        f += g(PROPS.smartphone(), `translate(548 ${tblTopY - 6}) rotate(78) scale(0.45)`);
+        // Steaming Prawn BBQ Platter + Iced Coke Glass with straw + French Fries
+        f += g(PROPS.prawn_bbq({ t: T }), `translate(640 ${tblTopY - 8}) scale(1.05)`);
+        f += g(PROPS.coke_glass(), `translate(734 ${tblTopY - 18}) scale(0.95)`);
+        f += g(PROPS.french_fries(), `translate(792 ${tblTopY - 14}) scale(0.85)`);
+        // If Nabil's royal order is placed/served on table
+        if (es.orderServed) {
+          f += g(PROPS.beef_steak({ t: T }), `translate(822 ${tblTopY - 10}) scale(0.85)`);
+          f += g(PROPS.chicken_pasta({ t: T }), `translate(760 ${tblTopY - 6}) scale(0.82)`);
+          f += g(PROPS.iced_coffee(), `translate(705 ${tblTopY - 16}) scale(0.75)`);
+        }
+
+        // Right Foreground Corner Table (Nabil's Table: x = 1210..1490)
+        f += rusticTable(1210, 280);
+        f += g(PROPS.porcelain_cup({ t: T }), `translate(1310 ${tblTopY - 10}) scale(0.9)`);
+        f += rect(1385, tblTopY - 22, 32, 22, '#f8f9fa', { sw: 2, rx: 3 });
+        f += g(rect(-5, -22, 10, 22, '#e76f51', { sw: 1.8, rx: 3 }), `translate(1438 ${tblTopY})`);
+        return f;
+      },
+    };
+  },
+
   // Pure / hybrid raster image background location (supports PNG/JPG/WebP layers: bg, mid, fg, pitFg)
   image: (spec) => {
     const bw = Number(spec.width ?? spec.bw ?? W);
@@ -5101,6 +5302,8 @@ const DECOR = {
   pc_hospital_icu: () => '',
   pc_service_center: () => '',
   interview_board_room: () => '',
+  bachelor_mess_room: () => '',
+  lively_restaurant: () => '',
 };
 // Generic set dressing for every other indoor location: one framed picture on the back wall and a potted plant on the floor at the edge.
 // Shared set dressing for plain indoor rooms: a framed picture, a potted plant, a woven rug on the floor and a small wall shelf with jars. Drawn behind characters.

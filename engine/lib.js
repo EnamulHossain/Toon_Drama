@@ -828,6 +828,11 @@ function arm(side, pose, sx, sy, o) {
     const bx = ex + (hx - ex) * 0.84, by = ey + (hy - ey) * 0.84, nx = -(hy - ey) / (Math.hypot(hx - ex, hy - ey) || 1), ny = (hx - ex) / (Math.hypot(hx - ex, hy - ey) || 1);
     for (const u of [-4.2, -1.4, 1.4, 4.2]) s += ell(bx + nx * u, by + ny * u, 2.7, 2.0, '#f4efe6', { sw: 1.2, stroke: '#5a4d3f' });
   }
+  if (o.wristWatch && side > 0) { // sleek wristwatch on right wrist
+    const bx = ex + (hx - ex) * 0.83, by = ey + (hy - ey) * 0.83;
+    const dx = hx - ex, dy = hy - ey, ang = (Math.atan2(dy, dx) * 180) / Math.PI;
+    s += g(rect(-3.2, -5.8, 6.4, 11.6, '#264653', { rx: 1.5, sw: 1.2 }) + circ(0, 0, 4.0, '#e9c46a', { sw: 1.3 }) + circ(0, 0, 2.6, '#f8f9fa', { stroke: 'none' }), `translate(${r(bx)} ${r(by)}) rotate(${r(ang)})`);
+  }
   return { svg: s, hand: [hx, hy], ang: -side * a2 };
 }
 
@@ -1095,6 +1100,16 @@ function characterSvg(o) {
     torso += celShape(tieD, o.tie, { sw: SW.mid * 0.85, light: Lt, shDepth: 4, rimW: 1.8 });
   }
   if (o.pocket && yaw >= -0.58) torso += path(`M ${r(tw * 0.12)} ${syTop + 26} L ${r(tw * 0.34)} ${syTop + 26} L ${r(tw * 0.34)} ${syTop + 40} L ${r(tw * 0.12)} ${syTop + 40} Z`, 'none', { sw: SW.detail, op: 0.58 });
+  if (o.collarSunglasses && !o.__back) { // sunglasses tucked onto polo/shirt collar
+    torso += g(rect(-11, -3, 9, 6.5, '#1a1d24', { rx: 2, sw: 1.5, stroke: '#2b211b' }) + rect(2, -3, 9, 6.5, '#1a1d24', { rx: 2, sw: 1.5, stroke: '#2b211b' }) + line(-2, -1, 2, -1, { stroke: '#d4a348', sw: 1.8 }) + line(-8, -1.5, -5, 1.5, { stroke: '#ffffff', sw: 0.9, op: 0.55 }) + line(5, -1.5, 8, 1.5, { stroke: '#ffffff', sw: 0.9, op: 0.55 }), `translate(0 ${syTop + 17})`);
+  }
+  if (o.apron) { // crisp waiter apron from waist down over pants
+    const aCol = typeof o.apron === 'string' ? o.apron : '#1a1a1a';
+    const aBot = sit ? hipY + 28 : -32 + bounce * 0.5;
+    torso += path(`M ${r(-tw * 0.48)} ${hipY - 8} L ${r(tw * 0.48)} ${hipY - 8} L ${r(tw * 0.52)} ${aBot} L ${r(-tw * 0.52)} ${aBot} Z`, aCol, { sw: SW.mid });
+    torso += rect(-tw * 0.5, hipY - 12, tw, 8, shade(aCol, 0.18), { sw: SW.detail, rx: 2 });
+    torso += rect(-12, hipY + 4, 24, 15, shade(aCol, 0.12), { sw: SW.detail, rx: 2 });
+  }
   torso = torso0 + (mx ? g(torso, `translate(${r(mx)} 0)`) : torso);
   if (o.topDetail === 'ganji') torso += path(`M ${r(mx - 11 * (1 - 0.2 * ay))} ${syTop + 1} Q ${r(mx)} ${syTop + 20} ${r(mx + 11 * (1 - 0.2 * ay))} ${syTop + 1}`, 'none', { sw: SW.mid * 0.85 });
   if (o.topDetail === 'sash') {

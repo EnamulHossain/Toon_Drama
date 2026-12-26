@@ -160,6 +160,7 @@ function check(cfg) {
     // ---- who says it
     const speakers = [...new Set(spoken.map(i => S[i].spk))], label = (k) => P.trInfo?.labels?.[k] && !/\d/.test(P.trInfo.labels[k]) ? `${k} (${P.trInfo.labels[k]})` : k;
     const narSpk = P.narratorSpeaker, narChar = ST.narrator?.character ?? (narSpk !== null ? ST.bySpeaker[narSpk] : null) ?? null;
+    const speakerChars = {}; for (const c of chars) for (const sk of [].concat(c.speaker ?? [])) (speakerChars[sk] ??= new Set()).add(c.id);
     stats.speakers = speakers.length;
     if (speakers.length > 1) for (const k of speakers) if (ST.bySpeaker[k] === undefined && k !== narSpk) { const i = spoken.find(x => S[x].spk === k); E(`speaker ${label(k)} of the transcript has no character: give one "speaker": ${k}  (first says line ${i}: "${short(S[i].t)}")`); }
     for (const c of chars) for (const k of [].concat(c.speaker ?? [])) if (!speakers.includes(k)) W(`character "${c.id}" has speaker ${k}, who says nothing in the transcript`);
@@ -168,9 +169,10 @@ function check(cfg) {
       const [a, z] = [].concat(b.lines, b.lines).slice(0, 2), ks = [...new Set(spoken.filter(i => i >= a && i <= z).map(i => S[i].spk))];
       if (ks.length > 1) W(`${w}: lines [${a}, ${z}] are spoken by ${ks.length} people (${ks.map(k => ST.bySpeaker[k] ?? k).join(', ')}), but a beat has one speaker: split it`);
       const k = ks[0], who = ST.bySpeaker[k] ?? null; if (k === undefined) continue;
-      if (k === narSpk) { if (b.by && b.by !== 'narrator' && b.by !== narChar) W(`${w}: "${short(S[a].t)}" is the narrator's voice, but "${b.by}" moves the mouth`); }
+      const allowed = speakerChars[k];
+      if (k === narSpk) { if (b.by && b.by !== 'narrator' && b.by !== narChar && !allowed?.has(b.by)) W(`${w}: "${short(S[a].t)}" is the narrator's voice, but "${b.by}" moves the mouth`); }
       else if (!b.by) W(`${w}: no "by". Line ${a} is the voice of "${name(who)}"`);
-      else if (b.by !== who && !(b.by === 'narrator' && !who)) E(`${w}: line ${a} "${short(S[a].t)}" is the voice of "${name(who)}", but "by" is "${b.by}"`);
+      else if (b.by !== who && !allowed?.has(b.by) && !(b.by === 'narrator' && !who)) E(`${w}: line ${a} "${short(S[a].t)}" is the voice of "${name(who)}", but "by" is "${b.by}"`);
     }
     // ---- is it the right sound file
     const audio = voice.audio && path.resolve(base, voice.audio);
