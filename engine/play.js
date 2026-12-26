@@ -267,7 +267,11 @@ function build(cfg) {
     const t = tightOf(b, st, shot, one); if (t) return t;
     if (VERT) {
       switch (shot) {
-        case 'wide': { const z = clamp(1020 / (span + 280), 1.02, 1.78); return { x: mid, y: 540, z }; }
+        case 'wide': {
+          const z = span < 60 ? 1.08 : clamp(1020 / (span + 280), 1.02, 1.58);
+          const x0 = (span < 60 && k.bw > W && mid < k.bw - 650 && mid > 480) ? mid + 135 : mid;
+          return { x: x0, y: 540, z };
+        }
         case 'full': case 'two': { const z = clamp(980 / (span + 280 * k.sc / 1.5), 1.04, 1.88); return { x: mid, y: k.floor - 430 / z, z }; }
         case 'medium': { const z = clamp(1.75 / sN * (1.5 / k.sc), 1.45, 2.7); const lk = b.listener && st[b.listener] ? Math.sign(st[b.listener].x - st[one].x) * 80 / z : 0; return { x: headX(k, one, st[one]) + lk, y: headY(k, one, st[one]) + 180 / z, z }; }
         case 'close': { const z = clamp(2.25 / sN * (1.5 / k.sc), 1.85, 3.4); return { x: headX(k, one, st[one]), y: headY(k, one, st[one]) + 100 / z, z }; }
@@ -1079,9 +1083,14 @@ function build(cfg) {
           const ang0 = isShaft ? (s.view === 'side' ? 16 : lk.restTilt) : 0;
           lockTwoHandProp(ov, pName, s, cx0, cy0, ang0);
         } else {
-          // Single-hand prop: upright items (cups/phones) stay chest/waist level upright; other props hang cleanly out from torso
-          if (lk?.upright) { ov.poseR = [16, -76]; ov.propHand = 'R'; ov.handR = 'grip'; ov.propAngle = 0; ov.propLock = lk; }
-          else { ov.poseR = [28, -28]; ov.propHand = 'R'; ov.handR = 'grip'; ov.propAngle = -8; ov.propLock = lk; }
+          // Single-hand prop: money/cash_bundle held comfortably out in front/side away from hip pouch; upright cups/phones stay chest/waist level
+          if (pName === 'cash_bundle' || pName === 'money') {
+            ov.poseR = [24, 96]; ov.propHand = 'R'; ov.handR = 'grip'; ov.propAngle = pName === 'cash_bundle' ? -16 : -22; ov.propLock = lk;
+          } else if (lk?.upright) {
+            ov.poseR = [16, -76]; ov.propHand = 'R'; ov.handR = 'grip'; ov.propAngle = 0; ov.propLock = lk;
+          } else {
+            ov.poseR = [28, -28]; ov.propHand = 'R'; ov.handR = 'grip'; ov.propAngle = -8; ov.propLock = lk;
+          }
         }
       }
     }
@@ -1277,6 +1286,26 @@ function build(cfg) {
       if (x.type === 'clap') { const q = Math.abs(Math.sin(c.T * 11)); ov.poseL = [26 + 14 * q, -84 - 6 * q]; ov.poseR = [26 + 14 * q, -84 - 6 * q]; ov.handL = ov.handR = 'flat'; }
       if (x.type === 'raise_hand') { ov[gPose] = [160, 174]; ov[gHand] = 'open_palm'; }
       if (x.type === 'raise_hands') { ov.poseL = [150, 170]; ov.poseR = [150, 170]; }
+      if (x.type === 'door_hang') {
+        ov.poseL = [150, 172]; ov.handL = 'grip'; ov.lean = -7; ov.oneLegUp = 1;
+        if (s.view === 'side') {
+          ov.rig = { ...(ov.rig ?? M.RIG.stand), torso: -10, head: 6, nx: 6, ny: M.ANK, fx: -18, fy: M.ANK - 28, fa: 20, n1: 146, n2: 166 };
+        }
+      }
+      if (x.type === 'slap_bus') {
+        const sl = Math.max(0, Math.sin(c.T * 11));
+        ov.poseL = [150, 172]; ov.handL = 'grip'; ov.oneLegUp = 1;
+        ov.poseR = [-38 - 22 * sl, -74 - 22 * sl]; ov.handR = 'open_palm';
+        if (s.view === 'side') {
+          ov.rig = { ...(ov.rig ?? M.RIG.stand), torso: -8, nx: 6, ny: M.ANK, fx: -16, fy: M.ANK - 24, fa: 18, n1: 146, n2: 166, f1: 44 + 26 * sl, f2: 78 + 30 * sl };
+        }
+      }
+      if (x.type === 'badur_hang' || x.type === 'bus_hang') {
+        ov.poseL = [154, 174]; ov.poseR = [154, 174]; ov.handL = 'grip'; ov.handR = 'grip'; ov.oneLegUp = 1;
+        if (s.view === 'side') {
+          ov.rig = { ...(ov.rig ?? M.RIG.stand), torso: -6, head: 4, nx: 6, ny: M.ANK, fx: -20, fy: M.ANK - 36, fa: 22, n1: 156, n2: 174, f1: 150, f2: 168 };
+        }
+      }
       if (x.type === 'akimbo') { ov.poseL = 'akimbo'; ov.poseR = 'akimbo'; }
       if (x.type === 'shrug') { const q = Math.sin(Math.PI * clamp((lt - (x.t0 ?? 0)) / 1.3)); ov.poseL = [12 + 22 * q, 8 + 72 * q]; ov.poseR = [12 + 22 * q, 8 + 72 * q]; ov.headTilt = 6 * q; }
       if (x.type === 'salam') { ov.poseR = [34, -152]; ov.handR = 'flat'; ov.headDy = 3; }
@@ -1287,6 +1316,13 @@ function build(cfg) {
       }
     }
     if (ov.propSvg && ov.propHand && s.view !== 'back') { if (ov.propHand !== 'L' && !ov.handR) ov.handR = 'grip'; if (ov.propHand !== 'R' && !ov.handL) ov.handL = 'grip'; }
+    { // 2-second cartoon bat wings behind actor when triggered by bat_wings:actor[:at[:dur]]
+      const bw = a.find(x => x.type === 'bat_wings' && x.id === id);
+      if (bw) {
+        const t0 = bw.at ?? bw.t0 ?? 0.2, dW = bw.dur ?? 2.0;
+        if (lt >= t0 && lt <= t0 + dW) ov.batWings = Math.min(1, (lt - t0) / 0.14) * Math.min(1, (t0 + dW - lt) / 0.18);
+      }
+    }
     { // reactions: the ones the screenplay asks for, otherwise small ones of a listener
       const mine = a.filter(x => x.type === 'react' && x.id === id), dir = Math.sign(ov.look) || s.dir || 1;
       for (const x of mine) { const t0 = x.at ?? x.t0 ?? 0; if (lt >= t0) react(x.kind, lt - t0, ov, dir, c.T); }
@@ -1484,6 +1520,52 @@ function build(cfg) {
     const actorOpts = { ...ov, __draw: drawFn, light: cLight, wind: cWind, seed: (id.length * 7.3 + (id.charCodeAt(0) || 0) * 0.41), ...(lit ? {} : { noCel: true, noRim: true }), shDx: shV.dx, shSc: shV.sc, shOp: shV.op, noShadow: s.floor || s.sit || s.seat || s.bedK > 0 || !!s.ride || !!s.mounting || s.carried > 0.1 || !!activeZ?.occlude };
     if (c.only) actorOpts.only = c.only;
     const actorSvg = LT.wrap(sq(P.actor(o, actorOpts, c, 0, 0, sc * ageScale / (o.__scale ?? 1), (id.length * 7) % 11), cx, y), lit, cx, 9 * sc * ageScale, L.uid, { skipCel: !!cLight });
+    if (!c.only && (c.gripPts || c.avoidPts) && view !== 'back') {
+      const uTot = sc * ageScale, rad = Math.PI / 180;
+      const P_STD = { stretch: [152, 168], wave: [140, 168], hold: [14, -70], point: [78, 88], present: [68, 74] };
+      const handPt = (poseVal, sideSign) => {
+        const [b1, b2] = Array.isArray(poseVal) ? poseVal : (P_STD[poseVal] ?? [8, 4]);
+        const isSide = view === 'side', a1 = isSide ? Math.abs(b1) : b1, a2 = isSide ? Math.abs(b2) : b2;
+        if (a1 < 115) return null;
+        const armSc = o.armScale ?? 1, L1 = 42 * armSc, L2 = 38 * armSc;
+        let lx, ly;
+        if (isSide) {
+          const rig = ov.rig ?? M.RIG.stand, sd = vdir < 0 ? -1 : 1;
+          const isNear = sd > 0 ? (sideSign > 0) : (sideSign < 0);
+          const sx = isNear ? -sd * 2 : sd * 3, sy = -186 + 15;
+          const ex = sx + sd * Math.sin(a1 * rad) * L1, ey = sy + Math.cos(a1 * rad) * L1;
+          const hx = ex + sd * Math.sin(a2 * rad) * L2, hy = ey + Math.cos(a2 * rad) * L2 + 2;
+          const rotT = (rig.torso ?? 0) * sd * rad, dy = hy - M.JY;
+          lx = (rig.jx ?? 0) * sd + hx * Math.cos(rotT) - dy * Math.sin(rotT);
+          ly = M.JY + (rig.drop ?? 0) + hx * Math.sin(rotT) + dy * Math.cos(rotT) + (rig.y ?? 0);
+        } else {
+          const lift = ov.sitLift ?? (ov.sit ? 58 : 0);
+          const fg = !ov.sit && ov.fg ? ov.fg : null;
+          const fgN = fg ? 2 * Math.PI * fg.p : 0;
+          const bounce = ov.walk !== undefined && !ov.sit ? -Math.abs(Math.sin(ov.walk)) * 6.5 : fg ? (2 + (fg.G.run ? 7 : 2.4) * Math.cos(2 * fgN)) * fg.k + (fg.G.crouch ?? 0) : 0;
+          const yaw = clamp(ov.yaw ?? 0, -1, 1), ay = Math.abs(yaw), cx0 = yaw * 11, tw = (o.torsoW ?? 58) * (1 - 0.22 * ay);
+          const shoulderY = -186 + lift + bounce;
+          const sx = sideSign < 0 ? (cx0 - tw * (0.50 - (yaw < 0 ? 0.08 * ay : 0.02 * ay))) : (cx0 + tw * (0.50 - (yaw > 0 ? 0.08 * ay : 0.02 * ay)));
+          const sy = shoulderY + (sideSign < 0 ? (yaw < 0 ? 2.5 * ay : -1.0 * ay) : (yaw > 0 ? 2.5 * ay : -1.0 * ay));
+          const ex = sx + sideSign * Math.sin(a1 * rad) * L1, ey = sy + Math.cos(a1 * rad) * L1;
+          let hx = ex + sideSign * Math.sin(a2 * rad) * L2, hy = ey + Math.cos(a2 * rad) * L2 + 2;
+          const lean = ov.lean ?? 0;
+          if (Math.abs(lean) > 0.1) {
+            const rl = lean * rad, dy = hy + 92;
+            const nx = hx * Math.cos(rl) - dy * Math.sin(rl), ny = -92 + hx * Math.sin(rl) + dy * Math.cos(rl);
+            hx = nx; hy = ny;
+          }
+          lx = hx; ly = hy;
+        }
+        return { x: cx + lx * (s.squash ?? 1) * uTot, y: y + ly * uTot, sc: uTot };
+      };
+      for (const [sdn, pk, hk] of [[-1, 'poseL', 'handL'], [1, 'poseR', 'handR']]) {
+        const pt = handPt(ov[pk], sdn);
+        if (!pt) continue;
+        if (ov[hk] === 'grip' && c.gripPts) c.gripPts.push({ id, side: sdn, ...pt });
+        else if (c.avoidPts) c.avoidPts.push({ id, side: sdn, ...pt });
+      }
+    }
     if (c.only) return actorSvg;
     if (pitClip) {
       const cpId = L.uid('zclip'), clipTop = -400, clipBot = (activeZ.rimY ?? (k.floor - 90)) + 52;
@@ -1589,6 +1671,107 @@ function build(cfg) {
       const lines = F.wrap(String(ins.value ?? ''), VERT ? 20 : 34), sz = VERT ? 52 : 64, lh = sz * 1.35;
       s = `<rect width="${OUT_W}" height="${OUT_H}" fill="#0f0b08"/>` + g(lines.map((l, i) => text(cx, cy - ((lines.length - 1) * lh) / 2 + i * lh + 16, l, { size: sz, fill: '#e9dcc0' })).join(''), null, { op: Math.min(sm(lt / 0.4), sm((D(b) - lt) / 0.35)) });
     }
+    else if (ins.type === 'vip_sticker') {
+      const peel = 18 + Math.sin(lt * 5) * 4;
+      s = `<rect width="${OUT_W}" height="${OUT_H}" fill="#172d52"/>` +
+        `<rect x="0" y="${cy - 360}" width="${OUT_W}" height="120" fill="#e63946"/>` +
+        `<rect x="0" y="${cy - 240}" width="${OUT_W}" height="28" fill="#f8fafc"/>` +
+        `<path d="M 60 ${cy - 60} L 220 ${cy - 90} M 780 ${cy + 230} L 960 ${cy + 210}" stroke="#3e5678" stroke-width="6" opacity="0.55"/>` +
+        g(
+          rect(-420, -165, 840, 330, '#e2e8f0', { rx: 14, sw: 5, stroke: '#2b211b' }) +
+          text(185, -70, 'LOCAL', { size: 78, fill: '#334155' }) +
+          F.path(`M -420 -165 L 330 -165 L 420 ${-165 + 90 + peel} L 420 165 L -420 165 Z`, '#ffd166', { sw: 5, stroke: '#2b211b' }) +
+          rect(-400, -145, 700, 118, '#d62828', { rx: 12, sw: 4, stroke: '#2b211b' }) +
+          text(-50, -68, 'VIP DIRECT SITTING', { size: 52, fill: '#ffffff' }) +
+          text(0, 42, 'SERVICE', { size: 54, fill: '#1d232a' }) +
+          rect(-330, 82, 660, 58, '#1d3557', { rx: 12, sw: 3 }) +
+          text(0, 122, 'মিরপুর ১০ ↔ ফার্মগেট', { size: 36, fill: '#ffd166' }) +
+          F.path(`M 330 -165 Q 345 ${-100 + peel} 420 ${-75 + peel} L 330 -165 Z`, '#f4a261', { sw: 4, stroke: '#2b211b' }),
+          `translate(${cx} ${cy + 10}) scale(${VERT ? 0.94 : 1.05}) rotate(-2)`
+        );
+    }
+    else if (ins.type === 'window_mirpur10' || ins.type === 'window_metro') {
+      const isMetro = ins.type === 'window_metro';
+      const trainX = isMetro ? ((lt * 490 + 180) % 1900) - 700 : -999;
+      let win = `<rect width="${OUT_W}" height="${OUT_H}" fill="#b8c9ce"/>`;
+      // City buildings behind viaduct
+      for (let i = 0; i < 5; i++) {
+        const bx = 40 + i * 210, bh = 280 + ((i * 67) % 160);
+        win += rect(bx, cy + 80 - bh, 188, bh, ['#cbb294', '#9cb2c6', '#c9a48d', '#b6c5b3', '#d4c39a'][i % 5], { sw: 2 });
+        for (let wy = cy + 100 - bh; wy < cy + 45; wy += 48) for (let wx = bx + 22; wx < bx + 160; wx += 46) win += rect(wx, wy, 24, 26, '#6c8ca4', { stroke: 'none' });
+      }
+      // Elevated Dhaka Metro Rail Viaduct + T-Piers
+      win += rect(0, cy - 460, OUT_W, 46, '#8d97a3', { sw: 3 });
+      for (const px of [240, 810]) {
+        win += F.path(`M ${px - 60} ${cy - 414} L ${px + 60} ${cy - 414} L ${px + 36} ${cy - 372} L ${px - 36} ${cy - 372} Z`, '#96a0ac', { sw: 2.4 });
+        win += rect(px - 28, cy - 372, 56, 460, '#7a8490', { sw: 2.6 });
+      }
+      if (isMetro) {
+        let metro = '';
+        for (let car = 0; car < 2; car++) {
+          const cx0 = car * 390;
+          metro += rect(cx0, cy - 524, 382, 64, '#f8fafc', { rx: 16, sw: 3.5, stroke: '#1e293b' });
+          metro += rect(cx0 + 6, cy - 478, 370, 13, '#15803d', { stroke: 'none' }) + rect(cx0 + 6, cy - 512, 370, 6, '#e63946', { stroke: 'none' });
+          for (let wx = cx0 + 26; wx < cx0 + 340; wx += 56) metro += rect(wx, cy - 506, 40, 22, '#38bdf8', { rx: 5, sw: 1.8 });
+        }
+        win += g(metro, `translate(${trainX} 0)`);
+      }
+      // Asphalt road & Bumper-to-Bumper Stuck Mirpur-10 Vehicles!
+      win += rect(0, cy + 70, OUT_W, 560, '#50565f', { sw: 3 });
+      for (let dx = 40; dx < OUT_W; dx += 180) win += rect(dx, cy + 280, 100, 10, '#f1ece0', { stroke: 'none', op: 0.72 });
+      // Prominent "মিরপুর ১০ গোলচত্বর" Signboard positioned cleanly ABOVE window divider bar (y = cy-235)
+      win += rect(cx - 210, cy - 115, 14, 185, '#475569', { sw: 2 }) + rect(cx + 196, cy - 115, 14, 185, '#475569', { sw: 2 });
+      win += rect(cx - 245, cy - 230, 490, 118, '#15803d', { rx: 12, sw: 4, stroke: '#f8fafc' });
+      win += text(cx, cy - 178, 'মিরপুর ১০ গোলচত্বর', { size: 40, fill: '#ffffff' }) + text(cx, cy - 134, 'Mirpur-10 Circle • ০ কিমি/ঘণ্টা', { size: 22, fill: '#ffd166' });
+      // Stuck Upgraded Dhaka Vehicles: Red-Yellow Bus on right, Detailed Green-Yellow CNG & Commuter Motorcycle on left
+      win += g(
+        rect(0, 8, 480, 188, '#c93b3b', { rx: 18, sw: 3.5 }) + rect(0, 118, 480, 24, '#f2c94c', { stroke: 'none' }) +
+        rect(80, -8, 290, 14, '#475569', { rx: 4, sw: 2 }) +
+        rect(115, 14, 240, 26, '#fff8eb', { rx: 5, sw: 1.8 }) + text(235, 32, 'সদরঘাট ↔ গাজীপুর', { size: 16, fill: '#1e2838' }) +
+        [30, 145, 260, 375].map(wx => rect(wx, 48, 88, 62, '#a8d4ed', { rx: 8, sw: 2.2 }) + F.path(`M ${wx + 12} 48 L ${wx + 42} 48 L ${wx + 24} 110 L ${wx + 8} 110 Z`, '#e0f2fe', { stroke: 'none', op: 0.45 })).join('') +
+        rect(-8, 174, 496, 18, '#1e293b', { rx: 4, sw: 2 }) + rect(12, 144, 24, 22, '#fde047', { rx: 4, sw: 1.8 }) +
+        circ(110, 198, 32, '#1b1f24', { sw: 2.6 }) + circ(110, 198, 15, '#94a3b8', { sw: 1.8 }) +
+        circ(370, 198, 32, '#1b1f24', { sw: 2.6 }) + circ(370, 198, 15, '#94a3b8', { sw: 1.8 }),
+        `translate(${cx + 25} ${cy + 95})`
+      );
+      // Detailed Green-Yellow Dhaka CNG Auto-Rickshaw with Safety Grille Cage, Windshield, Wiper, Headlight & Driver
+      win += g(
+        ell(120, 174, 122, 13, '#11151b', { stroke: 'none', op: 0.34 }) +
+        F.path('M 14 78 Q 22 22 72 6 L 170 6 Q 214 14 234 56 L 238 148 L 12 148 Z', '#1e7a46', { sw: 3.2 }) +
+        F.path('M 24 58 Q 62 2 145 4 Q 198 6 220 42 L 204 68 L 20 68 Z', '#e8b923', { sw: 2.6 }) +
+        F.path('M 164 16 L 210 24 L 228 66 L 166 66 Z', '#bae6fd', { sw: 2.4 }) +
+        line(188, 22, 206, 56, { stroke: '#1e293b', sw: 3 }) +
+        rect(44, 72, 92, 62, '#1e293b', { rx: 6, sw: 2.6 }) +
+        line(68, 72, 68, 134, { stroke: '#cbd5e1', sw: 3 }) + line(92, 72, 92, 134, { stroke: '#cbd5e1', sw: 3 }) + line(116, 72, 116, 134, { stroke: '#cbd5e1', sw: 3 }) +
+        line(44, 102, 136, 102, { stroke: '#cbd5e1', sw: 2.8 }) +
+        F.path('M 24 148 Q 52 108 82 148 Z', '#14532d', { sw: 2.4 }) + F.path('M 168 148 Q 196 108 226 148 Z', '#14532d', { sw: 2.4 }) +
+        circ(234, 96, 12, '#fde047', { sw: 2.4 }) + rect(154, 76, 16, 14, '#e63946', { rx: 3, sw: 1.6 }) +
+        circ(52, 152, 28, '#1b1f24', { sw: 2.8 }) + circ(52, 152, 13, '#94a3b8', { sw: 1.8 }) +
+        circ(198, 152, 28, '#1b1f24', { sw: 2.8 }) + circ(198, 152, 13, '#94a3b8', { sw: 1.8 }),
+        `translate(${cx - 460} ${cy + 204})`
+      );
+      // Detailed Commuter Motorcycle & Rider with Fuel Tank, Exhaust, Alloy Rims, Fairing, Jacket & Helmet
+      win += g(
+        ell(88, 106, 86, 11, '#11151b', { stroke: 'none', op: 0.32 }) +
+        circ(30, 74, 29, '#1b1f24', { sw: 3 }) + circ(30, 74, 17, '#64748b', { sw: 2 }) + circ(30, 74, 6, '#e2e8f0', { sw: 1.4 }) +
+        circ(146, 74, 29, '#1b1f24', { sw: 3 }) + circ(146, 74, 17, '#64748b', { sw: 2 }) + circ(146, 74, 6, '#e2e8f0', { sw: 1.4 }) +
+        line(118, 22, 146, 74, { stroke: '#94a3b8', sw: 5.5 }) + line(30, 74, 78, 56, { stroke: '#334155', sw: 5 }) +
+        rect(62, 46, 44, 28, '#475569', { rx: 5, sw: 2.4 }) +
+        F.path('M 14 78 L 82 68 L 86 76 L 14 86 Z', '#cbd5e1', { sw: 2 }) +
+        F.path('M 28 38 Q 62 32 82 40 L 116 32 Q 134 22 142 36 L 122 50 L 34 46 Z', '#c9352b', { sw: 2.6 }) +
+        F.path('M 84 26 Q 108 16 126 30 L 118 46 L 82 44 Z', '#e63946', { sw: 2.4 }) +
+        F.path('M 124 22 L 150 28 L 142 46 L 124 44 Z', '#1e293b', { sw: 2.4 }) + circ(148, 36, 8, '#fde047', { sw: 1.6 }) +
+        F.path('M 52 24 L 68 -14 L 94 -12 L 84 26 Z', '#1d3557', { sw: 2.6 }) +
+        F.path('M 88 -4 L 118 14 L 114 22 L 82 8 Z', '#1e3a8a', { sw: 2.2 }) +
+        F.path('M 64 26 L 86 42 L 78 72 L 66 72 L 72 46 L 54 36 Z', '#334155', { sw: 2.4 }) +
+        circ(82, -26, 17, '#1e293b', { sw: 2.6 }) + F.path('M 84 -32 L 100 -28 L 98 -18 L 82 -20 Z', '#38bdf8', { sw: 1.8 }),
+        `translate(${cx - 172} ${cy + 272})`
+      );
+      // Bus window rubber frame & upper/lower interior trim
+      s = win + `<rect x="0" y="0" width="${OUT_W}" height="150" fill="#c7d4de"/><rect x="0" y="${OUT_H - 230}" width="${OUT_W}" height="230" fill="#c7d4de"/>` +
+        `<rect x="38" y="146" width="${OUT_W - 76}" height="${OUT_H - 376}" rx="34" fill="none" stroke="#1e2838" stroke-width="26"/>` +
+        `<line x1="38" y1="${cy - 40}" x2="${OUT_W - 38}" y2="${cy - 40}" stroke="#3a4450" stroke-width="14"/>`;
+    }
     if (ins.type !== 'card') s = g(s, `translate(${cx} ${cy}) scale(${z}) translate(${-cx} ${-cy})`);
     return s;
   }
@@ -1677,7 +1860,8 @@ function build(cfg) {
     const duos = [...new Set(order.map(i => st[i]?.seg).filter(q => q?.act === 'duet').map(q => q.w0))].map(w0 => ({ w0, sg: st[w0.ids.a].seg?.act === 'duet' ? st[w0.ids.a].seg : null })).filter(q => q.sg);
     for (const { w0, sg } of duos) { const ids = Object.values(w0.ids), fr = w0.ids[DUETS.DUETS[sg.duet].front ?? 'b'], at = Math.max(...ids.map(i => order.indexOf(i))); for (const i of ids) order[order.indexOf(i)] = null; const rest = order.slice(0, at + 1).filter(Boolean), tail = order.slice(at + 1).filter(Boolean); order.length = 0; order.push(...rest, ...ids.filter(i => i !== fr), fr, ...tail); }
     const pushMap = (physOn && !intimate && !b.busDepart) ? PH.resolveCrowdPush(order.filter(id => st[id]?.vis && !chars[id].__animal && !st[id].sit && !st[id].floor).map(id => ({ id, x: st[id].x, yOff: st[id].yOff, sc: k.sc * (st[id].zScale ?? 1), elbow: doStr.includes(`akimbo:${id}`) }))) : {};
-    const cPush = { ...c, pushMap, envState };
+    const gripPts = [], avoidPts = [];
+    const cPush = { ...c, pushMap, envState, gripPts, avoidPts };
     const envZones = k.anchors?.().zones ?? [];
     const inOccludedPit = (id) => {
       const s = st[id]; if (!s) return false;
@@ -1731,7 +1915,7 @@ function build(cfg) {
     }
     for (const it of here) if (!it.kind && (it.zScale ?? 1) >= 1) scene += drawItem(it, k, c.T);
     if (k.fg) {
-      const fgSvg = k.fg({ ...c, lt, cx: cm.x, cz: cm.z, st, beat: b, envState, brake: bk, busDepart: b.busDepart, vehicle: veh });
+      const fgSvg = k.fg({ ...c, lt, cx: cm.x, cz: cm.z, st, beat: b, envState, brake: bk, busDepart: b.busDepart, vehicle: veh, gripPts, avoidPts });
       scene += (dofId === 'dof2' && !k.indoor && fgSvg) ? g(fgSvg, null, { filter: 'url(#fgSoft)' }) : fgSvg;
     }
     if ((envState.darkness ?? 0) > 0.01) {
@@ -2032,7 +2216,7 @@ function build(cfg) {
   //  river/pond: water;  outdoor night: crickets;  rain: rain;  indoor & memories: nothing;  tense scenes: heartbeat
   //  scene.ambience = false (silence) or ["birds","moo",...] (explicit list) overrides the automatic choice
   const RURAL = ['village_home', 'courtyard', 'field', 'pond', 'bamboo_grove', 'school', 'tin_house', 'mosque', 'village_yard', 'garden_villa', 'university_campus', 'mosque_courtyard', 'city_park', 'tea_garden', 'village_paddy_path', 'deep_forest', 'camping_site', 'foggy_morning', 'flower_nursery', 'old_zamindar_ruin', 'playground', 'magic_forest', 'banyan_square', 'veranda_90s', 'rice_mill_husking', 'cattle_shed', 'rail_crossing_village', 'union_office_90s', 'mango_orchard', 'khejur_ras_dawn', 'potter_yard', 'blacksmith_forge', 'brick_kiln_rural', 'country_fair_bioscope', 'palm_tree_path', 'tulsi_courtyard', 'tubewell_bathing', 'paddy_harvest_field', 'winter_pitha_hearth', 'cycle_repair_stall', 'primary_school_field', 'jute_drying_yard', 'village_graveyard_edge', 'open_field_football', 'eid_gah_field', 'mud_stove_veranda', 'mustard_field', 'metho_path', 'kids_play_afternoon', 'courtyard_bloom', 'village_veranda_cozy', 'golden_paddy_path', 'drone_village_panorama', 'drone_golden_paddy', 'tree_avenue_breeze', 'banyan_tree_field', 'drone_playground_field'];
-  const CITY = ['city_street', 'road', 'main_city_road', 'bus_stop', 'foot_overbridge', 'under_flyover', 'petrol_pump', 'old_town_street', 'rainy_city_street', 'apartment_gate', 'mountain_road', 'scifi_city', 'alley', 'narrow_alley', 'balcony', 'rooftop_terrace', 'dhaka_bus_traffic_outside', 'dhaka_bus_crowded', 'dhaka_bus_door', 'old_dhaka_alley_pan', 'dhaka_flyover_rain_night', 'garment_shift_evening_pan'];
+  const CITY = ['city_street', 'road', 'main_city_road', 'bus_stop', 'foot_overbridge', 'under_flyover', 'petrol_pump', 'old_town_street', 'rainy_city_street', 'apartment_gate', 'mountain_road', 'scifi_city', 'alley', 'narrow_alley', 'balcony', 'rooftop_terrace', 'dhaka_bus_traffic_outside', 'dhaka_bus_crowded', 'dhaka_bus_door', 'mirpur10_bus_jam_door', 'mirpur10_bus_interior', 'old_dhaka_alley_pan', 'dhaka_flyover_rain_night', 'garment_shift_evening_pan'];
   const MARKET = ['market', 'tea_stall', 'roadside_tea_stall', 'tong_tea_stall', 'food_cart', 'juice_bar', 'vegetable_market', 'sidewalk_cafe', 'night_market', 'village_haat', 'train_platform', 'stadium', 'mela_fair_90s', 'jatra_pandal', 'cassette_tape_shop', 'village_mela_day', 'rooftop_restaurant'];
   const WATER = ['river', 'pond', 'launch_ghat', 'lakeside_walkway', 'sea_beach', 'kashful_riverbank', 'pond_ghat', 'pond_ghat_home', 'waterfall', 'bamboo_bridge', 'ferry_ghat', 'rainy_pond_lotus', 'boat_race_river', 'launch_pontoon_rural', 'fish_farming_ghat', 'gher_embankment', 'drone_river_delta', 'sunset_kashful_char_pan', 'coastal_cyclone_shore_pan'];
   const WIND_ENVS = ['desert', 'desert_dunes', 'snow_cabin', 'mountain_road', 'hill_tracts_cloud_valley_pan'];
@@ -2091,7 +2275,7 @@ function build(cfg) {
         if (time === 'night' || prof === 'forest_night') {
           if (!indoor) { P.sfx('crickets', b.T0, end, { vol: 1 }); if (isHorrorOut || WIND_ENVS.includes(type)) P.sfx('wind', b.T0, end, { vol: 0.65 }); }
         } else if (isCity) {
-          const jam = prof === 'city_jam' || String(type).includes('dhaka_bus');
+          const jam = prof === 'city_jam' || String(type).includes('dhaka_bus') || String(type).includes('mirpur10');
           P.sfx('traffic', b.T0, end, { vol: jam ? 1.15 : 0.95 });
           if (jam && end - b.T0 >= 2.5) P.sfx('horn', b.T0 + 1.1, b.T0 + 2.6, { vol: 0.65 });
           periodic('horn', b.T0 + (jam ? 2.5 : 0), end, jam ? 6.5 : 9.5, { vol: jam ? 0.65 : 0.48 });

@@ -1024,6 +1024,8 @@ function characterSvg(o) {
       if (fg) {
         const f = M.footAt(fg.p + (sd > 0 ? 0.5 : 0), fg.A, fg.G), up = M.ANK - f.y;
         fy = (f.x * 0.17 * fg.s - up * 0.95) * fg.k; fx = -sd * 4 * fg.k; kneeLift = up * 0.35 * fg.k;
+      } else if (o.oneLegUp && sd === (o.oneLegUp < 0 ? -1 : 1)) {
+        fy = -26; fx = sd * 14; kneeLift = 22;
       }
       const splay = isWalk ? 0 : lift * 0.36;
       const hipPx = hx * 0.7 + sd * legX, footPx = hx * 0.35 + sd * legX + fx;
@@ -1150,6 +1152,50 @@ function characterSvg(o) {
     torso += tail(xSL + 8, syL + 14, 76, 17, mwOrna.tip * 0.5, sc0, sb0, o.t ?? 0, { mid: mwOrna.mid * 0.4, flutter: mwOrna.flutter * 0.6, light: Lt });
   }
   if (o.belt) torso += line(xHL + 2, hipY - 4, xHR - 2, hipY - 4, { sw: SW.mid * 0.9, op: 0.65 });
+  if (o.sweatStains && !o.__back) { // subtle damp underarm sweat stains on formal shirt
+    const stCol = shade(typeof o.top === 'string' && o.top.startsWith('#') ? o.top : '#4EA8DE', -0.28);
+    torso += ell(r(xSL + 7), r(syL + 26), 8.5, 11.5, stCol, { stroke: 'none', op: 0.55 })
+      + ell(r(xSR - 7), r(syR + 26), 8.5, 11.5, stCol, { stroke: 'none', op: 0.55 });
+  }
+  if (o.backpack) {
+    const bpCol = typeof o.backpack === 'string' ? o.backpack : '#121212';
+    const bpEdge = shade(bpCol, 0.22);
+    if (o.__back) { // full laptop backpack pack on back
+      torso += celShape(`M ${r(mx - 23)} ${syTop + 10} Q ${r(mx)} ${syTop + 3} ${r(mx + 23)} ${syTop + 10} L ${r(mx + 26)} ${hipY - 4} Q ${r(mx)} ${hipY + 5} ${r(mx - 26)} ${hipY - 4} Z`, bpCol, { sw: SW.outer, light: Lt, shDepth: 9, rimW: 2.2 })
+        + rect(mx - 19, syTop + 34, 38, 28, bpEdge, { rx: 6, sw: 1.8 })
+        + line(mx - 14, syTop + 26, mx + 14, syTop + 26, { stroke: '#64748b', sw: 2 });
+    } else { // laptop backpack straps across chest + peeking pack behind shoulders
+      back += rect(mx - 25, syTop + 10, 50, 58, bpCol, { rx: 10, sw: SW.mid });
+      for (const sd of [-1, 1]) {
+        const sx0 = sd < 0 ? xSL + 10 : xSR - 10;
+        torso += path(`M ${r(sx0)} ${r((sd < 0 ? syL : syR) + 4)} Q ${r(mx + sd * 15)} ${syTop + 34} ${r(mx + sd * 18)} ${hipY - 8}`, 'none', { stroke: bpCol, sw: 7.5 })
+          + path(`M ${r(sx0)} ${r((sd < 0 ? syL : syR) + 4)} Q ${r(mx + sd * 15)} ${syTop + 34} ${r(mx + sd * 18)} ${hipY - 8}`, 'none', { stroke: bpEdge, sw: 2.2, op: 0.55 });
+      }
+      torso += line(mx - 15, syTop + 40, mx + 15, syTop + 40, { stroke: '#2d333b', sw: 3 }) + rect(-5, syTop + 37, 10, 6, '#94a3b8', { rx: 1.5, sw: 1.2 });
+    }
+  }
+  if (o.shoulderGamchha) { // red-white checkered gamcha draped over shoulder with swaying tail
+    const gcId = uid('sgc'), gcCol = typeof o.shoulderGamchha === 'string' ? o.shoulderGamchha : '#c9352b';
+    const mwG = motionWave(o, 'gamchha');
+    torso += `<defs><pattern id="${gcId}" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="${gcCol}"/><rect x="0" y="0" width="3" height="9" fill="#f4efe3" opacity=".88"/><rect x="0" y="5" width="9" height="1.8" fill="#7e1d18" opacity=".6"/></pattern></defs>`;
+    const gx = xSL + 11;
+    torso += celShape(`M ${r(gx - 7)} ${r(syL + 2)} Q ${r(gx + 8)} ${r(syL + 4)} ${r(gx + 11)} ${r(syL + 18)} Q ${r(gx + 11 + mwG.mid * 0.4)} ${r(syL + 46)} ${r(gx + 9 + mwG.tip * 0.8)} ${r(syL + 74)} L ${r(gx - 7 + mwG.tip * 0.8)} ${r(syL + 72)} Q ${r(gx - 7 + mwG.mid * 0.3)} ${r(syL + 42)} ${r(gx - 7)} ${r(syL + 2)} Z`, `url(#${gcId})`, { sw: SW.mid, light: Lt, shDepth: 6, rimW: 1.8 });
+  }
+  if (o.waistPouch && !o.__back) { // leather money/coin pouch clipped on waist belt
+    const wpCol = typeof o.waistPouch === 'string' ? o.waistPouch : '#6f4529';
+    torso += line(xHL + 2, hipY - 5, xHR - 2, hipY - 5, { stroke: '#2b1f18', sw: 3.4 });
+    torso += rect(mx + 6, hipY - 8, 20, 17, wpCol, { rx: 3.5, sw: SW.mid * 0.85 })
+      + path(`M ${mx + 6} ${hipY - 8} L ${mx + 26} ${hipY - 8} L ${mx + 16} ${hipY} Z`, shade(wpCol, -0.2), { sw: 1.4 })
+      + circ(mx + 16, hipY + 1, 1.8, '#e9c46a', { stroke: 'none' });
+  }
+  if (o.batWings) { // funny cartoon bat wings behind shoulders
+    const kW = typeof o.batWings === 'number' ? o.batWings : 1;
+    const flap = Math.sin((o.t ?? 0) * 14) * 14 * kW;
+    for (const sd of [-1, 1]) {
+      const wd = `M ${sd * 14} ${syTop + 18} Q ${sd * 54} ${syTop - 22 - flap} ${sd * 86} ${syTop - 4 - flap} Q ${sd * 72} ${syTop + 26 - flap * 0.4} ${sd * 64} ${syTop + 42} Q ${sd * 48} ${syTop + 24} ${sd * 38} ${syTop + 46} Q ${sd * 24} ${syTop + 28} ${sd * 14} ${syTop + 42} Z`;
+      back += celShape(wd, '#2d283e', { sw: 3.0, light: Lt, shDepth: 6, rimW: 1.8, inner: path(`M ${sd * 14} ${syTop + 18} Q ${sd * 50} ${syTop - 8 - flap * 0.6} ${sd * 82} ${syTop - 3 - flap} M ${sd * 44} ${syTop + 6 - flap * 0.3} L ${sd * 64} ${syTop + 40} M ${sd * 34} ${syTop + 14 - flap * 0.15} L ${sd * 38} ${syTop + 44}`, 'none', { stroke: '#15121f', sw: 2 }) });
+    }
+  }
   if (o.badge) torso += rect(mx - 9, syTop + 22, 18, 22, '#2f7a4a', { sw: SW.mid * 0.8 }) + circ(mx, syTop + 33, 5, 'none', { stroke: '#e6d27a', sw: 1.6 });
   if (o.mala === 'rudraksha' && !o.__back) {
     for (let k = -6; k <= 6; k++) torso += circ(mx + k * 5.0, syTop + 56 - k * k * 1.15, 4.8, '#8a4220', { sw: 1.35, stroke: '#2b160d' });
@@ -1426,6 +1472,35 @@ function characterSideSvg(o, dir) {
     up += celShape(`M ${-tw / 2 + 1} ${shoulderY + 3} Q ${sd * 5} ${shoulderY + 36} ${tw / 2 - 1} ${shoulderY + 12} L ${tw / 2 - 1} ${shoulderY + 30} Q ${sd * 5} ${shoulderY + 56} ${-tw / 2 + 1} ${shoulderY + 34} Z`, sc0, { sw: SW.mid, light: Lt, shDepth: 6, rimW: 2.2, inner: path(`M ${-tw / 2 + 3} ${shoulderY + 26} Q ${sd * 5} ${shoulderY + 48} ${tw / 2 - 2} ${shoulderY + 24}`, 'none', { stroke: sb0, sw: 2.8 }) });
   }
   if (o.tie) up += celShape(`M ${sd * (tw / 2 - 2)} ${shoulderY + 14} Q ${sd * (tw / 2 + 2) + mwTie.mid * 0.5} ${shoulderY + 38} ${sd * (tw / 2 + 5) + mwTie.tip * 0.72} ${shoulderY + 62} L ${sd * (tw / 2) + mwTie.tip * 0.85} ${shoulderY + 70} L ${sd * (tw / 2 - 5) + mwTie.tip * 0.65} ${shoulderY + 58} Z`, o.tie, { sw: SW.mid * 0.8, light: Lt, shDepth: 4, rimW: 1.8 });
+  if (o.sweatStains) {
+    const stCol = shade(typeof o.top === 'string' && o.top.startsWith('#') ? o.top : '#4EA8DE', -0.28);
+    up += ell(0, shoulderY + 30, 8, 11, stCol, { stroke: 'none', op: 0.52 });
+  }
+  if (o.backpack) {
+    const bpCol = typeof o.backpack === 'string' ? o.backpack : '#121212';
+    const bpEdge = shade(bpCol, 0.24), bx0 = -sd * (tw / 2 + 1);
+    const bpD = `M ${bx0} ${shoulderY + 8} Q ${bx0 - sd * 28} ${shoulderY + 10} ${bx0 - sd * 30} ${shoulderY + 46} Q ${bx0 - sd * 31} ${hipY - 4} ${bx0 - sd * 6} ${hipY} L ${bx0} ${hipY - 4} Z`;
+    s += g(celShape(bpD, bpCol, { sw: SW.outer, light: Lt, shDepth: 8, rimW: 2.0 }) + rect(sd > 0 ? bx0 - 27 : bx0 + 13, shoulderY + 34, 14, 28, bpEdge, { rx: 4, sw: 1.6 }), tf);
+    up += path(`M ${-sd * 4} ${shoulderY + 6} Q ${sd * 4} ${shoulderY + 26} ${-sd * 2} ${hipY - 12}`, 'none', { stroke: bpCol, sw: 6.5 });
+  }
+  if (o.shoulderGamchha) {
+    const gcId = uid('sgcs'), gcCol = typeof o.shoulderGamchha === 'string' ? o.shoulderGamchha : '#c9352b';
+    const mwG = motionWave(o, 'gamchha');
+    up += `<defs><pattern id="${gcId}" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="${gcCol}"/><rect x="0" y="0" width="3" height="9" fill="#f4efe3" opacity=".88"/><rect x="0" y="5" width="9" height="1.8" fill="#7e1d18" opacity=".6"/></pattern></defs>`;
+    up += celShape(`M ${-sd * 7} ${shoulderY + 3} Q ${sd * 6} ${shoulderY + 4} ${sd * 9} ${shoulderY + 20} Q ${sd * 8 + mwG.mid * 0.4} ${shoulderY + 44} ${sd * 6 + mwG.tip * 0.7} ${shoulderY + 68} L ${-sd * 6 + mwG.tip * 0.7} ${shoulderY + 66} Q ${-sd * 7 + mwG.mid * 0.3} ${shoulderY + 36} ${-sd * 7} ${shoulderY + 3} Z`, `url(#${gcId})`, { sw: SW.mid, light: Lt, shDepth: 5, rimW: 1.6 });
+  }
+  if (o.waistPouch) {
+    const wpCol = typeof o.waistPouch === 'string' ? o.waistPouch : '#6f4529';
+    up += line(-tbw / 2, hipY - 5, tbw / 2, hipY - 5, { stroke: '#2b1f18', sw: 3.2 })
+      + rect(sd * 4 - 9, hipY - 8, 18, 16, wpCol, { rx: 3, sw: SW.mid * 0.8 })
+      + circ(sd * 4, hipY, 1.8, '#e9c46a', { stroke: 'none' });
+  }
+  if (o.batWings) { // funny cartoon bat wings behind shoulders in side view
+    const kW = typeof o.batWings === 'number' ? o.batWings : 1;
+    const flap = Math.sin((o.t ?? 0) * 14) * 14 * kW;
+    const wd = `M ${-sd * 10} ${shoulderY + 14} Q ${-sd * 46} ${shoulderY - 26 - flap} ${-sd * 78} ${shoulderY - 6 - flap} Q ${-sd * 62} ${shoulderY + 22 - flap * 0.4} ${-sd * 54} ${shoulderY + 38} Q ${-sd * 36} ${shoulderY + 20} ${-sd * 28} ${shoulderY + 40} Z`;
+    s += g(celShape(wd, '#2d283e', { sw: 3.0, light: Lt, shDepth: 6, rimW: 1.8 }), tf);
+  }
   // ---- head
   up += g(prof ? headProfile({ ...o, look: (o.look ?? 0) * sd }, R, ex, sd) : head({ ...o, facing: dir, faceTurn: sd * o.head34, look: o.look ?? sd * 0.35 }, R, ex), `translate(${r(hx)} ${r(headY)}) ${hRot}`);
   if (o.headProp) up += g(o.headProp, `translate(${r(hx)} ${r(headY - R * 1.02)}) rotate(${r(-rig.torso * sd * 0.7)})`);

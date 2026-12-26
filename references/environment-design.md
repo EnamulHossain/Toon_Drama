@@ -1,7 +1,7 @@
 # Environment design (`engine/envs.js`)
 
 <!-- AUTO:counts -->
-222 location types · 235 props · 42 moving stage props · 114 animal species · 60 ready characters · 23 outfits
+224 location types · 235 props · 42 moving stage props · 114 animal species · 60 ready characters · 23 outfits
 <!-- /AUTO:counts -->
 
 **Choosing a place:** pick the type from the story (lists below), then look in [§9](#9-what-each-location-offers) whether it has the door or seat your acting needs.
@@ -464,6 +464,8 @@ Plain `sit:a` uses a seat that is close by, otherwise a stool; `floor:a` sits on
 | `dhaka_bus_crowded` | 1920 | in |  |  |  |
 | `dhaka_bus_door` | 1920 | out |  |  |  |
 | `dhaka_bus_traffic_outside` | 1920 | out |  |  | yes |
+| `mirpur10_bus_jam_door` | 2800 | out |  |  |  |
+| `mirpur10_bus_interior` | 1920 | in |  |  |  |
 | `bamboo_banyan_veranda` | 1920 | out |  |  | yes |
 | `mossy_graveyard_fog` | 1920 | out |  |  | yes |
 | `ruined_mud_pit` | 1920 | out |  |  |  |

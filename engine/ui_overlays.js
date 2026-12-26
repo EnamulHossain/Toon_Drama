@@ -154,6 +154,7 @@ function baseSizeOf(t) {
     case 'fb_story_phone': return [t.w ?? 430, t.h ?? 590];
     case 'order_menu_pop': return [t.w ?? 560, t.h ?? 340];
     case 'bill_math_pop': return [t.w ?? 680, t.h ?? 290];
+    case 'fare_popup': return [t.w ?? 460, t.h ?? 150];
     case 'siren': return [0, 0];
     default: return [0, 0];
   }
@@ -1233,6 +1234,18 @@ function renderTemplate(t, W, H, lt, T, dur, safeCtx) {
       break;
     }
 
+    case 'fare_popup': {
+      const hw = bw / 2, hh = bh / 2;
+      const sh = lt - at < 0.45 ? Math.sin((lt - at) * 42) * 3 : 0;
+      let o = rect(-hw + 6, -hh + 8, bw, bh, '#0f172a', { rx: 24, sw: 0, op: 0.36 });
+      o += rect(-hw, -hh, bw, bh, '#ffd166', { rx: 24, sw: 6, stroke: '#2b211b' });
+      o += rect(-hw + 12, -hh + 12, bw - 24, 38, '#e63946', { rx: 12, sw: 2.5, stroke: '#2b211b' }) +
+        text(0, -hh + 39, String(t.top ?? 'VIP DIRECT SITTING'), { size: 20, fill: '#ffffff' });
+      o += text(0, 26, String(t.text ?? 'ফার্মগেট: ৳৩৫'), { size: 42, fill: '#1d232a' });
+      svg = g(o, `translate(${x + sh} ${y}) scale(${(ps * sc).toFixed(3)}) rotate(${sh * 0.4})`, { op });
+      break;
+    }
+
     default: return { svg: '', box: null };
   }
   return { svg, box };
@@ -1252,6 +1265,6 @@ function drawOverlays(specs, W, H, lt, T, dur, safeCtx = {}) {
   return out;
 }
 
-const TEMPLATES = ['badge', 'meter', 'stamp', 'counter', 'converter', 'radar', 'chat_popup', 'card', 'sticker', 'alert_btn', 'avatar_box', 'symbol', 'siren', 'flashback_bubble', 'skill_pile', 'parachute_money', 'air_dinner', 'family_hearts', 'robot_shutdown', 'superman_stamp', 'biodata_card', 'globe_income_pop', 'wifi_road_bubble', 'bank_offline_pop', 'makeup_fuchka_receipt', 'extra_income_bribe', 'salary_math_split', 'lungi_recharge_bubble', 'clock_taka_pop', 'ear_hold_bubble', 'seen_chat_pop', 'fb_story_phone', 'order_menu_pop', 'bill_math_pop'];
+const TEMPLATES = ['badge', 'meter', 'stamp', 'counter', 'converter', 'radar', 'chat_popup', 'card', 'sticker', 'alert_btn', 'avatar_box', 'symbol', 'siren', 'flashback_bubble', 'skill_pile', 'parachute_money', 'air_dinner', 'family_hearts', 'robot_shutdown', 'superman_stamp', 'biodata_card', 'globe_income_pop', 'wifi_road_bubble', 'bank_offline_pop', 'makeup_fuchka_receipt', 'extra_income_bribe', 'salary_math_split', 'lungi_recharge_bubble', 'clock_taka_pop', 'ear_hold_bubble', 'seen_chat_pop', 'fb_story_phone', 'order_menu_pop', 'bill_math_pop', 'fare_popup'];
 
 module.exports = { drawOverlays, renderTemplate, resolveSpec, placeSafe, hackerAvatar, iconSvg, PRESETS, TEMPLATES };

@@ -20,6 +20,11 @@ function texture(spec, k, w = W) {
   if (k.indoor) {                                                                   // floor boards running to the back
     for (let i = 0; i < 7; i++) { const y = top + 10 + i * ((H - top) / 7) * 0.95; s += line(-300, y, w + 300, y, { stroke: '#2b211b', sw: 1.6, op: 0.05 + i * 0.008 }); }
     for (let x = -200; x < w + 200; x += 260) s += line(x, top, x + (x - w / 2) * 0.35, H, { stroke: '#2b211b', sw: 1.2, op: 0.045 });
+  } else if (k.urban) {                                                             // paved city street & footpath: subtle asphalt/concrete grit only (no rural grass on tires)
+    for (let i = 0; i < Math.round(w / 44); i++) {
+      const x = R() * (w + 400) - 200, y = top + R() * (H - top - 20), u = 0.5 + (y - top) / (H - top);
+      s += ell(x, y, (2 + R() * 3) * u, (1.1 + R() * 1.3) * u, night ? '#1c2028' : '#6c6860', { stroke: 'none', op: 0.32 });
+    }
   } else {                                                                          // pebbles and grass tufts on the ground
     for (let i = 0; i < Math.round(w / 38); i++) {
       const x = R() * (w + 400) - 200, y = top + R() * (H - top - 20), u = 0.5 + (y - top) / (H - top), tuft = R() < 0.55;
@@ -32,6 +37,7 @@ function texture(spec, k, w = W) {
 
 /** foreground in front of the people, blurred, drifting faster than the set when the camera moves */
 function foreground(spec, k, c) {
+  if (k.urban) return '';                                                           // paved Dhaka road/footpath has no rural grass blades at bottom edge
   const bw = k.bw ?? W, cx = c?.cx ?? bw / 2, cz = Math.max(0.6, c?.cz ?? 1), T = c?.T ?? 0, R = rng(seedOf(spec.type) + 11), night = spec.time === 'night';
   const vis = W / cz, left = cx - vis / 2, right = cx + vis / 2, fl = k.floor ?? 1000, f = k.indoor ? 0.5 : 0.38;
   let s = '';

@@ -19,7 +19,7 @@ const LIST = {
   move: ['push', 'pull', 'still', 'pan', 'follow', 'cam_zoom_in', 'cam_zoom_out', 'cam_pan_left', 'cam_pan_right', 'cam_shake', 'drone_pan', 'drone_pan_left', 'drone_pan_right'],
   ease: ['sm', 'eio', 'eout', 'ein', 'lin', 'back', 'snappish', 'gentle', 'dramatic', 'overshoot'],
   style: ['normal', 'thought', 'angry', 'shout', 'phone', 'whisper'], facing: ['front', 'left', 'right', '3/4L', '3/4R', 'side_left', 'side_right', 'back'],
-  insert: ['photo', 'money', 'text', 'letter', 'object', 'clock', 'card', 'image', 'sms_scam', 'sms_edit', 'sms_trap', 'punchline_card', 'warning_outro'], acoustics: ['indoor', 'hall', 'street', 'outdoor'], dof: ['off', 'soft', 'strong'],
+  insert: ['photo', 'money', 'text', 'letter', 'object', 'clock', 'card', 'image', 'sms_scam', 'sms_edit', 'sms_trap', 'punchline_card', 'warning_outro', 'vip_sticker', 'window_mirpur10', 'window_metro'], acoustics: ['indoor', 'hall', 'street', 'outdoor'], dof: ['off', 'soft', 'strong'],
   grade: ['vintage_sepia', 'cool_thriller', 'golden_drama', 'noir_mono', 'vibrant_morning', 'cool', 'tense', 'warm', 'memory', 'none'],
 };
 const distance = (a, b) => { let p = Array.from({ length: b.length + 1 }, (_, j) => j); for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; } return p[b.length]; };

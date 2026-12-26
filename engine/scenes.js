@@ -38,8 +38,9 @@ function door(x, y, w, h, o = {}) {
 }
 function lantern(x, y, sc = 1, lit = true, flick = 1) { return L.lantern(x, y, sc, lit).replace('r="' + (140 * sc) + '"', 'r="' + (140 * sc * flick) + '"'); }
 function taka(x, y, sc, val, col) {
-  return g(rect(-80, -38, 160, 76, col, { rx: 4, sw: 2.4 }) + rect(-70, -28, 140, 56, 'none', { stroke: L.shade(col, -0.35), sw: 1.6, rx: 3 }) +
-    circ(-40, 0, 18, L.shade(col, 0.3), { sw: 1.6 }) + text(30, 12, val, { size: 34, fill: L.shade(col, -0.55) }), `translate(${x} ${y}) scale(${sc})`);
+  const c0 = col ?? (String(val) === '১০' ? '#d47494' : String(val) === '২০' ? '#6ca86c' : String(val) === '৫০' ? '#d48d56' : '#8ea6c9');
+  return g(rect(-80, -38, 160, 76, c0, { rx: 4, sw: 2.4 }) + rect(-70, -28, 140, 56, 'none', { stroke: L.shade(c0, -0.35), sw: 1.6, rx: 3 }) +
+    circ(-40, 0, 18, L.shade(c0, 0.3), { sw: 1.6 }) + text(30, 12, val, { size: 34, fill: L.shade(c0, -0.55) }), `translate(${x} ${y}) scale(${sc})`);
 }
 function fileFolder(x, y, sc = 1, col = '#d8b55a') {
   return g(path('M -36 -26 L -12 -26 L -6 -20 L 36 -20 L 36 26 L -36 26 Z', col, { sw: 2.4 }) + rect(-30, -16, 60, 38, '#f4efe3', { sw: 1.6 }) + line(-22, -4, 20, -4, { sw: 1.4, op: 0.5 }) + line(-22, 6, 14, 6, { sw: 1.4, op: 0.5 }), `translate(${x} ${y}) scale(${sc})`);

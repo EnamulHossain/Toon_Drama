@@ -36,7 +36,7 @@ A key starting with `_` is a note and is ignored.
 ```
 
 <!-- AUTO:counts -->
-222 location types · 235 props · 42 moving stage props · 114 animal species · 60 ready characters · 23 outfits
+224 location types · 235 props · 42 moving stage props · 114 animal species · 60 ready characters · 23 outfits
 <!-- /AUTO:counts -->
 
 ## Scene fields
@@ -105,7 +105,7 @@ Every word the engine knows (from the code):
 
 <!-- AUTO:verbs -->
 - **Movement, posture and two people:** `enter` `enter_left` `enter_right` `exit` `exit_left` `exit_right` `walk` `run` `run_left` `run_right` `stagger` `pace` `come` `away` `backstep` `walk_with` `walk_hand` `climb` `descend` `ascend` `climb_out` `step_up` `push` `pull` `jump` `fall` `faint` `lie_down` `kneel_dig` `grab_shoulder` `pick` `put` `give` `snatch` `throw` `hug` `open_door` `face` `headload` `unload` `hold` `carry` `drop` `look` `turn` `prop` `then` `wait` `ride` `get_off` `hold_child` `put_down` `shove` `slap` `fight` `console` `support` `close_door` `sit` `sit_down` `floor` `stand` `stand_up` `lie` `sleep` `wake` `sit_up` `kneel` `kneel_one` `kneel_sit` `squat` `sajda` `ruku`
-- **Gestures and small acting:** `point` `pointing` `wave` `pray` `phone` `scroll_phone` `read` `cook` `dig` `lean` `peek` `hold_railing` `sew` `sip` `pour` `stir` `laptop` `gaming` `write` `present` `think` `rub_eyes` `stretch` `check_watch` `take_medicine` `nod` `shake` `shake_head` `bow` `shame` `wipe` `eat` `fx` `hand` `clap` `raise_hand` `raise_hands` `akimbo` `shrug` `salam` `count` `fist` `thumbs_up` `gasp` `sigh` `dance` `react`
+- **Gestures and small acting:** `point` `pointing` `wave` `pray` `phone` `scroll_phone` `read` `cook` `dig` `lean` `peek` `hold_railing` `sew` `sip` `pour` `stir` `laptop` `gaming` `write` `present` `think` `rub_eyes` `stretch` `check_watch` `take_medicine` `nod` `shake` `shake_head` `bow` `shame` `wipe` `eat` `fx` `hand` `clap` `raise_hand` `raise_hands` `akimbo` `shrug` `salam` `count` `fist` `thumbs_up` `gasp` `sigh` `dance` `react` `door_hang` `slap_bus` `badur_hang` `bus_hang` `bat_wings`
 - **Reactions (`react:a:<name>`):** `startle` `flinch` `eyes_down` `look_away` `lean_in` `gasp` `sigh` `freeze` `recoil`
 - **Expressions:** `neutral` `happy` `sad` `angry` `talking` `surprised` `crying` `smug` `wink` `worried` `sleepy` `scared` `laughing` `shy` `confused` `sick` `love` `shocked` `determined` `relieved` `annoyed` `excited` `cry` `smile` `possessed`
 - **Camera and light:** `cam_zoom_in` `cam_zoom_out` `cam_pan_left` `cam_pan_right` `cam_shake` `lamp_on` `lamp_off` `day_to_night` `steam_rise` `screen_glow` `page_flip` `door_open` `curtain_sway` `brake` `bus_depart`
@@ -176,6 +176,7 @@ Pictures of every pose, face, hand shape and walking style: `assets/motion_refer
 | `fx:a:tag1,tag2` | attach face FX: `sweat_drop eye_sparkle anger_vein question_mark heart_pop blush_glow bang_mark zzz sigh_wave` |
 | `prop:steam_rise` `screen_glow` `page_flip` `door_open` `curtain_sway` (+42 `prop:<name>`) | stage & 42 animated scene props: `candle_flicker`, `pot_boil`, `tap_drip`, `tv_flicker`, `wall_clock_tick`, `ac_breeze`, `washing_spin`, `fridge_hum`, `printer_paper`, `server_blink`, `coffee_brew`, `neon_open`, `elevator_arrow`, `cctv_pan`, `monitor_code`, `traffic_signal`, `headlight_sweep`, `neon_billboard`, `train_pass`, `street_lamp_moths`, `train_signal`, `fountain_spray`, `flag_wave`, `lantern_swing`, `wind_chime`, `kite_fly`, `water_wheel`, `dhiki_pound`, `paper_boat`, `scarecrow_sway`, `well_pulley`, `fire_crackers`, `lightning_flash`, `butterfly_orbit`, `floating_lotus`, `falling_star`, `rainbow_arc`, `fire_flies_jar`, `iv_drip`, `ecg_monitor`, `magic_sparkles`, `hourglass_sand` |
 | `cam_zoom_in` `cam_zoom_out` `cam_pan_left` `cam_pan_right` `cam_shake` `lamp_on` `lamp_off` `day_to_night` `brake` `bus_depart` | camera, lighting & vehicle physics controls inside a beat |
+| `door_hang:a` `slap_bus:a` `badur_hang:a` (`bus_hang:a`) `bat_wings:a[:at[:dur]]` | Dhaka bus acting: hang one-legged on door grab-rod (`door_hang`), slap bus body (`slap_bus`), hang from overhead rod with one foot dangling (`badur_hang`/`bus_hang`), 2s comic cartoon bat wings (`bat_wings`) |
 | `cry:a` `smile:a` `angry:a` `sad:a` `surprised:a` `worried:a` `scared:a` `laughing:a` `shy:a` `confused:a` `sick:a` `love:a` `shocked:a` `determined:a` `relieved:a` `annoyed:a` `excited:a` | expression for the whole beat |
 | `shocked:b:0.5` / `"face": {"b": "happy>sad@0.5"}` | the expression **changes** in the middle of the beat (0–1 = part of the beat, more than 1 = seconds) and blends smoothly |
 | `react:b:startle[:0.4]` | a short reaction while somebody else speaks: `startle flinch eyes_down look_away lean_in gasp sigh freeze recoil` |

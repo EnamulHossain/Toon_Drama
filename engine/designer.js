@@ -177,6 +177,11 @@ function design(spec) {
   // props & meta
   const props = spec.props ?? (old ? ['stick'] : []);
   if (props.includes('stick')) o.prop = 'stick';
+  if (spec.wristWatch) o.wristWatch = true;
+  if (spec.backpack) o.backpack = spec.backpack === true ? '#121212' : col(spec.backpack, '#121212');
+  if (spec.shoulderGamchha) o.shoulderGamchha = spec.shoulderGamchha === true ? '#c9352b' : col(spec.shoulderGamchha, '#c9352b');
+  if (spec.waistPouch) o.waistPouch = spec.waistPouch === true ? '#6f4529' : col(spec.waistPouch, '#6f4529');
+  if (spec.sweatStains) o.sweatStains = true;
   o.__scale = (spec.scale ?? 1) * A.sc * (o.heightJit ?? 1);
   o.__desc = spec.description ?? `${spec.name ?? spec.id}: ${age} ${spec.gender ?? ''} ${ot}`;
   o.__name = spec.name ?? spec.id; o.__id = spec.id; o.__female = female; o.__age = age;

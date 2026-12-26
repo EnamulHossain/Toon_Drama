@@ -3384,6 +3384,564 @@ Object.assign(B, {
     };
   },
 
+  // Realistic Mirpur-10 Heavy Traffic Jam + Authentic Dark Navy Dhaka VIP Local Bus Door & Footpath (9:16 & 16:9 safe)
+  mirpur10_bus_jam_door: (spec) => {
+    const fl = 980, sc = 1.44, bw = 2800;
+    return {
+      floor: fl, sc, bw, indoor: false, urban: true, walk: true,
+      slots: { left: 740, mid: 920, right: 1240 },
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec);
+        const bk = c?.brake ?? null, bWhip = bk?.whip ?? 0, bDir = bk?.dir ?? 1;
+        const jolt = Math.sin(T * 12) * 1.9;
+        const noseDive = (c?.vehicle?.noseDive ?? 0) + bWhip * bDir * 1.2;
+        const jamCreep = Math.sin(T * 0.85) * 4;
+        // 1. Tall Dhaka Sky + Warm Dusty Haze (covers y=-650..620 for 9:16 wide shots)
+        const skId = uid('m10sk');
+        let s = `<defs><linearGradient id="${skId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${nt ? '#141a30' : '#9bb0b8'}"/><stop offset="0.55" stop-color="${nt ? '#222b46' : '#d2d7cd'}"/><stop offset="1" stop-color="${nt ? '#2f3854' : '#ebe0c6'}"/></linearGradient></defs>`;
+        s += `<rect x="-350" y="-680" width="${bw + 700}" height="1320" fill="url(#${skId})"/>`;
+        for (let ci = 0; ci < 7; ci++) s += cloud((ci * 460 + T * 8) % (bw + 400) - 200, -120 + (ci % 3) * 95, 1.0 + (ci % 2) * 0.35, nt ? '#3c4560' : '#f7f4ec', 0.55);
+
+        // 2. Dhaka Skyline, Billboards & Tangled Utility Wires (Midground Parallax)
+        let mid = '';
+        const bCols = ['#cbb094', '#9cb2c4', '#c59d88', '#b0bda8', '#d4c39a', '#a8b3be'];
+        for (let i = -1; i < 16; i++) {
+          const bx0 = i * 215, bh = 250 + ((Math.abs(i) * 71) % 210);
+          mid += rect(bx0, 560 - bh, 198, bh, nt ? '#1c2436' : bCols[Math.abs(i) % bCols.length], { sw: 2 });
+          mid += rect(bx0 + 30, 560 - bh - 26, 48, 26, nt ? '#2b3448' : '#7a8490', { sw: 1.6 }); // roof water tank
+          for (let wy = 582 - bh; wy < 515; wy += 44) {
+            for (let wx = bx0 + 18; wx < bx0 + 174; wx += 40) {
+              mid += rect(wx, wy, 22, 24, nt ? ((wx + wy) % 3 ? '#f4d378' : '#263042') : '#6888a0', { sw: 1.2 });
+            }
+          }
+          // Ground floor shop shutters
+          mid += rect(bx0 + 8, 505, 182, 55, nt ? '#28303e' : '#747d87', { sw: 1.8 });
+        }
+        // Urban Dhaka Billboards (placed cleanly clear of Mirpur-10 circle gantry)
+        mid += rect(320, 225, 230, 86, '#0f766e', { sw: 2.5, rx: 4 }) + text(435, 264, 'ঢাকা মেট্রো স্পেশাল', { size: 20, fill: '#ffd166' }) + text(435, 292, 'মিরপুর ১০', { size: 17, fill: '#ffffff' });
+        mid += rect(1780, 210, 270, 92, '#1d3557', { sw: 2.5, rx: 4 }) + text(1915, 250, 'আধুনিক কোচিং সেন্টার', { size: 20, fill: '#ffffff' }) + text(1915, 282, 'ভর্তি চলছে • মিরপুর ১০', { size: 16, fill: '#ffd166' });
+        s += midParallax(mid, { bw }, c, 0.16);
+
+        // 3. Elevated Dhaka Metro Rail (MRT-6) Viaduct, T-Piers & Animated Metro Rail Train
+        for (let px = 180; px < bw + 300; px += 480) {
+          s += rect(px - 28, 128, 56, 445, nt ? '#272e3a' : '#858f9b', { sw: 2.4 });
+          s += path(`M ${px - 68} 122 L ${px + 68} 122 L ${px + 42} 165 L ${px - 42} 165 Z`, nt ? '#2e3644' : '#96a0ac', { sw: 2.4 });
+          s += rect(px - 36, 540, 72, 34, nt ? '#1f2530' : '#727c88', { sw: 2 });
+        }
+        // Viaduct girder + safety parapet
+        s += rect(-200, 80, bw + 400, 44, nt ? '#323b48' : '#a0aab5', { sw: 2.6 });
+        s += rect(-200, 62, bw + 400, 20, nt ? '#3d4756' : '#b8c2cc', { sw: 2 });
+        // Animated Sleek Dhaka Metro Rail Train speeding overhead!
+        const mTrainX = ((T * 480 + 400) % (bw + 1600)) - 1100;
+        let metro = '';
+        for (let car = 0; car < 3; car++) {
+          const cx0 = car * 320;
+          metro += rect(cx0, 12, 312, 54, '#f8fafc', { sw: 2.4, rx: car === 2 ? 16 : 6 });
+          metro += rect(cx0 + 4, 48, 304, 12, '#15803d', { stroke: 'none' });
+          metro += rect(cx0 + 4, 22, 304, 6, '#e63946', { stroke: 'none' });
+          for (let wx = cx0 + 22; wx < cx0 + 280; wx += 48) metro += rect(wx, 24, 34, 20, '#38bdf8', { sw: 1.5, rx: 4 });
+        }
+        s += g(metro, `translate(${mTrainX.toFixed(1)} 0)`);
+
+        // 4. Tangled Overhead Electric Cables + "মিরপুর ১০ গোলচত্বর" Gantry Signboard
+        for (let px = 140; px < bw; px += 520) {
+          s += rect(px, 285, 16, 285, '#525a65', { sw: 2 });
+          s += path(`M ${px + 8} 302 Q ${px + 268} 348 ${px + 528} 302`, 'none', { stroke: '#1d232a', sw: 2.2 });
+          s += path(`M ${px + 8} 314 Q ${px + 268} 366 ${px + 528} 314`, 'none', { stroke: '#1d232a', sw: 1.8 });
+        }
+        // Prominent "মিরপুর ১০ গোলচত্বর" Signboard + Glowing Red Traffic Signal Housing
+        s += rect(1250, 232, 16, 338, '#475569', { sw: 2 }) + rect(1540, 232, 16, 338, '#475569', { sw: 2 });
+        s += rect(1210, 178, 390, 96, '#15803d', { sw: 3.4, rx: 10 }) + rect(1220, 188, 370, 76, 'none', { stroke: '#f8fafc', sw: 2.2, rx: 6 });
+        s += text(1405, 224, 'মিরপুর ১০ গোলচত্বর', { size: 30, fill: '#ffffff' }) + text(1405, 254, 'MIRPUR-10 CIRCLE • ফার্মগেট ↓', { size: 17, fill: '#ffd166' });
+        s += rect(1532, 286, 32, 82, '#1e293b', { sw: 2.2, rx: 6 })
+          + circ(1548, 304, 9, '#ef4444', { sw: 1.5 }) + circ(1548, 304, 15, '#ef4444', { stroke: 'none', op: 0.28 })
+          + circ(1548, 327, 8, '#713f12', { sw: 1.4 }) + circ(1548, 350, 8, '#14532d', { sw: 1.4 });
+
+        // 5. Multi-Lane Dhaka Asphalt Road + Jammed Vehicles (extends down to y=1008 so bus tires sit solidly ON asphalt!)
+        s += rect(-250, 560, bw + 500, 448, nt ? '#262a31' : '#50565f', { sw: 2.4 });
+        for (let dx = -100; dx < bw + 200; dx += 180) {
+          s += rect(dx, 708, 100, 10, '#f1ece0', { stroke: 'none', op: 0.72 });
+          s += rect(dx, 892, 92, 8, '#e2ddd0', { stroke: 'none', op: 0.48 });
+        }
+        s += rect(-250, 992, bw + 500, 5, '#e8c547', { stroke: 'none', op: 0.58 });
+
+        const drawMiniBus = (bx, by, bodyCol, stripeCol, routeTxt, bob = 0, showDoorHelper = false) => {
+          let b = ell(bx + 250, by + 205, 248, 14, 'rgba(15,15,18,0.28)', { stroke: 'none' });
+          b += rect(bx + 55, by - 14, 330, 14, '#475569', { rx: 4, sw: 2 });
+          b += path(`M ${bx} ${by + 16} Q ${bx} ${by} ${bx + 24} ${by} L ${bx + 455} ${by} Q ${bx + 495} ${by + 6} ${bx + 505} ${by + 58} L ${bx + 508} ${by + 178} Q ${bx + 508} ${by + 195} ${bx + 485} ${by + 195} L ${bx + 18} ${by + 195} Q ${bx} ${by + 195} ${bx} ${by + 174} Z`, bodyCol, { sw: 2.4 });
+          b += rect(bx, by + 112, 506, 8, '#f8fafc', { stroke: 'none' }) + rect(bx, by + 120, 506, 22, stripeCol, { sw: 1.5 });
+          b += rect(bx + 120, by + 8, 240, 22, '#fff8eb', { sw: 1.5, rx: 4 }) + text(bx + 240, by + 24, routeTxt, { size: 13, fill: '#1e2838' });
+          for (let w = 0; w < 4; w++) {
+            const wx = bx + 22 + w * 96;
+            b += rect(wx, by + 36, 84, 68, '#a8d4ed', { sw: 1.8, rx: 7 });
+            const p1 = { gender: w % 2 ? 'female' : 'male', hair: w % 2 ? 'bun' : 'short', headwear: w === 1 ? 'hijab' : undefined, hijabColor: '#6b3e82', expr: 'worried', facing: '3/4R' };
+            const p2 = { gender: 'male', hair: 'sidePart', glasses: w === 2, expr: 'neutral', facing: '3/4L' };
+            b += g(L.head({ skin: '#f0c38e', R: 22, ...p1 }, 22, L.EXPR[p1.expr]), `translate(${wx + 24} ${by + 74}) scale(0.66)`)
+              + g(L.head({ skin: '#e3ad78', R: 22, ...p2 }, 22, L.EXPR[p2.expr]), `translate(${wx + 60} ${by + 76}) scale(0.64)`);
+            b += path(`M ${wx + 10} ${by + 36} L ${wx + 34} ${by + 36} L ${wx + 18} ${by + 104} L ${wx + 6} ${by + 104} Z`, '#e0f2fe', { stroke: 'none', op: 0.35 });
+          }
+          if (showDoorHelper) {
+            b += rect(bx + 324, by + 36, 70, 152, '#16202a', { sw: 2, rx: 5 });
+            b += g(L.characterSide({ gender: 'male', top: '#e63946', pajama: '#1e293b', hair: 'short', shoulderGamchha: '#f1f5f9', poseL: [148, 170], noShadow: true, t: T }, 'right'), `translate(${bx + 356} ${by + 190}) scale(0.56)`);
+          }
+          b += path(`M ${bx + 412} ${by + 30} L ${bx + 480} ${by + 34} Q ${bx + 496} ${by + 58} ${bx + 496} ${by + 106} L ${bx + 412} ${by + 106} Z`, '#b8e0f6', { sw: 1.8 });
+          b += g(L.head({ skin: '#d89b66', R: 22, hair: 'short', mustache: 'thin' }, 22, L.EXPR.neutral), `translate(${bx + 452} ${by + 78}) scale(0.66)`);
+          b += rect(bx - 6, by + 178, 520, 16, '#1f2328', { sw: 2, rx: 4 }) + rect(bx + 482, by + 148, 22, 20, nt ? '#fff5a0' : '#fde047', { sw: 1.6, rx: 4 });
+          b += rect(bx + 462, by + 152, 16, 16, '#334155', { sw: 1.4, rx: 2 });
+          b += circ(bx + 105, by + 195, 31, '#20242a', { sw: 2.2 }) + circ(bx + 105, by + 195, 15, '#9aa3ad', { sw: 1.6 });
+          b += circ(bx + 390, by + 195, 31, '#20242a', { sw: 2.2 }) + circ(bx + 390, by + 195, 15, '#9aa3ad', { sw: 1.6 });
+          return g(b, `translate(0 ${bob.toFixed(2)})`);
+        };
+        const drawCNG = (cx, cy, scC = 1, bob = 0) => {
+          let g0 = ell(124, 174, 124, 14, 'rgba(15,15,18,0.28)', { stroke: 'none' });
+          // Iconic Dhaka Green Body + Yellow Rexine Hood + Wheel Fenders
+          g0 += path('M 14 78 Q 20 20 72 6 L 172 6 Q 214 14 236 56 L 240 148 L 12 148 Z', '#1e7a46', { sw: 2.8 });
+          g0 += path('M 24 58 Q 62 2 146 4 Q 198 6 220 42 L 204 68 L 20 68 Z', '#e8b923', { sw: 2.4 });
+          g0 += path('M 58 6 Q 74 36 70 68 M 118 4 Q 124 36 120 68 M 176 8 Q 170 38 164 68', 'none', { stroke: '#9a7b12', sw: 2, op: 0.7 });
+          // Sloped Front Glass Windshield + Wiper + Side Mirror
+          g0 += path('M 164 16 L 210 24 L 228 66 L 166 66 Z', '#bae6fd', { sw: 2.2 });
+          g0 += path('M 172 18 L 196 20 L 184 66 L 168 66 Z', '#e0f2fe', { stroke: 'none', op: 0.48 });
+          g0 += line(188, 22, 206, 56, { stroke: '#1e293b', sw: 2.8 });
+          g0 += path('M 206 60 L 222 48', 'none', { stroke: '#1e293b', sw: 2.4 }) + rect(218, 40, 10, 14, '#334155', { rx: 2, sw: 1.5 });
+          // Rear Passenger Compartment + Black Iron Security Grille Cage (খাঁচা!) + Driver & Passenger
+          g0 += rect(42, 70, 94, 62, '#1e293b', { sw: 2.4, rx: 5 });
+          g0 += g(L.head({ skin: '#ecb886', R: 22, hair: 'sidePart', glasses: true }, 22, L.EXPR.annoyed), 'translate(88 94) scale(0.72)');
+          g0 += line(65, 70, 65, 132, { stroke: '#cbd5e1', sw: 2.6 }) + line(89, 70, 89, 132, { stroke: '#cbd5e1', sw: 2.6 }) + line(113, 70, 113, 132, { stroke: '#cbd5e1', sw: 2.6 })
+            + line(42, 100, 136, 100, { stroke: '#cbd5e1', sw: 2.4 });
+          g0 += rect(150, 72, 46, 56, '#1e293b', { sw: 2, rx: 4 }) + g(L.head({ skin: '#d89b66', R: 22, hair: 'short', mustache: 'thin', facing: '3/4R' }, 22, L.EXPR.worried), 'translate(174 96) scale(0.68)');
+          // Green Number-Plate / Headlight / Turn Indicator / Wheel Arches + Wheels
+          g0 += rect(18, 92, 18, 28, '#14532d', { rx: 2, sw: 1.4 });
+          g0 += path('M 24 148 Q 52 108 82 148 Z', '#14532d', { sw: 2.2 }) + path('M 168 148 Q 196 108 226 148 Z', '#14532d', { sw: 2.2 });
+          g0 += rect(144, 136, 20, 9, '#15803d', { rx: 2, sw: 1.4 }) + circ(236, 98, 11, nt ? '#fff5a0' : '#fde047', { sw: 2.2 }) + rect(224, 78, 10, 10, '#f97316', { rx: 2, sw: 1.4 });
+          g0 += circ(52, 152, 27, '#1b1f24', { sw: 2.6 }) + circ(52, 152, 13, '#94a3b8', { sw: 1.8 });
+          g0 += circ(198, 152, 27, '#1b1f24', { sw: 2.6 }) + circ(198, 152, 13, '#94a3b8', { sw: 1.8 });
+          return g(g0, `translate(${cx} ${(cy + bob).toFixed(2)}) scale(${scC})`);
+        };
+        const drawMoto = (mx, my, scM = 1, col = '#c9352b', bob = 0) => {
+          let m0 = ell(90, 108, 88, 11, 'rgba(15,15,18,0.28)', { stroke: 'none' });
+          // Spoked Alloy Wheels + Brake Discs
+          for (const wx of [30, 148]) {
+            m0 += circ(wx, 76, 29, '#1b1f24', { sw: 2.8 }) + circ(wx, 76, 18, '#64748b', { sw: 2 }) + circ(wx, 76, 12, '#334155', { sw: 1.5 });
+            for (let a = 0; a < 5; a++) m0 += line(wx, 76, wx + Math.cos(a * 1.256) * 18, 76 + Math.sin(a * 1.256) * 18, { stroke: '#cbd5e1', sw: 2 });
+            m0 += circ(wx, 76, 6, '#e2e8f0', { sw: 1.5 });
+          }
+          // Suspension Forks, Swingarm, Engine Fins & Chrome Exhaust Muffler
+          m0 += path(`M 20 50 Q 44 42 54 58`, 'none', { stroke: col, sw: 5 }) + path(`M 122 22 L 148 76`, 'none', { stroke: '#cbd5e1', sw: 5.5 });
+          m0 += path('M 128 52 Q 148 44 166 56', 'none', { stroke: col, sw: 5.5 });
+          m0 += line(30, 76, 78, 58, { stroke: '#334155', sw: 5.5 }) + line(54, 42, 34, 72, { stroke: '#475569', sw: 4 });
+          m0 += rect(62, 46, 44, 28, '#475569', { sw: 2.2, rx: 5 }) + line(68, 54, 100, 54, { stroke: '#94a3b8', sw: 1.6 }) + line(68, 62, 100, 62, { stroke: '#94a3b8', sw: 1.6 });
+          m0 += path('M 12 80 L 82 68 L 86 77 L 12 88 Z', '#e2e8f0', { sw: 2.2 }) + line(82, 72, 104, 58, { stroke: '#94a3b8', sw: 4.5 });
+          // Sporty Frame, Sculpted Tank, Two-Up Seat & Front Headlight Fairing
+          m0 += path('M 22 42 L 42 36 Q 74 36 88 44 L 120 40 L 114 54 L 30 50 Z', '#1f2937', { sw: 2.2 });
+          m0 += path('M 34 36 Q 64 29 88 39 L 82 46 L 34 44 Z', '#111827', { sw: 2 });
+          m0 += path(`M 84 26 Q 108 16 128 30 L 118 46 L 82 44 Z`, col, { sw: 2.4 }) + line(90, 29, 118, 33, { stroke: '#f8fafc', sw: 2.2, op: 0.72 });
+          m0 += path('M 124 20 L 152 26 L 144 46 L 124 44 Z', '#1e293b', { sw: 2.2 }) + circ(150, 34, 8, nt ? '#fff5a0' : '#fde047', { sw: 1.6 }) + rect(16, 40, 10, 7, '#ef4444', { sw: 1.2, rx: 2 });
+          m0 += line(116, 20, 128, 12, { stroke: '#1e293b', sw: 3 }) + rect(126, 6, 10, 8, '#334155', { sw: 1.4, rx: 2 });
+          // Realistic Rider Seated on Saddle + Backpack + Jeans + Visor Helmet
+          m0 += path('M 42 -6 Q 36 8 42 26 L 56 26 L 54 -6 Z', '#334155', { sw: 2, rx: 4 }); // backpack on rider's back
+          m0 += path('M 54 24 L 68 -14 L 94 -12 L 84 28 Z', '#1d3557', { sw: 2.4 });
+          m0 += path('M 64 26 L 88 42 L 80 72 L 66 72 L 72 48 L 54 38 Z', '#1e3a5f', { sw: 2.2 }) + rect(64, 71, 20, 9, '#111827', { sw: 1.8, rx: 3 });
+          m0 += path('M 86 -4 L 118 14 L 114 22 L 82 8 Z', '#254a78', { sw: 2.2 }) + circ(117, 17, 5, '#111827', { sw: 1.4 });
+          m0 += circ(82, -26, 17, '#1e293b', { sw: 2.4 }) + path('M 84 -32 L 101 -28 L 99 -18 L 82 -20 Z', '#38bdf8', { sw: 1.8 });
+          return g(m0, `translate(${mx} ${(my + bob).toFixed(2)}) scale(${scM})`);
+        };
+        const drawDhakaRickshaw = (rx, ry, scR = 1, hoodCol = '#b91c1c', bob = 0) => {
+          let r0 = ell(135, 172, 138, 13, 'rgba(15,15,18,0.28)', { stroke: 'none' });
+          const drawWheel = (wx, wy, rad) => {
+            let w0 = circ(wx, wy, rad, 'none', { stroke: '#1f2328', sw: 5 });
+            for (let a = 0; a < 8; a++) w0 += line(wx, wy, wx + Math.cos(a * Math.PI / 4) * (rad - 2), wy + Math.sin(a * Math.PI / 4) * (rad - 2), { stroke: '#94a3b8', sw: 1.4 });
+            w0 += circ(wx, wy, rad - 3, 'none', { stroke: '#cbd5e1', sw: 1.4 }) + circ(wx, wy, 5, '#475569', { sw: 1.6 });
+            return w0;
+          };
+          // Wire-spoked Wheels (Rear Big + Front Wheel) + Mudguards
+          r0 += drawWheel(58, 132, 34) + drawWheel(218, 134, 32);
+          r0 += path('M 28 112 Q 58 88 88 112', 'none', { stroke: '#1e293b', sw: 5 }) + path('M 190 116 Q 218 92 244 116', 'none', { stroke: '#1e293b', sw: 4.5 });
+          // Colorful Passenger Cabin + Floral Rickshaw Art + Passenger + Scalloped Dome Hood
+          r0 += path('M 24 88 L 116 88 L 114 134 L 28 134 Z', '#14532d', { sw: 2.4 });
+          r0 += rect(28, 92, 82, 36, '#facc15', { sw: 1.8, rx: 4 }) + circ(52, 110, 11, '#e11d48', { sw: 1.4 }) + circ(86, 110, 11, '#0284c7', { sw: 1.4 }) + rect(108, 108, 16, 26, '#e2e8f0', { sw: 1.4 });
+          r0 += rect(34, 62, 62, 28, '#15803d', { sw: 2, rx: 4 });
+          r0 += g(L.head({ skin: '#f0c38e', R: 22, hair: 'bun', headwear: 'hijab', hijabColor: '#6d28d9' }, 22, L.EXPR.worried), 'translate(68 58) scale(0.70)');
+          r0 += path(`M 14 86 Q 10 12 66 2 Q 112 2 118 46 L 106 86 Z`, hoodCol, { sw: 2.8 });
+          r0 += path('M 66 2 Q 86 38 78 86 M 38 14 Q 54 48 52 86', 'none', { stroke: '#facc15', sw: 2.2, op: 0.85 });
+          r0 += path('M 106 46 Q 116 54 106 62 Q 116 70 106 78 Q 114 84 104 88', 'none', { stroke: '#fde047', sw: 3 });
+          // Bicycle Frame, Chain Wheel, Handlebar + Rickshaw Puller (রিকশাওয়ালা with Gamchha & Lungi!)
+          r0 += path('M 114 114 L 156 124 L 194 74 L 138 74 L 114 114 M 188 58 L 218 134', 'none', { stroke: '#1e293b', sw: 4.2 });
+          r0 += circ(156, 124, 11, '#94a3b8', { sw: 2 });
+          r0 += line(184, 52, 202, 50, { stroke: '#cbd5e1', sw: 3.5 }) + circ(195, 48, 4, '#facc15', { sw: 1.2 });
+          r0 += g(L.characterSide({ gender: 'male', top: '#e2e8f0', bottom: 'lungi', lungi: '#1d4ed8', hair: 'short', shoulderGamchha: '#c9352b', expr: 'worried', sit: true, noShadow: true, t: T }, 'right'), 'translate(148 130) scale(0.54)');
+          return g(r0, `translate(${rx} ${(ry + bob).toFixed(2)}) scale(${scR})`);
+        };
+        const drawLeguna = (lx, ly, bob = 0) => {
+          let l0 = ell(124, 136, 122, 12, 'rgba(15,15,18,0.25)', { stroke: 'none' });
+          l0 += path('M 10 18 L 194 18 L 234 52 L 238 118 L 10 118 Z', '#2563eb', { sw: 2.4 });
+          l0 += path('M 8 18 L 164 18 L 158 6 L 14 6 Z', '#dc2626', { sw: 2 });
+          l0 += rect(14, 24, 136, 46, '#1e293b', { sw: 2, rx: 5 });
+          l0 += g(L.head({ skin: '#d89b66', R: 22, hair: 'short' }, 22, L.EXPR.worried), 'translate(48 48) scale(0.54)')
+            + g(L.head({ skin: '#ecb886', R: 22, hair: 'sidePart' }, 22, L.EXPR.neutral), 'translate(84 48) scale(0.54)')
+            + g(L.head({ skin: '#f0c38e', R: 22, headwear: 'hijab', hijabColor: '#db2777' }, 22, L.EXPR.sad), 'translate(120 48) scale(0.54)');
+          l0 += rect(166, 26, 54, 44, '#93c5fd', { sw: 2, rx: 4 }) + g(L.head({ skin: '#d89b66', R: 22, hair: 'flat' }, 22, L.EXPR.neutral), 'translate(194 50) scale(0.56)');
+          // Leguna helper standing on rear footboard gripping vertical rail!
+          l0 += line(12, 22, 12, 120, { stroke: '#e2e8f0', sw: 4 });
+          l0 += g(L.characterSide({ gender: 'male', top: '#f59e0b', pajama: '#1e293b', hair: 'messy', poseR: [130, 155], noShadow: true, t: T }, 'right'), 'translate(0 132) scale(0.52)');
+          l0 += circ(50, 122, 22, '#20242a', { sw: 2.2 }) + circ(50, 122, 10, '#94a3b8', { sw: 1.5 });
+          l0 += circ(192, 122, 22, '#20242a', { sw: 2.2 }) + circ(192, 122, 10, '#94a3b8', { sw: 1.5 });
+          return g(l0, `translate(${lx} ${(ly + bob).toFixed(2)})`);
+        };
+        const drawCoveredPickup = (px, py, bob = 0) => {
+          let p0 = ell(135, 134, 134, 12, 'rgba(15,15,18,0.24)', { stroke: 'none' });
+          p0 += rect(10, 6, 178, 96, '#e2e8f0', { sw: 2.4, rx: 5 }) + rect(16, 44, 166, 16, '#0f766e', { stroke: 'none' }) + text(99, 56, 'পিকআপ সার্ভিস', { size: 13, fill: '#ffffff' });
+          p0 += path('M 190 28 L 238 28 L 264 62 L 268 118 L 190 118 Z', '#1d4ed8', { sw: 2.4 });
+          p0 += rect(198, 36, 46, 36, '#bae6fd', { sw: 1.8, rx: 4 }) + rect(256, 86, 12, 14, '#fde047', { sw: 1.4, rx: 2 });
+          p0 += circ(56, 120, 23, '#20242a', { sw: 2.2 }) + circ(56, 120, 10, '#94a3b8', { sw: 1.5 }) + circ(226, 120, 23, '#20242a', { sw: 2.2 }) + circ(226, 120, 10, '#94a3b8', { sw: 1.5 });
+          return g(p0, `translate(${px} ${(py + bob).toFixed(2)})`);
+        };
+
+        // Background Lane Jam (bumper-to-bumper realistic Dhaka traffic!)
+        s += drawMiniBus(1140 + jamCreep, 422, '#c93b3b', '#f2c94c', 'সদরঘাট ↔ গাজীপুর', Math.sin(T * 10) * 1.2);
+        s += drawLeguna(1700 + jamCreep, 492, Math.sin(T * 12) * 1.3);
+        s += drawCoveredPickup(1985 + jamCreep, 490, Math.sin(T * 11) * 1.2);
+        s += P.car(2290 + jamCreep, 608, 0.88, '#4a7096', T * 0.3, nt);
+        s += drawCNG(2550 + jamCreep, 494, 0.86, Math.sin(T * 14) * 1.5);
+        // Front/Middle Lane Jam right ahead of & beside our VIP Bus (upgraded proportional Dhaka vehicles!)
+        s += drawCNG(1178 + jamCreep * 0.6, 678, 1.12, Math.sin(T * 15) * 1.6);
+        s += drawMoto(1432 + jamCreep * 0.8, 766, 1.06, '#e63946', Math.sin(T * 18) * 1.4);
+        s += drawDhakaRickshaw(1612 + jamCreep * 0.5, 742, 1.12, '#b91c1c', Math.sin(T * 8) * 1.1);
+        s += drawMiniBus(1925 + jamCreep * 0.4, 622, '#2d7a4f', '#d94436', 'মিরপুর ১০ ↔ মতিঝিল', Math.sin(T * 11) * 1.5, true);
+        s += drawMoto(2480 + jamCreep * 0.7, 770, 1.06, '#1d3557', Math.sin(T * 16) * 1.3);
+        s += P.car(2635 + jamCreep * 0.4, 835, 1.0, '#d9d4c8', T * 0.2, nt);
+
+        // 6. Raised Dhaka Concrete Footpath + Continuous Red-White Curb + Tong Tea Stall (y=1004..1680 — right below bus tires!)
+        s += rect(-250, 1004, bw + 500, 676, nt ? '#36332f' : '#a8a196', { sw: 2.5 });
+        s += rect(-250, 1026, bw + 500, 10, nt ? '#1e1c1a' : '#7a7369', { stroke: 'none', op: 0.48 });
+        for (let tx = -200; tx < bw + 200; tx += 150) s += line(tx, 1026, tx - 35, 1680, { stroke: nt ? '#262422' : '#7f786e', sw: 1.8, op: 0.5 });
+        for (let cy0 = 1130; cy0 < 1520; cy0 += 120) s += line(-250, cy0, bw + 250, cy0, { stroke: nt ? '#262422' : '#7f786e', sw: 1.5, op: 0.36 });
+        for (let cx0 = -200; cx0 < bw + 300; cx0 += 120) {
+          s += rect(cx0, 1004, 60, 22, '#d94436', { sw: 1.6 }) + rect(cx0 + 60, 1004, 60, 22, '#f1ece0', { sw: 1.6 });
+        }
+        // Roadside Tong Tea/Cigarette Stall on footpath at x=2040
+        s += rect(1940, 843, 220, 165, '#6b4a2e', { sw: 2.5 }) + rect(1924, 820, 252, 28, '#1d3557', { sw: 2.4, rx: 4 });
+        s += rect(1965, 868, 170, 32, '#ffd166', { sw: 1.8, rx: 4 }) + text(2050, 891, 'মামা চা স্টল', { size: 19, fill: '#1d232a' });
+        for (let hi = 0; hi < 5; hi++) s += rect(1955 + hi * 34, 852, 20, 14, ['#e63946', '#2a9d8f', '#f4a261', '#38bdf8', '#e9c46a'][hi], { sw: 1.4 });
+        s += P.tree(2280, 1008, 0.88, nt ? '#1e3820' : '#4a8540') + P.lamp_post(1680, 1006);
+
+        // 7. HERO BUS: Dark Navy Blue & White-Red Striped Old Dhaka "VIP DIRECT SITTING" Local Bus (x=-10..1132, tires at y=1001 on road!)
+        const by = 175 + jolt;
+        const winClip = uid('mbw'), drvClip = uid('mbd');
+        let bus = ell(560, 1004, 585, 18, 'rgba(15,15,18,0.34)', { stroke: 'none' });
+        // Diesel black-grey smoke puffs from rear exhaust pipe!
+        bus += smokePlume(18, by + 762, T, { count: 5, height: 150, size: 18, spread: 18, drift: -55, speed: 0.55, col: '#525862', op: 0.42 });
+        bus += rect(-18, by + 748, 36, 16, '#334155', { sw: 2, rx: 3 });
+        bus += `<defs>
+          <clipPath id="${winClip}">${[0, 1].map(w => `<rect x="${30 + w * 315}" y="${by + 135}" width="290" height="290" rx="14"/>`).join('')}</clipPath>
+          <clipPath id="${drvClip}"><path d="M 965 ${by + 125} L 1100 ${by + 132} Q 1122 ${by + 185} 1122 ${by + 420} L 965 ${by + 420} Z"/></clipPath>
+        </defs>`;
+        // Main Dark Navy Blue Body (#1D3557) with doorway cutout at x=670..940
+        bus += path(`M -10 ${by + 20} L 1060 ${by + 20} Q 1110 ${by + 26} 1120 ${by + 110} L 1125 ${by + 740} Q 1125 ${by + 785} 1085 ${by + 785} L 940 ${by + 785} L 940 ${by + 125} L 670 ${by + 125} L 670 ${by + 785} L -10 ${by + 785} Z`, '#1D3557', { sw: 3.2 });
+        // White & Red Racing Stripes + Realistic Scuff / Dust Marks
+        bus += rect(-10, by + 465, 680, 22, '#f8fafc', { stroke: 'none' }) + rect(940, by + 465, 185, 22, '#f8fafc', { stroke: 'none' });
+        bus += rect(-10, by + 487, 680, 56, '#E63946', { sw: 2 }) + rect(940, by + 487, 185, 56, '#E63946', { sw: 2 });
+        bus += path(`M 80 ${by + 610} L 190 ${by + 595} M 420 ${by + 560} L 540 ${by + 572} M 965 ${by + 620} L 1065 ${by + 605}`, 'none', { stroke: '#64748b', sw: 5, op: 0.45 });
+        bus += ell(510, by + 710, 90, 24, '#8c7a62', { stroke: 'none', op: 0.25 });
+        // Big Glossy Red-Yellow Sticker: "VIP DIRECT SITTING SERVICE — মিরপুর ১০ ↔ ফার্মগেট" with Peeling Corner showing "LOCAL"!
+        bus += rect(520, by + 30, 145, 62, '#cbd5e1', { sw: 2, rx: 6 }) + text(600, by + 70, 'LOCAL', { size: 22, fill: '#334155' });
+        bus += path(`M 340 ${by + 28} L 620 ${by + 28} L 664 ${by + 66} L 664 ${by + 96} L 340 ${by + 96} Z`, '#ffd166', { sw: 2.4 });
+        bus += rect(348, by + 34, 272, 28, '#E63946', { sw: 1.4, rx: 4 }) + text(484, by + 54, 'VIP DIRECT SITTING SERVICE', { size: 14, fill: '#ffffff' });
+        bus += text(502, by + 84, 'মিরপুর ১০ ↔ ফার্মগেট', { size: 19, fill: '#1d232a' });
+        bus += path(`M 620 ${by + 28} Q 628 ${by + 60} 664 ${by + 66} L 620 ${by + 28} Z`, '#f4a261', { sw: 2 });
+        // Doorway header VIP board & Side sticker (visible even in tight 9:16 doorway shots!)
+        bus += rect(674, by + 32, 266, 54, '#ffd166', { sw: 2.2, rx: 6 }) + rect(680, by + 38, 254, 22, '#E63946', { sw: 1.2, rx: 3 })
+          + text(807, by + 54, 'VIP DIRECT SITTING', { size: 14, fill: '#ffffff' })
+          + text(807, by + 78, 'মিরপুর ১০ ↔ ফার্মগেট', { size: 16, fill: '#1d232a' });
+        bus += rect(360, by + 496, 300, 38, '#ffd166', { sw: 2, rx: 6 }) + text(510, by + 522, 'VIP SITTING • মিরপুর ১০', { size: 18, fill: '#b91c1c' });
+
+        // Side Windows + Visible Packed Crowd Inside
+        for (let w = 0; w < 2; w++) bus += rect(30 + w * 315, by + 135, 290, 290, nt ? '#324860' : '#a8d4ed', { sw: 2, rx: 14 });
+        const winPaxList = [
+          { top: '#475569', hair: 'short', mustache: 'thin', expr: 'worried', poseR: 'down' },
+          { top: '#b45309', hair: 'sidePart', glasses: true, expr: 'annoyed', poseR: 'stretch' },
+          { top: '#0f766e', hair: 'flat', expr: 'sad', poseR: 'down' },
+          { top: '#4EA8DE', hair: 'short', headwear: 'tupi', expr: 'worried', poseR: 'stretch' },
+          { top: '#dc2626', hair: 'sidePart', expr: 'shocked', poseR: 'down' },
+          { top: '#6d28d9', hair: 'curly', glasses: true, expr: 'annoyed', poseR: 'stretch' },
+          { top: '#047857', hair: 'short', beard: 'short', expr: 'sad', poseR: 'down' },
+          { top: '#9a3412', hair: 'flat', expr: 'worried', poseR: 'stretch' },
+        ];
+        let winPax = '';
+        for (let w = 0; w < 2; w++) {
+          const wx = 30 + w * 315;
+          for (let k0 = 0; k0 < 4; k0++) {
+            const px = wx + 44 + k0 * 66, sp0 = winPaxList[w * 4 + k0];
+            winPax += g(L.characterSide({ gender: 'male', ...sp0, poseL: 'down', noShadow: true, t: T }, 'right'), `translate(${px} ${by + 530}) scale(1.02)`);
+          }
+        }
+        bus += g(winPax, null, { clip: `url(#${winClip})` });
+        for (let w = 0; w < 2; w++) {
+          const wx = 30 + w * 315;
+          bus += rect(wx, by + 135, 290, 290, 'none', { stroke: '#121822', sw: 5, rx: 14 });
+          bus += line(wx, by + 245, wx + 290, by + 245, { stroke: '#3a424c', sw: 5 });
+        }
+        // Open Doorway + Packed Inside Crowd Visible Behind Steps
+        bus += rect(670, by + 125, 270, 678, '#161e28', { sw: 2.5 });
+        bus += g(L.characterSide({ gender: 'male', top: '#64748b', bottom: 'pajama', pajama: '#1e293b', hair: 'short', mustache: 'thin', expr: 'worried', poseL: 'down', poseR: 'stretch', noShadow: true, t: T }, 'right'), `translate(705 ${by + 740}) scale(1.24)`);
+        bus += rect(670, by + 695, 270, 42, '#475569', { sw: 2.4 }) + rect(670, by + 737, 270, 66, '#334155', { sw: 2.6 });
+        // Front Windshield + Driver with Towel & Steering Wheel + Crooked Side Mirror
+        bus += path(`M 965 ${by + 125} L 1100 ${by + 132} Q 1122 ${by + 185} 1122 ${by + 420} L 965 ${by + 420} Z`, nt ? '#3b526b' : '#b8e0f6', { sw: 3 });
+        bus += g(g(L.characterSide({ gender: 'male', top: '#546373', bottom: 'pajama', pajama: '#1e293b', hair: 'flat', glasses: true, mustache: 'handlebar', shoulderGamchha: '#f1f5f9', expr: 'neutral', noShadow: true, sit: true }, 'right'), `translate(1038 ${by + 510}) scale(1.18)`), null, { clip: `url(#${drvClip})` });
+        bus += path(`M 965 ${by + 125} L 1100 ${by + 132} Q 1122 ${by + 185} 1122 ${by + 420} L 965 ${by + 420} Z`, 'none', { stroke: '#121822', sw: 4 });
+        // Crooked Side Mirror sticking out front!
+        bus += path(`M 1112 ${by + 205} L 1152 ${by + 190} L 1158 ${by + 260}`, 'none', { stroke: '#1f2328', sw: 5 });
+        bus += rect(1144, by + 235, 24, 62, '#1e293b', { sw: 2.4, rx: 5, tf: `rotate(12 1156 ${by + 266})` });
+        // Bumper, Headlight & Wheel Arches + Wheels (tire bottoms sit at y=1001 on road right above the red-white curb!)
+        bus += rect(-10, by + 762, 1142, 26, '#1f2328', { sw: 2.2, rx: 5 });
+        bus += rect(1082, by + 650, 38, 42, nt ? '#fff5a0' : '#f7e588', { sw: 2, rx: 6 });
+        for (const wx of [250, 1020]) {
+          bus += path(`M ${wx - 76} ${by + 785} A 76 76 0 0 1 ${wx + 76} ${by + 785} Z`, '#11151b', { sw: 2.4 });
+          bus += circ(wx, by + 762, 64, '#1b1f24', { sw: 3 }) + circ(wx, by + 762, 32, '#9aa3ad', { sw: 2.2 });
+        }
+        const pitch = noseDive ? ` rotate(${(noseDive * 0.45).toFixed(2)} 620 820)` : '';
+        return s + (noseDive ? g(bus, pitch) : bus);
+      },
+      fg: (c) => {
+        const T = c?.T ?? c?.t ?? 0, jolt = Math.sin(T * 12) * 1.9, by = 175 + jolt;
+        let fgOut = '';
+        // Folded open doorway leaves + steel grab poles (actors at x=740..920 appear gripped onto these poles!)
+        fgOut += rect(670, by + 125, 42, 672, '#162945', { sw: 2.8, rx: 4 }) + rect(676, by + 160, 28, 210, '#8cc4e0', { sw: 2, rx: 4, op: 0.72 });
+        fgOut += rect(898, by + 125, 42, 672, '#162945', { sw: 2.8, rx: 4 }) + rect(904, by + 160, 28, 210, '#8cc4e0', { sw: 2, rx: 4, op: 0.72 });
+        fgOut += rect(666, by + 230, 12, 495, '#e2e8f0', { sw: 2, rx: 5 }) + rect(932, by + 230, 12, 495, '#e2e8f0', { sw: 2, rx: 5 });
+        fgOut += rect(670, by + 115, 270, 16, '#13243d', { sw: 2 });
+        return fgOut;
+      },
+    };
+  },
+
+  // Realistic Bangladeshi Dhaka Bus Corridor Interior (1-point aisle perspective: arched ceiling, dual grab rods, rows of blue mini-fans, perspective blue seats, red aisle runner, packed crowd & outside Mirpur-10 jam + Metro Rail)
+  mirpur10_bus_interior: (spec) => {
+    const fl = 1010, sc = 1.48, rodY = 486;
+    const drawMan = (p, T) => p.view === 'front' ? L.character({ ...p, handR: 'fist', handL: 'fist', noShadow: true, t: T }) : L.characterSide({ ...p, handR: 'fist', handL: 'fist', noShadow: true, t: T }, p.view === 'left' ? 'left' : 'right');
+    const drawFan = (fx, fy, scF, side, T) => {
+      const osc = Math.sin(T * 1.9 + fx * 0.02) * 8;
+      const rot = ((T * 720 + fx) % 360);
+      let fn = line(0, -24, side * 8, 0, { stroke: '#334155', sw: 5 });
+      let head = circ(0, 0, 26, '#1d4ed8', { sw: 2.2, op: 0.28 }) + circ(0, 0, 26, 'none', { stroke: '#1e3a8a', sw: 2.6 }) + circ(0, 0, 17, 'none', { stroke: '#3b82f6', sw: 1.6 });
+      for (let bi = 0; bi < 3; bi++) head += g(ell(0, -10, 4.5, 11, '#38bdf8', { sw: 1.2, op: 0.78 }), `rotate(${(rot + bi * 120).toFixed(0)})`);
+      head += circ(0, 0, 6, '#1e3a8a', { sw: 1.6 });
+      return g(fn + g(head, `translate(${(side * 8).toFixed(1)} 4) rotate(${osc.toFixed(1)})`), `translate(${fx} ${fy}) scale(${scF})`);
+    };
+    return {
+      floor: fl, sc, bw: W, indoor: true,
+      slots: { left: 790, mid: 915, right: 1040 },
+      draw: (c) => {
+        const T = c?.T ?? c?.t ?? 0, nt = isNight(spec), jolt = Math.sin(T * 13) * 2.1;
+        const bk = c?.brake ?? null, bWhip = bk?.whip ?? 0, bDir = bk?.dir ?? 1;
+        const winL = uid('m10wl'), winR = uid('m10wr'), winB = uid('m10wb');
+
+        // 1. Outside Windows Background: Mirpur-10 Jam + Metro Rail Viaduct + Passing Train
+        let outside = `<rect x="-250" y="-120" width="${W + 500}" height="740" fill="${nt ? '#1a2234' : '#b8cad0'}"/>`;
+        outside += rect(-200, 182, W + 400, 28, nt ? '#2b323d' : '#94a3b8', { sw: 1.8 });
+        for (let px = 120; px < W; px += 460) outside += rect(px, 210, 36, 360, nt ? '#222832' : '#7a8490', { sw: 1.6 });
+        const mTrainX = ((T * 430 + 180) % (W + 1200)) - 750;
+        let mTr = '';
+        for (let car = 0; car < 2; car++) {
+          mTr += rect(car * 300, 136, 294, 44, '#f8fafc', { sw: 2, rx: 10 }) + rect(car * 300 + 4, 168, 286, 10, '#15803d', { stroke: 'none' });
+          for (let wx = car * 300 + 18; wx < car * 300 + 266; wx += 44) mTr += rect(wx, 146, 30, 16, '#38bdf8', { sw: 1.2, rx: 3 });
+        }
+        outside += g(mTr, `translate(${mTrainX.toFixed(1)} 0)`);
+        for (let i = 0; i < 11; i++) {
+          const bx0 = i * 190, bh = 160 + ((i * 53) % 150);
+          outside += rect(bx0, 560 - bh, 174, bh, nt ? '#1e283b' : ['#cbb294', '#9cb2c6', '#c9a48d', '#b6c5b3'][i % 4], { sw: 1.4 });
+          for (let wy = 576 - bh; wy < 535; wy += 36) for (let wx = bx0 + 16; wx < bx0 + 152; wx += 38) outside += rect(wx, wy, 18, 18, nt ? '#f4d378' : '#6c8ca4', { stroke: 'none' });
+        }
+        // Outside traffic + Mirpur-10 Circle sign visible on side windows
+        const creep = Math.sin(T * 1.1) * 4;
+        outside += rect(-100, 540, W + 200, 140, nt ? '#262a31' : '#585e66', { stroke: 'none' });
+        outside += rect(150 + creep, 420, 290, 120, '#c93b3b', { sw: 2, rx: 10 }) + rect(150 + creep, 492, 290, 14, '#f2c94c', { stroke: 'none' }) + rect(166 + creep, 442, 240, 38, '#a8d4ed', { sw: 1.5, rx: 5 });
+        outside += rect(350, 355, 225, 48, '#15803d', { sw: 2, rx: 6 }) + text(462, 386, 'মিরপুর ১০ গোলচত্বর', { size: 18, fill: '#ffffff' });
+        outside += path(`M ${1472 + creep} 510 Q ${1485 + creep} 458 ${1538 + creep} 452 L ${1618 + creep} 452 L ${1644 + creep} 490 L ${1646 + creep} 546 L ${1470 + creep} 546 Z`, '#1e7a46', { sw: 2 })
+          + path(`M ${1484 + creep} 488 Q ${1540 + creep} 448 ${1620 + creep} 472 L ${1610 + creep} 492 L ${1482 + creep} 492 Z`, '#e8b923', { sw: 1.6 })
+          + rect(1502 + creep, 496, 56, 36, '#1e293b', { rx: 4, sw: 1.6 }) + line(1522 + creep, 496, 1522 + creep, 532, { stroke: '#cbd5e1', sw: 2 }) + line(1540 + creep, 496, 1540 + creep, 532, { stroke: '#cbd5e1', sw: 2 });
+        outside += rect(1680 + creep, 430, 240, 115, '#2d7a4f', { sw: 2, rx: 10 }) + rect(1680 + creep, 502, 240, 12, '#d94436', { stroke: 'none' });
+
+        // 2. Clipped Perspective Windows (Left wall, Right wall & Far Back Windshield)
+        const wLP = 'M 40 245 L 740 318 L 740 535 L 40 585 Z';
+        const wRP = 'M 1880 245 L 1180 318 L 1180 535 L 1880 585 Z';
+        const wBP = 'M 815 268 L 1105 268 L 1105 422 L 815 422 Z';
+        let bus = `<defs>
+          <clipPath id="${winL}"><path d="${wLP}"/></clipPath>
+          <clipPath id="${winR}"><path d="${wRP}"/></clipPath>
+          <clipPath id="${winB}"><path d="${wBP}"/></clipPath>
+        </defs>`;
+        bus += g(outside, null, { clip: `url(#${winL})` }) + g(outside, null, { clip: `url(#${winR})` }) + g(outside, null, { clip: `url(#${winB})` });
+
+        // 3. 1-Point Perspective Bus Cabin Shell (Covers y=-640..1660 cleanly for 9:16 vertical!)
+        const wallCol = nt ? '#242e3b' : '#c6d1d9';
+        const ceilCol = nt ? '#2b323b' : '#ebe0c4';
+        const ceilShade = nt ? '#1e242c' : '#d6c8a4';
+        let wall = '';
+        // Full vertical roof fill + arched cabin ceiling
+        wall += rect(-250, -650, W + 500, 920, ceilShade, { stroke: 'none' });
+        wall += path(`M -200 -650 L ${W + 200} -650 L ${W + 200} 210 Q 960 60 -200 210 Z`, ceilCol, { sw: 2.2 });
+        // Perspective Left & Right Side Walls (below ceiling, around window cutouts!)
+        wall += path(`M -200 185 L 765 280 L 765 700 L -200 1080 Z`, wallCol, { sw: 2.4 });
+        wall += path(`M ${W + 200} 185 L 1155 280 L 1155 700 L ${W + 200} 1080 Z`, wallCol, { sw: 2.4 });
+        // Re-overlay windows cleanly over side walls + add perspective frames, sashes & glass reflections
+        wall += g(outside, null, { clip: `url(#${winL})` }) + g(outside, null, { clip: `url(#${winR})` });
+        wall += path(wLP, 'none', { stroke: '#1e2630', sw: 6 }) + path(wRP, 'none', { stroke: '#1e2630', sw: 6 });
+        // Window vertical pillars & sliding glass sash dividers
+        for (const [x1, x2, y1, y2] of [[240, 240, 265, 570], [490, 490, 292, 552], [1680, 1680, 265, 570], [1430, 1430, 292, 552]]) {
+          wall += line(x1, y1, x2, y2, { stroke: '#2b3440', sw: 9 });
+        }
+        wall += line(40, 390, 740, 405, { stroke: '#475569', sw: 5 }) + line(1880, 390, 1180, 405, { stroke: '#475569', sw: 5 });
+        wall += path('M 40 390 L 360 397 L 360 562 L 40 585 Z', '#dbeafe', { stroke: 'none', op: 0.2 })
+          + path('M 1880 390 L 1560 397 L 1560 562 L 1880 585 Z', '#dbeafe', { stroke: 'none', op: 0.2 });
+
+        // Overhead curved ceiling coves + structural ribs + central fluorescent strip lights
+        wall += path(`M -200 -60 Q 960 -280 ${W + 200} -60 L ${W + 200} 185 L 1155 280 L 765 280 L -200 185 Z`, ceilCol, { sw: 2.4 });
+        wall += path(`M -200 135 L 765 245 L 1155 245 L ${W + 200} 135`, 'none', { stroke: '#9aa6b2', sw: 3 });
+        for (const ribY of [-160, -40, 75, 170]) {
+          wall += path(`M -100 ${ribY} Q 960 ${ribY - 120} ${W + 100} ${ribY}`, 'none', { stroke: '#c5b794', sw: 3, op: 0.7 });
+        }
+        // Central ceiling fluorescent lights receding in perspective
+        for (const [ly, lw, lh] of [[-120, 140, 26], [30, 110, 20], [150, 82, 15]]) {
+          wall += rect(960 - lw / 2, ly, lw, lh, '#ffffff', { sw: 2, rx: 6 });
+        }
+        // Perspective ceiling ads & warning signs (authentic Dhaka bus!)
+        wall += path('M 160 110 L 520 170 L 520 225 L 160 175 Z', '#d94436', { sw: 2 })
+          + text(340, 172, 'সংরক্ষিত আসন', { size: 22, fill: '#ffffff', tf: 'rotate(8 340 172)' });
+        wall += path('M 1760 110 L 1400 170 L 1400 225 L 1760 175 Z', '#1d3557', { sw: 2 })
+          + text(1580, 172, 'VIP: মিরপুর ১০ ↔ ফার্মগেট', { size: 20, fill: '#ffd166', tf: 'rotate(-8 1580 172)' });
+
+        // 4. Far End Bulkhead, Rear/Front Glass, Yellow Vertical Poles & Authentic Dhaka Signs
+        wall += rect(765, 240, 390, 445, nt ? '#1e2733' : '#aebcc7', { sw: 2.6 });
+        wall += g(outside, null, { clip: `url(#${winB})` }) + path(wBP, 'none', { stroke: '#1e2630', sw: 6 });
+        // Yellow vertical bus grab poles at back bulkhead (just like reference photo!)
+        wall += rect(825, 238, 10, 445, '#eab308', { sw: 1.8 }) + rect(1085, 238, 10, 445, '#eab308', { sw: 1.8 });
+        // Authentic signs centered above rear window (clear of ceiling grab rails!)
+        wall += rect(804, 192, 152, 32, '#ffd166', { sw: 1.8, rx: 4 }) + text(880, 214, '⚠️ পকেটমার সাবধান', { size: 13.5, fill: '#b91c1c' });
+        wall += rect(964, 192, 152, 32, '#fff8eb', { sw: 1.8, rx: 4 }) + text(1040, 214, 'ভাড়া আগে দিন', { size: 13.5, fill: '#1d3557' });
+
+        // 5. Perspective Bus Floor + Red/Maroon Central Aisle Carpet Runner (covers y=680..1660!)
+        wall += rect(-250, 680, W + 500, 980, nt ? '#1e2228' : '#353c45', { sw: 2.2 });
+        wall += path(`M 845 680 L 1075 680 L 1390 1660 L 530 1660 Z`, nt ? '#4c1616' : '#8b2626', { sw: 2.2 });
+        for (let fy = 720; fy < 1620; fy += 48) wall += line(520, fy, 1400, fy, { stroke: '#4a1212', sw: 1.4, op: 0.45 });
+
+        // 6. Iconic Rows of Blue Mini Wall Fans along BOTH upper window beams!
+        for (const [fx, fy, fsc, side] of [[155, 240, 1.35, 1], [345, 260, 1.12, 1], [525, 278, 0.90, 1], [675, 294, 0.72, 1],
+          [1765, 240, 1.35, -1], [1575, 260, 1.12, -1], [1395, 278, 0.90, -1], [1245, 294, 0.72, -1]]) {
+          wall += drawFan(fx, fy, fsc, side, T);
+        }
+
+        // 7. Perspective Rows of Bright Blue Dhaka-Bus Seats + Seated Passengers (5 rows receding on Left & Right!)
+        const drawSeatBench = (cx, cy, s0, side, torn = false) => {
+          const w = 220 * s0, h = 158 * s0, x0 = cx - w / 2, y0 = cy - h;
+          let stS = rect(x0, y0, w, h, '#1d5bbf', { rx: 22 * s0, sw: 2.6 * s0 });
+          stS += rect(x0 + 8 * s0, y0 + 6 * s0, w - 16 * s0, 26 * s0, '#3b82f6', { rx: 12 * s0, stroke: 'none', op: 0.65 });
+          if (torn) stS += path(`M ${cx + side * 24 * s0} ${y0 + 18 * s0} L ${cx + side * 52 * s0} ${y0 + 36 * s0} L ${cx + side * 34 * s0} ${y0 + 44 * s0} Z`, '#facc15', { sw: 1.4 });
+          stS += rect(x0 - 6 * s0, cy - 34 * s0, w + 12 * s0, 46 * s0, '#164694', { rx: 10 * s0, sw: 2.4 * s0 });
+          return stS;
+        };
+        const seatedRows = [
+          // Farthest -> Nearest so closer seats naturally overlap farther rows!
+          { y: 740, sc: 0.64, lx: 785, rx: 1135, lp: { gender: 'female', top: '#a855f7', headwear: 'hijab', hijabColor: '#f472b6', expr: 'worried' }, rp: { gender: 'male', top: '#0ea5e9', hair: 'short', expr: 'neutral' } },
+          { y: 795, sc: 0.78, lx: 715, rx: 1205, lp: { gender: 'male', top: '#f97316', hair: 'sidePart', glasses: true, expr: 'sad' }, rp: { gender: 'female', top: '#be185d', headwear: 'hijab', hijabColor: '#1e293b', expr: 'worried' } },
+          { y: 860, sc: 0.94, lx: 635, rx: 1285, lp: { gender: 'female', top: '#10b981', headwear: 'hijab', hijabColor: '#d48c9e', frontHair: '#1e1b18', expr: 'neutral' }, rp: { gender: 'male', top: '#3b82f6', hair: 'curly', expr: 'tired', poseR: 'phone' }, tornR: true },
+          { y: 940, sc: 1.12, lx: 535, rx: 1385, lp: { gender: 'male', age: 'elder', top: '#f1ece0', headwear: 'tupi', beard: 'grey', old: true, expr: 'worried' }, rp: { gender: 'female', top: '#db2777', headwear: 'hijab', hijabColor: '#f9a8d4', glasses: true, expr: 'sad' }, tornL: true },
+          { y: 1045, sc: 1.34, lx: 410, rx: 1510, lp: { gender: 'female', top: '#7c3aed', headwear: 'hijab', hijabColor: '#a16207', expr: 'worried' }, rp: { gender: 'male', top: '#0f766e', hair: 'sidePart', stubble: true, expr: 'sad' } },
+        ];
+        for (const row of seatedRows) {
+          wall += drawSeatBench(row.lx, row.y, row.sc, -1, row.tornL);
+          wall += drawSeatBench(row.rx, row.y, row.sc, 1, row.tornR);
+          wall += g(drawMan({ ...row.lp, view: 'front', sit: true, bottom: 'pajama', pajama: '#1e293b', poseL: 'hold', poseR: 'hold' }, T), `translate(${row.lx} ${row.y + 4}) scale(${row.sc * 0.96})`);
+          wall += g(drawMan({ ...row.rp, view: 'front', sit: true, bottom: 'pajama', pajama: '#1e293b', poseL: 'hold', poseR: row.rp.poseR ?? 'hold' }, T), `translate(${row.rx} ${row.y + 4}) scale(${row.sc * 0.96})`);
+        }
+
+        // 8. Perspective Ceiling Cove Rails + Perspective Aisle Grab Bars + Straps Attached Directly to EVERY Standing Commuter's Raised Fist!
+        // Ceiling cove grab rails positioned cleanly OUTSIDE signage so text stays 100% readable
+        wall += line(420, -40, 788, 240, { stroke: '#e2e8f0', sw: 11 }) + line(420, -40, 788, 240, { stroke: '#475569', sw: 2, op: 0.45 });
+        wall += line(1500, -40, 1132, 240, { stroke: '#e2e8f0', sw: 11 }) + line(1500, -40, 1132, 240, { stroke: '#475569', sw: 2, op: 0.45 });
+        // Vertical stanchions + twin 1-point perspective aisle grab rails down to cross-bar rodY
+        wall += rect(555, 160, 11, 560, '#cbd5e1', { sw: 1.8 }) + rect(1354, 160, 11, 560, '#cbd5e1', { sw: 1.8 });
+        wall += line(695, 145, 695, rodY, { stroke: '#cbd5e1', sw: 8 }) + line(1225, 145, 1225, rodY, { stroke: '#cbd5e1', sw: 8 });
+        wall += line(855, 434, 560, rodY, { stroke: '#e2e8f0', sw: 9 }) + line(855, 434, 560, rodY, { stroke: '#475569', sw: 1.8, op: 0.45 });
+        wall += line(1065, 434, 1360, rodY, { stroke: '#e2e8f0', sw: 9 }) + line(1065, 434, 1360, rodY, { stroke: '#475569', sw: 1.8, op: 0.45 });
+        wall += rect(855, 429, 210, 9, '#dce4ec', { sw: 1.8, rx: 4 });
+        wall += rect(555, rodY, 810, 11, '#e2e8f0', { sw: 2, rx: 5 });
+
+        const aisleStandees = [
+          { x: 920, y: 745, sc: 0.82, view: 'front', gender: 'male', top: '#64748b', pajama: '#1e293b', hair: 'short', expr: 'worried', poseL: 'stretch', poseR: 'down' },
+          { x: 995, y: 760, sc: 0.86, view: 'front', gender: 'male', top: '#b45309', pajama: '#27272a', hair: 'curly', expr: 'sad', poseL: 'down', poseR: 'stretch' },
+          { x: 875, y: 790, sc: 0.94, view: 'front', gender: 'male', top: '#0284c7', pajama: '#1e3a5f', hair: 'sidePart', glasses: true, expr: 'worried', poseL: 'stretch', poseR: 'down' },
+          { x: 1020, y: 805, sc: 0.98, view: 'front', gender: 'male', top: '#4d7c0f', pajama: '#334155', hair: 'flat', beard: 'short', expr: 'neutral', poseL: 'down', poseR: 'stretch' },
+          { x: 895, y: 845, sc: 1.08, view: 'right', gender: 'male', top: '#dc2626', pajama: '#1e293b', hair: 'messy', expr: 'worried', poseL: 'down', poseR: 'stretch' },
+          { x: 985, y: 860, sc: 1.12, view: 'left', gender: 'male', top: '#0f766e', pajama: '#292524', hair: 'short', headwear: 'tupi', beard: 'black', expr: 'sad', poseL: 'stretch', poseR: 'down' },
+          { x: 750, y: 925, sc: 1.24, view: 'right', gender: 'male', top: '#475569', pajama: '#1e293b', hair: 'short', stubble: true, backpack: '#0f172a', expr: 'worried', poseL: 'down', poseR: 'stretch' },
+          { x: 1135, y: 930, sc: 1.25, view: 'left', gender: 'male', top: '#7c2d12', pajama: '#27272a', hair: 'sidePart', glasses: true, expr: 'sad', poseL: 'stretch', poseR: 'down' },
+        ];
+        aisleStandees.forEach((p, i) => {
+          const jostle = Math.sin(T * 4.4 + i * 1.1) * 5 + 18 * bDir * bWhip;
+          const lean = Math.sin(T * 4.4 + i * 1.1) * 2.2 + 19 * bWhip;
+          const pActive = Math.abs(bWhip) > 0.2 ? { ...p, view: bDir < 0 ? 'left' : 'right', expr: bWhip > 0.25 ? 'shocked' : p.expr } : p;
+          // Compute exact raised fist world coordinate for this commuter & connect a hanging strap straight up to the perspective grab bar!
+          const curView = pActive.view, px0 = p.x + jostle, rad = Math.PI / 180;
+          let lx, ly;
+          if (curView === 'front') {
+            const side = p.poseR === 'stretch' ? 1 : -1;
+            const hx0 = side * 56.62, hy0 = -260.25;
+            const rl = lean * rad, dy = hy0 + 92;
+            lx = hx0 * Math.cos(rl) - dy * Math.sin(rl);
+            ly = -92 + hx0 * Math.sin(rl) + dy * Math.cos(rl);
+          } else {
+            const sd = curView === 'left' ? -1 : 1;
+            lx = sd * (27.62 - 2);
+            ly = -245.25;
+          }
+          const hx = px0 + lx * p.sc, hy = p.y + ly * p.sc;
+          const railX = hx < 560 ? 560 : hx > 1360 ? 1360 : hx;
+          const railY = railX < 855 ? 434 + ((855 - railX) / (855 - 560)) * (rodY - 434) : railX > 1065 ? 434 + ((railX - 1065) / (1360 - 1065)) * (rodY - 434) : 434;
+          const hW = 9.5 * p.sc, hH = 12 * p.sc;
+          wall += g(drawMan({ ...pActive, bottom: 'pajama', handL: pActive.poseL === 'stretch' ? 'grip' : 'down', handR: pActive.poseR === 'stretch' ? 'grip' : 'down', lean }, T), `translate(${px0.toFixed(1)} ${p.y}) scale(${p.sc})`);
+          wall += rect(railX - 3.5 * p.sc, railY - 4, 7 * p.sc, 9, '#94a3b8', { sw: 1.4, rx: 1.5 });
+          wall += line(railX, railY + 4, hx, hy - hH * 1.15, { stroke: '#262b32', sw: 3.6 * p.sc });
+          wall += path(`M ${hx - hW * 0.68} ${hy - hH * 1.18} L ${hx + hW * 0.68} ${hy - hH * 1.18} L ${hx + hW * 0.96} ${hy - hH * 0.12} L ${hx - hW * 0.96} ${hy - hH * 0.12} Z`, '#d97706', { sw: 1.6 * p.sc });
+          wall += path(`M ${hx - hW * 0.38} ${hy - hH * 0.88} L ${hx + hW * 0.38} ${hy - hH * 0.88} L ${hx + hW * 0.52} ${hy - hH * 0.42} L ${hx - hW * 0.52} ${hy - hH * 0.42} Z`, '#78350f', { stroke: 'none', op: 0.45 });
+        });
+
+        bus += g(wall, `translate(${(bDir * -10 * bWhip).toFixed(1)} ${jolt.toFixed(2)}) rotate(${((c?.vehicle?.noseDive ?? 0) * 0.18).toFixed(2)} 960 720)`);
+        if (nt) bus += indoorNight(W, [[960, 40, 460, '#dff0ff', 0.45], [560, 180, 380, '#dff0ff', 0.35], [1360, 180, 380, '#dff0ff', 0.35]]);
+        return bus;
+      },
+      fg: (c) => {
+        const T = c?.T ?? c?.t ?? 0, jolt = Math.sin(T * 13) * 2.1;
+        const bk = c?.brake ?? null, bWhip = bk?.whip ?? 0, bDir = bk?.dir ?? 1;
+        const gripPts = c?.gripPts ?? [], avoidPts = c?.avoidPts ?? [];
+        let f = rect(560, rodY - 2, 800, 11, '#eef3f7', { sw: 2, rx: 5 });
+        const strapDraw = (hx, hy, scH = sc) => {
+          const topX = hx - bDir * 24 * bWhip;
+          const hW = 10 * scH, hH = 12 * scH;
+          const topStrapY = Math.max(rodY + 12, hy - hH * 0.55);
+          return rect(topX - 6, rodY - 3, 12, 13, '#64748b', { sw: 1.6, rx: 2 }) +
+            line(topX, rodY + 9, hx, topStrapY, { stroke: '#262b32', sw: 5 }) +
+            path(`M ${hx - hW * 0.65} ${hy - hH * 0.58} L ${hx + hW * 0.65} ${hy - hH * 0.58} L ${hx + hW} ${hy + hH * 0.48} L ${hx - hW} ${hy + hH * 0.48} Z`, '#e07a24', { sw: 2.2 }) +
+            path(`M ${hx - hW * 0.38} ${hy - hH * 0.25} L ${hx + hW * 0.38} ${hy - hH * 0.25} L ${hx + hW * 0.52} ${hy + hH * 0.14} L ${hx - hW * 0.52} ${hy + hH * 0.14} Z`, '#9a3412', { stroke: 'none', op: 0.45 });
+        };
+        // Snap strap handles 100% accurately to EVERY live raised gripping hand from drawChar!
+        for (const gp of gripPts) {
+          f += strapDraw(gp.x, gp.y, gp.sc || sc);
+        }
+        // Subtle idle outer aisle straps that never collide with raised palms or character faces
+        for (const rx of [605, 675, 1145, 1235]) {
+          const ax = rx + bDir * 26 * bWhip;
+          const nearGrip = gripPts.some(g0 => Math.abs(g0.x - ax) < 72);
+          const nearAvoid = avoidPts.some(a0 => Math.abs(a0.x - ax) < 72);
+          if (!nearGrip && !nearAvoid) f += strapDraw(ax, rodY + 86, 1.28);
+        }
+        // Foreground blue seat shoulders peeking from bottom-left & bottom-right corners (framing the narrow bus aisle!)
+        f += rect(-60, 960, 480, 680, '#1d5bbf', { rx: 46, sw: 4 }) + rect(1500, 960, 480, 680, '#1d5bbf', { rx: 46, sw: 4 });
+        f += rect(-40, 976, 440, 56, '#3b82f6', { rx: 24, stroke: 'none', op: 0.65 }) + rect(1520, 976, 440, 56, '#3b82f6', { rx: 24, stroke: 'none', op: 0.65 });
+        return g(f, `translate(0 ${jolt.toFixed(2)})`);
+      },
+    };
+  },
+
   // 1. ঘন বাঁশঝাড়, শতবর্ষী বটগাছের ঝুরি, কুয়াশাচ্ছন্ন ধূসর-নীল আকাশ + ফোরগ্রাউন্ডে শুকনো বাঁশপাতা ও দুলতে থাকা হারিকেন
   bamboo_banyan_veranda: (spec) => {
     const fl = 990, sc = 1.44;
@@ -5292,6 +5850,8 @@ const DECOR = {
   home_hallway: (c) => rect(260, 190, 150, 110, '#f2e6c8', { sw: 4 }) + rect(280, 210, 110, 70, '#8fbcd4', { sw: 1.5 }) + rect(1500, 210, 130, 90, '#f2e6c8', { sw: 4 }) + rect(1520, 228, 90, 54, '#c9574a', { sw: 1.5 }),
   doctor_chamber: (c) => rect(260, 200, 170, 180, '#fbfdfd', { sw: 3 }) + rect(280, 225, 130, 10, '#3f7fc4', { sw: 1 }) + rect(280, 250, 130, 10, '#3f7fc4', { sw: 1 }) + rect(280, 275, 130, 10, '#3f7fc4', { sw: 1 }) + rect(1580, 200, 220, 110, '#f6efe0', { sw: 3 }),
   dhaka_bus_crowded: () => '',
+  mirpur10_bus_jam_door: () => '',
+  mirpur10_bus_interior: () => '',
   old_partition_room_mirror: () => '',
   old_archive_study: () => '',
   ritual_mud_chamber: () => '',

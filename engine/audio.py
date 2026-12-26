@@ -66,7 +66,9 @@ _SOUND_ALIASES = {
     'steps': ['footstep', 'footsteps'],
     'footstep': ['footsteps', 'steps'],
     'whoosh': ['woosh'],
+    'jam': ['jam', 'traffic_jam', 'noisy_city_traffic'],
     'traffic': ['traffic_jam', 'noisy_city_traffic'],
+    'brake_screech': ['car_braking', 'brake'],
     'birds': ['bird', 'chirp', 'chirping', 'sparrow'],
     'bark': ['barking', 'dog_bark', 'dog'],
     'horn': ['car_horn', 'honk', 'traffic_horn'],
@@ -298,7 +300,7 @@ def A_wind(e):
     n = at(e['t1'] - e['t0']); tt = np.arange(n) / SR
     s = band(rng.standard_normal(n), 140, 720) * (0.45 + 0.55 * (0.5 + 0.5 * np.sin(2 * np.pi * 0.14 * tt)))
     add(amb, s * env(n, 1.2, 1.2) * e.get('vol', 1), e['t0'])
-AMB = {'birds': A_birds, 'murmur': A_murmur, 'crowd': A_murmur, 'traffic': A_traffic, 'water': A_water, 'rain': A_rain, 'crickets': A_crickets, 'wind': A_wind}
+AMB = {'birds': A_birds, 'murmur': A_murmur, 'crowd': A_murmur, 'traffic': A_traffic, 'jam': A_traffic, 'water': A_water, 'rain': A_rain, 'crickets': A_crickets, 'wind': A_wind}
 
 # ================================================================== EFFECTS (one-shots tied to visible things, stereo panned)
 fxL, fxR = np.zeros(N), np.zeros(N)
@@ -530,6 +532,40 @@ def F_bus_rev(e):  # diesel bus accelerating away (rising engine pitch + exhaust
     eng = harm(f0, n, 6, 0.65) * (0.55 + 0.45 * np.sin(2 * np.pi * (11 + 8 * u) * tt))
     rush = band(rng.standard_normal(n), 180, 1400) * (u ** 0.6) * 0.5
     add(fx, lowp(eng * 0.65 + rush, 1600) * env(n, 0.08, 0.55) * e.get('vol', 1) * 0.85, e['t0'])
+def F_bus_idle(e):  # heavy diesel bus engine idling / chugging
+    d = float(e.get('dur', 2.2)); n = int(d * SR); tt = np.arange(n) / SR
+    eng = harm(np.full(n, 52), n, 6, 0.68) * (0.58 + 0.42 * np.sin(2 * np.pi * 11.5 * tt))
+    add(fx, lowp(eng + 0.25 * lowp(rng.standard_normal(n), 320), 900) * env(n, 0.15, 0.35) * e.get('vol', 1) * 0.8, e['t0'])
+def F_bus_horn(e):  # loud Dhaka bus dual-tone hydraulic air horn
+    t = e['t0']; pm, vm = _vary(e, 0.05)
+    for k in range(rng.integers(1, 3)):
+        d = rng.uniform(0.28, 0.48); n = int(d * SR)
+        s = (harm(np.full(n, 198 * pm), n, 6, 0.75) + 0.9 * harm(np.full(n, 249 * pm), n, 6, 0.75)) * 0.52
+        add(fx, lowp(s, 2300) * env(n, 0.015, 0.06) * vm * 0.82, t); t += d + 0.12
+def F_cng_horn(e):  # sharp nasal CNG auto-rickshaw double beep
+    t = e['t0']; pm, vm = _vary(e, 0.05)
+    for k in range(2):
+        d = 0.12; n = int(d * SR)
+        s = harm(np.full(n, 640 * pm), n, 5, 0.85) + 0.7 * harm(np.full(n, 860 * pm), n, 4, 0.75)
+        add(fx, band(s, 350, 3200) * env(n, 0.008, 0.03) * vm * 0.58, t); t += 0.18
+def F_moto_horn(e):  # crisp high motorcycle/scooter horn beep
+    t = e['t0']; pm, vm = _vary(e, 0.06)
+    for k in range(rng.integers(1, 3)):
+        d = 0.10; n = int(d * SR)
+        s = harm(np.full(n, 1120 * pm), n, 4, 0.8)
+        add(fx, band(s, 600, 3800) * env(n, 0.006, 0.025) * vm * 0.48, t); t += 0.15
+def F_bus_slap(e):  # helper slapping metal bus body: dhap-dhap!
+    t = e['t0']; pm, vm = _vary(e, 0.08)
+    for k in range(2):
+        d = 0.15; n = int(d * SR); tt = np.arange(n) / SR
+        thump = np.sin(2 * np.pi * np.linspace(145 * pm, 68 * pm, n) * tt) * np.exp(-tt * 22)
+        ring = band(rng.standard_normal(n), 280, 1400) * np.exp(-tt * 26) * 0.75
+        add(fx, (thump + ring) * vm * 0.95, t); t += 0.17
+def F_metro_whoosh(e):  # sleek electric Dhaka Metro Rail speeding past overhead
+    d = 1.65; n = int(d * SR); tt = np.arange(n) / SR; u = tt / d
+    air = band(rng.standard_normal(n), 260, 3200) * np.sin(np.pi * u) ** 1.4
+    hum = np.sin(2 * np.pi * np.cumsum(310 - 115 * u) / SR) * np.sin(np.pi * u) * 0.35
+    add(fx, (air * 0.72 + hum) * e.get('vol', 1) * 0.85, e['t0'])
 def F_door_creak(e):  # folding bus/room door creak
     d = 0.55; n = int(d * SR); tt = np.arange(n) / SR
     f0 = 240 + 190 * np.sin(np.pi * tt / d) + 35 * np.sin(2 * np.pi * 17 * tt)
@@ -577,7 +613,8 @@ FX = {'moo': F_moo, 'bleat': F_bleat, 'rooster': F_rooster, 'cluck': F_cluck, 'b
       'horn': F_horn, 'bell': F_bell, 'rickshaw_bell': F_bell, 'steps': F_steps, 'step_hit': F_step_hit, 'coins': F_coins, 'knock': F_knock, 'phone': F_phone,
       'heartbeat': F_heartbeat, 'click': F_click, 'pop': F_pop, 'stamp': F_stamp, 'stinger': F_stinger, 'slip': F_slip, 'brake_screech': F_slip, 'whoosh': F_whoosh,
       'bonk': F_bonk, 'thud': F_thud, 'thud_heavy': F_thud_heavy, 'dig': F_dig, 'zip': F_zip, 'twinkle': F_twinkle, 'boing': F_boing,
-      'bus_rev': F_bus_rev, 'door_creak': F_door_creak, 'crowd_gasp': F_crowd_gasp, 'crowd_laugh': F_crowd_laugh, 'beep': F_beep, 'sms': F_sms}
+      'bus_rev': F_bus_rev, 'bus_idle': F_bus_idle, 'bus_horn': F_bus_horn, 'cng_horn': F_cng_horn, 'moto_horn': F_moto_horn, 'bus_slap': F_bus_slap, 'metro_whoosh': F_metro_whoosh,
+      'door_creak': F_door_creak, 'crowd_gasp': F_crowd_gasp, 'crowd_laugh': F_crowd_laugh, 'beep': F_beep, 'sms': F_sms}
 
 for e in cue.get('sfx', []):
     typ = e['type']; layer = amb if typ in AMB else fx
