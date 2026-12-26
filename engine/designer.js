@@ -165,6 +165,7 @@ function design(spec) {
   // headwear
   const hw = spec.headwear ?? 'none';
   if (hw === 'tupi') o.headwear = 'tupi';
+  if (hw === 'pagri') { o.headwear = 'pagri'; o.pagriColor = col(spec.headwearColor, '#f8f5ea'); o.pagriTrim = col(spec.headwearTrim, '#d4af37'); }
   if (hw === 'cap') { o.headwear = 'cap'; o.capColor = col(spec.headwearColor, '#2d3340'); }
   if (hw === 'gamchha') o.headwear = 'headband';
   if (hw === 'mathal') o.headwear = 'mathal';

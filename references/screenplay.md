@@ -36,7 +36,7 @@ A key starting with `_` is a note and is ignored.
 ```
 
 <!-- AUTO:counts -->
-224 location types · 235 props · 42 moving stage props · 114 animal species · 60 ready characters · 23 outfits
+225 location types · 235 props · 42 moving stage props · 114 animal species · 60 ready characters · 23 outfits
 <!-- /AUTO:counts -->
 
 ## Scene fields
@@ -105,7 +105,7 @@ Every word the engine knows (from the code):
 
 <!-- AUTO:verbs -->
 - **Movement, posture and two people:** `enter` `enter_left` `enter_right` `exit` `exit_left` `exit_right` `walk` `run` `run_left` `run_right` `stagger` `pace` `come` `away` `backstep` `walk_with` `walk_hand` `climb` `descend` `ascend` `climb_out` `step_up` `push` `pull` `jump` `fall` `faint` `lie_down` `kneel_dig` `grab_shoulder` `pick` `put` `give` `snatch` `throw` `hug` `open_door` `face` `headload` `unload` `hold` `carry` `drop` `look` `turn` `prop` `then` `wait` `ride` `get_off` `hold_child` `put_down` `shove` `slap` `fight` `console` `support` `close_door` `sit` `sit_down` `floor` `stand` `stand_up` `lie` `sleep` `wake` `sit_up` `kneel` `kneel_one` `kneel_sit` `squat` `sajda` `ruku`
-- **Gestures and small acting:** `point` `pointing` `wave` `pray` `phone` `scroll_phone` `read` `cook` `dig` `lean` `peek` `hold_railing` `sew` `sip` `pour` `stir` `laptop` `gaming` `write` `present` `think` `rub_eyes` `stretch` `check_watch` `take_medicine` `nod` `shake` `shake_head` `bow` `shame` `wipe` `eat` `fx` `hand` `clap` `raise_hand` `raise_hands` `akimbo` `shrug` `salam` `count` `fist` `thumbs_up` `gasp` `sigh` `dance` `react` `door_hang` `slap_bus` `badur_hang` `bus_hang` `bat_wings`
+- **Gestures and small acting:** `point` `pointing` `wave` `pray` `phone` `scroll_phone` `read` `cook` `dig` `lean` `peek` `hold_railing` `sew` `sip` `pour` `stir` `laptop` `gaming` `write` `present` `think` `rub_eyes` `stretch` `check_watch` `take_medicine` `nod` `shake` `shake_head` `bow` `shame` `wipe` `eat` `fx` `hand` `clap` `raise_hand` `raise_hands` `akimbo` `shrug` `salam` `count` `fist` `thumbs_up` `gasp` `sigh` `dance` `react` `door_hang` `slap_bus` `badur_hang` `bus_hang` `bat_wings` `belly_laugh` `cover_face` `scratch_ear` `fidget` `hide_phone`
 - **Reactions (`react:a:<name>`):** `startle` `flinch` `eyes_down` `look_away` `lean_in` `gasp` `sigh` `freeze` `recoil`
 - **Expressions:** `neutral` `happy` `sad` `angry` `talking` `surprised` `crying` `smug` `wink` `worried` `sleepy` `scared` `laughing` `shy` `confused` `sick` `love` `shocked` `determined` `relieved` `annoyed` `excited` `cry` `smile` `possessed`
 - **Camera and light:** `cam_zoom_in` `cam_zoom_out` `cam_pan_left` `cam_pan_right` `cam_shake` `lamp_on` `lamp_off` `day_to_night` `steam_rise` `screen_glow` `page_flip` `door_open` `curtain_sway` `brake` `bus_depart`
@@ -167,6 +167,7 @@ Pictures of every pose, face, hand shape and walking style: `assets/motion_refer
 | `point:a>b` `present:a` `look:a>b` `turn:a>left` | point at / present open-palm / look at / face |
 | `count:a:3` `fist:a` `thumbs_up:a` `dance:a` `sigh:a` `gasp:a` | counts on the fingers (1–5), clenched fist, thumb up, dance until the beat ends (steps aside for room) |
 | `shame:a` | lowers the head in shame |
+| `belly_laugh:a` `cover_face:a` `scratch_ear:a` `fidget:a` `hide_phone:a` | belly laugh / cover face in shame / scratch ear sheepishly / nervous fidget / hide phone |
 | `clap:a` `raise_hand:a` `raise_hands:a` `akimbo:a` `shrug:a` `salam:a` | gestures |
 | `wave:a` `pray:a` `nod:a` `shake:a` (`shake_head:a`) `bow:a` `wipe:a` `eat:a` | gestures |
 | `think:a` `rub_eyes:a` `stretch:a` `check_watch:a` `take_medicine:a` | everyday & emotional actions |

@@ -662,6 +662,17 @@ function hairFront(o, R) {
     const td = `M ${r(xL * 0.8)} ${-R * 0.52} Q ${r(xL * 0.82)} ${-R * 1.16} ${r(tAp)} ${-R * 1.18} Q ${r(xR * 0.82)} ${-R * 1.16} ${r(xR * 0.8)} ${-R * 0.52} Q ${r(tAp)} ${-R * 0.66} ${r(xL * 0.8)} ${-R * 0.52} Z`;
     s += celShape(td, C.white, { sw: 3.6, light: L, shDepth: 10, rimW: 3.0, inner: path(`M ${r(xL * 0.76)} ${-R * 0.66} Q ${r(tAp)} ${-R * 0.8} ${r(xR * 0.76)} ${-R * 0.66}`, 'none', { sw: 1.3, op: 0.48 }) });
   }
+  if (hw === 'pagri') {
+    const pc = o.pagriColor ?? '#f8f5ea', pt = o.pagriTrim ?? '#d4af37';
+    const tAp = hCx * 0.28;
+    // Main voluminous wrapped turban crown (cleanly above ears, no sideburn bleed)
+    const pd = `M ${r(xL * 1.04)} ${-R * 0.38} C ${r(xL * 1.24)} ${-R * 0.94} ${r(xL * 0.74)} ${-R * 1.48} ${r(tAp)} ${-R * 1.44} C ${r(xR * 0.74)} ${-R * 1.48} ${r(xR * 1.24)} ${-R * 0.94} ${r(xR * 1.04)} ${-R * 0.38} Q ${r(tAp)} ${-R * 0.62} ${r(xL * 1.04)} ${-R * 0.38} Z`;
+    const folds = path(`M ${r(xL * 0.96)} ${-R * 0.58} Q ${r(tAp)} ${-R * 0.88} ${r(xR * 0.96)} ${-R * 0.58}`, 'none', { stroke: pt, sw: 3.4, op: 0.9 })
+      + path(`M ${r(xL * 0.92)} ${-R * 0.82} Q ${r(tAp - R * 0.12)} ${-R * 1.18} ${r(xR * 0.76)} ${-R * 1.02} M ${r(xL * 0.78)} ${-R * 1.04} Q ${r(tAp + R * 0.14)} ${-R * 1.32} ${r(xR * 0.94)} ${-R * 0.78}`, 'none', { sw: 2.1, op: 0.52 });
+    s += celShape(pd, pc, { sw: 3.6, light: L, shDepth: 12, rimW: 3.2, inner: folds });
+    // Inner tupi dome peek at top
+    s += celShape(`M ${r(xL * 0.44)} ${-R * 1.26} Q ${r(tAp)} ${-R * 1.56} ${r(xR * 0.44)} ${-R * 1.26} Q ${r(tAp)} ${-R * 1.36} ${r(xL * 0.44)} ${-R * 1.26} Z`, '#ffffff', { sw: 2.8, light: L, shDepth: 7, rimW: 2.2 });
+  }
   if (hw === 'headband') {
     const cid = uid('hb');
     const pid = uid('chk');
@@ -1328,6 +1339,11 @@ function characterBackSvg(o) {
       if (o.hair === 'curly') for (let i = 0; i < 7; i++) b += circ(-R * 0.6 + i * R * 0.2, R * 0.48 + Math.sin(i) * 2.5, R * 0.16, hc, { sw: 2.4 });
     }
     if (o.headwear === 'tupi') b += celShape(`M ${-R * 0.84} ${-R * 0.50} Q ${-R * 0.86} ${-R * 1.24} 0 ${-R * 1.26} Q ${R * 0.86} ${-R * 1.24} ${R * 0.84} ${-R * 0.50} Q 0 ${-R * 0.66} ${-R * 0.84} ${-R * 0.50} Z`, C.white, { sw: 3.5, light: Lt, shDepth: 9, rimW: 2.8 });
+    if (o.headwear === 'pagri') {
+      const pc = o.pagriColor ?? '#f8f5ea', pt = o.pagriTrim ?? '#d4af37';
+      b += celShape(`M ${-R * 1.05} ${-R * 0.14} C ${-R * 1.22} ${-R * 0.92} ${-R * 0.72} ${-R * 1.48} 0 ${-R * 1.44} C ${R * 0.72} ${-R * 1.48} ${R * 1.22} ${-R * 0.92} ${R * 1.05} ${-R * 0.14} Q 0 ${-R * 0.34} ${-R * 1.05} ${-R * 0.14} Z`, pc, { sw: 3.6, light: Lt, shDepth: 11, rimW: 3.0, inner: path(`M ${-R * 0.96} ${-R * 0.48} Q 0 ${-R * 0.70} ${R * 0.96} ${-R * 0.48}`, 'none', { stroke: pt, sw: 3.2, op: 0.88 }) + path(`M ${-R * 0.86} ${-R * 0.88} Q 0 ${-R * 1.16} ${R * 0.86} ${-R * 0.88}`, 'none', { sw: 2.0, op: 0.45 }) });
+      b += celShape(`M ${R * 0.14} ${-R * 0.28} Q ${R * 0.42} ${R * 0.18} ${R * 0.36} ${R * 0.62} L ${R * 0.08} ${R * 0.58} Q ${R * 0.12} ${R * 0.14} ${-R * 0.02} ${-R * 0.28} Z`, pc, { sw: 2.8, light: Lt, shDepth: 6, rimW: 1.8 });
+    }
     if (o.headwear === 'headband') {
       const pid = uid('bchk');
       b += `<defs><pattern id="${pid}" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#c9352b"/><rect x="0" y="0" width="3" height="9" fill="#f4efe3" opacity=".85"/><rect x="0" y="5" width="9" height="1.6" fill="#7e1d18" opacity=".6"/></pattern></defs>`;

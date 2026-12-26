@@ -1,7 +1,7 @@
 # Environment design (`engine/envs.js`)
 
 <!-- AUTO:counts -->
-224 location types · 235 props · 42 moving stage props · 114 animal species · 60 ready characters · 23 outfits
+225 location types · 235 props · 42 moving stage props · 114 animal species · 60 ready characters · 23 outfits
 <!-- /AUTO:counts -->
 
 **Choosing a place:** pick the type from the story (lists below), then look in [§9](#9-what-each-location-offers) whether it has the door or seat your acting needs.
@@ -252,7 +252,7 @@ All location types in `engine/envs.js` automatically render multi-layer flat-2D 
 
 **Ledges / Railings** (`hold_railing:a` IK-lock): `balcony` `rooftop_terrace`
 
-**`sit:a:chair`**: `minimal_bedroom` `dining_room` `balcony` `study_room` `kids_playroom` `modern_cafe` `fine_dining` `ice_cream_parlor` `food_court` `rooftop_restaurant` `local_hotel` `sidewalk_cafe` `conference_room` `boss_cabin` `coworking_space` `salon` `doctor_chamber` `bus_interior` `winter_pitha_hearth` `scammer_den` `personal_gaming_room` `personal_gaming_room_side` `interview_board_room` `bachelor_mess_room` `lively_restaurant`
+**`sit:a:chair`**: `minimal_bedroom` `dining_room` `balcony` `study_room` `kids_playroom` `modern_cafe` `fine_dining` `ice_cream_parlor` `food_court` `rooftop_restaurant` `local_hotel` `sidewalk_cafe` `conference_room` `boss_cabin` `coworking_space` `salon` `doctor_chamber` `bus_interior` `winter_pitha_hearth` `scammer_den` `personal_gaming_room` `personal_gaming_room_side` `interview_board_room` `bachelor_mess_room` `lively_restaurant` `waj_mahfil`
 
 **`sit:a:sofa`**: `modern_living_room` `guest_room` `fast_food` `office_lobby` `train_cabin` `living_city` `living_90s` `patra_dekha_drawing_room`
 
@@ -493,6 +493,7 @@ Plain `sit:a` uses a seat that is close by, otherwise a stool; `floor:a` sits on
 | `patra_dekha_drawing_room` | 1920 | in | yes | sofa | yes |
 | `bachelor_mess_room` | 1920 | in | yes | bed chair | yes |
 | `lively_restaurant` | 1920 | in |  | chair |  |
+| `waj_mahfil` | 3840 | out |  | chair |  |
 | `image` | 1920 | out |  |  |  |
 | `custom` | 1920 | out |  |  |  |
 <!-- /AUTO:table -->

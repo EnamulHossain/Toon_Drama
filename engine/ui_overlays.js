@@ -153,6 +153,7 @@ function baseSizeOf(t) {
     case 'seen_chat_pop': return [t.w ?? 490, t.h ?? 140];
     case 'fb_story_phone': return [t.w ?? 430, t.h ?? 590];
     case 'order_menu_pop': return [t.w ?? 560, t.h ?? 340];
+    case 'missed_call_clock': return [t.w ?? 680, t.h ?? 310];
     case 'bill_math_pop': return [t.w ?? 680, t.h ?? 290];
     case 'fare_popup': return [t.w ?? 460, t.h ?? 150];
     case 'siren': return [0, 0];
@@ -1246,6 +1247,56 @@ function renderTemplate(t, W, H, lt, T, dur, safeCtx) {
       break;
     }
 
+    case 'missed_call_clock': {
+      const hw = bw / 2, hh = bh / 2;
+      const vib = Math.sin(T * 48) * 4.5;
+      const vibRot = Math.sin(T * 52) * 3.2;
+      const pulse = 1 + 0.08 * Math.sin(T * 10);
+      // Drop shadow + dark comic card frame
+      let o = rect(-hw + 8, -hh + 10, bw, bh, '#090d16', { rx: 28, sw: 0, op: 0.42 });
+      o += rect(-hw, -hh, bw, bh, '#111827', { rx: 28, sw: 6, stroke: '#ffd166' });
+      // Left panel: Analog + Digital Clock showing 11:55 PM
+      const cxL = -hw + 160;
+      o += rect(-hw + 20, -hh + 20, 280, bh - 40, '#1e293b', { rx: 20, sw: 3, stroke: '#38bdf8' });
+      o += circ(cxL, -34, 62, '#fffdf5', { sw: 4.5, stroke: '#2b211b' });
+      o += circ(cxL, -34, 52, 'none', { sw: 1.5, stroke: '#cbd5e1' });
+      // Clock ticks + hands pointing to 11:55
+      for (let ti = 0; ti < 12; ti++) {
+        const ang = (ti * 30 - 90) * Math.PI / 180;
+        o += line(cxL + Math.cos(ang) * 44, -34 + Math.sin(ang) * 44, cxL + Math.cos(ang) * 52, -34 + Math.sin(ang) * 52, { stroke: '#334155', sw: ti % 3 === 0 ? 3 : 1.5 });
+      }
+      o += line(cxL, -34, cxL - 4, -64, { stroke: '#2b211b', sw: 5 }); // hour near 12
+      o += line(cxL, -34, cxL - 22, -74, { stroke: '#e63946', sw: 3.5 }); // minute at 11 (55)
+      o += circ(cxL, -34, 5, '#e63946', { sw: 1.5 });
+      o += rect(cxL - 108, 46, 216, 62, '#0f172a', { rx: 14, sw: 3, stroke: '#38bdf8' });
+      o += `<text x="${cxL}" y="90" text-anchor="middle" font-family="${MONO}" font-weight="900" font-size="38" fill="#38bdf8">${String(t.clock ?? '11:55 PM')}</text>`;
+
+      // Right panel: Vibrating Smartphone with "1 Missed Call" + vector phone + heart
+      const cxR = hw - 175;
+      o += rect(cxR - 145, -hh + 20, 290, bh - 40, '#27121b', { rx: 20, sw: 3, stroke: '#ff4d6d' });
+      // Vibration soundwave arcs around phone
+      const wOp = (0.45 + 0.5 * Math.abs(Math.sin(T * 14))).toFixed(2);
+      const phoneG = rect(-58, -94, 116, 188, '#1b2230', { rx: 18, sw: 4.5, stroke: '#f8fafc' })
+        + rect(-48, -76, 96, 150, '#fff1f2', { rx: 10, sw: 2, stroke: '#2b211b' })
+        + rect(-16, -85, 32, 5, '#64748b', { rx: 2.5, sw: 0 })
+        // Missed call red badge inside screen
+        + rect(-40, -66, 80, 52, '#e63946', { rx: 8, sw: 2, stroke: '#2b211b' })
+        // Vector phone handset icon
+        + path('M -24 -44 C -26 -52 -16 -54 -12 -48 L -9 -43 C -12 -39 -8 -34 -3 -32 L 2 -36 C 7 -34 8 -24 0 -22 C -12 -21 -23 -32 -24 -44 Z', '#ffffff', { sw: 1.5, stroke: '#2b211b' })
+        // Vector heart icon
+        + path('M 16 -48 C 12 -54 4 -50 6 -42 C 8 -36 16 -30 16 -30 C 16 -30 24 -36 26 -42 C 28 -50 20 -54 16 -48 Z', '#ffccd5', { sw: 1.5, stroke: '#2b211b' })
+        + `<text x="0" y="10" text-anchor="middle" font-family="'Hind Siliguri',sans-serif" font-weight="900" font-size="18" fill="#be123c">${String(t.callTitle ?? '1 Missed')}</text>`
+        + `<text x="0" y="34" text-anchor="middle" font-family="'Hind Siliguri',sans-serif" font-weight="900" font-size="20" fill="#be123c">${String(t.callSub ?? 'Call!')}</text>`
+        // Pulsing red call-ring icon at bottom of screen
+        + g(circ(0, 56, 11, '#e63946', { sw: 1.8, stroke: '#2b211b' }) + path('M -5 56 L 5 56 M 0 51 L 0 61', 'none', { stroke: '#fff', sw: 2.5 }), `scale(${pulse.toFixed(3)})`)
+        // Vibration arcs
+        + path('M -66 -46 Q -78 -20 -66 6 M -76 -56 Q -92 -20 -76 16', 'none', { stroke: '#ffd166', sw: 3.5, op: wOp })
+        + path('M 66 -46 Q 78 -20 66 6 M 76 -56 Q 92 -20 76 16', 'none', { stroke: '#ffd166', sw: 3.5, op: wOp });
+      o += g(phoneG, `translate(${(cxR + vib).toFixed(1)} 0) rotate(${vibRot.toFixed(2)})`);
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
     default: return { svg: '', box: null };
   }
   return { svg, box };
@@ -1265,6 +1316,6 @@ function drawOverlays(specs, W, H, lt, T, dur, safeCtx = {}) {
   return out;
 }
 
-const TEMPLATES = ['badge', 'meter', 'stamp', 'counter', 'converter', 'radar', 'chat_popup', 'card', 'sticker', 'alert_btn', 'avatar_box', 'symbol', 'siren', 'flashback_bubble', 'skill_pile', 'parachute_money', 'air_dinner', 'family_hearts', 'robot_shutdown', 'superman_stamp', 'biodata_card', 'globe_income_pop', 'wifi_road_bubble', 'bank_offline_pop', 'makeup_fuchka_receipt', 'extra_income_bribe', 'salary_math_split', 'lungi_recharge_bubble', 'clock_taka_pop', 'ear_hold_bubble', 'seen_chat_pop', 'fb_story_phone', 'order_menu_pop', 'bill_math_pop', 'fare_popup'];
+const TEMPLATES = ['badge', 'meter', 'stamp', 'counter', 'converter', 'radar', 'chat_popup', 'card', 'sticker', 'alert_btn', 'avatar_box', 'symbol', 'siren', 'flashback_bubble', 'skill_pile', 'parachute_money', 'air_dinner', 'family_hearts', 'robot_shutdown', 'superman_stamp', 'biodata_card', 'globe_income_pop', 'wifi_road_bubble', 'bank_offline_pop', 'makeup_fuchka_receipt', 'extra_income_bribe', 'salary_math_split', 'lungi_recharge_bubble', 'clock_taka_pop', 'ear_hold_bubble', 'seen_chat_pop', 'fb_story_phone', 'order_menu_pop', 'bill_math_pop', 'fare_popup', 'missed_call_clock'];
 
 module.exports = { drawOverlays, renderTemplate, resolveSpec, placeSafe, hackerAvatar, iconSvg, PRESETS, TEMPLATES };

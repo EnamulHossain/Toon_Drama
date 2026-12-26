@@ -230,7 +230,7 @@ function build(cfg) {
   const headX = (k, id, st) => st.x + (st.hx ?? 0) * unitOf(k, id, st);
   /** hands or body at work in this beat: a close-up then stays wide enough to show them */
   const CALM = new Set([...EXPRS, 'cry', 'smile', 'nod', 'shake', 'shake_head', 'bow', 'shame', 'sigh', 'gasp', 'think', 'wipe', 'rub_eyes', 'react', 'look', 'face', 'turn', 'fx', 'stand', 'stand_up', 'prop', 'wait', 'then']);
-  const HANDS = new Set(['point', 'pointing', 'wave', 'pray', 'phone', 'scroll_phone', 'read', 'cook', 'sew', 'sip', 'pour', 'stir', 'laptop', 'gaming', 'write', 'present', 'stretch', 'check_watch', 'take_medicine', 'eat', 'hand', 'clap', 'raise_hand', 'raise_hands', 'akimbo', 'shrug', 'salam', 'count', 'fist', 'thumbs_up', 'hold']);   // seen well enough from the waist up
+  const HANDS = new Set(['point', 'pointing', 'wave', 'pray', 'phone', 'scroll_phone', 'read', 'cook', 'sew', 'sip', 'pour', 'stir', 'laptop', 'gaming', 'write', 'present', 'stretch', 'check_watch', 'take_medicine', 'eat', 'hand', 'clap', 'raise_hand', 'raise_hands', 'akimbo', 'shrug', 'salam', 'count', 'fist', 'thumbs_up', 'hold', 'belly_laugh', 'cover_face', 'scratch_ear', 'fidget', 'hide_phone']);   // seen well enough from the waist up
   const busy = (b, id, whole = false) => [].concat(b.do ?? []).some(x => { const [v, who] = String(x).split(':'); return who && !CALM.has(v) && !(whole && HANDS.has(v)) && who.split(/[>,]/).includes(id); });
   /** whose shoulder an "ots" picture looks over: named, else the listener, else the nearest other person */
   const overOf = (b, st, one) => b.ots ?? b.listener ?? Object.keys(st).filter(i => i !== one && st[i].vis && !chars[i].__animal).sort((p, q) => Math.abs(st[p].x - st[one].x) - Math.abs(st[q].x - st[one].x))[0] ?? null;
@@ -1309,6 +1309,36 @@ function build(cfg) {
       if (x.type === 'akimbo') { ov.poseL = 'akimbo'; ov.poseR = 'akimbo'; }
       if (x.type === 'shrug') { const q = Math.sin(Math.PI * clamp((lt - (x.t0 ?? 0)) / 1.3)); ov.poseL = [12 + 22 * q, 8 + 72 * q]; ov.poseR = [12 + 22 * q, 8 + 72 * q]; ov.headTilt = 6 * q; }
       if (x.type === 'salam') { ov.poseR = [34, -152]; ov.handR = 'flat'; ov.headDy = 3; }
+      if (x.type === 'belly_laugh') {
+        const bnc = Math.abs(Math.sin(c.T * 11));
+        ov.expr = 'laughing';
+        ov.poseL = [38, -70 - 8 * bnc]; ov.poseR = [38, -70 - 8 * bnc];
+        ov.handL = 'flat'; ov.handR = 'flat';
+        ov.lean = -11 - 7 * bnc;
+        ov.headTilt = -12 - 6 * bnc;
+        ov.headDy = -4 + 5 * bnc;
+      }
+      if (x.type === 'cover_face') {
+        ov.poseL = [122, -118]; ov.poseR = [122, -118];
+        ov.handL = 'flat'; ov.handR = 'flat';
+        ov.headDy = 6; ov.lookY = 1; ov.lidAdd = 0.7;
+      }
+      if (x.type === 'scratch_ear') {
+        const scE = Math.sin(c.T * 12) * 7;
+        ov.poseR = [128, -144 + scE]; ov.handR = 'open_palm';
+        ov.poseL = [16, -24];
+        ov.headTilt = 8; ov.headDy = 4; ov.lookY = 0.6;
+      }
+      if (x.type === 'fidget') {
+        const sw = Math.sin(c.T * 6.5);
+        ov.lean = sw * 5; ov.headDx = sw * 3.5; ov.look = Math.sin(c.T * 4.2) * 0.75;
+        ov.poseL = [20, -34 + sw * 14]; ov.poseR = [20, -30 - sw * 14];
+      }
+      if (x.type === 'hide_phone') {
+        ov.poseR = [22, 16]; ov.handR = 'grip';
+        ov.propHand = 'R'; ov.propSvg = held('smartphone', { lit: false });
+        ov.poseL = [18, -28]; ov.headDy = 4; ov.look = -0.5; ov.lookY = 0.5;
+      }
       if (bf) { // blend with what the body was doing before
         for (const p of ['poseL', 'poseR']) if (ov[p] !== bf[p]) { const p0 = angOf(bf[p]), p1 = angOf(ov[p]); ov[p] = [p0[0] + (p1[0] - p0[0]) * ga, p0[1] + (p1[1] - p0[1]) * ga]; }
         for (const n of ['headDx', 'headDy', 'headTilt', 'lookY', 'lidAdd']) if (ov[n] !== undefined && ov[n] !== bf[n]) ov[n] = (bf[n] ?? 0) + (ov[n] - (bf[n] ?? 0)) * gw;
@@ -1333,11 +1363,11 @@ function build(cfg) {
       // NEVER leave a two-hand prop floating at the midpoint between raised hands (which lands on the face!).
       // Transfer cleanly to the free hand so it stays locked to a visible gripping hand.
       const actTypes = new Set(a.filter(x => (x.id === id || x.a === id || x.b === id) && lt >= (x.t0 ?? 0) && (x.t1 === undefined || lt <= x.t1)).map(x => x.type));
-      const bothFree = ['raise_hands', 'shrug', 'gasp', 'sigh', 'clap', 'akimbo', 'dance'].some(t => actTypes.has(t));
+      const bothFree = ['raise_hands', 'shrug', 'gasp', 'sigh', 'clap', 'akimbo', 'dance', 'belly_laugh', 'cover_face'].some(t => actTypes.has(t));
       const poseLNum = Array.isArray(ov.poseL) ? ov.poseL[0] : 0;
       const poseRNum = Array.isArray(ov.poseR) ? ov.poseR[0] : 0;
       const armsRaised = poseLNum > 90 || poseRNum > 90;
-      const rightGestures = ['point', 'pointing', 'wave', 'count', 'fist', 'thumbs_up', 'wipe', 'salam', 'phone', 'think', 'raise_hand'].some(t => actTypes.has(t));
+      const rightGestures = ['point', 'pointing', 'wave', 'count', 'fist', 'thumbs_up', 'wipe', 'salam', 'phone', 'think', 'raise_hand', 'scratch_ear'].some(t => actTypes.has(t));
       if (bothFree || armsRaised) {
         delete ov.handToL; delete ov.handToR; delete ov.handToN; delete ov.handToF;
         ov.propLock = undefined;
@@ -1504,7 +1534,7 @@ function build(cfg) {
         svg += ell(dx, baseFloor - 4 - dp * 9, (6 + dp * 7) * sc, (3.2 + dp * 3) * sc, '#d8c5a0', { stroke: 'none', op: +(0.32 * (1 - dp)).toFixed(2) });
       }
     }
-    if (s.floor || s.mat > 0.02) svg += g(ell(0, 14, 134, 16, '#2b211b', { stroke: 'none', op: 0.16 }) + rect(-120, -24, 240, 40, '#d9c38e', { sw: 2.6, rx: 4 }) + [...Array(10)].map((_, i) => line(-110 + i * 24, -22, -110 + i * 24, 14, { stroke: '#a88f58', sw: 1.4 })).join(''), `translate(${s.x} ${baseFloor + 4}) scale(${sc * ageScale})`, { op: s.mat !== undefined && s.mat < 1 ? +s.mat.toFixed(2) : undefined });
+    if ((s.floor || s.mat > 0.02) && !k.noFloorMat) svg += g(ell(0, 14, 134, 16, '#2b211b', { stroke: 'none', op: 0.16 }) + rect(-120, -24, 240, 40, '#d9c38e', { sw: 2.6, rx: 4 }) + [...Array(10)].map((_, i) => line(-110 + i * 24, -22, -110 + i * 24, 14, { stroke: '#a88f58', sw: 1.4 })).join(''), `translate(${s.x} ${baseFloor + 4}) scale(${sc * ageScale})`, { op: s.mat !== undefined && s.mat < 1 ? +s.mat.toFixed(2) : undefined });
     if ((s.sit || s.seat) && !s.floor && !s.seatOn && !(view === 'side' && s.carried)) svg += g(ell(0, 2, 62, 12, '#2b211b', { stroke: 'none', op: 0.18 }) + rect(-48, -78, 96, 14, '#8a5634', { rx: 3 }) + line(-40, -64, -40, -4, { stroke: '#5e3820', sw: 6 }) + line(40, -64, 40, -4, { stroke: '#5e3820', sw: 6 }), `translate(${s.x} ${baseFloor}) scale(${sc * ageScale})`);
     const lit = litOf(b), shV = LT.groundShadow(E.shadowVec(b.sc.time ?? locs[b.sc.location].time ?? 'day'), lit, s.x);
     const cLight = lit ? LT.charLight(lit, cx) : null;

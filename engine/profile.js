@@ -140,6 +140,11 @@ module.exports = ({ path, circ, ell, line, rect, g, uid, r, clamp, mixHex, celSh
       s += celShape('M 45 -22 C 46 -70 -58 -78 -58 -16 Q -8 -30 45 -22 Z', c, { sw: 3.6, light: L, shDepth: 11, rimW: 3.2 }) + celShape('M 40 -29 Q 72 -28 84 -15 Q 62 -13 40 -19 Z', c, { sw: 3.2, light: L, shDepth: 6, rimW: 2.2 });
     }
     if (hw === 'tupi') s += celShape('M 40 -33 Q 42 -68 -8 -69 Q -55 -68 -57 -25 Q -8 -42 40 -33 Z', C.white, { sw: 3.6, light: L, shDepth: 10, rimW: 3.0, inner: path('M 39 -41 Q -8 -51 -55 -34', 'none', { sw: 1.3, op: 0.48 }) });
+    if (hw === 'pagri') {
+      const pc = o.pagriColor ?? '#f8f5ea', pt = o.pagriTrim ?? '#d4af37';
+      s += celShape('M -46 -26 Q -56 12 -52 50 L -32 46 Q -34 10 -28 -26 Z', pc, { sw: 2.8, light: L, shDepth: 6, rimW: 1.8 });
+      s += celShape('M 48 -28 C 56 -72 -6 -94 -64 -58 C -72 -32 -66 -18 -58 -16 Q -6 -36 48 -28 Z', pc, { sw: 3.6, light: L, shDepth: 12, rimW: 3.0, inner: path('M 44 -42 Q -6 -58 -58 -32', 'none', { stroke: pt, sw: 3.2, op: 0.88 }) + path('M 32 -62 Q -10 -78 -54 -48', 'none', { sw: 2.0, op: 0.48 }) });
+    }
     if (hw === 'headband') {
       const p = uid('pc'), f = `url(#${p})`;
       const gm = mwG ? mwG.mid : sw * 0.5, gt = mwG ? mwG.tip : sw;
