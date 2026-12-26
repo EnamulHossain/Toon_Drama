@@ -54,7 +54,7 @@ node engine/make.js --design --play screenplay.json --out output   # -> output/d
 
 All outfits:
 <!-- AUTO:outfits -->
-`lungi_shirt` `lungi_ganji` `panjabi_lungi` `panjabi_pajama` `shirt_pants` `polo_pants` `waiter_apron` `tshirt_pants` `suit` `school_boy` `school_girl` `frock` `boy_kid` `saree` `salwar_kameez` `long_dress` `burqa` `thobe` `doctor` `police` `farmer` `imam` `baby_wrap`
+`lungi_shirt` `lungi_ganji` `panjabi_lungi` `panjabi_pajama` `shirt_pants` `polo_pants` `waiter_apron` `tshirt_pants` `argentina_jersey` `suit` `school_boy` `school_girl` `frock` `boy_kid` `saree` `salwar_kameez` `long_dress` `burqa` `thobe` `doctor` `police` `farmer` `imam` `baby_wrap`
 <!-- /AUTO:outfits -->
 
 ### Which `outfit.colors` keys each outfit uses

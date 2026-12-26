@@ -5797,42 +5797,101 @@ Object.assign(B, {
   // Bangladeshi Waj Mahfil Night Field + Raised Stage (3840px wide: Stage 240..1680, Field Crowd 1780..3660)
   waj_mahfil: (sp) => {
     const fl = 995, bw = 3840, stY = 785;
-    const PANJABI = ['#e63946', '#2a9d8f', '#1d3557', '#f4a261', '#f8f9fa', '#6d4c41', '#457b9d', '#e9c46a', '#52b788', '#9b2226'];
-    const TUPI = ['#ffffff', '#f8f9fa', '#e9d8a6', '#d8f3dc', '#caf0f8', '#fde4cf'];
-    const SKIN = ['#c88e64', '#b87c52', '#d49e74', '#a86e48'];
-    const drawCrowdPerson = (x, y, s, idx, reactMode, T, focusX = 2660, dim = false) => {
-      const pCol = PANJABI[idx % PANJABI.length], tCol = TUPI[(idx * 3) % TUPI.length], sk = SKIN[(idx * 7) % SKIN.length];
+    const PANJABI = ['#e63946', '#2a9d8f', '#1d3557', '#f4a261', '#f8f9fa', '#6d4c41', '#457b9d', '#e9c46a', '#52b788', '#9b2226', '#3d5a80', '#bc6c25'];
+    const PAJAMA = ['#f8fafc', '#e2e8f0', '#f1ece0', '#d8e2dc', '#cbd5e1'];
+    const KOTI = ['#1b263b', '#581845', '#1b4332', '#7f1d1d', '#3f3f46'];
+    const TUPI = ['#ffffff', '#f8f9fa', '#e9d8a6', '#d8f3dc', '#caf0f8', '#fde4cf', '#334155', '#7f1d1d'];
+    const SKIN = ['#c88e64', '#b87c52', '#d49e74', '#a86e48', '#e3ad78'];
+    const HAIR = ['#1f1a17', '#2c221e', '#4a3728', '#8d867e', '#cfc9bd'];
+    const drawCrowdPerson = (x, y, s, idx, reactMode, T, focusX = 2700, dim = false, o = {}) => {
+      const pCol = o.panjabi ?? PANJABI[idx % PANJABI.length];
+      const pjCol = o.pajama ?? PAJAMA[(idx * 5) % PAJAMA.length];
+      const tCol = o.tupi ?? TUPI[(idx * 3) % TUPI.length];
+      const sk = o.skin ?? SKIN[(idx * 7) % SKIN.length];
+      const hCol = HAIR[(idx * 11) % HAIR.length];
       const ph = idx * 0.73;
       const isLaugh = reactMode === 'laugh';
       const isHands = reactMode === 'hands_up' || reactMode === 'cheer_high';
       const isHigh = reactMode === 'cheer_high';
       const bounce = isHigh ? Math.abs(Math.sin(T * 10 + ph)) * 8 : isLaugh ? Math.abs(Math.sin(T * 12 + ph)) * 6 : Math.sin(T * 2 + ph) * 1.2;
       const tilt = isLaugh ? Math.sin(T * 11 + ph) * 5 : 0;
-      const lookDir = reactMode === 'look_youth' ? Math.sign(focusX - x) : -1;
-      let o = ell(0, 2, 22, 6, '#141a10', { stroke: 'none', op: 0.35 });
-      // Seated shoulders & panjabi torso
-      o += path('M -20 0 Q -24 -28 -14 -40 L 14 -40 Q 24 -28 20 0 Z', pCol, { sw: 2.2 });
-      o += path('M 0 -38 L 0 -14', 'none', { stroke: '#2b211b', sw: 1.4, op: 0.45 });
-      // Arms: resting or raised shouting "আছে!"
+      const lookDir = reactMode === 'look_youth' ? Math.sign(focusX - x) : (o.lookDir ?? -1);
+      const faceKind = idx % 4; // 0: round, 1: oval, 2: chubby, 3: jaw
+      const beardKind = o.beard ?? (idx % 5); // 0: none, 1: short black, 2: full black, 3: grey elder, 4: stubble
+      const hasGlasses = o.glasses ?? (idx % 7 === 2);
+      const hasKoti = o.koti ?? (idx % 6 === 1);
+      const hatKind = o.hatKind ?? (idx % 9 === 0 ? 'bare' : idx % 9 === 4 ? 'kufi' : idx % 9 === 7 ? 'cap' : 'tupi');
+
+      let out = ell(0, 4, 24, 7, '#141a10', { stroke: 'none', op: 0.35 });
+      // Folded pajama/lungi knees at bottom
+      out += ell(-12, 0, 14, 7, pjCol, { sw: 1.8 }) + ell(12, 0, 14, 7, pjCol, { sw: 1.8 });
+      // Seated shoulders & panjabi torso (with placket & optional koti/waistcoat)
+      out += path('M -21 -2 Q -25 -30 -15 -42 L 15 -42 Q 25 -30 21 -2 Z', pCol, { sw: 2.2 });
+      out += path('M 0 -40 L 0 -16', 'none', { stroke: '#2b211b', sw: 1.5, op: 0.55 });
+      if (hasKoti) {
+        const kc = KOTI[idx % KOTI.length];
+        out += path('M -15 -41 L -5 -41 L -3 -6 L -19 -6 Z M 15 -41 L 5 -41 L 3 -6 L 19 -6 Z', kc, { sw: 1.8 });
+      }
+      // Arms: resting on knees, chin-listening pose, or raised laughing/cheering
       if (isHands) {
         const wave = Math.sin(T * 13 + ph) * 4;
-        o += path(`M -16 -34 Q -26 -58 ${-18 + wave} -76`, 'none', { stroke: pCol, sw: 8.5, cap: 'round' })
+        out += path(`M -16 -34 Q -26 -58 ${-18 + wave} -76`, 'none', { stroke: pCol, sw: 8.5, cap: 'round' })
           + path(`M -16 -34 Q -26 -58 ${-18 + wave} -76`, 'none', { stroke: '#2b211b', sw: 2 })
           + circ(-18 + wave, -78, 5, sk, { sw: 1.8 });
         if (isHigh || idx % 2 === 0) {
-          o += path(`M 16 -34 Q 26 -58 ${18 - wave} -76`, 'none', { stroke: pCol, sw: 8.5, cap: 'round' })
+          out += path(`M 16 -34 Q 26 -58 ${18 - wave} -76`, 'none', { stroke: pCol, sw: 8.5, cap: 'round' })
             + path(`M 16 -34 Q 26 -58 ${18 - wave} -76`, 'none', { stroke: '#2b211b', sw: 2 })
             + circ(18 - wave, -78, 5, sk, { sw: 1.8 });
         }
+      } else if (idx % 5 === 3 && !isLaugh) {
+        // Thoughtful listener hand near chin/lap
+        out += path('M -16 -32 Q -22 -14 -8 -6', 'none', { stroke: pCol, sw: 7, cap: 'round' })
+          + path('M 16 -32 Q 20 -18 10 -34', 'none', { stroke: pCol, sw: 7, cap: 'round' })
+          + circ(8, -36, 4.2, sk, { sw: 1.5 });
+      } else {
+        out += path('M -17 -32 Q -20 -14 -10 -4 M 17 -32 Q 20 -14 10 -4', 'none', { stroke: pCol, sw: 6.5, cap: 'round' });
       }
-      // Head + tupi
+      // Varied Face Geometry
       const hx = lookDir * 2.5;
-      o += circ(hx, -52, 13, sk, { sw: 2.1 });
-      o += path(`M ${hx - 12} -57 Q ${hx} -74 ${hx + 12} -57 Q ${hx} -61 ${hx - 12} -57 Z`, tCol, { sw: 2 });
-      // Tiny expressive eyes / laughing mouth
-      o += circ(hx + lookDir * 3.5 - 3, -53, 1.5, '#2b211b', { stroke: 'none' }) + circ(hx + lookDir * 3.5 + 3, -53, 1.5, '#2b211b', { stroke: 'none' });
-      if (isLaugh || isHands) o += ell(hx + lookDir * 2, -45, 4.2, 3.2, '#4a1818', { sw: 1.2 });
-      return g(o, `translate(${x.toFixed(1)} ${(y - bounce).toFixed(1)}) scale(${s}) rotate(${tilt.toFixed(1)} 0 -30)`, dim ? { op: 0.78 } : undefined);
+      if (faceKind === 1) out += ell(hx, -54, 12, 15, sk, { sw: 2.1 });
+      else if (faceKind === 2) out += ell(hx, -53, 15, 13.5, sk, { sw: 2.1 });
+      else if (faceKind === 3) out += path(`M ${hx - 12} -64 Q ${hx} -69 ${hx + 12} -64 L ${hx + 11} -44 Q ${hx} -38 ${hx - 11} -44 Z`, sk, { sw: 2.1 });
+      else out += circ(hx, -53, 13.5, sk, { sw: 2.1 });
+
+      // Beards & Mustaches
+      if (beardKind === 1) out += path(`M ${hx - 10} -48 Q ${hx} -37 ${hx + 10} -48 Q ${hx} -42 ${hx - 10} -48 Z`, '#1f1a17', { sw: 1.4 });
+      else if (beardKind === 2) out += path(`M ${hx - 11} -49 Q ${hx} -31 ${hx + 11} -49 Q ${hx} -42 ${hx - 11} -49 Z`, '#1f1a17', { sw: 1.6 });
+      else if (beardKind === 3) out += path(`M ${hx - 11} -49 Q ${hx} -29 ${hx + 11} -49 Q ${hx} -42 ${hx - 11} -49 Z`, '#d6d3cd', { sw: 1.6 });
+      else if (beardKind === 4) out += path(`M ${hx - 9} -47 Q ${hx} -40 ${hx + 9} -47`, 'none', { stroke: '#4a3728', sw: 2.6, op: 0.45, cap: 'round' });
+
+      // Headwear (tupi, kufi, cap, or natural bare hair)
+      if (hatKind === 'bare') {
+        out += path(`M ${hx - 12} -58 Q ${hx} -74 ${hx + 12} -58 Q ${hx} -64 ${hx - 12} -58 Z`, hCol, { sw: 1.8 });
+      } else if (hatKind === 'kufi') {
+        out += path(`M ${hx - 13} -58 L ${hx - 11} -71 Q ${hx} -75 ${hx + 11} -71 L ${hx + 13} -58 Z`, tCol, { sw: 2 })
+          + line(hx - 11, -61, hx + 11, -61, { stroke: '#d4af37', sw: 2 });
+      } else if (hatKind === 'cap') {
+        out += path(`M ${hx - 13} -58 Q ${hx} -73 ${hx + 13} -58 Z`, tCol, { sw: 2 })
+          + path(`M ${hx + lookDir * 4} -58 L ${hx + lookDir * 19} -55`, 'none', { stroke: tCol, sw: 3.5, cap: 'round' });
+      } else {
+        out += path(`M ${hx - 12.5} -58 Q ${hx} -75 ${hx + 12.5} -58 Q ${hx} -62 ${hx - 12.5} -58 Z`, tCol, { sw: 2 });
+      }
+
+      // Expressive Eyes, Brows, Glasses & Laughing/Smiling Mouth
+      const ex = hx + lookDir * 3;
+      if (isLaugh) {
+        out += path(`M ${ex - 6} -54 Q ${ex - 3.5} -57 ${ex - 1} -54 M ${ex + 1} -54 Q ${ex + 3.5} -57 ${ex + 6} -54`, 'none', { stroke: '#2b211b', sw: 2, cap: 'round' });
+      } else {
+        out += circ(ex - 3.5, -54, 1.6, '#2b211b', { stroke: 'none' }) + circ(ex + 3.5, -54, 1.6, '#2b211b', { stroke: 'none' });
+      }
+      if (hasGlasses) {
+        out += circ(ex - 3.5, -54, 4.2, 'none', { stroke: '#2b211b', sw: 1.4 })
+          + circ(ex + 3.5, -54, 4.2, 'none', { stroke: '#2b211b', sw: 1.4 })
+          + line(ex - 0.5, -54, ex + 0.5, -54, { stroke: '#2b211b', sw: 1.2 });
+      }
+      if (isLaugh || isHands) out += ell(ex, -46, 4.6, 3.6, '#4a1818', { sw: 1.2 });
+      else if (idx % 3 === 0) out += path(`M ${ex - 3} -46 Q ${ex} -44 ${ex + 3} -46`, 'none', { stroke: '#2b211b', sw: 1.4, cap: 'round' });
+      return g(out, `translate(${x.toFixed(1)} ${(y - bounce).toFixed(1)}) scale(${s}) rotate(${tilt.toFixed(1)} 0 -30)`, dim ? { op: 0.78 } : undefined);
     };
     const micHorn = (x, y, dir = 1) => g(
       rect(-4, 0, 8, 92, '#7b5536', { sw: 2 })
@@ -5842,18 +5901,45 @@ Object.assign(B, {
       `translate(${x} ${y})`
     );
     const flowerGarland = (x1, x2, y, dip = 44) => {
-      let f = path(`M ${x1} ${y} Q ${(x1 + x2) / 2} ${y + dip} ${x2} ${y}`, 'none', { stroke: '#2d6a4f', sw: 5 });
+      let f = path(`M ${x1} ${y} Q ${(x1 + x2) / 2} ${y + dip} ${x2} ${y}`, 'none', { stroke: '#2d6a4f', sw: 5.5 });
       const cols = ['#ff9f1c', '#e63946', '#ffd166', '#ff4d6d'];
-      for (let i = 1; i < 16; i++) {
-        const t = i / 16, fx = x1 + (x2 - x1) * t, fy = y + Math.sin(t * Math.PI) * dip * 0.52;
-        f += circ(fx, fy, 7.5, cols[i % cols.length], { sw: 1.6 });
+      for (let i = 1; i < 18; i++) {
+        const t = i / 18, fx = x1 + (x2 - x1) * t, fy = y + Math.sin(t * Math.PI) * dip * 0.52;
+        f += circ(fx, fy, 8, cols[i % cols.length], { sw: 1.6 });
       }
       return f;
     };
+    // DSLR/Video Camera on Tripod + Shotgun Mic + LED Light (placed on stage side)
+    const videoCameraRig = (x, y, dir = 1, T = 0) => {
+      const recPulse = (0.45 + 0.55 * Math.abs(Math.sin(T * 5))).toFixed(2);
+      let cam = '';
+      // 3 Tripod Legs
+      cam += line(0, -108, -32, 0, { stroke: '#1e293b', sw: 5.5 })
+        + line(0, -108, 32, 0, { stroke: '#1e293b', sw: 5.5 })
+        + line(0, -108, 0, 6, { stroke: '#334155', sw: 5 })
+        + rect(-16, -116, 32, 12, '#475569', { rx: 3, sw: 2 });
+      // Camera Body + Telephoto Lens + Flip-out Screen + Shotgun Mic
+      const head = rect(-24, -152, 48, 34, '#111827', { rx: 5, sw: 2.5 })
+        + rect(dir > 0 ? 22 : -44, -147, 22, 22, '#334155', { rx: 3, sw: 2.2 })
+        + ell(dir > 0 ? 45 : -45, -136, 4, 11, '#38bdf8', { sw: 1.8 })
+        + rect(dir > 0 ? -42 : 20, -146, 18, 14, '#0ea5e9', { rx: 2, sw: 1.8 }) // flip LCD
+        + circ(-10, -143, 4, '#ef4444', { stroke: '#7f1d1d', sw: 1.2, op: recPulse }) // blinking REC light
+        + rect(-14, -166, 28, 10, '#334155', { rx: 4, sw: 1.8 }) // shotgun mic
+        + rect(dir > 0 ? 12 : -22, -167, 10, 12, '#475569', { rx: 3, sw: 1.5 });
+      return g(cam + head, `translate(${x} ${y})`);
+    };
+    // Tall Condenser / Boom Microphone Stand on Stage
+    const micStand = (x, y, dir = -1) => g(
+      ell(0, 0, 22, 6, '#1e293b', { sw: 2 })
+      + line(0, 0, 0, -148, { stroke: '#334155', sw: 4.5 })
+      + line(0, -145, dir * 34, -165, { stroke: '#475569', sw: 3.5 })
+      + ell(dir * 38, -167, 8, 5, '#dc2626', { sw: 1.8 }),
+      `translate(${x} ${y})`
+    );
     return {
       floor: fl, sc: 1.48, bw, walk: true, noFloorMat: true,
       slots: [960, 2660, 520, 1210],
-      zones: [{ id: 'stage', x: 240, x2: 1680, elev: 277, yOff: 0, kind: 'platform' }],
+      zones: [{ id: 'stage', x: 240, x2: 1680, elev: 238, yOff: 0, kind: 'platform' }],
       draw: (c) => {
         const T = c?.T ?? 0, es = c?.envState ?? {}, cr = es.crowdReact ?? 'listen';
         // Register Hujur's ornate chair anchor on the elevated stage
@@ -5905,43 +5991,78 @@ Object.assign(B, {
         }
 
         // ---------------- STAGE SIDE (x = 240..1680) ----------------
-        // Back Islamic Calligraphy & Floral Stage Banner (moved slightly higher so banner title sits cleanly above Hujur's pagri!)
-        s += rect(340, 195, 1240, 425, '#0b3b2e', { sw: 3.4, rx: 10 });
-        s += rect(358, 212, 1204, 392, 'none', { stroke: '#d4af37', sw: 3, rx: 8 });
-        // Central Mughal Arch + Crescent & Star Emblem
-        s += path('M 740 604 L 740 360 Q 740 250 960 225 Q 1180 250 1180 360 L 1180 604 Z', '#134e4a', { sw: 3, stroke: '#d4af37' });
-        s += path('M 946 258 A 22 22 0 1 0 974 286 A 17 17 0 1 1 946 258 Z', '#ffd166', { sw: 1.8 });
-        s += circ(972, 262, 4.5, '#ffd166', { stroke: 'none' });
-        // Decorative Arabic calligraphy-style ornamental strokes + Bangla Mahfil Title above Hujur's head
-        s += path('M 840 318 Q 900 292 960 318 Q 1020 292 1080 318', 'none', { stroke: '#ffd166', sw: 4.0, cap: 'round' });
-        s += rect(630, 336, 660, 52, '#7f1d1d', { rx: 26, sw: 2.6, stroke: '#ffd166' });
-        s += text(960, 372, 'বার্ষিক ওয়াজ ও দোয়ার মাহফিল', { size: 28, fill: '#ffd166' });
-        // Side ornamental arches & floral garlands
+        // Back Islamic Calligraphy & Floral Stage Banner
+        s += rect(340, 195, 1240, 445, '#093429', { sw: 3.4, rx: 12 });
+        s += rect(356, 210, 1208, 414, 'none', { stroke: '#d4af37', sw: 3.2, rx: 8 });
+        // Rich Velvet Stage Curtain Wings + Golden Ties on left & right of banner
+        for (const [cx0, d] of [[340, 1], [1580, -1]]) {
+          s += path(`M ${cx0} 195 L ${cx0 + d * 88} 195 Q ${cx0 + d * 64} 420 ${cx0 + d * 94} 640 L ${cx0} 640 Z`, '#7f1d1d', { sw: 2.8 });
+          s += path(`M ${cx0 + d * 24} 210 Q ${cx0 + d * 50} 410 ${cx0 + d * 34} 635`, 'none', { stroke: '#450a0a', sw: 3, op: 0.5 });
+        }
+        // Central Mughal Arch + Golden Filigree Pillars + Crescent & Star Emblem
+        for (const px of [726, 1194]) {
+          s += rect(px - 10, 340, 20, 270, '#b45309', { sw: 2.2, stroke: '#ffd166' });
+          s += circ(px, 336, 13, '#d4af37', { sw: 2.2 });
+        }
+        s += path('M 738 614 L 738 354 Q 738 242 960 218 Q 1182 242 1182 354 L 1182 614 Z', '#134e4a', { sw: 3.2, stroke: '#ffd166' });
+        s += path('M 754 606 L 754 360 Q 754 260 960 236 Q 1166 260 1166 360 L 1166 606 Z', 'none', { sw: 1.8, stroke: '#d4af37', op: 0.7 });
+        s += path('M 946 254 A 22 22 0 1 0 974 282 A 17 17 0 1 1 946 254 Z', '#ffd166', { sw: 1.8 });
+        s += circ(972, 258, 4.5, '#ffd166', { stroke: 'none' });
+        // Warm Golden Stage Spotlights & Hanging Chandeliers
+        for (const lx of [530, 960, 1390]) {
+          s += softGlow(lx, 250, 140, '#ffe8a3', 0.42, { mid: '#fbbf24' });
+          s += line(lx, 195, lx, 224, { stroke: '#d4af37', sw: 2.8 });
+          s += path(`M ${lx - 18} 238 L ${lx + 18} 238 L ${lx + 10} 222 L ${lx - 10} 222 Z`, '#ffd166', { sw: 2 });
+        }
+        // Decorative Arabic calligraphy-style ornamental strokes + Bangla Mahfil Title
+        s += path('M 840 314 Q 900 288 960 314 Q 1020 288 1080 314', 'none', { stroke: '#ffd166', sw: 4.0, cap: 'round' });
+        s += rect(650, 332, 620, 56, '#7f1d1d', { rx: 28, sw: 3, stroke: '#ffd166' });
+        s += text(960, 370, 'বার্ষিক ওয়াজ মাহফিল', { size: 32, fill: '#ffd166' });
+        // Side ornamental arches & layered floral garlands
         for (const ax of [520, 1400]) {
-          s += path(`M ${ax - 110} 604 L ${ax - 110} 410 Q ${ax} 330 ${ax + 110} 410 L ${ax + 110} 604 Z`, '#0f4c3a', { sw: 2.4, stroke: '#d4af37' });
+          s += path(`M ${ax - 105} 614 L ${ax - 105} 410 Q ${ax} 330 ${ax + 105} 410 L ${ax + 105} 614 Z`, '#0f4c3a', { sw: 2.4, stroke: '#d4af37' });
         }
         s += flowerGarland(350, 960, 212, 34) + flowerGarland(960, 1570, 212, 34);
+        s += flowerGarland(415, 725, 390, 26) + flowerGarland(1195, 1505, 390, 26);
 
         // Raised Stage Platform (floor surface at y = stY = 785)
         s += rect(220, stY - 22, 1480, 46, '#b91c1c', { sw: 3 }); // red carpet top deck
-        s += rect(220, stY - 22, 1480, 10, '#d4af37', { stroke: 'none', op: 0.72 });
+        s += rect(220, stY - 22, 1480, 10, '#ffd166', { stroke: 'none', op: 0.78 });
         s += rect(232, stY + 24, 1456, 195, '#7f1d1d', { sw: 3 }); // stage front pleated fascia
         for (let fx = 280; fx < 1660; fx += 90) s += line(fx, stY + 26, fx, stY + 216, { stroke: '#450a0a', sw: 2.4, op: 0.5 });
+        // Warm Stage Front Uplights along the fascia
+        for (const ux of [520, 740, 960, 1180, 1400]) {
+          s += softGlow(ux, stY + 26, 60, '#fde68a', 0.35, { mid: '#f59e0b' });
+        }
         // White Chador / Gaddi on left & right of Hujur's chair + maroon bolster pillows (তাকিয়া)
         s += rect(415, stY - 32, 415, 38, '#f8fafc', { rx: 12, sw: 2.8 });
         s += rect(1090, stY - 32, 415, 38, '#f8fafc', { rx: 12, sw: 2.8 });
         s += ell(445, stY - 38, 42, 18, '#991b1b', { sw: 2.4 }) + ell(1475, stY - 38, 42, 18, '#991b1b', { sw: 2.4 });
 
+        // Seated Guests/Organizers Behind & Beside Hujur on the Stage Gaddi (leaving x=960 chair & x=1295 reax clear!)
+        const stageSitters = [
+          { x: 640, y: stY - 22, s: 2.28, idx: 4, panjabi: '#f8f9fa', tupi: '#ffffff', beard: 3, glasses: true, hatKind: 'tupi', lookDir: 1 },
+          { x: 765, y: stY - 22, s: 2.24, idx: 9, panjabi: '#e9d8a6', tupi: '#d4af37', beard: 2, glasses: false, hatKind: 'kufi', lookDir: 1 },
+          { x: 1410, y: stY - 22, s: 2.24, idx: 14, panjabi: '#457b9d', tupi: '#ffffff', beard: 1, glasses: false, hatKind: 'tupi', lookDir: -1 },
+          { x: 1525, y: stY - 22, s: 2.28, idx: 21, panjabi: '#6d4c41', tupi: '#f8f9fa', beard: 3, glasses: true, hatKind: 'tupi', lookDir: -1 },
+        ];
+        for (const stp of stageSitters) {
+          s += drawCrowdPerson(stp.x, stp.y, stp.s, stp.idx, cr, T, 960, false, stp);
+        }
+
+        // Video Camera on Tripod (left side of stage beside dais, x=798) + Boom Mic Stand (right side, x=1385) — 100% visible in 9:16 stage shots!
+        s += g(videoCameraRig(0, 0, 1, T), `translate(798 ${stY + 24}) scale(1.08)`);
+        s += g(micStand(0, 0, -1), `translate(1385 ${stY - 6}) scale(1.12)`);
+
         // Hujur's Ornate Carved Wooden Chair at x = 960, sitting on stage (y = stY = 785)
-        s += shadowEll(960, stY + 4, 78, 12, 0.28);
-        // Back legs & front legs
+        s += shadowEll(960, stY + 4, 82, 13, 0.3);
         s += rect(904, stY - 68, 14, 70, '#5c3317', { sw: 2.4 }) + rect(1002, stY - 68, 14, 70, '#5c3317', { sw: 2.4 });
         // Tall carved royal backrest rising behind Hujur
-        s += path('M 896 718 L 896 510 Q 960 442 1024 510 L 1024 718 Z', '#6d3b1a', { sw: 3.2 });
-        s += path('M 910 710 L 910 520 Q 960 462 1010 520 L 1010 710 Z', '#991b1b', { sw: 2.4, stroke: '#d4af37' });
-        s += circ(960, 486, 11, '#d4af37', { sw: 2.2 });
+        s += path('M 894 718 L 894 506 Q 960 434 1026 506 L 1026 718 Z', '#6d3b1a', { sw: 3.2 });
+        s += path('M 908 710 L 908 518 Q 960 456 1012 518 L 1012 710 Z', '#991b1b', { sw: 2.4, stroke: '#ffd166' });
+        s += circ(960, 482, 12, '#ffd166', { sw: 2.2 });
         // Armrests & seat cushion
-        s += rect(888, stY - 102, 24, 34, '#7c441e', { rx: 6, sw: 2.4 }) + rect(1008, stY - 102, 24, 34, '#7c441e', { rx: 6, sw: 2.4 });
+        s += rect(886, stY - 102, 24, 34, '#7c441e', { rx: 6, sw: 2.4 }) + rect(1010, stY - 102, 24, 34, '#7c441e', { rx: 6, sw: 2.4 });
         s += rect(898, stY - 76, 124, 22, '#b91c1c', { rx: 6, sw: 2.6 });
 
         // ---------------- FIELD & CROWD SIDE (x = 1760..3680) ----------------
@@ -5972,48 +6093,56 @@ Object.assign(B, {
       fg: (c) => {
         const T = c?.T ?? 0, es = c?.envState ?? {}, cr = es.crowdReact ?? 'listen';
         let f = '';
-        // 1. Stage Foreground: Wooden Dais + 4 Microphones + Water Jug & Glass in front of Hujur (x = 960)
+        // 1. Stage Foreground: Carved Wooden Dais + 7 Microphones + Sound Box + Water Jug & Glass in front of Hujur (x = 960)
         const dTop = stY - 72; // y = 713 (waist height of seated Hujur — leaves face & raised arms clean!)
-        f += rect(860, dTop + 12, 200, 96, '#5c3317', { sw: 2.8, rx: 4 });
-        f += rect(848, dTop, 224, 18, '#7c441e', { sw: 2.8, rx: 4 });
-        f += path(`M 910 ${dTop + 2} L 1010 ${dTop + 2} L 1002 ${dTop + 78} L 960 ${dTop + 94} L 918 ${dTop + 78} Z`, '#1b4332', { sw: 2.2, stroke: '#d4af37' });
-        // 4 Gooseneck Microphones (2 left, 2 right of center, with black & red foam heads)
+        f += rect(842, dTop + 14, 236, 98, '#5c3317', { sw: 2.8, rx: 5 });
+        f += rect(830, dTop, 260, 18, '#7c441e', { sw: 2.8, rx: 4 });
+        f += path(`M 906 ${dTop + 2} L 1014 ${dTop + 2} L 1005 ${dTop + 82} L 960 ${dTop + 98} L 915 ${dTop + 82} Z`, '#1b4332', { sw: 2.2, stroke: '#ffd166' });
+        // 7 Gooseneck & Stand Microphones (varied heights, angles, foam colors)
         const mics = [
-          [894, -18, '#dc2626'],
-          [922, -8, '#1e293b'],
-          [998, 8, '#1e293b'],
-          [1026, 18, '#dc2626'],
+          [872, -22, '#1e293b', 56],
+          [894, -14, '#dc2626', 64],
+          [918, -6, '#1e293b', 70],
+          [944, -2, '#0284c7', 60],
+          [978, 3, '#1e293b', 62],
+          [1004, 10, '#dc2626', 68],
+          [1030, 18, '#1e293b', 58],
         ];
-        for (const [mx, tiltX, foam] of mics) {
-          f += rect(mx - 8, dTop - 6, 16, 7, '#334155', { rx: 2, sw: 1.6 });
-          f += path(`M ${mx} ${dTop - 6} Q ${mx + tiltX * 0.4} ${dTop - 36} ${mx + tiltX} ${dTop - 64}`, 'none', { stroke: '#1f2937', sw: 3.4 });
-          f += ell(mx + tiltX, dTop - 69, 7, 10, foam, { sw: 2 });
+        for (const [mx, tiltX, foam, hM] of mics) {
+          f += rect(mx - 7, dTop - 6, 14, 7, '#334155', { rx: 2, sw: 1.5 });
+          f += path(`M ${mx} ${dTop - 6} Q ${mx + tiltX * 0.4} ${dTop - hM * 0.56} ${mx + tiltX} ${dTop - hM}`, 'none', { stroke: '#1f2937', sw: 3.2 });
+          f += ell(mx + tiltX, dTop - hM - 5, 6.5, 9.5, foam, { sw: 1.8 });
         }
         // Water Jug & Glass on the dais edges
-        f += g(PROPS.water_jug(), `translate(876 ${dTop - 4}) scale(0.72)`);
-        f += g(PROPS.glass(), `translate(1046 ${dTop - 4}) scale(0.76)`);
+        f += g(PROPS.water_jug(), `translate(852 ${dTop - 4}) scale(0.70)`);
+        f += g(PROPS.glass(), `translate(1062 ${dTop - 4}) scale(0.74)`);
 
-        // 2. Stage Bottom Audience Silhouettes (y = 1020..1420 for 9:16 framing below stage)
-        for (let sx = 240, si = 0; sx < 1660; sx += 110, si++) {
-          const bnc = cr === 'laugh' ? Math.abs(Math.sin(T * 12 + si)) * 7 : (cr === 'hands_up' || cr === 'cheer_high') ? Math.abs(Math.sin(T * 10 + si)) * 6 : 0;
-          const pC = PANJABI[(si + 2) % PANJABI.length], tC = TUPI[si % TUPI.length];
-          let a = path('M -38 110 Q -42 38 -20 22 L 20 22 Q 42 38 38 110 Z', pC, { sw: 2.6 });
-          a += circ(0, 0, 21, '#2a1e18', { sw: 2.4 });
-          a += path('M -18 -8 Q 0 -30 18 -8 Q 0 -14 -18 -8 Z', tC, { sw: 2.2 });
-          if (cr === 'hands_up' || cr === 'cheer_high') {
-            a += path('M -24 30 Q -36 -8 -26 -38', 'none', { stroke: pC, sw: 11, cap: 'round' });
-          }
-          a += rect(-44, -36, 88, 150, '#070b14', { stroke: 'none', op: 0.34 });
-          f += g(a, `translate(${sx} ${(1125 + (si % 2) * 32 - bnc).toFixed(1)})`);
+        // 2. 4 Well-Lit Seated Listeners Directly in Front of Hujur's Chair/Stage (above bottom subtitle zone)
+        f += rect(180, 1004, 1560, 440, '#162c48', { stroke: 'none' });
+        for (let my = 1045; my < 1420; my += 56) {
+          f += line(180, my, 1740, my, { stroke: my % 112 === 0 ? '#b91c1c' : '#e9c46a', sw: 4, op: 0.4 });
+        }
+        const frontFour = [
+          { x: 805, y: 1072, s: 1.88, idx: 2, panjabi: '#2a9d8f', tupi: '#ffffff', beard: 1, hatKind: 'tupi', lookDir: 1 },
+          { x: 940, y: 1082, s: 1.90, idx: 6, panjabi: '#e9c46a', tupi: '#d8f3dc', beard: 0, glasses: true, hatKind: 'kufi', lookDir: 1 },
+          { x: 1100, y: 1082, s: 1.90, idx: 12, panjabi: '#457b9d', tupi: '#ffffff', beard: 3, hatKind: 'tupi', lookDir: -1 },
+          { x: 1240, y: 1072, s: 1.88, idx: 17, panjabi: '#e63946', tupi: '#e9d8a6', beard: 2, hatKind: 'tupi', lookDir: -1 },
+        ];
+        for (const fp of frontFour) {
+          f += drawCrowdPerson(fp.x, fp.y, fp.s, fp.idx, cr, T, 960, false, fp);
+        }
+        // Lower foreground crowd beneath the front 4 for deep 9:16 vertical shots
+        for (let sx = 240, si = 0; sx < 1660; sx += 175, si++) {
+          f += drawCrowdPerson(sx, 1365 + (si % 2) * 28, 2.25, si + 31, cr, T, 960, true);
         }
 
         // 3. Field Foreground Audience Rows (y = 1130..1420, safely below Youth's feet at y = 995)
         f += rect(1700, 1070, 2040, 420, '#162c48', { stroke: 'none' });
         for (let fx = 1860, fi = 0; fx < 3580; fx += 108, fi++) {
-          f += drawCrowdPerson(fx + (fi % 2) * 14, 1145 + (fi % 2) * 18, 1.18, fi + 41, cr, T, 2660, false);
+          f += drawCrowdPerson(fx + (fi % 2) * 14, 1145 + (fi % 2) * 18, 1.18, fi + 41, cr, T, 2700, false);
         }
         for (let fx = 1830, fi = 0; fx < 3620; fx += 126, fi++) {
-          f += drawCrowdPerson(fx, 1300 + (fi % 2) * 20, 1.32, fi + 53, cr, T, 2660, true);
+          f += drawCrowdPerson(fx, 1300 + (fi % 2) * 20, 1.32, fi + 53, cr, T, 2700, true);
         }
         return f;
       },

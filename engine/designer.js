@@ -41,6 +41,7 @@ const OUTFIT = {
   polo_pants:      (c) => ({ top: col(c.top, '#e9c46a'), sleeve: col(c.top, '#e9c46a'), sleeveShort: true, topDetail: 'collar', collar: col(c.accent, '#e76f51'), bottom: 'pajama', pajama: col(c.bottom, '#264653') }),
   waiter_apron:    (c) => ({ top: col(c.top, '#ffffff'), sleeve: col(c.top, '#ffffff'), topDetail: 'collar', apron: col(c.accent, '#1a1a1a'), bottom: 'pajama', pajama: col(c.bottom, '#1a1a1a') }),
   tshirt_pants:    (c) => ({ top: col(c.top, '#d0563a'), sleeve: col(c.top, '#d0563a'), sleeveShort: true, bottom: 'pajama', pajama: col(c.bottom, '#3d5e8c') }),
+  argentina_jersey:(c) => ({ top: '#f8fafc', sleeve: '#74acdf', sleeveShort: true, topDetail: 'argentina_jersey', jerseyNum: c.number ?? '10', bottom: 'pajama', pajama: col(c.bottom, '#1e293b') }),
   suit:            (c) => ({ top: '#f4f4f0', sleeve: col(c.top, '#3b404c'), vest: col(c.top, '#3b404c'), tie: col(c.accent, '#2c3e66'), collar: '#ffffff', bottom: 'pajama', pajama: col(c.bottom ?? c.top, '#3b404c') }),
   school_boy:      (c) => ({ top: col(c.top, '#f4f4f0'), sleeve: col(c.top, '#f4f4f0'), sleeveShort: true, topDetail: 'collar', bottom: 'shorts', shorts: col(c.bottom, '#2c3e66') }),
   school_girl:     (c) => ({ top: col(c.top, '#f6f3ec'), sleeve: col(c.top, '#f6f3ec'), topLen: 40, flare: 10, topDetail: 'sash', sash: col(c.accent, '#30508a'), bottom: 'pajama', pajama: col(c.bottom, '#f6f3ec') }),

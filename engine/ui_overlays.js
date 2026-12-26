@@ -156,6 +156,9 @@ function baseSizeOf(t) {
     case 'missed_call_clock': return [t.w ?? 680, t.h ?? 310];
     case 'bill_math_pop': return [t.w ?? 680, t.h ?? 290];
     case 'fare_popup': return [t.w ?? 460, t.h ?? 150];
+    case 'koy_ki_pop': return [t.w ?? 460, t.h ?? 140];
+    case 'messi_gf_pop': return [t.w ?? 520, t.h ?? 330];
+    case 'three_kids_pop': return [t.w ?? 540, t.h ?? 330];
     case 'siren': return [0, 0];
     default: return [0, 0];
   }
@@ -1297,6 +1300,124 @@ function renderTemplate(t, W, H, lt, T, dur, safeCtx) {
       break;
     }
 
+    case 'koy_ki_pop': {
+      const hw = bw / 2, hh = bh / 2;
+      const jit = lt - at < 0.45 ? Math.sin((lt - at) * 44) * 3.5 : Math.sin(T * 12) * 1.2;
+      // Energetic comic starburst backdrop
+      let pts = '';
+      for (let i = 0; i < 16; i++) {
+        const ang = (i * Math.PI) / 8;
+        const rx = i % 2 === 0 ? hw + 14 : hw - 14;
+        const ry = i % 2 === 0 ? hh + 12 : hh - 10;
+        pts += `${i === 0 ? 'M' : 'L'} ${(Math.cos(ang) * rx).toFixed(1)} ${(Math.sin(ang) * ry).toFixed(1)} `;
+      }
+      let o = path(pts + 'Z', '#ffd166', { sw: 5, stroke: INK });
+      o += rect(-hw + 18, -hh + 18, bw - 36, bh - 36, '#fffdf5', { rx: 24, sw: 3.5, stroke: INK });
+      // Pure-vector shocked face icon on left
+      const fx = -hw + 82;
+      o += circ(fx, 0, 38, '#ffb703', { sw: 3.5, stroke: INK });
+      o += circ(fx - 13, -8, 8, '#ffffff', { sw: 2.2, stroke: INK }) + circ(fx + 13, -8, 8, '#ffffff', { sw: 2.2, stroke: INK });
+      o += circ(fx - 13, -8, 3.2, INK, { stroke: 'none' }) + circ(fx + 13, -8, 3.2, INK, { stroke: 'none' });
+      o += path(`M ${fx - 20} -22 Q ${fx - 13} -28 ${fx - 6} -22 M ${fx + 6} -22 Q ${fx + 13} -28 ${fx + 20} -22`, 'none', { stroke: INK, sw: 2.6, cap: 'round' });
+      o += ell(fx, 14, 9, 13, '#7f1d1d', { sw: 2.4, stroke: INK });
+      // Sweat drop
+      o += path(`M ${fx + 28} -24 Q ${fx + 36} -12 ${fx + 28} -6 Q ${fx + 20} -12 ${fx + 28} -24 Z`, '#38bdf8', { sw: 2, stroke: INK });
+      // Bold Bangla meme text
+      o += text(36, 16, String(t.text ?? 'কয় কী?!'), { size: 54, fill: '#d62828', stroke: INK, sw: 2.5 });
+      svg = g(o, `translate(${(x + jit).toFixed(1)} ${y}) scale(${(ps * sc).toFixed(3)}) rotate(${(jit * 0.6).toFixed(2)})`, { op });
+      break;
+    }
+
+    case 'messi_gf_pop': {
+      const hw = bw / 2, hh = bh / 2;
+      const sway = Math.sin(T * 4.5) * 4;
+      const heartBob = Math.sin(T * 6) * 6;
+      let o = rect(-hw + 8, -hh + 10, bw, bh, '#0f172a', { rx: 32, sw: 0, op: 0.32 });
+      o += rect(-hw, -hh, bw, bh, '#fffdf7', { rx: 32, sw: 6, stroke: INK });
+      // Thought bubble circles at bottom-left
+      o += circ(-hw + 42, hh + 18, 12, '#fffdf7', { sw: 4, stroke: INK });
+      o += circ(-hw + 16, hh + 40, 7, '#fffdf7', { sw: 3.5, stroke: INK });
+      // Top pill header
+      o += rect(-hw + 22, -hh + 16, bw - 44, 44, '#023e8a', { rx: 16, sw: 3, stroke: INK });
+      o += text(0, -hh + 46, String(t.title ?? 'গার্লফ্রেন্ড নিয়ে ঘোরাঘুরি!'), { size: 24, fill: '#ffd166' });
+      // Cartoon scene inside card: park/street ground + Messi (#10) + Girlfriend holding hands
+      o += rect(-hw + 22, -hh + 70, bw - 44, bh - 92, '#e0f2fe', { rx: 18, sw: 3, stroke: INK });
+      o += rect(-hw + 22, hh - 74, bw - 44, 52, '#bbf7d0', { rx: 10, sw: 2, stroke: INK });
+      // Cartoon Footballer (Messi #10 with sunglasses)
+      const mx = -72, my = 48;
+      o += path(`M ${mx - 16} ${my} L ${mx - 18} ${my + 42} M ${mx + 14} ${my} L ${mx + 16} ${my + 42}`, 'none', { stroke: '#1e293b', sw: 11, cap: 'round' });
+      o += rect(mx - 24, my - 64, 48, 68, '#ffffff', { rx: 10, sw: 3.2, stroke: INK });
+      o += rect(mx - 18, my - 62, 10, 64, '#74acdf', { stroke: 'none' }) + rect(mx + 8, my - 62, 10, 64, '#74acdf', { stroke: 'none' });
+      o += rect(mx - 24, my - 64, 48, 68, 'none', { rx: 10, sw: 3.2, stroke: INK });
+      o += text(mx, my - 22, '10', { size: 24, fill: '#111827' });
+      // Messi head + beard + cool sunglasses
+      o += circ(mx, my - 90, 24, '#f0c38e', { sw: 3, stroke: INK });
+      o += path(`M ${mx - 22} ${my - 98} Q ${mx} ${my - 124} ${mx + 22} ${my - 98} Z`, '#3d2a1e', { sw: 2.5, stroke: INK });
+      o += path(`M ${mx - 18} ${my - 76} Q ${mx} ${my - 60} ${mx + 18} ${my - 76}`, 'none', { stroke: '#3d2a1e', sw: 6, cap: 'round' });
+      o += rect(mx - 19, my - 96, 16, 11, '#111827', { rx: 3, sw: 2 }) + rect(mx + 3, my - 96, 16, 11, '#111827', { rx: 3, sw: 2 }) + line(mx - 3, my - 92, mx + 3, my - 92, { stroke: '#111827', sw: 2.5 });
+      o += path(`M ${mx - 7} ${my - 78} Q ${mx} ${my - 72} ${mx + 8} ${my - 78}`, 'none', { stroke: '#ffffff', sw: 2.5, cap: 'round' });
+      // Cartoon Girlfriend holding hand
+      const gx = 68, gy = 48;
+      o += path(`M ${gx - 12} ${gy + 6} L ${gx - 12} ${gy + 42} M ${gx + 12} ${gy + 6} L ${gx + 12} ${gy + 42}`, 'none', { stroke: '#f0c38e', sw: 8, cap: 'round' });
+      o += path(`M ${gx - 20} ${gy - 58} L ${gx + 20} ${gy - 58} L ${gx + 34} ${gy + 12} L ${gx - 34} ${gy + 12} Z`, '#e63946', { sw: 3.2, stroke: INK });
+      o += circ(gx, gy - 84, 22, '#f4caa0', { sw: 3, stroke: INK });
+      o += path(`M ${gx - 24} ${gy - 78} Q ${gx - 26} ${gy - 114} ${gx} ${gy - 112} Q ${gx + 26} ${gy - 114} ${gx + 28} ${gy - 52} Q ${gx + 20} ${gy - 78} ${gx + 12} ${gy - 94} Q ${gx} ${gy - 98} ${gx - 24} ${gy - 78} Z`, '#2b1f18', { sw: 2.6, stroke: INK });
+      o += circ(gx - 7, gy - 84, 2.5, INK, { stroke: 'none' }) + circ(gx + 7, gy - 84, 2.5, INK, { stroke: 'none' });
+      o += path(`M ${gx - 6} ${gy - 74} Q ${gx} ${gy - 69} ${gx + 6} ${gy - 74}`, 'none', { stroke: '#b91c1c', sw: 2.5, cap: 'round' });
+      // Joined hands between Messi & Girlfriend + football at feet
+      o += path(`M ${mx + 24} ${my - 48} Q ${(mx + gx) / 2} ${my - 18 + sway} ${gx - 20} ${gy - 46}`, 'none', { stroke: '#f0c38e', sw: 9, cap: 'round' });
+      o += path(`M ${mx + 24} ${my - 48} Q ${(mx + gx) / 2} ${my - 18 + sway} ${gx - 20} ${gy - 46}`, 'none', { stroke: INK, sw: 2.4, cap: 'round' });
+      o += circ(mx - 58, my + 32, 16, '#ffffff', { sw: 2.6, stroke: INK }) + circ(mx - 58, my + 32, 6, INK, { stroke: 'none' });
+      // Floating vector hearts
+      const heart = (hx, hy, scH) => g(path('M 0 6 C -14 -6 -16 -20 -6 -20 C 0 -20 0 -13 0 -13 C 0 -13 0 -20 6 -20 C 16 -20 14 -6 0 6 Z', '#ff4d6d', { sw: 2.2, stroke: INK }), `translate(${hx} ${hy}) scale(${scH})`);
+      o += heart(0, -56 + heartBob, 1.0) + heart(-130, -54 - heartBob * 0.7, 0.75) + heart(142, -52 + heartBob * 0.8, 0.8);
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
+    case 'three_kids_pop': {
+      const hw = bw / 2, hh = bh / 2;
+      let o = rect(-hw + 8, -hh + 10, bw, bh, '#0f172a', { rx: 32, sw: 0, op: 0.32 });
+      o += rect(-hw, -hh, bw, bh, '#fffdf5', { rx: 32, sw: 6, stroke: INK });
+      o += circ(-hw + 42, hh + 18, 12, '#fffdf5', { sw: 4, stroke: INK });
+      o += circ(-hw + 16, hh + 40, 7, '#fffdf5', { sw: 3.5, stroke: INK });
+      o += rect(-hw + 22, -hh + 16, bw - 44, 44, '#d62828', { rx: 16, sw: 3, stroke: INK });
+      o += text(0, -hh + 46, String(t.title ?? 'তিনডা ইচিং-কিচিং পাকা চিঁ-চিঁ!'), { size: 24, fill: '#ffd166' });
+      o += rect(-hw + 22, -hh + 70, bw - 44, bh - 92, '#fef9c3', { rx: 18, sw: 3, stroke: INK });
+      // 3 bouncing cartoon kids
+      const kids = [
+        { kx: -128, col: '#74acdf', ph: 0, tag: 'চিঁ!' },
+        { kx: 0, col: '#fb7185', ph: 2.1, tag: 'চিঁ-চিঁ!' },
+        { kx: 128, col: '#34d399', ph: 4.2, tag: 'চিঁ!' },
+      ];
+      for (const k of kids) {
+        const jump = Math.abs(Math.sin(T * 8.5 + k.ph)) * 24;
+        const ky = 68 - jump;
+        const armWave = Math.sin(T * 11 + k.ph) * 14;
+        let kd = '';
+        kd += ell(0, 42 + jump * 0.6, 26, 7, '#ca8a04', { stroke: 'none', op: 0.25 });
+        // Legs + bouncing toddler body
+        kd += path(`M -10 10 L -14 34 M 10 10 L 14 34`, 'none', { stroke: '#1e293b', sw: 8, cap: 'round' });
+        kd += rect(-20, -34, 40, 46, k.col, { rx: 12, sw: 3, stroke: INK });
+        kd += text(0, -4, '10', { size: 16, fill: '#ffffff' });
+        // Raised playful arms
+        kd += path(`M -20 -22 Q -34 ${-38 + armWave} -28 ${-48 + armWave}`, 'none', { stroke: '#f4caa0', sw: 7, cap: 'round' });
+        kd += path(`M 20 -22 Q 34 ${-38 - armWave} 28 ${-48 - armWave}`, 'none', { stroke: '#f4caa0', sw: 7, cap: 'round' });
+        // Cute round kid head + tuft of hair + laughing mouth
+        kd += circ(0, -56, 22, '#f4caa0', { sw: 3, stroke: INK });
+        kd += path('M -8 -77 Q 0 -92 10 -78 Q 16 -84 14 -72', 'none', { stroke: '#2b1f18', sw: 4, cap: 'round' });
+        kd += circ(-7, -58, 2.5, INK, { stroke: 'none' }) + circ(7, -58, 2.5, INK, { stroke: 'none' });
+        kd += circ(-12, -51, 4, '#ff758f', { stroke: 'none', op: 0.45 }) + circ(12, -51, 4, '#ff758f', { stroke: 'none', op: 0.45 });
+        kd += path('M -7 -47 Q 0 -38 7 -47 Z', '#7f1d1d', { sw: 1.8, stroke: INK });
+        // Floating "চিঁ-চিঁ!" comic burst above head
+        kd += rect(-38, -124, 76, 30, '#ffffff', { rx: 14, sw: 2.5, stroke: '#d62828' });
+        kd += text(0, -102, k.tag, { size: 20, fill: '#d62828' });
+        o += g(kd, `translate(${k.kx} ${ky.toFixed(1)})`);
+      }
+      svg = g(o, `translate(${x} ${y}) scale(${(ps * sc).toFixed(3)})`, { op });
+      break;
+    }
+
     default: return { svg: '', box: null };
   }
   return { svg, box };
@@ -1316,6 +1437,6 @@ function drawOverlays(specs, W, H, lt, T, dur, safeCtx = {}) {
   return out;
 }
 
-const TEMPLATES = ['badge', 'meter', 'stamp', 'counter', 'converter', 'radar', 'chat_popup', 'card', 'sticker', 'alert_btn', 'avatar_box', 'symbol', 'siren', 'flashback_bubble', 'skill_pile', 'parachute_money', 'air_dinner', 'family_hearts', 'robot_shutdown', 'superman_stamp', 'biodata_card', 'globe_income_pop', 'wifi_road_bubble', 'bank_offline_pop', 'makeup_fuchka_receipt', 'extra_income_bribe', 'salary_math_split', 'lungi_recharge_bubble', 'clock_taka_pop', 'ear_hold_bubble', 'seen_chat_pop', 'fb_story_phone', 'order_menu_pop', 'bill_math_pop', 'fare_popup', 'missed_call_clock'];
+const TEMPLATES = ['badge', 'meter', 'stamp', 'counter', 'converter', 'radar', 'chat_popup', 'card', 'sticker', 'alert_btn', 'avatar_box', 'symbol', 'siren', 'flashback_bubble', 'skill_pile', 'parachute_money', 'air_dinner', 'family_hearts', 'robot_shutdown', 'superman_stamp', 'biodata_card', 'globe_income_pop', 'wifi_road_bubble', 'bank_offline_pop', 'makeup_fuchka_receipt', 'extra_income_bribe', 'salary_math_split', 'lungi_recharge_bubble', 'clock_taka_pop', 'ear_hold_bubble', 'seen_chat_pop', 'fb_story_phone', 'order_menu_pop', 'bill_math_pop', 'fare_popup', 'missed_call_clock', 'koy_ki_pop', 'messi_gf_pop', 'three_kids_pop'];
 
 module.exports = { drawOverlays, renderTemplate, resolveSpec, placeSafe, hackerAvatar, iconSvg, PRESETS, TEMPLATES };

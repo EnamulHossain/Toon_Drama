@@ -1095,6 +1095,25 @@ function characterSvg(o) {
   }
   function lerpX(a, b, u) { return a + (b - a) * u; }
   torso += celShape(torsoD, o.top, { sw: SW.outer, light: Lt, shDepth: 14, shY: 4.5, shMul: 1.35, rimW: Lt?.hasLamp || Lt?.time === 'night' ? 5.2 : 3.4, inner: torsoInn, box: [-150, syTop - 30, 300, Math.max(160, tb - syTop + 70)] });
+  if (o.topDetail === 'argentina_jersey') {
+    const jid = uid('argj');
+    const jNum = String(o.jerseyNum ?? '10');
+    const jTop = syTop + 2, jH = Math.max(60, tb - syTop + 12);
+    let stripes = '';
+    for (const sx of [-28, -9, 10, 29]) {
+      stripes += rect(mx + sx, jTop - 4, 11, jH + 10, '#74acdf', { stroke: 'none' });
+    }
+    // V-neck navy trim + golden AFA crest + jersey number
+    const vNeck = path(`M ${r(cx - 12)} ${syTop + 2} L ${r(cx)} ${syTop + 19} L ${r(cx + 12)} ${syTop + 2}`, 'none', { stroke: '#111827', sw: 4.2, cap: 'round' });
+    const crest = o.__back ? '' : rect(mx + 10, syTop + 18, 10, 12, '#d4af37', { rx: 3, sw: 1.2, stroke: '#1e3a8a' }) + circ(mx + 15, syTop + 24, 2.5, '#74acdf', { stroke: 'none' });
+    const numY = syTop + (o.__back ? 48 : 50);
+    const numSz = o.__back ? 24 : 18;
+    const numTxt = `<text x="${r(mx)}" y="${r(numY)}" text-anchor="middle" font-family="'Arial Black',Impact,sans-serif" font-weight="900" font-size="${numSz}" fill="#111827" stroke="#ffffff" stroke-width="2.6" style="paint-order:stroke fill">${jNum}</text>`;
+    torso += `<defs><clipPath id="${jid}"><path d="${torsoD}"/></clipPath></defs>`
+      + g(stripes + vNeck, null, { clip: `url(#${jid})` })
+      + path(torsoD, 'none', { sw: SW.outer })
+      + crest + numTxt;
+  }
   if (o.belly) {
     const bw = o.belly * 0.35;
     const bellyD = `M ${r(xSL)} ${r(syL + 12)} Q ${r(xHL - bw * (yaw < 0 ? 1.1 : 0.7))} ${hipY - 32} ${r(xHL)} ${tb} L ${r(xHR)} ${tb} Q ${r(xHR + bw * (yaw > 0 ? 1.1 : 0.7))} ${hipY - 32} ${r(xSR)} ${r(syR + 12)} Z`;
